@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -156,7 +156,28 @@ try {
   const reqBadWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqBad, "--json"]);
   assert.equal(reqBadWrite.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, catalog --json, dispatcher forwarding");
+  const exampleModu = path.join(root, "examples/water-quality/.modu");
+  for (const name of ["rules.json", "commands.json", "machines.json", "integrations.json"]) {
+    const source = path.join(exampleModu, name);
+    if (existsSync(source)) copyFileSync(source, path.join(projectDir, ".modu", name));
+  }
+  const logicApply = run("modu-server/src/cli.ts", [
+    "logic",
+    "apply",
+    "--project",
+    projectDir,
+    "--kind",
+    "rules",
+    "--file",
+    path.join(exampleModu, "rules.json"),
+    "--json",
+  ]);
+  assert.equal(logicApply.status, 0, logicApply.stderr);
+  assert.equal(Array.isArray(JSON.parse(readFileSync(path.join(projectDir, ".modu", "rules.json"), "utf8"))), true);
+  const logicBadKind = run("modu-server/src/cli.ts", ["logic", "apply", "--project", projectDir, "--kind", "bogus", "--file", path.join(exampleModu, "rules.json"), "--json"]);
+  assert.equal(logicBadKind.status, 2);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, logic apply, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

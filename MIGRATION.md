@@ -13,9 +13,9 @@ This is the **MESA base** (Apache-2.0), imported from `modu@7c21499` with MCP re
   License Ed25519 verify moved to contracts (Node crypto); server uses it, native is optional. Pack signing
   still needs migration. P2 started: `modu contract --json`, `modu license verify|show`,
   `modu validate --kind menu|datasource|model`, `modu menu replace`, `modu datasource upsert`,
-  `modu spec apply`, `modu requirement submit`, `modu catalog --json`, and `modu gap list|report` in the
-  server CLI/dispatcher (`verify:contract-cli` / `verify:gap-cli`). Remaining: logic apply, work/build
-  verbs, pack signing, distribution channel.
+  `modu spec apply`, `modu requirement submit`, `modu catalog --json`, `modu gap list|report`, and
+  `modu logic apply` in the server CLI/dispatcher (`verify:contract-cli` / `verify:gap-cli`).
+  Remaining: work/build verbs, pack signing, distribution channel.
 - Next: finish `@modu/contracts` extraction, add CLI read/write capability verbs, then the 1.0 namespace rename
   (`mesa` / `.mesa/` / `MESA_*`).
 - Code namespace remains `modu` for 0.x (brand-first decision). Product name: **MESA**.

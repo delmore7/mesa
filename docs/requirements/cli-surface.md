@@ -199,7 +199,7 @@
 | 上下文记忆（建议性知识） | `context_remember` / `context_get` / `context_bootstrap` / `context_lint` / `context_review` | 无 | 仅 MCP |
 | 写 spec | `submit_spec` / `spec_apply`（`--allow-apply`） | 无 | 仅 MCP |
 | 改菜单/数据源 | `menu_replace` / `datasource_upsert` | 无 | 仅 MCP |
-| 改逻辑/调度/模型/种子 | `logic_apply` | 无 | 仅 MCP |
+| 改逻辑/调度/模型/种子 | `logic_apply` | `modu logic apply`（rules/machines/commands/integrations） | 部分（调度/模型/种子仍无 CLI） |
 | 工作项（交付闭环锚点） | `work_create` / `work_list` / `work_attach` | `modu work start` / `list` / `show` / `attention` | 对称 |
 | 拿能力说明 | `get_skill` | `modu skill` 📋（已迁 mesa-pro） | 对称 |
 | 项目信息 | `project_info` | `modu check --project`（部分重叠） | 对称 |
