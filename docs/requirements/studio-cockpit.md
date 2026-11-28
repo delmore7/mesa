@@ -1,3 +1,5 @@
+> **迁移提示（2026-11-28）**：cockpit UI 已迁 MESA Pro；base 删除了 `modu-cockpit` 包与 `pages/cockpit/**`，只保留 `modu cockpit --api-only` 数据 sidecar、ChangeSet/提案端点与 contracts。本文是设计与迁移前行为记录。
+
 # Studio 驾驶舱与变更治理（C 路径）
 
 > 状态：✅ **已实现**（2026-11-02 定稿；2026-11-03 落地 N 卡 R2-B / R3，实现落点见 §8.1）

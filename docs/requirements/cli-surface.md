@@ -140,7 +140,7 @@
 | 前端构建 | `modu build --project <dir> --dist <workbench dist> [--out <dir>] [--server <url>] [--json]` | codegen | read | R I B | S | JSON+text | 同左（`--dist` 提供 workbench 壳；浏览器静态包与配置内联） | ✅ |
 | 服务端 | `modu serve [--project <项目目录>] [--dist <目录>]` | service | read | R I B | S | text | `npm run modu -- serve` | ✅ |
 | 本地 hub | `modu hub --project <dir> [--port] [--dist]` | service | read | R I B | S | text | `npm run modu -- hub` | ✅ |
-| 驾驶舱 | `modu cockpit --project <dir> [--port 5190]` | service | read | R I B | S | text | `npm run modu -- cockpit` | ✅ |
+| 驾驶舱数据 sidecar | `modu cockpit --project <dir> [--port 5190] [--api-only]` | service | read | R I B | S | text | 只提供 API；Pro UI 通过 `mesa-cockpit` 消费 | ✅ |
 | 交付态自检 | `modu check --project <dir> [--fix]` | oneshot | read | R I B | O+S | text | 同左（不带 --project 显式报错） | ✅ |
 | 备份 | `modu backup` | oneshot | read | R I B | S | text | 同左 | ✅ |
 | 恢复（破坏性） | `modu restore` | oneshot | destructive | R I B | S | text | 同左 | ✅ |
@@ -162,7 +162,6 @@
 | 能力分发 | `modu skill [--out]` 📋（已迁 mesa-pro） | codegen | read | R I | O | text | 同左（`npm run skill:export` 随 MCP 迁 Pro） | ✅ |
 | 连接器 | `modu connector <list\|show\|validate>` | oneshot | read | R I B | O+S | JSON+text | 只读 `.modu/connectors/`；连接器执行在 MESA Pro | ✅ |
 | 数据包 | `modu pack <validate\|verify>` | oneshot | read | R I B | O+S | JSON+text | 同左（base 只保留格式/签名校验） | ✅ |
-| 数据包 | `modu pack <disable\|enable>` | oneshot | gated-write | R I B | O+S | text | 同左（任务卡 O 第 1 步起**实现收敛 server 载体，安装态/二进制可用**；仓库态 `scripts/modu-pack.mjs` 是同一实现的 thin wrapper；MCP 面 `pack_validate`/`pack_apply`） | ✅ |
 | 数据包安装 | `mesa-pack install\|upgrade\|rollback\|disable\|enable\|remove`（MESA Pro） | oneshot | destructive | 仅 Pro | Pro CLI | JSON+text | `mesa-pack`；license `pack.<id>` | ✅ Pro |
 | 绑定槽位 | `modu bindings <list\|describe\|export>` | oneshot | read | R I | O | text | 同左 | ✅ |
 | 版本 | `modu version [--json]` / `modu --version` | oneshot | read | R I B | O+S | JSON+text | 同左 | ✅ |

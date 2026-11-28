@@ -114,7 +114,7 @@
 | [enterprise-hardening.md](requirements/enterprise-hardening.md) | 企业级硬化:授权器/数据范围等价矩阵 · 乐观锁 CAS · 时区 · 迁移 · outbox | 🟡 |
 | [server-runtime.md](requirements/server-runtime.md) | server 运行时(P0–P2):认证/JWT · casbin 数据代理 · 参数 · 调度 · 导入 · outbox worker · replay · 租户 | 🟡 |
 | [studio-scope.md](requirements/studio-scope.md) | **studio 产品形态 v2(项目模型)**:五核心 · 项目=目录=ConfigSource · 发布与运行(📦 部分实现已退役;项目模型仍现行) | 🟡 |
-| [studio-cockpit.md](requirements/studio-cockpit.md) | **Studio 驾驶舱与变更治理(C 路径)**:不复活旧 studio · `modu-cockpit` 只读驾驶舱 · IAM 唯一授权源 + 三类权限对象 · ChangeSet v1 · 提案端点 · **有界页面设计器（B1 结构编排 + B2 真实数据预览/新建页面，§3.4–3.5）** · P0–P3 分期 | ✅ P0–P2 + 设计器落地(2026-11-05) |
+| [studio-cockpit.md](requirements/studio-cockpit.md) | **Studio 驾驶舱与变更治理(C 路径)**:不复活旧 studio · `modu-cockpit` 只读驾驶舱 · IAM 唯一授权源 + 三类权限对象 · ChangeSet v1 · 提案端点 · **有界页面设计器（B1 结构编排 + B2 真实数据预览/新建页面，§3.4–3.5）** · P0–P3 分期 | 🚧 UI 已迁 MESA Pro；base 保留 API-only sidecar/ChangeSet |
 | [deployment.md](requirements/deployment.md) | 部署形态与产物保护:分层 · server 产物 · 单文件二进制 · 核心下沉路线 | 🟡 |
 | [integration.md](requirements/integration.md) | L3 外部系统集成:界面/数据/事件三种方式 · SSO · BI/工作流 | 🟡 |
 | [workflow-binding.md](requirements/workflow-binding.md) | **审批引擎深度绑定**:三方契约(引擎管流程状态/平台管绑定与重渲染/应用只见物料) · definition JSON→物料编译四条活 · 身份/事件回路/对账/嵌入四前置件 · 不引入等待态(锁单判据用本地投影列) · 外部缺陷四条 | 📋 规划中(2026-11-02) |
