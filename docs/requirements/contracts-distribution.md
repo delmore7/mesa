@@ -1,16 +1,17 @@
 # Contracts distribution (MESA Pro consumes `@modu/contracts`)
 
-Status: **private release `contracts-v0.3.0` published (2026-11-28)**; registry publication not chosen.
+Status: **public release `contracts-v0.3.0` published (2026-11-28)**; repo is public and contracts are
+Apache-2.0. Registry publication not chosen.
 
 ## Options
 
 | option | verdict |
 |---|---|
-| Private GitHub Release asset (recommended) | No npm/GitHub Packages scope/auth decision; Pro pins a version + SHA256. Workflow: `.github/workflows/contracts-release.yml`. |
+| Public GitHub Release asset (current) | No npm/GitHub Packages scope/auth decision; Pro pins a version + SHA256. Because `mesa` is public, the asset is public; contracts are Apache-2.0. Workflow: `.github/workflows/contracts-release.yml`. |
 | GitHub Packages | Requires npm scope to match the repo owner (`@delmore7/...`), which conflicts with the public contract name `@modu/contracts`; not chosen. |
 | Public npm | `@modu` scope ownership/auth unknown; publishing an open contract package is acceptable in principle but needs an account decision. Not done. |
 
-## Release
+## Release (public)
 
 ```bash
 git tag contracts-v0.3.0
@@ -22,7 +23,7 @@ The workflow runs `npm run verify:contracts`, packs `@modu/contracts`, and uploa
 - `modu-contracts-0.3.0.tgz`
 - `SHA256SUMS`
 
-to the private release `contracts-v0.3.0` (verified assets: `modu-contracts-0.3.0.tgz` sha256
+to the public release `contracts-v0.3.0` (verified assets: `modu-contracts-0.3.0.tgz` sha256
 `765f552e34f3508fa8e975bb59a0dec69290358e7706aff34fe4d1643136ceb4`, plus `SHA256SUMS`).
 
 ## Consume in MESA Pro
@@ -30,10 +31,10 @@ to the private release `contracts-v0.3.0` (verified assets: `modu-contracts-0.3.
 Pro must install the exact tarball and verify the checksum before use:
 
 ```bash
-# with a token that can read the private repo
-curl -L -H "Authorization: Bearer $GITHUB_TOKEN" \
+curl -L \
   https://github.com/delmore7/mesa/releases/download/contracts-v0.3.0/modu-contracts-0.3.0.tgz \
   -o modu-contracts-0.3.0.tgz
+curl -L https://github.com/delmore7/mesa/releases/download/contracts-v0.3.0/SHA256SUMS -o SHA256SUMS
 sha256sum -c SHA256SUMS
 npm install ./modu-contracts-0.3.0.tgz
 ```

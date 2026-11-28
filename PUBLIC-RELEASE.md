@@ -15,19 +15,14 @@
 - [ ] GitHub admin: Settings → General → Danger Zone → Change visibility → Public.
 - [ ] Old `delmore7/modu`: archive (admin) after the banner commit.
 
-## Admin actions (dimon-83 has write, not admin)
+## Admin actions (done 2026-11-28)
 
-1. `delmore7/mesa` → Settings → General → Danger Zone → Change visibility → **Public**; type the repo
-   name to confirm. After flip, verify:
-   - `gh repo view delmore7/mesa --json visibility` → `PUBLIC`
-   - `git ls-remote https://github.com/delmore7/mesa.git` works without auth
-   - the latest `ci` run on `main` is green
-   - `https://github.com/delmore7/mesa/releases` shows only the private contracts release if intended
-2. `delmore7/modu` → Settings → General → Danger Zone → **Archive this repository** (read-only).
-   The README banner points at `mesa` / `mesa-pro`.
-3. Optional after flip: enable branch protection on `main` (require the `ci` check).
+1. `delmore7/mesa` → public; verified anonymously (visibility=PUBLIC, Apache-2.0, README/asset 200).
+2. `delmore7/modu` → archived; verified `isArchived: true`.
+3. Optional: enable branch protection on `mesa` `main` (require the `ci` check).
 
 ## What is intentionally still private
 
-- `delmore7/mesa-pro` (MCP, license issuer, proprietary packs) and the `contracts-v0.3.0` release asset.
-- `@modu/contracts` is `private` in `package.json`; distribution is the private release tarball.
+- `delmore7/mesa-pro` (MCP, license issuer, proprietary packs).
+- `@modu/contracts` is `private` in `package.json` (not in a registry). Because `mesa` is public, the
+  `contracts-v0.3.0` release asset is public too; contracts are Apache-2.0 and meant to be consumable.
