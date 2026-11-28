@@ -4,7 +4,9 @@
  * 不启动 serve，不依赖外网。
  */
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { canonicalJson, collectPackFiles, verifyPackDirSignature } from "../packages/core/src/pack/signature.ts";
 import os from "node:os";
 import path from "node:path";
 
@@ -363,6 +365,42 @@ check("validate：非法 id / 空贡献 → 非零退出 + error", JSON.parse(ba
     rejected.includes("PACK_PLUGIN_UNSUPPORTED") && rejected.includes("进程外适配器"),
     rejected.slice(0, 400),
   );
+}
+
+// ---------------------------------------------------------------- pack 签名（Ed25519/RSA 无，仅 Ed25519）
+{
+  const sigPackDir = path.join(tmp, "signed.core");
+  mkdirSync(sigPackDir, { recursive: true });
+  writeFileSync(
+    path.join(sigPackDir, "pack.json"),
+    JSON.stringify({ version: 1, id: "signed.core", title: "签名包", packVersion: "1.0.0", contributions: { menus: "menus.json" } }, null, 2),
+  );
+  writeFileSync(path.join(sigPackDir, "menus.json"), "[]\n");
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const publicRaw = publicKey.export({ format: "der", type: "spki" }).subarray(12).toString("base64");
+  const signPack = () => {
+    const files = collectPackFiles(sigPackDir);
+    const payload = { version: 1, alg: "ed25519", createdAt: "2026-11-28T00:00:00.000Z", files };
+    const signature = cryptoSign(null, Buffer.from(canonicalJson(payload), "utf8"), privateKey).toString("base64");
+    writeFileSync(path.join(sigPackDir, "pack.sig"), JSON.stringify({ ...payload, signature }, null, 2));
+    return files;
+  };
+  signPack();
+  const ok = verifyPackDirSignature(sigPackDir, publicRaw);
+  check("pack 签名：有效签名覆盖全部文件", ok.ok === true && ok.files?.length === 2, ok);
+
+  const cliOk = run(["verify", sigPackDir, "--public-key", publicRaw, "--json"]);
+  check("pack verify CLI：有效签名返回 ok", JSON.parse(cliOk).ok === true, cliOk.slice(0, 300));
+
+  writeFileSync(path.join(sigPackDir, "menus.json"), "[{\"tampered\":true}]\n");
+  const tampered = verifyPackDirSignature(sigPackDir, publicRaw);
+  check("pack 签名：内容篡改被拒", tampered.ok === false && /哈希不符/.test(tampered.reason ?? ""), tampered);
+  const cliBad = runFail(["verify", sigPackDir, "--public-key", publicRaw, "--json"]);
+  check("pack verify CLI：篡改返回非零", cliBad.includes("哈希不符"), cliBad.slice(0, 300));
+  signPack();
+  writeFileSync(path.join(sigPackDir, "extra.txt"), "extra\n");
+  const extra = verifyPackDirSignature(sigPackDir, publicRaw);
+  check("pack 签名：未覆盖文件被拒", extra.ok === false && /签名未覆盖/.test(extra.reason ?? ""), extra);
 }
 
 rmSync(tmp, { recursive: true, force: true });

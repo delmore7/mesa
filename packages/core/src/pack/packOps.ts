@@ -16,6 +16,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { canonicalForHash } from "../proposal/changeSet.ts";
+import { verifyPackDirSignature } from "./signature.ts";
 import { validateBindingDeclarations } from "../bindings/registry.ts";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -843,6 +844,22 @@ if (command === "validate") {
     console.error("用法：modu pack rollback <packId> --project <dir> [--json]");
     process.exitCode = 2;
   } else rollback(path.resolve(project), packId, json);
+} else if (command === "verify") {
+  const packArg = args[0];
+  const pkIndex = args.indexOf("--public-key");
+  const publicKey = pkIndex >= 0 ? args[pkIndex + 1] : undefined;
+  const sigIndex = args.indexOf("--signature");
+  const signature = sigIndex >= 0 ? args[sigIndex + 1] : "pack.sig";
+  if (!packArg || !publicKey) {
+    console.error("用法：modu pack verify <packDir> --public-key <base64> [--signature <file>] [--json]");
+    process.exitCode = 2;
+  } else {
+    const result = verifyPackDirSignature(path.resolve(packArg), publicKey, signature);
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else if (result.ok) console.log(`✓ pack 签名有效（${result.files?.length ?? 0} 个文件，${result.createdAt}）`);
+    else console.error(`✗ ${result.reason}`);
+    if (!result.ok) process.exitCode = 1;
+  }
 } else if (command === "apply") {
   const packArg = args[0];
   const projectIndex = args.indexOf("--project");
@@ -854,7 +871,7 @@ if (command === "validate") {
     process.exitCode = 2;
   } else apply(path.resolve(packArg), path.resolve(project), force, json, merge);
 } else {
-  console.error("用法：modu pack <validate|show|list|plan|apply|upgrade|rollback|disable|enable|remove> ...");
+  console.error("用法：modu pack <validate|verify|show|list|plan|apply|upgrade|rollback|disable|enable|remove> ...");
   process.exitCode = 2;
 }
 }

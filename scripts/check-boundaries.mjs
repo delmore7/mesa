@@ -302,6 +302,7 @@ const CORE_SERVER_SAFE = [
   // 数据包 v1 单一实现（任务卡 O 第 1 步）：仓库态 CLI、安装态 `modu pack` 动词与 MCP
   // pack_validate/apply 共用一份；相对依赖闭包只有 proposal/changeSet（已白名单）+ bindings/registry。
   "packages/core/src/pack/packOps.ts",
+  "packages/core/src/pack/signature.ts",
   // 数据源 kind 元数据（纯数据；binding registry 从中派生）
   "packages/core/src/datasources/kinds.ts",
   // 项目模型 DSL（project-model-and-programmability.md §2）：纯数据 + 纯函数，
