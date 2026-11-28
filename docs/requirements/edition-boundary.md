@@ -17,9 +17,9 @@
 | 配置/页面/逻辑/模型/数据源的**核心契约与校验** | ✅ | — | `@modu/contracts` 公开 API |
 | CLI（serve/hub/check/validate/backup/restore/build…） | ✅ | — | 单写者；Pro 只编排 |
 | 单项目 + 内置项目库数据源 | ✅ | — | 开箱即用 |
-| **cockpit**（评审/配置面） | — | ✅ | 高级运营面；base 只保留 CLI/文件契约 |
-| **审批引擎/审批 UI** | — | ✅ | 含 `approvals.json` 运行时与驾驶舱页面 |
-| **多数据源连接器**（PostgREST/REST/OPC UA/MQTT/jsondir 等） | 仅接口/最小示例 | ✅ | 连接器实现、凭据、连接健康检查 |
+| **cockpit**（评审/配置面） | 仅 `--api-only` sidecar + ChangeSet 契约 | ✅ | UI/运营面在 Pro；base 数据端点暂由 base 持有（defer） |
+| **审批** | `approvals.json` 契约；引擎/路由暂留 base（defer） | ✅ | Pro 操作面/UI/license；base 运行时删除待 trigger |
+| **多数据源连接器** | 接口/最小示例；内置 adapter 暂留 base（defer） | ✅ | Pro 连接器产品面/凭据/健康检查；其余按需 |
 | **packs**（数据包/绑定包/分发） | 仅格式契约 + `pack validate/verify` | ✅ | 安装、升级、回滚、停用/启用/移除 |
 | **MCP 编排面 + context 记忆** | 仅目录/路径契约 | ✅ | `mesa-mcp`、工具面、context 实现 |
 | license 签发 / pack 签名 | 仅验签 | ✅ | 签发私钥永不进 base |
@@ -46,7 +46,8 @@ base 侧保留：
 - `@modu/contracts` 中对应的**类型/校验/版本**，Pro 只依赖 contracts；
 - CLI 的只读/校验入口（`validate`、`check`、`pack verify` 等）；
 - 目录初始化与文档约定（`modu new` 不因 Pro 缺失而报错）；
-- 不得在 base 里实现 Pro 的运行时（cockpit 服务、审批执行器、真实连接器、pack 安装器、MCP context 写入）。
+- **长期不得**在 base 里新增 Pro 运行时（cockpit 服务、审批执行器、真实连接器、pack 安装器、MCP context 写入）。
+- **当前已知例外**：审批引擎/路由、datasource adapter 工厂、cockpit 数据端点是 defer 的 base 残留，详见「运行时归属决定」；这是待删除清单，不是新增能力。
 
 ## 插件与授权（Pro 命令必须对应 license）
 
@@ -105,9 +106,9 @@ Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不
 |---|---|---|
 | 1. context | base 只留 `.modu/mcp/context/`；Pro `context_*` 工具 | 收口文档/权限 |
 | 2. packs | base 只留格式 + `pack validate/verify`；Pro 全生命周期 + license | 收口平台证据/旧测试 |
-| 3. cockpit | base 删 `modu-cockpit` 包与 UI 页面；Pro UI + API-only sidecar | 数据端点逐步迁 Pro |
-| 4. approvals | `approvals.json` 契约 + Pro CLI/MCP 操作面 + license | 引擎/路由迁 Pro |
-| 5. 多数据源 | `.modu/connectors/` 契约 + 发现面 + Pro 连接器子集（CSV/GraphQL/SQLite/MQTT/Redis） | 其余连接器按需实现，不要求一次做全 |
+| 3. cockpit | base 删 `modu-cockpit` 包与 UI 页面；Pro UI + API-only sidecar | 数据端点迁移 defer（trigger 见运行时章节） |
+| 4. approvals | `approvals.json` 契约 + Pro CLI/MCP 操作面 + license | 引擎/路由迁移 defer（trigger 见运行时章节） |
+| 5. 多数据源 | `.modu/connectors/` 契约 + 发现面 + Pro 连接器子集（CSV/GraphQL/SQLite/MQTT/Redis） | 其余连接器按需；base adapter 删除 defer |
 | 6. 清理 | docs/claims/CI 对齐 | base 旧运行时删除 |
 6. **收尾**：删 base 的 Pro 文档/示例/测试，更新 gates、README、契约语料、发布说明。
 
