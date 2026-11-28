@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-26",
+  "updatedAt": "2026-11-28",
   "why": "铁律 10 的配套纪律「平台侧改动必须可追溯」此前只写在 AGENTS.md §八，靠自觉（docs/README.md §5 L6）。本表把「可追溯」变成机器可读：谁提的需求、现在什么状态、由哪条门禁验收。引用形态是提交信息里**单独一行**的 `Claim: <id>`——平台改动的提交必须指回这里的一条（或 platform/tasks/ 的 N 卡）。",
   "policy": {
     "startsAt": "627f11142796c6b49603c4730c0aadf70187c10b",
@@ -2042,6 +2042,37 @@
         "verify:positioning"
       ],
       "note": "2026-11-28：公开 base 的形状先行迁移批次。导入后 55 条平台提交用 refs/notes/claims 附 Claim: L178 追溯归属；新提交仍走 message Claim。"
+    },
+    {
+      "id": "L179",
+      "title": "插件权限声明：扩展清单 permissions + 权限码⊆iam 交叉校验",
+      "status": "delivered",
+      "source": "docs/requirements/project-extension-contract.md#C2b",
+      "gates": [
+        "verify:check",
+        "verify:programmability"
+      ],
+      "note": "2026-11-28：清单（治理面）增加 permissions（插件名→权限码数组）；pluginFiles 静态校验形状与键⊆plugins；verify:check 把插件权限码纳入既有命令/菜单↔iam 交叉一致对账（同一 covered() 口径）。刻意不另设 plugin.json——避免与启用清单形成两个治理真相源。"
+    },
+    {
+      "id": "L180",
+      "title": "多应用插件按应用隔离的运行件断言",
+      "status": "delivered",
+      "source": "docs/requirements/project-extension-contract.md#C2",
+      "gates": [
+        "verify:multi-app"
+      ],
+      "note": "2026-11-28：verify:multi-app 新增插件隔离段——两应用同名插件不同实现（进程级注册表会撞名，按应用 handler 表则各跑各的）+ /api/apps pluginDetails 按应用归属 + 跨应用引用在 check 期即拒（PLUGIN_REF_MISSING），把『插件表按应用隔离（L160）』从注释变成门禁。"
+    },
+    {
+      "id": "L181",
+      "title": "扩展契约 API 面显式化 + 审批插件分层决策落档",
+      "status": "delivered",
+      "source": "docs/requirements/project-extension-contract.md#C1",
+      "gates": [
+        "verify:docs"
+      ],
+      "note": "2026-11-28：契约文档补 SlotHandler 可用面表格（ctx 七字段 + db? 仅 afterCommit + call 三条运行期断言；无 store/notify/outbox/fetch）；审批插件的正确形态（spec+可选脚本、pack 只带声明式产物、CALL_IN_TRANSACTION 不开口子、不内建 approve/reject 语义）落档 approval-plugin-layering.md，防两套真相。"
     }
   ]
 }

@@ -56,6 +56,12 @@ export interface ExtensionManifest {
   plugins: string[];
   /** 期望的 pluginApi（缺省宿主版本；与脚本声明不符 → PLUGIN_API_MISMATCH） */
   api: number;
+  /**
+   * 插件声明需要的权限码（插件名 → 权限码数组，L179）。治理声明，不是授权：
+   * check 期与 `.modu/iam.json` 的 rolePermissions 对账（verify:check），声明的码
+   * 没有任何角色被授予 → 真实 casbin 会 403，DSL 权限桩发现不了。键必须 ⊆ plugins。
+   */
+  permissions?: Record<string, string[]>;
   note?: string;
 }
 
@@ -75,6 +81,8 @@ export interface StaticPlugins {
   disabled: Set<string>;
   /** 插件名 → 清单来源（legacy 模式为空 Map） */
   declared: Map<string, { scope: string; manifestId: string; api: number }>;
+  /** 插件名 → 该插件声明需要的权限码（enabled 插件才有；legacy 模式为空 Map；L179） */
+  permissions: Map<string, { codes: string[]; manifestId: string }>;
   problems: PluginProblem[];
 }
 
@@ -197,9 +205,9 @@ function scanProjectExtensions(projectDir: string): ExtensionsScan {
         continue;
       }
       const raw = parsed as Record<string, unknown>;
-      const known = new Set(["version", "id", "enabled", "plugins", "api", "note"]);
+      const known = new Set(["version", "id", "enabled", "plugins", "api", "permissions", "note"]);
       for (const key of Object.keys(raw)) {
-        if (!known.has(key)) problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/note）`);
+        if (!known.has(key)) problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/permissions/note）`);
       }
       if (raw.version !== 1) problems.push(`${rel}：version 必须是 1`);
       const id = typeof raw.id === "string" ? raw.id.trim() : "";
@@ -243,6 +251,36 @@ function scanProjectExtensions(projectDir: string): ExtensionsScan {
       if (enabled && plugins.length === 0) {
         problems.push(`${rel}：enabled:true 但 plugins 为空（要么列出插件，要么 enabled:false）`);
       }
+      let permissions: Record<string, string[]> | undefined;
+      if (raw.permissions !== undefined) {
+        // L179：permissions 是「插件名 → 该插件需要的权限码数组」；键必须 ⊆ plugins，
+        // 值必须是非空字符串数组。声明只是治理面，授权仍在 iam.json（verify:check 对账）。
+        if (raw.permissions === null || typeof raw.permissions !== "object" || Array.isArray(raw.permissions)) {
+          problems.push(`${rel}：permissions 必须是对象（{ "<插件名>": ["<权限码>", …] }）`);
+        } else {
+          permissions = {};
+          for (const [pluginName, codes] of Object.entries(raw.permissions as Record<string, unknown>)) {
+            if (!plugins.includes(pluginName)) {
+              problems.push(`${rel}：permissions 的键 "${pluginName}" 不在本清单 plugins 里（先在 plugins 声明插件）`);
+              continue;
+            }
+            if (!Array.isArray(codes) || codes.length === 0) {
+              problems.push(`${rel}：permissions.${pluginName} 必须是非空权限码数组`);
+              continue;
+            }
+            const cleaned: string[] = [];
+            for (const code of codes) {
+              if (typeof code !== "string" || code.trim() === "") {
+                problems.push(`${rel}：permissions.${pluginName} 里的权限码必须是非空字符串`);
+                continue;
+              }
+              cleaned.push(code.trim());
+            }
+            if (cleaned.length > 0) permissions[pluginName] = cleaned;
+          }
+          if (Object.keys(permissions).length === 0) permissions = undefined;
+        }
+      }
       if (raw.note !== undefined && typeof raw.note !== "string") {
         problems.push(`${rel}：note 必须是字符串`);
       }
@@ -253,6 +291,7 @@ function scanProjectExtensions(projectDir: string): ExtensionsScan {
         enabled,
         plugins,
         api,
+        ...(permissions ? { permissions } : {}),
         ...(typeof raw.note === "string" ? { note: raw.note } : {}),
       });
     }
@@ -277,6 +316,7 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
       pluginFiles,
       disabled: new Set(),
       declared: new Map(),
+      permissions: new Map(),
       problems,
     };
   }
@@ -284,6 +324,7 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
   const plugins = new Set<string>();
   const disabled = new Set<string>();
   const declared = new Map<string, { scope: string; manifestId: string; api: number }>();
+  const permissions = new Map<string, { codes: string[]; manifestId: string }>();
   const byName = new Map(scripts.map((script) => [script.name, script]));
 
   for (const [name, entry] of [...extensions.decision].sort(([a], [b]) => a.localeCompare(b))) {
@@ -291,6 +332,10 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
     if (!entry.enabled) {
       disabled.add(name);
       continue;
+    }
+    const manifestEntry = extensions.manifests.find((manifest) => manifest.id === entry.manifestId);
+    if (manifestEntry?.permissions?.[name]) {
+      permissions.set(name, { codes: manifestEntry.permissions[name]!, manifestId: entry.manifestId });
     }
     const script = byName.get(name);
     if (!script) {
@@ -326,7 +371,7 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
     }
   }
 
-  return { mode: "manifest", plugins, pluginFiles, disabled, declared, problems };
+  return { mode: "manifest", plugins, pluginFiles, disabled, declared, permissions, problems };
 }
 
 /**

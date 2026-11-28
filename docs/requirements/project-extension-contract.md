@@ -2,9 +2,11 @@
 
 > 回答一个问题：**安装态（npm 二进制、看不到源码）下，客户能不能扩展 modu？扩展点有哪些？契约是什么？**
 >
-> **状态（2026-11-20，L160）**：C1–C4 已实现；本轮补齐契约静默缺口（`with→ctx.args`、插件步骤
+> **状态（2026-11-28，L160/L179/L180）**：C1–C4 已实现；本轮补齐契约静默缺口（`with→ctx.args`、插件步骤
 > 不再接受 `into`、`patch.decision` 同步 `$decision`）、插件按应用隔离、`modu test` 接加载器、
-> 目录化启用清单 `.modu/extensions/<scope>/`、MCP `script_write` 与端到端门禁。
+> 目录化启用清单 `.modu/extensions/<scope>/`、MCP `script_write` 与端到端门禁；
+> **L179** 清单 `permissions` 声明 + 权限码⊆iam 对账；**L180** 多应用同名插件隔离进 verify:multi-app；
+> §C1.1 固化 SlotHandler 可用面。
 >
 > 结论先说：**接口和沙箱已经有了，缺的是「加载」这一环。** 项目脚本目前只能被浏览器侧加载
 > （组件），服务端从不加载 `.modu/scripts/*.js`，所以 `{ plugin: … }` 在 `serve` 里必然
@@ -58,6 +60,22 @@ export default async function (ctx) {
 发布内联（`dist/__modu/scripts/`）和现有项目文件；加一个静态标记是最小改动。
 **为什么不合并成一个文件干两件事**：`export default` 只有一个，组件与 SlotHandler 的入参/返回值完全不同，
 硬合并只会得到「两边都不像」的类型。
+
+#### C1.1 SlotHandler 可用面（API 契约，单一事实源：`@modu/contracts` `SlotHandlerCtx`）
+
+插件能拿到什么、拿不到什么，以 contracts 类型为准（`packages/contracts/src/logic/types.ts#SlotHandlerCtx`），
+这里只是人读摘要。**上下文只给这七样；要新字段就是改 ABI（`pluginApi` 升版），不是悄悄加**：
+
+| ctx 字段 | 给什么 | 约束 |
+|---|---|---|
+| `input` / `entity?` / `params` / `derived` / `decision?` | 命令管线当前状态（只读） | 改状态只能经返回的 `patch` |
+| `args` | 步骤 `with` 解析后的显式入参（缺省 `{}`） | 与 input/derived 键不撞名 |
+| `db?`（`PluginProjectDb`） | 受控项目库 | **仅 afterCommit 插槽由宿主注入**；其它阶段为 undefined——插件端判空；事务内 db 缺省 fail-closed（白名单 + 单语句） |
+| `call(integrationId, args)` | 唯一受控 I/O 口 | 集成 id 必须在白名单；**事务内一律 `CALL_IN_TRANSACTION` 拒绝**；beforeLoad/enrich 只允许 `effect=read` |
+
+**拿不到的（刻意的，不是遗漏）**：`store` / `notify` / `outbox` / `fetch` / `process` 封装都不在 ctx 里——
+通知走 outbox 的命令回调、跨进程 I/O 走 `ctx.call` 白名单集成。插件返回值同样只有三样：
+`patch.derived` / `patch.decision` / `patch.events`（+ `errors`）；插件步骤没有 `into`。
 
 ### C2 服务端加载（本提案的主体）
 
@@ -113,6 +131,13 @@ export default async function (ctx) {
 - `enabled:false` = 明确关闭：脚本可以留着不加载；命令引用它 → check 报 `PLUGIN_DISABLED`
   （与「文件没声明 surface」是两种修法，不混成一条提示）。
 - 一个插件只允许被一个清单声明；清单 id / 插件名重复都是错误。
+- **`permissions`（L179）**：插件名 → 该插件需要的权限码数组。声明进**既有清单**而不是另设
+  `plugin.json`——清单已经是治理面（开/关/api 期望/归属），再加一个 per-plugin 文件会形成两个
+  可漂移的真相源。语义：声明≠授权；`verify:check` 把声明的码纳入与 iam `rolePermissions` 的
+  同一对账（命令/菜单/插件同一 `covered()` 口径），**声明的码没有任何角色被授予 → 红**
+  （真实 casbin 会 403，DSL 权限桩发现不了）。结构：键必须 ⊆ 本清单 `plugins`，值必须是非空
+  字符串数组，违反 → `PLUGIN_MANIFEST_INVALID`。静态暴露在 `analyzeProjectPlugins().permissions`
+  （check / serve / `modu test` 单一判定源）。
 - 清单是**治理/运维**手段（谁负责、开没开、api 期望），不是沙箱；
   文件怎么写、能不能跑仍由项目作者权限决定。
 - **写入通道（MCP，应用侧唯一合法入口，铁律 10）**：
@@ -165,6 +190,8 @@ export default async function (ctx) {
 | 清单 `api` 与脚本 `pluginApi` 不一致，或宿主不支该版本 | **error `PLUGIN_API_MISMATCH`** |
 | 插件步骤写了 `into` | **error `PLUGIN_INTO_UNSUPPORTED`** |
 | 清单形状坏、重复 id/插件、未知键、scope 非法 | **error `PLUGIN_MANIFEST_INVALID`** |
+| 清单 `permissions` 键不在 `plugins` 里 / 值不是非空码数组 | **error `PLUGIN_MANIFEST_INVALID`** |
+| 清单 `permissions` 声明的码没有任何角色授予 | **verify:check 红（L179 对账；`modu check` 不读 iam 语义，见 C3 注）** |
 
 `modu check` 与 serve 启动、`modu test` 共用同一份静态分析（`analyzeProjectPlugins`），
 不执行脚本。「check 绿的包 serve 起不来」属于同一类事故。

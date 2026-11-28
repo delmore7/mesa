@@ -116,10 +116,12 @@
         ],
         "files": [
           "modu-server/src/pluginFiles.ts#analyzeProjectPlugins",
-          "packages/core/src/logic/command.ts#plugins"
+          "packages/core/src/logic/command.ts#plugins",
+          "modu-server/src/pluginFiles.ts#permissions",
+          "scripts/verify-check.mjs#pluginPermissionProblems"
         ]
       },
-      "gap": "T1 是进程内可信代码（非沙箱：可读 env/fs）；多租户共进程禁用（一应用一进程或进程外适配器）；脚本与清单不热更新（L162 重新评估后维持）；pack v1 不携带插件/清单（PACK_PLUGIN_UNSUPPORTED）；UI 组件脚本不受启用清单管理。",
+      "gap": "T1 是进程内可信代码（非沙箱：可读 env/fs）；多租户共进程禁用（一应用一进程或进程外适配器）；脚本与清单不热更新（L162 重新评估后维持）；pack v1 不携带插件/清单（PACK_PLUGIN_UNSUPPORTED）；清单 permissions 声明≠授权（verify:check 与 iam 对账，L179）；UI 组件脚本不受启用清单管理。",
       "rules": [
         5,
         10
@@ -416,7 +418,9 @@
           "verify:multi-app"
         ],
         "files": [
-          "modu-server/src/apps.ts#validateAppEntry"
+          "modu-server/src/apps.ts#validateAppEntry",
+          "scripts/verify-multi-app.mjs#pluginIsolation",
+          "modu-server/src/pluginFiles.ts#loadProjectPlugins"
         ]
       },
       "gap": "无",

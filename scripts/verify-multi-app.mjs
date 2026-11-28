@@ -10,10 +10,12 @@
  *  5. **业务表落真表**：命令写入的 `modu_app.*` 行能在该应用自己的库里查到
  *     （这是「取数成功但页面不变」的根因修复，必须钉死）
  *  6. 骨架库与项目库分离：system/ 与 app/ 两个目录各自存在，互不覆盖
+ *  7. **插件按应用隔离（L180）**：两应用同名插件不同实现（进程级注册表会撞名/串号），
+ *     pluginDetails 按应用归属；跨应用插件引用在 check 期即拒（PLUGIN_REF_MISSING）
  */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +65,7 @@ async function getJson(url, init) {
   }
 }
 
-/** 造一个最小应用：一个 ping 模型 + 一条写 ping 的命令 */
+/** 造一个最小应用：一个 ping 模型 + 一条经插件插槽写 ping 的命令（L180 插件隔离） */
 function makeApp(dir, id, payload) {
   mkdirSync(path.join(dir, ".modu"), { recursive: true });
   writeFileSync(path.join(dir, ".modu", "project.json"), JSON.stringify({ version: 1, id, title: id, defaultRoute: "/" }));
@@ -91,7 +93,8 @@ function makeApp(dir, id, payload) {
         permission: `${id}.ping`,
         idempotentBy: ["tag"],
         slots: {
-          compute: [{ expr: JSON.stringify(payload), into: "derived.who" }],
+          // 同名插件 `echo`，两个应用各自实现（见下）——执行结果必须来自本应用的 handler
+          compute: [{ plugin: "echo" }],
           decide: [{ expr: '"auto"', into: "decision" }],
         },
         persist: [
@@ -103,6 +106,18 @@ function makeApp(dir, id, payload) {
         ],
       },
     ]),
+  );
+  // 同名插件、不同实现：进程级注册表第二次注册会撞名（或后载者串号），
+  // 按 application 各持一份 handler 表时两应用各跑各的——这正是 L160「插件表按应用隔离」的行为级证明。
+  mkdirSync(path.join(dir, ".modu", "scripts"), { recursive: true });
+  writeFileSync(
+    path.join(dir, ".modu", "scripts", "echo.js"),
+    `export const surface = "server";\nexport const pluginApi = 1;\nexport default async () => ({ patch: { derived: { who: ${JSON.stringify(`${payload}-plugin`)} } } });\n`,
+  );
+  mkdirSync(path.join(dir, ".modu", "extensions", "generic"), { recursive: true });
+  writeFileSync(
+    path.join(dir, ".modu", "extensions", "generic", "echo.json"),
+    JSON.stringify({ version: 1, id: `ext.${id}.echo`, enabled: true, plugins: ["echo"], api: 1, note: "verify:multi-app 插件隔离" }, null, 2),
   );
   for (const file of ["integrations.json", "rules.json", "schedules.json", "menus.json"]) {
     writeFileSync(path.join(dir, ".modu", file), "[]");
@@ -179,13 +194,29 @@ try {
   check("health 报告两个应用", JSON.stringify(healthy?.body?.apps) === JSON.stringify(["appa", "appb"]), healthy?.body);
   check("两个应用都做了模型迁移", (log.match(/已应用 2 条模型迁移/g) ?? []).length === 2, log.slice(-400));
 
-  console.log("=== 3. 命令集合隔离 ===");
+  console.log("=== 3. 命令集合与插件隔离 ===");
   const list = await getJson(`http://127.0.0.1:${PORT}/api/apps`);
   const appa = list.body?.apps?.find((item) => item.id === "appa");
   const appb = list.body?.apps?.find((item) => item.id === "appb");
   check("/api/apps 列出两个应用", list.body?.apps?.length === 2, list.body);
   check("appa 只有自己的命令", JSON.stringify(appa?.commands) === JSON.stringify(["appa.ping"]), appa?.commands);
   check("appb 只有自己的命令", JSON.stringify(appb?.commands) === JSON.stringify(["appb.ping"]), appb?.commands);
+  // L180：同名插件按应用归属（进程级注册表做不到这一点）。plugins/pluginDetails 在 /health。
+  check(
+    "/health plugins 全名按应用归属",
+    JSON.stringify([...(healthy?.body?.plugins ?? [])].sort()) === JSON.stringify(["appa:echo", "appb:echo"]),
+    healthy?.body?.plugins,
+  );
+  const detailsA = (healthy?.body?.pluginDetails ?? []).filter((item) => item.app === "appa");
+  const detailsB = (healthy?.body?.pluginDetails ?? []).filter((item) => item.app === "appb");
+  check(
+    "/health pluginDetails 每应用各一份 echo（scope/manifest 归属各自清单）",
+    detailsA.length === 1 &&
+      detailsB.length === 1 &&
+      detailsA[0]?.manifest === "ext.appa.echo" &&
+      detailsB[0]?.manifest === "ext.appb.echo",
+    healthy?.body?.pluginDetails,
+  );
 
   console.log("=== 4. 路由：命中/404/跨应用 ===");
   const none = await getJson(`http://127.0.0.1:${PORT}/api/app/ghost/cmd/appa.ping`, { method: "POST" });
@@ -220,8 +251,33 @@ try {
   const rowsB = await queryRows(path.join(dirB, ".modu", ".data", "app"));
   check("appa 的真表里有自己的行", rowsA.length === 1 && rowsA[0].tag === "tag-a", rowsA);
   check("appb 的真表里有自己的行", rowsB.length === 1 && rowsB[0].tag === "tag-b", rowsB);
-  check("appa 的行只由 appa 写", rowsA[0]?.payload === "from-appa", rowsA[0]);
-  check("appb 的行只由 appb 写", rowsB[0]?.payload === "from-appb", rowsB[0]);
+  // 行值来自各自应用的 echo 插件——同名插件不同实现的隔离证明（进程级注册表会串成同一个值）
+  check("appa 的行由 appa 自己的插件写", rowsA[0]?.payload === "from-appa-plugin", rowsA[0]);
+  check("appb 的行由 appb 自己的插件写", rowsB[0]?.payload === "from-appb-plugin", rowsB[0]);
+
+  console.log("=== 7. 插件按应用隔离 pluginIsolation：跨应用引用 check 期即拒（L180） ===");
+  // appa 的命令引用 appb 独有的插件名 → 静态校验必须拒绝（若插件是进程级共享，check 会放行）
+  const poisoned = path.join(sandbox, "appa-poisoned");
+  cpSync(path.join(dirA, ".modu"), path.join(poisoned, ".modu"), { recursive: true });
+  mkdirSync(path.join(poisoned, ".modu"), { recursive: true });
+  writeFileSync(
+    path.join(poisoned, ".modu", "commands.json"),
+    JSON.stringify([
+      {
+        id: "appa.bad",
+        permission: null,
+        idempotentBy: ["tag"],
+        slots: { compute: [{ plugin: "ghost-of-appb" }] },
+        persist: [],
+      },
+    ]),
+  );
+  const denied = spawnSync(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "check", "--project", poisoned], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  check("跨应用插件引用被 check 拒绝（非零退出）", denied.status !== 0, `${denied.stdout}${denied.stderr}`.slice(-300));
+  check("拒绝信息点名缺失的插件", `${denied.stdout}${denied.stderr}`.includes("ghost-of-appb"), `${denied.stdout}${denied.stderr}`.slice(-300));
 } catch (error) {
   failed += 1;
   failures.push("uncaught");

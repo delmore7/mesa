@@ -365,19 +365,33 @@ const plainVersion = run(project);
 check("未声明乐观锁的模型仍可自带 version 列 → 退出码 0（零回归）", plainVersion.code === 0, plainVersion.out.slice(-500));
 
 /*
- * 示例项目：命令 / 菜单权限码 ↔ iam 授权交叉一致（任务卡 O ② 闭环）。
+ * 示例项目：命令 / 菜单 / 插件权限码 ↔ iam 授权交叉一致（任务卡 O ② 闭环 + L179 插件权限声明）。
  *
  * DSL 测试的权限判定是 harness 桩（`setup.permission`），真实 casbin 由 verify:scope C 段
- * 与 verify:runtime 守——两者各测一半，中间有一道缝：命令声明了权限码、iam 却没授予任何角色。
+ * 与 verify:runtime 守——两者各测一半，中间有一道缝：命令/菜单/插件声明了权限码、iam 却没授予任何角色。
  * 那种项目 DSL 桩跑绿、真跑 403（"页面能点、服务端拒绝"）。这里用两文件对账把缝补上：
  *  - 命令 `permission` 非空字符串 → 必须被某条授权（精确或 `.*` 通配）覆盖；
- *  - 菜单 `permission.obj` → 同上（页面可见性码，v2.6 口径）。
+ *  - 菜单 `permission.obj` → 同上（页面可见性码，v2.6 口径）；
+ *  - 插件清单 `permissions` 声明的码 → 同上（与命令/菜单同一 covered() 口径，L179）。
  */
+function pluginPermissionProblems(analysis, covered, label) {
+  const problems = [];
+  for (const [pluginName, permission] of analysis.permissions) {
+    for (const code of permission.codes) {
+      if (!covered(code)) {
+        problems.push(`${label}插件 ${pluginName}（清单 ${permission.manifestId}）声明的权限码 ${code} 未授予任何角色（真实 casbin 会 403，DSL 权限桩发现不了）`);
+      }
+    }
+  }
+  return problems;
+}
+
 {
   const examplesRoot = path.join(root, "examples");
   // 逻辑四键的读取只有一份实现（单文件 / 按模块目录）：按文件名直读会让拆分后的项目
   // **被静默跳过**——apps 计数少一个、check 仍然绿，正是这道门禁要防的「缝」。
   const { readKind } = await import(path.join(root, "modu-server/src/logicFiles.ts"));
+  const { analyzeProjectPlugins } = await import(path.join(root, "modu-server/src/pluginFiles.ts"));
   const problems = [];
   const apps = [];
   for (const name of existsSync(examplesRoot) ? readdirSync(examplesRoot) : []) {
@@ -403,9 +417,10 @@ check("未声明乐观锁的模型仍可自带 version 列 → 退出码 0（零
         }
       }
     }
+    problems.push(...pluginPermissionProblems(analyzeProjectPlugins(projectDir), covered, `${name} `));
   }
   check(
-    `示例项目命令/菜单权限码 ↔ iam 授权交叉一致（${apps.length} 个应用）`,
+    `示例项目命令/菜单/插件权限码 ↔ iam 授权交叉一致（${apps.length} 个应用）`,
     apps.length > 0 && problems.length === 0,
     problems.slice(0, 6),
   );
@@ -454,6 +469,42 @@ check("未声明乐观锁的模型仍可自带 version 列 → 退出码 0（零
   manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], mystery: 1 });
   const badManifest = run(extProject);
   check("清单未知键 → PLUGIN_MANIFEST_INVALID", badManifest.code !== 0 && badManifest.out.includes("[PLUGIN_MANIFEST_INVALID]"), badManifest.out.slice(-400));
+
+  // L179：permissions（插件名 → 权限码数组）——结构校验走 check，语义（⊆iam 授权）走本门禁
+  const { analyzeProjectPlugins } = await import(path.join(root, "modu-server/src/pluginFiles.ts"));
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], permissions: { "not-declared": ["x.y.z"] } });
+  const badPermKey = run(extProject);
+  check("permissions 键不在 plugins 里 → PLUGIN_MANIFEST_INVALID", badPermKey.code !== 0 && badPermKey.out.includes("[PLUGIN_MANIFEST_INVALID]"), badPermKey.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], permissions: { probe: ["ext.probe.run"] } });
+  writeFileSync(
+    path.join(modu, "iam.json"),
+    JSON.stringify({
+      version: 1,
+      orgs: [],
+      roles: [{ id: "r-admin", code: "admin", name: "管理员" }],
+      users: [{ id: "u-admin", username: "admin", status: "active" }],
+      userRoles: [{ userId: "u-admin", roleId: "r-admin" }],
+      rolePermissions: [{ roleId: "r-admin", permissionCode: "ext.probe.run", dataScope: "tenant" }],
+    }),
+  );
+  const permitted = run(extProject);
+  check("清单声明权限码、结构合法 → 退出码 0", permitted.code === 0, permitted.out.slice(-400));
+  const permAnalysis = analyzeProjectPlugins(extProject);
+  check("analyzeProjectPlugins 暴露插件权限码（check/serve/test 单一判定源）", permAnalysis.permissions.get("probe")?.codes.join(",") === "ext.probe.run", [...permAnalysis.permissions]);
+  check(
+    "权限码已授予 → 语义对账零问题",
+    pluginPermissionProblems(permAnalysis, (code) => code === "ext.probe.run", "").length === 0,
+  );
+  const uncovered = pluginPermissionProblems(permAnalysis, () => false, "");
+  check(
+    "权限码未授予 → 语义对账点名插件、清单与码",
+    uncovered.length === 1 && uncovered[0].includes("probe") && uncovered[0].includes("ext.probe.run") && uncovered[0].includes("business.probe"),
+    uncovered,
+  );
+  rmSync(path.join(modu, "iam.json"), { force: true });
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"] });
 }
 
 rmSync(sandbox, { recursive: true, force: true });
