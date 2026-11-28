@@ -876,7 +876,7 @@
           "modu-server/src/cockpitServer.ts#createCockpitHandler",
           "modu-server/src/changeApply.ts#applyChangeSet",
           "modu-server/src/changeCli.ts",
-          "packages/core/src/pages/cockpit/frame.tsx#CockpitFrame"
+          "packages/contracts/src/cockpit/types.ts#CockpitSnapshot"
         ]
       },
       "gap": "驾驶舱六面只读 + 设计器有界草稿已实现；矩阵编辑链路（permissionGrants → 候选 iam 拼装）由 verify:changeset §10 直接断言（勾选 → 候选 → 提案 → 落盘 → 回滚，19 条）；sidecar 不设账号，远程 cockpit 需另立项。",

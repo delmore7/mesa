@@ -302,8 +302,7 @@
       "status": "delivered",
       "source": "scripts/modu.mjs#命令面唯一入口",
       "gates": [
-        "verify:npm",
-        "verify:cli"
+        "verify:npm"
       ],
       "note": "2026-11-12 交付（docs/requirements/cli-surface.md P0–P2 全量落地）。① 唯一入口 modu <verb>：26 动词扁平表；编排四族（apps/docker/platform/skill）spawn 迁入 dispatcher；server 九动词转发；check 两义消解（modu validate = PageSpec 校验，modu check --project = 交付态自检，不带 --project 显式报错）；modu doctor 七项自检；全动词 --json 统一契约（stdout 单文档、顶层 ok、失败也走 JSON）。② MCP 可被命令启动：modu mcp = spawn 子进程 + stdio:inherit + 三信号接管，协议帧不经本进程缓冲（stdout 纯净硬约束）。③ npm 可安装发布：core 预编译（tsc rewriteRelativeImportExtensions，297 个 .js 与 .ts 并列，产物进 .gitignore）；core-loader 解析 helper（MODU_CORE_JS=1 强制发布态）；bin=dist/cli.mjs + files 白名单（!modu-server/dist/bin 排除 81MB 二进制）+ engines>=22.6 + private:true 机械闸门 + prepublishOnly 链；npm 发布章程进 AGENTS.md（agent 不得主动 npm publish）。④ 门禁：verify:install 14 项（pack→干净目录安装→validate/new/backup/mcp）+ verify:cli 7 项（§2.2 动词表双向对拍 + §2.3 等价表 14 工具对 tools/list 实况 + stdout 纯净）+ verify:binary 扩到 20 项 + verify:docs D6 裸 modu <verb> 对拍；capabilities 65→66、进 all 52→53 双源同步。遗留消解（2026-11-12 同日，方案 D）：MCP 独立成第二个单入口二进制 modu-mcp-<platform>——modu-mcp.mjs 拆为启动壳 + 服务实现（__MODU_MCP_DEPS__ 17 符号注入，与 __MODU_ENV__ 同款注入面）、mcp-entry.mjs 静态 import（依赖闭包零 antd/echarts/casbin/native）、build.mcp.mjs bundle 0.9MB、build.binary.mjs 双产物（modu-mcp-darwin-arm64 77.9MB 实机握手/工具清单/物料实调全通）、verify:binary 扩到 26 项含 MCP stdio 协议冒烟与 stdout 纯净；new 保持 npm/仓库态（脚手架不进交付二进制，刻意边界）。"
     },
@@ -323,22 +322,20 @@
       "id": "L25",
       "kind": "lag-registry",
       "title": "MCP 载体能力边界缺失：二进制/npm 态子进程工具假成功与护栏误伤（project_build 假 ok、project_create 把 cwd 当平台仓库、project_serve 不可用却提示仓库态）",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#subprocessCarrierGuard",
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
       "gates": [
         "verify:binary",
-        "verify:npm",
-        "verify:mcp",
-        "verify:cli"
+        "verify:npm"
       ],
-      "note": "2026-11-12 方案 D 落地后的载体边界修复（实测复现三个 P0）。根因：子进程工具假设 process.execPath=node + root=仓库根，这套假设在独立二进制（execPath=二进制自身、root=cwd）与 npm 安装态（无 workbench 壳/仓库脚本）不成立。① project_build 假成功：二进制里 spawnSync(process.execPath,[project-build.mjs]) 被 bun 编译产物忽略脚本参数→重新拉起 MCP 服务 stdin EOF 即 exit 0→返回 ok:true 但 .modu/release 未生成（实测 output 是 MCP 自己的启动 banner）。② project_create 护栏误伤：isInsideRepo 用 root=cwd 把启动目录当平台仓库，agent 从 ~/workspace 启动则在工作区建项目全被拒。③ project_serve/preview_spec 不可用且提示误导（查 root/modu-workbench/dist 必失败→提示去仓库 build）。修法：入口注入 __MODU_MCP_CARRIER__（node 壳=node、bundle 入口=binary）+ __MODU_MCP_VERSION__（版本同源，消解 SERVER_INFO 硬编码 0.2.0 vs 包 0.1.0）；服务实现 subprocessCarrierGuard 在非仓库态对 project_build/project_serve/preview_spec 明确拒绝并指路 modu hub（杜绝假成功），isInsideRepo 仅仓库态生效；cli.ts 对 mcp 动词特判指路并排 modu-mcp 二进制（不再死胡同「未知命令」）。门禁补面：verify:binary 增 project_create 非仓库 cwd 可建/project_build 二进制态明确拒绝/sidecar healthz+Origin 403/--allow-apply 开关语义/mcp 指路；verify:install 增 npm 态子进程工具明确拒绝。文档：cli-surface §14 增载体能力边界表、deploy.md 增二进制 MCP 客户端配置与开关说明。子进程工具（build/serve/preview）定为仓库态限定（对齐 new 的刻意边界），运行用 modu hub、发布打包仓库态 npm run project:build。"
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-12 方案 D 落地后的载体边界修复（实测复现三个 P0）。根因：子进程工具假设 process.execPath=node + root=仓库根，这套假设在独立二进制（execPath=二进制自身、root=cwd）与 npm 安装态（无 workbench 壳/仓库脚本）不成立。① project_build 假成功：二进制里 spawnSync(process.execPath,[project-build.mjs]) 被 bun 编译产物忽略脚本参数→重新拉起 MCP 服务 stdin EOF 即 exit 0→返回 ok:true 但 .modu/release 未生成（实测 output 是 MCP 自己的启动 banner）。② project_create 护栏误伤：isInsideRepo 用 root=cwd 把启动目录当平台仓库，agent 从 ~/workspace 启动则在工作区建项目全被拒。③ project_serve/preview_spec 不可用且提示误导（查 root/modu-workbench/dist 必失败→提示去仓库 build）。修法：入口注入 __MODU_MCP_CARRIER__（node 壳=node、bundle 入口=binary）+ __MODU_MCP_VERSION__（版本同源，消解 SERVER_INFO 硬编码 0.2.0 vs 包 0.1.0）；服务实现 subprocessCarrierGuard 在非仓库态对 project_build/project_serve/preview_spec 明确拒绝并指路 modu hub（杜绝假成功），isInsideRepo 仅仓库态生效；cli.ts 对 mcp 动词特判指路并排 modu-mcp 二进制（不再死胡同「未知命令」）。门禁补面：verify:binary 增 project_create 非仓库 cwd 可建/project_build 二进制态明确拒绝/sidecar healthz+Origin 403/--allow-apply 开关语义/mcp 指路；verify:install 增 npm 态子进程工具明确拒绝。文档：cli-surface §14 增载体能力边界表、deploy.md 增二进制 MCP 客户端配置与开关说明。子进程工具（build/serve/preview）定为仓库态限定（对齐 new 的刻意边界），运行用 modu hub、发布打包仓库态 npm run project:build。"
     },
     {
       "id": "L26",
       "kind": "lag-registry",
       "title": "命令与页面拿不到当前操作者：owner_id / org_id 只能由请求体自报（可伪造，self 档数据范围建在用户自报字段上）——shop G4",
       "status": "delivered",
-      "source": "packages/core/src/logic/types.ts#STEP_REF_ROOTS",
+      "source": "packages/contracts/src/logic/types.ts#STEP_REF_ROOTS",
       "gates": [
         "verify:logic",
         "verify:dsl"
@@ -659,8 +656,7 @@
       "source": "docs/requirements/authoring-recipes.md",
       "gates": [
         "verify:authoring",
-        "verify:ai",
-        "verify:mcp"
+        "verify:ai"
       ],
       "note": "2026-11-17（来源：examples/pm 案例走查——「点行弹框编辑/写后自动刷新」每次默认实现都很粗糙，暴露提示词只给物料目录、不给交互装配；写后重取命中 30s 缓存（G8）、可选字段悬空（G6）、v2 自取数空信号拉全表（G7）三类空交互既过 validate 又过页面测试，只有人点了才发现）。① buildSystemPrompt() 增「默认交互配方」段（IF-1 点行弹框编辑/IF-2 写后 refresh:true/IF-3 列渲染/IF-4 空态加载/IF-5 表单走命令/IF-6 视觉纪律 + 参考实现指针），AI 生成与 MCP get_skill 同源；② validateSpec 增 W1–W4 提示（rowActions 未绑 rowAction、Modal/Drawer 缺 open、submit 无写动作、命令后重取缺 refresh），warning 不阻断存量；③ MCP authoringGuide 增参考实现指针（lab-compliance cert-list、examples/pm task-board/project-list）+ 交付前自检 6 问 + 外部设计工具边界（ui-design 只做视觉原型，不进 .modu/specs）；④ 新文档 authoring-recipes.md 定边界（交互语义归 modu / 视觉原型归外部 harness / 品牌归 theme）并登记双索引；⑤ 门禁断言：verify:authoring 116 项（含 W1–W4 正反例）、verify:ai 36 项（提示词含配方）、verify:mcp 93 项（skill 含配方/参考实现/边界）。存量提示：shop inventory-board 与 order-create 各 1 条 W4（真问题，属并行会话在途文件未改）。"
     },
@@ -800,7 +796,7 @@
       "id": "L68",
       "title": "软删除/恢复 v1",
       "status": "delivered",
-      "source": "packages/core/src/models/types.ts#MODEL_SOFT_DELETE_COLUMN",
+      "source": "packages/contracts/src/model/types.ts#MODEL_SOFT_DELETE_COLUMN",
       "gates": [
         "verify:embed",
         "verify:model"
@@ -1040,58 +1036,48 @@
     {
       "id": "L92",
       "title": "MCP describe_capability",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#describePlatformCapability",
-      "gates": [
-        "verify:mcp"
-      ],
-      "note": "2026-11-17：按能力 id 返回状态/限制/证据/关联缺口；MCP 96 项全绿。"
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
+      "gates": [],
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-17：按能力 id 返回状态/限制/证据/关联缺口；MCP 96 项全绿。"
     },
     {
       "id": "L93",
       "title": "MCP explain_gap",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#explainPlatformGap",
-      "gates": [
-        "verify:mcp"
-      ],
-      "note": "2026-11-17：按需求文本匹配能力/开放缺口/workaround/建议层级/下一步；MCP 97 项全绿。"
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
+      "gates": [],
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-17：按需求文本匹配能力/开放缺口/workaround/建议层级/下一步；MCP 97 项全绿。"
     },
     {
       "id": "L94",
       "title": "MCP plan_composition",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#planPlatformComposition",
-      "gates": [
-        "verify:mcp"
-      ],
-      "note": "2026-11-17：需求拆五段匹配能力/gaps/risks/plan/next；MCP 98 项全绿。"
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
+      "gates": [],
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-17：需求拆五段匹配能力/gaps/risks/plan/next；MCP 98 项全绿。"
     },
     {
       "id": "L95",
       "title": "MCP apply_plan",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#applyPlan",
-      "gates": [
-        "verify:mcp"
-      ],
-      "note": "2026-11-17：结构化 plan→draft ChangeSet；PageSpec 先校验；不直接改配置；MCP 99 项。"
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
+      "gates": [],
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-17：结构化 plan→draft ChangeSet；PageSpec 先校验；不直接改配置；MCP 99 项。"
     },
     {
       "id": "L96",
       "title": "MCP report_gap",
-      "status": "delivered",
-      "source": "scripts/modu-mcp-service.mjs#reportGap",
-      "gates": [
-        "verify:mcp"
-      ],
-      "note": "2026-11-17：项目缺口台账 + mcp 审计，不改平台；MCP 100 项全绿。"
+      "status": "withdrawn",
+      "source": "docs/requirements/open-core-split.md#MCP 进 Pro",
+      "gates": [],
+      "note": "2026-11-28：MCP 实现已迁 MESA Pro；base 仅保留契约/文档。2026-11-17：项目缺口台账 + mcp 审计，不改平台；MCP 100 项全绿。"
     },
     {
       "id": "L97",
       "title": "modu gap list/report",
       "status": "delivered",
-      "source": "scripts/modu.mjs#cmdGap",
+      "source": "modu-server/src/gapCli.ts#runGap",
       "gates": [
         "verify:gap-cli"
       ],
@@ -1345,8 +1331,7 @@
       "status": "delivered",
       "source": "scripts/verify-positioning.mjs#EXEMPT",
       "gates": [
-        "verify:positioning",
-        "verify:cli"
+        "verify:positioning"
       ],
       "note": "2026-11-17：E.pack phase 同步、9 条按需豁免原因、§2.2 补 8 个动词、MCP 缺口语义更新。"
     },
@@ -1631,7 +1616,6 @@
       "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack",
-        "verify:mcp",
         "verify:docs",
         "verify:positioning",
         "verify:zcr",
@@ -1759,7 +1743,6 @@
       "source": "docs/requirements/public-rest-api.md",
       "gates": [
         "verify:api",
-        "verify:cli",
         "verify:docs",
         "verify:npm"
       ],
@@ -1771,7 +1754,6 @@
       "status": "delivered",
       "source": "docs/requirements/logic-write-and-check.md",
       "gates": [
-        "verify:mcp",
         "verify:check",
         "verify:pack",
         "verify:changeset",
@@ -1799,7 +1781,6 @@
       "gates": [
         "verify:logic",
         "verify:programmability",
-        "verify:mcp",
         "verify:plugin",
         "verify:check",
         "verify:dsl",
@@ -1829,7 +1810,6 @@
       "status": "delivered",
       "source": "docs/requirements/project-extension-contract.md",
       "gates": [
-        "verify:mcp",
         "verify:check",
         "verify:env",
         "verify:pack",
@@ -1963,7 +1943,6 @@
       "source": "packages/core/src/api/openapi.ts#buildOpenApi",
       "gates": [
         "verify:api",
-        "verify:mcp",
         "verify:docs"
       ],
       "note": "用户指出应用侧 Swagger 提示过于技术向（「算子固定为 eq（api.json 绑定…）」「走 PostgREST 兼容路径」），且 OpenAPI 里平台侧写死两处无法由应用侧完善：单条路径参数恒为 {id}、命令请求体恒为空 object。落地：① 文档语言业务化——过滤参数改成「按『状态』筛选：等于；值也可写成 eq.值」，不出现 api.json / 内部查询语法 / PostgREST；② 应用侧文档声明面：api.json 新增 info(title/version/description)、groups(tag 说明)、resources/bundles/commands 的 title、filters[].description、关系 note、commands[].input（JSON Schema 请求体模型，只进文档不参与运行期校验）；③ 路径参数名跟随 idField（idField=no → /v1/persons-by-no/{no}，运行期解析不变，纯文档/生成客户端可读）；④ 模型语义自动进文档：label/note/enumValues/required → title/description/enum/required，decimal 落 string（金额不丢精度），date/datetime/uuid 带 format；⑤ 固定接口 {base}/health（免鉴权）与 {base}/resources（发现）补进 OpenAPI，标准 401/403/429 失败响应统一描述，发现接口补回 idField（对接方据此拼单条地址）；⑥ 校验跟进：保留路径名（health/resources/commands/docs/openapi）不许被资源占用，info/groups/title/note/input/filters.description 形状不合法在 check 阶段拒绝；⑦ MCP get_skill 增加「对外接口文档（api.json，面向对接方）」一节，明确只写业务含义、不写平台内幕，并给出 input/idField/bundles 写法。验证：verify:api 新增 OpenAPI 文档纯函数断言（业务化文案/无实现词/字段语义/input/路径参数/decimal/固定接口/校验负例），verify:mcp 断言 skill 引导；lab-compliance 的 api.json 补 info/groups/title/命令 input 作正例。"
@@ -1999,8 +1978,6 @@
       "source": "packages/core/src/ai/runner.ts#runSpecLoop",
       "gates": [
         "verify:ai",
-        "verify:mcp",
-        "verify:cli",
         "verify:docs"
       ],
       "note": "循环 extract→validate→repair 为一份实现；燃料 flag→env→.modu/.ai.json；MCP repair_turn 与 prompts 原语；context_remember/get/bootstrap/lint/review + modu://context；评估走案例台账（核心物料口径）+ 坏 spec 语料回放；借进程客户端（A2A 与 opencode）。"
@@ -2044,6 +2021,14 @@
       ],
       "appSideProposal": "/Users/dexter/workspace/trend/.modu/proposals/requirements/req-20261102-persist-by-key.json",
       "note": "评估结论（2026-11-05）：**收下，未做**。persist 现在只能按 id 改行；trend 持仓页真合并（已拍板口径 2026-11-02 第 3 条）压着这条欠账，roadmap §12 明确「本轮四项能力都不覆盖它」。 【2026-11-11 第 1 件交付，第 2 件仍欠】提案【1】按业务键 update 已落地，定形为 `persist.update.where`（业务键等值条件，与 `id` 二选一，都写/都不写在 modu check 即报错）：logic/types.ts 的 PersistStep.where + logic/command.ts 的 updateWhere 事务操作 + modu-server/src/businessTables.ts#updateWhereSql 与 store.ts 两条方言分支。**语义与提案设想不同**：提案建议默认 `onNoMatch:\"skip\"`，实现定为**失败闭合**——命中 0 行即 `STEP_UPDATE_NO_MATCH` 整条命令回滚（静默改 0 行正是提案【B】要防的「以为改了其实没改」）。门禁 verify:logic §22；案例 examples/lab-compliance 的 lab.cert.renew / lab.permit.revise / lab.seq.update 走真实 where 回写，由 verify:dsl 全案例扫描执行。提案【2】**未做**：`insertMany.keyColumns` 仍是「先按业务键 deleteWhere 再 insert」，没有 `mode:\"upsert\"`，所以【B】的验收点（持仓段重取后 snapshot.fields_absent 原样还在）依旧不成立——另立 open 主张跟踪，本条不声称提案已全部交付。应用侧提案 status 已同步回填 accepted（含 resolution.delivered / outstanding，AGENTS §八 要求的交付后回填）。"
+    },
+    {
+      "id": "L177",
+      "title": "MESA Pro 迁移窗口的 trace 尾注债务（T3 历史提交）",
+      "status": "open",
+      "source": "docs/requirements/edition-boundary.md#形状先行",
+      "gates": [],
+      "note": "2026-11-28 形状先行迁移的 40 条历史提交未带 Claim: 尾注，T3 仍红；不把新提交塞进 legacyExemptShas（违反政策）。后续平台提交补 Claim，债务清理另行决定。"
     }
   ]
 }
