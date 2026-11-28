@@ -130,8 +130,8 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
 - `packages/core/src/polyfills/buffer.ts` 必须是两端 `main.tsx` 的**第一个 import**。
   漏掉时浏览器直接白屏（`Buffer is not defined`，来自 casbin → csv-parse 的模块顶层求值），
   `verify:system:browser` 全挂，而且 `tsc` 与构建都不会报错。
-- **`.env` 在仓库根，两端 `vite.config.ts` 必须显式 `envDir: repoRoot`**。
-  Vite 默认只读本包目录（`modu-cockpit/.env`、`modu-workbench/.env` 都不存在），于是 `import.meta.env.VITE_PG_*`
+- **`.env` 在仓库根，workbench 的 `vite.config.ts` 必须显式 `envDir: repoRoot`**。
+  Vite 默认只读本包目录（`modu-workbench/.env` 不存在），于是 `import.meta.env.VITE_PG_*`
   在浏览器里全是 `undefined` —— 表现为「配置写了、运行时没生效」，典型症状是 PostgREST 返回
   `401 Anonymous access is disabled`，而 `tsc` / 构建 / 单测全绿。
 - **两端 dev 端口必须彼此不同，且 `strictPort: true`**（2026-10-29 踩过）。
@@ -141,7 +141,7 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
   现在端口写在 `vite-plugins/ports.ts`（单一事实源）：workbench 5189，预览 6189；
   **只认按端区分的** `VITE_PORT_WORKBENCH`（studio/cockpit 壳已不在 base），刻意不支持共用的 `VITE_PORT`；
   启动前探测端口，占用即**带可操作提示**失败，绝不顺延。
-- **两端 `vite.config.ts` 必须 `optimizeDeps.exclude: ["@electric-sql/pglite"]`**（2026-10-29 踩过）。
+- **workbench 的 `vite.config.ts` 必须 `optimizeDeps.exclude: ["@electric-sql/pglite"]`**（2026-10-29 踩过）。
   esbuild 预打包会把 PGlite 入口搬到 `node_modules/.vite/deps/`，而它用
   `new URL('./pglite.wasm', import.meta.url)` 定位资产 → 拼成 `.vite/deps/pglite.wasm`，
   **那个目录里没有 wasm/data**，请求被 SPA 回退成 `index.html`（566 字节、`text/html`）。
@@ -610,7 +610,7 @@ shell → features → core → ports → adapters
 | `routes.tsx` | 只 import 目录入口，不 import 面板文件 |
 
 ```
-modu-cockpit/src/pages/overview/    ← 一个功能域
+modu-workbench/src/pages/overview/  ← 一个功能域（示例；base 无 cockpit 页面目录）
 ├── index.tsx                       ← 只做编排（布局 + 守卫，≤120 行）
 ├── changes/                        ← 子功能各自一个目录
 │   ├── index.tsx
