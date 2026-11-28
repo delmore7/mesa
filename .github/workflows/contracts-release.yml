@@ -1,0 +1,34 @@
+name: contracts-release
+
+on:
+  push:
+    tags:
+      - "contracts-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify:contracts
+      - name: Pack contracts
+        run: |
+          mkdir -p artifacts
+          npm pack -w @modu/contracts --pack-destination "$PWD/artifacts"
+          sha256sum artifacts/*.tgz > artifacts/SHA256SUMS
+      - name: Publish private release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+              --notes "MESA contracts package tarball (private). Verify SHA256SUMS before install."
+          gh release upload "$GITHUB_REF_NAME" artifacts/*.tgz artifacts/SHA256SUMS --clobber

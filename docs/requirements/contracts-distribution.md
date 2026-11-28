@@ -1,0 +1,46 @@
+# Contracts distribution (MESA Pro consumes `@modu/contracts`)
+
+Status: **private release tarball workflow implemented (2026-11-28); registry publication not chosen.**
+
+## Options
+
+| option | verdict |
+|---|---|
+| Private GitHub Release asset (recommended) | No npm/GitHub Packages scope/auth decision; Pro pins a version + SHA256. Workflow: `.github/workflows/contracts-release.yml`. |
+| GitHub Packages | Requires npm scope to match the repo owner (`@delmore7/...`), which conflicts with the public contract name `@modu/contracts`; not chosen. |
+| Public npm | `@modu` scope ownership/auth unknown; publishing an open contract package is acceptable in principle but needs an account decision. Not done. |
+
+## Release
+
+```bash
+git tag contracts-v0.3.0
+git push origin contracts-v0.3.0
+```
+
+The workflow runs `npm run verify:contracts`, packs `@modu/contracts`, and uploads:
+
+- `modu-contracts-0.3.0.tgz`
+- `SHA256SUMS`
+
+to the private release `contracts-v0.3.0`.
+
+## Consume in MESA Pro
+
+Pro must install the exact tarball and verify the checksum before use:
+
+```bash
+# with a token that can read the private repo
+curl -L -H "Authorization: Bearer $GITHUB_TOKEN" \
+  https://github.com/delmore7/mesa/releases/download/contracts-v0.3.0/modu-contracts-0.3.0.tgz \
+  -o modu-contracts-0.3.0.tgz
+sha256sum -c SHA256SUMS
+npm install ./modu-contracts-0.3.0.tgz
+```
+
+Pin the version in Pro's lockfile; do not use `latest`. A future signed-pack flow replaces the checksum
+with a Pro-issued signature, but the tarball channel stays the same.
+
+## Handshake
+
+Pro runs `modu contract --json` and compares `version` with the installed `@modu/contracts`
+`CONTRACTS_VERSION`; both must match the pinned release. See `mesa-pro/docs/platform-adapter.md`.
