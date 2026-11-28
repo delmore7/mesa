@@ -299,12 +299,12 @@
       "id": "L23",
       "kind": "lag-registry",
       "title": "命令面无双形态：应用侧接入/研发/运维没有唯一命令入口，MCP 不能被命令启动，仓库无法作为 npm 包安装",
-      "status": "delivered",
+      "status": "withdrawn",
       "source": "scripts/modu.mjs#命令面唯一入口",
       "gates": [
         "verify:npm"
       ],
-      "note": "2026-11-12 交付（docs/requirements/cli-surface.md P0–P2 全量落地）。① 唯一入口 modu <verb>：26 动词扁平表；编排四族（apps/docker/platform/skill）spawn 迁入 dispatcher；server 九动词转发；check 两义消解（modu validate = PageSpec 校验，modu check --project = 交付态自检，不带 --project 显式报错）；modu doctor 七项自检；全动词 --json 统一契约（stdout 单文档、顶层 ok、失败也走 JSON）。② MCP 可被命令启动：modu mcp = spawn 子进程 + stdio:inherit + 三信号接管，协议帧不经本进程缓冲（stdout 纯净硬约束）。③ npm 可安装发布：core 预编译（tsc rewriteRelativeImportExtensions，297 个 .js 与 .ts 并列，产物进 .gitignore）；core-loader 解析 helper（MODU_CORE_JS=1 强制发布态）；bin=dist/cli.mjs + files 白名单（!modu-server/dist/bin 排除 81MB 二进制）+ engines>=22.6 + private:true 机械闸门 + prepublishOnly 链；npm 发布章程进 AGENTS.md（agent 不得主动 npm publish）。④ 门禁：verify:install 14 项（pack→干净目录安装→validate/new/backup/mcp）+ verify:cli 7 项（§2.2 动词表双向对拍 + §2.3 等价表 14 工具对 tools/list 实况 + stdout 纯净）+ verify:binary 扩到 20 项 + verify:docs D6 裸 modu <verb> 对拍；capabilities 65→66、进 all 52→53 双源同步。遗留消解（2026-11-12 同日，方案 D）：MCP 独立成第二个单入口二进制 modu-mcp-<platform>——modu-mcp.mjs 拆为启动壳 + 服务实现（__MODU_MCP_DEPS__ 17 符号注入，与 __MODU_ENV__ 同款注入面）、mcp-entry.mjs 静态 import（依赖闭包零 antd/echarts/casbin/native）、build.mcp.mjs bundle 0.9MB、build.binary.mjs 双产物（modu-mcp-darwin-arm64 77.9MB 实机握手/工具清单/物料实调全通）、verify:binary 扩到 26 项含 MCP stdio 协议冒烟与 stdout 纯净；new 保持 npm/仓库态（脚手架不进交付二进制，刻意边界）。"
+      "note": "2026-11-28：MCP 已迁 MESA Pro；base 的 `modu mcp` 只指路 mesa-mcp，不再启动服务。2026-11-12 交付（docs/requirements/cli-surface.md P0–P2 全量落地）。① 唯一入口 modu <verb>：26 动词扁平表；编排四族（apps/docker/platform/skill）spawn 迁入 dispatcher；server 九动词转发；check 两义消解（modu validate = PageSpec 校验，modu check --project = 交付态自检，不带 --project 显式报错）；modu doctor 七项自检；全动词 --json 统一契约（stdout 单文档、顶层 ok、失败也走 JSON）。② MCP 可被命令启动：modu mcp = spawn 子进程 + stdio:inherit + 三信号接管，协议帧不经本进程缓冲（stdout 纯净硬约束）。③ npm 可安装发布：core 预编译（tsc rewriteRelativeImportExtensions，297 个 .js 与 .ts 并列，产物进 .gitignore）；core-loader 解析 helper（MODU_CORE_JS=1 强制发布态）；bin=dist/cli.mjs + files 白名单（!modu-server/dist/bin 排除 81MB 二进制）+ engines>=22.6 + private:true 机械闸门 + prepublishOnly 链；npm 发布章程进 AGENTS.md（agent 不得主动 npm publish）。④ 门禁：verify:install 14 项（pack→干净目录安装→validate/new/backup/mcp）+ verify:cli 7 项（§2.2 动词表双向对拍 + §2.3 等价表 14 工具对 tools/list 实况 + stdout 纯净）+ verify:binary 扩到 20 项 + verify:docs D6 裸 modu <verb> 对拍；capabilities 65→66、进 all 52→53 双源同步。遗留消解（2026-11-12 同日，方案 D）：MCP 独立成第二个单入口二进制 modu-mcp-<platform>——modu-mcp.mjs 拆为启动壳 + 服务实现（__MODU_MCP_DEPS__ 17 符号注入，与 __MODU_ENV__ 同款注入面）、mcp-entry.mjs 静态 import（依赖闭包零 antd/echarts/casbin/native）、build.mcp.mjs bundle 0.9MB、build.binary.mjs 双产物（modu-mcp-darwin-arm64 77.9MB 实机握手/工具清单/物料实调全通）、verify:binary 扩到 26 项含 MCP stdio 协议冒烟与 stdout 纯净；new 保持 npm/仓库态（脚手架不进交付二进制，刻意边界）。"
     },
     {
       "id": "L24",
@@ -658,7 +658,7 @@
         "verify:authoring",
         "verify:ai"
       ],
-      "note": "2026-11-17（来源：examples/pm 案例走查——「点行弹框编辑/写后自动刷新」每次默认实现都很粗糙，暴露提示词只给物料目录、不给交互装配；写后重取命中 30s 缓存（G8）、可选字段悬空（G6）、v2 自取数空信号拉全表（G7）三类空交互既过 validate 又过页面测试，只有人点了才发现）。① buildSystemPrompt() 增「默认交互配方」段（IF-1 点行弹框编辑/IF-2 写后 refresh:true/IF-3 列渲染/IF-4 空态加载/IF-5 表单走命令/IF-6 视觉纪律 + 参考实现指针），AI 生成与 MCP get_skill 同源；② validateSpec 增 W1–W4 提示（rowActions 未绑 rowAction、Modal/Drawer 缺 open、submit 无写动作、命令后重取缺 refresh），warning 不阻断存量；③ MCP authoringGuide 增参考实现指针（lab-compliance cert-list、examples/pm task-board/project-list）+ 交付前自检 6 问 + 外部设计工具边界（ui-design 只做视觉原型，不进 .modu/specs）；④ 新文档 authoring-recipes.md 定边界（交互语义归 modu / 视觉原型归外部 harness / 品牌归 theme）并登记双索引；⑤ 门禁断言：verify:authoring 116 项（含 W1–W4 正反例）、verify:ai 36 项（提示词含配方）、verify:mcp 93 项（skill 含配方/参考实现/边界）。存量提示：shop inventory-board 与 order-create 各 1 条 W4（真问题，属并行会话在途文件未改）。"
+      "note": "2026-11-28 迁移：MCP skill 出口在 MESA Pro；base 保留 prompt/authoring 契约。2026-11-17（来源：examples/pm 案例走查——「点行弹框编辑/写后自动刷新」每次默认实现都很粗糙，暴露提示词只给物料目录、不给交互装配；写后重取命中 30s 缓存（G8）、可选字段悬空（G6）、v2 自取数空信号拉全表（G7）三类空交互既过 validate 又过页面测试，只有人点了才发现）。① buildSystemPrompt() 增「默认交互配方」段（IF-1 点行弹框编辑/IF-2 写后 refresh:true/IF-3 列渲染/IF-4 空态加载/IF-5 表单走命令/IF-6 视觉纪律 + 参考实现指针），AI 生成与 MCP get_skill 同源；② validateSpec 增 W1–W4 提示（rowActions 未绑 rowAction、Modal/Drawer 缺 open、submit 无写动作、命令后重取缺 refresh），warning 不阻断存量；③ MCP authoringGuide 增参考实现指针（lab-compliance cert-list、examples/pm task-board/project-list）+ 交付前自检 6 问 + 外部设计工具边界（ui-design 只做视觉原型，不进 .modu/specs）；④ 新文档 authoring-recipes.md 定边界（交互语义归 modu / 视觉原型归外部 harness / 品牌归 theme）并登记双索引；⑤ 门禁断言：verify:authoring 116 项（含 W1–W4 正反例）、verify:ai 36 项（提示词含配方）、verify:mcp 93 项（skill 含配方/参考实现/边界）。存量提示：shop inventory-board 与 order-create 各 1 条 W4（真问题，属并行会话在途文件未改）。"
     },
     {
       "id": "L56",
@@ -1611,7 +1611,7 @@
     },
     {
       "id": "L148",
-      "title": "数据包动词进安装态：实现下沉 core 单一实现 + server CLI pack 动词 + MCP pack_validate/pack_apply",
+      "title": "数据包：base 只留 validate/verify；安装生命周期迁 MESA Pro",
       "status": "delivered",
       "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
@@ -1625,7 +1625,7 @@
         "verify:server",
         "typecheck"
       ],
-      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-18 任务卡 O 第 1 步：scripts/modu-pack.mjs 实现逐字节下沉 packages/core/src/pack/packOps.ts（唯一实现：仓库态 wrapper / 安装态 modu pack 动词 / MCP 两工具共用）；modu-server/src/packCli.ts 注入 cliVersion 兜底 MODU_PLATFORM_VERSION；MCP 两个工具（pack_validate 只读、pack_apply 受控写，路径限项目内相对，防穿越+审计）；verify:mcp 增三例（校验通过/穿越拒绝/铺底写 lockfile）；CORE_SERVER_SAFE 加 packOps（R6a/R6b 0 违规）；catalog/capabilities 证据锚点重指；cli-surface §2.2 与 AGENTS §七 标注安装态可用。"
+      "note": "2026-11-28 迁移：base packOps 只保留格式/签名校验与 validate/verify；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-18 任务卡 O 第 1 步：scripts/modu-pack.mjs 实现逐字节下沉 packages/core/src/pack/packOps.ts（唯一实现：仓库态 wrapper / 安装态 modu pack 动词 / MCP 两工具共用）；modu-server/src/packCli.ts 注入 cliVersion 兜底 MODU_PLATFORM_VERSION；MCP 两个工具（pack_validate 只读、pack_apply 受控写，路径限项目内相对，防穿越+审计）；verify:mcp 增三例（校验通过/穿越拒绝/铺底写 lockfile）；CORE_SERVER_SAFE 加 packOps（R6a/R6b 0 违规）；catalog/capabilities 证据锚点重指；cli-surface §2.2 与 AGENTS §七 标注安装态可用。"
     },
     {
       "id": "L149",
@@ -1789,7 +1789,7 @@
         "verify:multi-app",
         "verify:docs"
       ],
-      "note": "2026-11-20 用户要求把 T1（.modu/scripts 进程内插件）从「能加载」做成「可运营」。五项必做 + 三项可选全部落地：① 契约静默缺口：插件步骤的 with 解析后进 ctx.args（之前完全丢弃）、插件不再接受 into（写了 PLUGIN_INTO_UNSUPPORTED，之前静默忽略）、patch.decision 同步 scope.decision（之前 persist 里 $decision 解析不到）；② modu test 两个 CLI 入口都接 attachProjectPlugins（与 serve 同一个 loadProjectPlugins），含 {plugin} 的命令用例不再 PLUGIN_NOT_FOUND；③ 命名/文档对齐：插件名 = 文件名 ^[a-z0-9_-]+$（点号不合法），文档与 verify:logic 的 proj-b.special-metering 全部改 hyphen，「TS 插件」改「JS 插件（.js/.mjs）」；④ 多应用隔离：插件表从进程级全局 Map 改为每个 CommandService 一份、createCommandExecutor 显式注入（给了表就不再回落全局），部署纪律写进 deployment.md（进程权限不隔离，多租户共进程禁用 T1）；⑤ 写入通道：MCP script_write（路径锁死 .modu/scripts/、原子写、.backup 备份、审计、可选 scope 同时维护启用清单、拒绝 legacy→manifest 的隐式切换）；⑥ 可观测：/health.plugins|pluginDetails|pluginMode、/api/apps 每应用 plugins、插件失败栈进服务端日志（响应/审计仍只留人话）；⑦ 启用清单：.modu/extensions/<scope>/<manifest>.json 目录形态（generic 通用 / business 业务强相关，scope 可自定义），目录存在即 allowlist（未声明的 server 脚本拒绝启动）、enabled:false 明确关闭（check 报 PLUGIN_DISABLED）、legacy 无清单位保持兼容；env create 复制 scripts/extensions；⑧ 端到端门禁 verify:plugin：serve 启动加载 → POST /api/cmd 跑通 → 重启后仍可用 → modu test 同源加载 → 坏插件拒绝启动。验证：verify:logic 253、verify:runtime 216、verify:mcp 121、verify:programmability 13、verify:plugin 8、verify:dsl 53、verify:multi-app 24 全绿。"
+      "note": "2026-11-28 迁移：MCP 写通道随 MCP 迁 MESA Pro；base 保留 CLI/allowlist 写通道与目录约定。2026-11-20 用户要求把 T1（.modu/scripts 进程内插件）从「能加载」做成「可运营」。五项必做 + 三项可选全部落地：① 契约静默缺口：插件步骤的 with 解析后进 ctx.args（之前完全丢弃）、插件不再接受 into（写了 PLUGIN_INTO_UNSUPPORTED，之前静默忽略）、patch.decision 同步 scope.decision（之前 persist 里 $decision 解析不到）；② modu test 两个 CLI 入口都接 attachProjectPlugins（与 serve 同一个 loadProjectPlugins），含 {plugin} 的命令用例不再 PLUGIN_NOT_FOUND；③ 命名/文档对齐：插件名 = 文件名 ^[a-z0-9_-]+$（点号不合法），文档与 verify:logic 的 proj-b.special-metering 全部改 hyphen，「TS 插件」改「JS 插件（.js/.mjs）」；④ 多应用隔离：插件表从进程级全局 Map 改为每个 CommandService 一份、createCommandExecutor 显式注入（给了表就不再回落全局），部署纪律写进 deployment.md（进程权限不隔离，多租户共进程禁用 T1）；⑤ 写入通道：MCP script_write（路径锁死 .modu/scripts/、原子写、.backup 备份、审计、可选 scope 同时维护启用清单、拒绝 legacy→manifest 的隐式切换）；⑥ 可观测：/health.plugins|pluginDetails|pluginMode、/api/apps 每应用 plugins、插件失败栈进服务端日志（响应/审计仍只留人话）；⑦ 启用清单：.modu/extensions/<scope>/<manifest>.json 目录形态（generic 通用 / business 业务强相关，scope 可自定义），目录存在即 allowlist（未声明的 server 脚本拒绝启动）、enabled:false 明确关闭（check 报 PLUGIN_DISABLED）、legacy 无清单位保持兼容；env create 复制 scripts/extensions；⑧ 端到端门禁 verify:plugin：serve 启动加载 → POST /api/cmd 跑通 → 重启后仍可用 → modu test 同源加载 → 坏插件拒绝启动。验证：verify:logic 253、verify:runtime 216、verify:mcp 121、verify:programmability 13、verify:plugin 8、verify:dsl 53、verify:multi-app 24 全绿。"
     },
     {
       "id": "L161",
