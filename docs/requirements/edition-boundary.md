@@ -7,6 +7,8 @@
 **MESA 是核心引擎；MESA Pro 是企业级运营面、高级内容与 MCP 编排面。**
 基础仓不锁核心能力；Pro 卖 base 没有的能力，而不是把 base 已有功能上锁。
 
+**迁移策略：形状先行（2026-11-28 调整）**——先把 Pro 的插件形状、目录/契约、授权矩阵定下来，具体运行时实现逐批补齐；不要求每个功能在迁移批次内立刻完成全部实现（多数据源尤其如此）。
+
 ## 归属
 
 | 能力 | 基础仓 `mesa` | MESA Pro | 说明 |
@@ -35,6 +37,7 @@
 ├── proposals/            # 评审提案（cockpit/Pro 写，base CLI 可应用）
 ├── packs.lock.json       # pack 安装台账格式
 ├── approvals.json        # 审批定义格式（Pro 运行时消费）
+├── connectors/            # Pro 连接器清单（base 只校验形状/引用）
 └── datasources.json      # 多数据源描述符格式（Pro 连接器消费）
 ```
 
@@ -73,11 +76,16 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 
 ## 迁移顺序（每批必须两边都绿）
 
-1. **边界 + README + context 实现移出**（本批）：base 删 context 写入实现，只留目录/文档；Pro 已有 `context_*` 工具。
-2. **packs**：base 删安装/升级/回滚实现，只留格式校验与 `pack verify`；Pro 接安装器。
-3. **cockpit**：`modu-cockpit` 包移到 Pro；base 删 CLI `cockpit` 与依赖；Pro 补构建/启动。
-4. **审批**：审批运行时/路由/UI 移到 Pro；base 保留 `approvals.json` 契约与校验。
-5. **多数据源**：base 保留 registry 接口与单内置源；连接器移到 Pro；Pro 注册。
+**原则：先形状/契约，后运行时；不要求一个批次内完成全部实现。**
+
+| 批次 | 已完成（形状/切口） | 后续实现 |
+|---|---|---|
+| 1. context | base 只留 `.modu/mcp/context/`；Pro `context_*` 工具 | 收口文档/权限 |
+| 2. packs | base 只留格式 + `pack validate/verify`；Pro 全生命周期 + license | 收口平台证据/旧测试 |
+| 3. cockpit | base 删 `modu-cockpit` 包与 UI 页面；Pro UI + API-only sidecar | 数据端点逐步迁 Pro |
+| 4. approvals | `approvals.json` 契约 + Pro CLI/MCP 操作面 + license | 引擎/路由迁 Pro |
+| 5. 多数据源 | `.modu/connectors/` 契约 + 发现面 + Pro 连接器子集（CSV/GraphQL/SQLite/MQTT/Redis） | 其余连接器按需实现，不要求一次做全 |
+| 6. 清理 | docs/claims/CI 对齐 | base 旧运行时删除 |
 6. **收尾**：删 base 的 Pro 文档/示例/测试，更新 gates、README、契约语料、发布说明。
 
 ## 硬约束
