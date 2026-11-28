@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
   "engines": {
-    "node": ">=22.6"
+    "node": ">=24"
   },
   "workspaces": [
     "packages/*",

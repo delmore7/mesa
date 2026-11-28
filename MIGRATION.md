@@ -16,6 +16,7 @@ This is the **MESA base** (Apache-2.0), imported from `modu@7c21499` with MCP re
   `modu spec apply`, `modu requirement submit`, `modu catalog --json`, `modu gap list|report`, and
   `modu logic apply` in the server CLI/dispatcher (`verify:contract-cli` / `verify:gap-cli`).
   Remaining: work/build verbs, pack signing, distribution channel.
+- Node baseline is **24+** (MBEL wasm); CI runs Node 24.
 - Next: finish `@modu/contracts` extraction, add CLI read/write capability verbs, then the 1.0 namespace rename
   (`mesa` / `.mesa/` / `MESA_*`).
 - Code namespace remains `modu` for 0.x (brand-first decision). Product name: **MESA**.
