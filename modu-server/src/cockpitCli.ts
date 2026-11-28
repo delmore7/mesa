@@ -35,7 +35,7 @@ export async function runCockpit(argv: string[]): Promise<number> {
 
   const apiOnly = argv.includes("--api-only");
   const distFlag = flag("dist");
-  const distDir = apiOnly ? undefined : (distFlag ?? defaultDist(projectDir));
+  const distDir = apiOnly ? undefined : distFlag;
   const workbenchRaw = flag("workbench") ?? process.env.MODU_WORKBENCH_URL;
   let workbenchUrl: string | undefined;
   if (workbenchRaw) {
@@ -64,17 +64,4 @@ export async function runCockpit(argv: string[]): Promise<number> {
   // 常驻：等信号退出（与 `modu hub` 同形态）
   await new Promise<void>(() => {});
   return 0;
-}
-
-/** 找 `modu-cockpit/dist`：从项目目录往上找仓库根，找不到就返回 undefined */
-function defaultDist(projectDir: string): string | undefined {
-  let current = projectDir;
-  for (let depth = 0; depth < 6; depth += 1) {
-    const candidate = path.join(current, "modu-cockpit", "dist");
-    if (existsSync(path.join(candidate, "index.html"))) return candidate;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return undefined;
 }

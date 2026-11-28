@@ -176,7 +176,7 @@ check("主包零源码：条目表只有 wrapper/README/LICENSE/package.json", (
 check("主包无任何源码/仓库内容", () => {
   const entries = tarballs.get("modu-platform").entries;
   const sourcePattern = /\.(ts|tsx|mts|cts)$/;
-  const dirPattern = /^(packages|scripts|docs|examples|modu-server|modu-workbench|modu-cockpit|formal|platform|design|docker|vite-plugins)\//;
+  const dirPattern = /^(packages|scripts|docs|examples|modu-server|modu-workbench|formal|platform|design|docker|vite-plugins)\//;
   const bad = entries.filter((entry) => sourcePattern.test(entry) || dirPattern.test(entry));
   assert(bad.length === 0, `发现 ${bad.length} 个源码/仓库条目：${bad.slice(0, 5).join("、")}`);
   return "0 源码条目";

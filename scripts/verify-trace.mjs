@@ -255,7 +255,7 @@ const scripts = Object.keys(pkg.scripts ?? {});
     body: extra,
     files,
   });
-  const pp = ["modu-server/", "packages/", "scripts/", "platform/", "package.json", "modu-cockpit/", "modu-workbench/"];
+  const pp = ["modu-server/", "packages/", "scripts/", "platform/", "package.json", "modu-workbench/"];
   const cases = [
     { c: fake("fix(iam): 改判定链", ["packages/core/src/iam/model.ts"]), expectBad: true, why: "改平台代码但零引用 → 必须判红" },
     { c: fake("fix(iam): 改判定链", ["docs/README.md"]), expectBad: false, why: "纯文档改动 → 豁免" },

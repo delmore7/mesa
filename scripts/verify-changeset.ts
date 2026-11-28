@@ -662,25 +662,6 @@ console.log("\n[6] 驾驶舱六面");
     legacySnapshot.pages.pages.map((page) => page.target),
   );
 
-  // 驾驶舱自身的边界：产物里不该出现「页面渲染器」（这是 B 段退出标准「产物不含业务页面」的静态判据）
-  const cockpitMain = readFileSync(path.join(root, "modu-cockpit", "src", "main.tsx"), "utf8");
-  check(
-    "驾驶舱入口不装载低码运行时（无 App.tsx / spec-host / command 执行器）",
-    !/app\/App\.tsx|spec-host|server\/command\.ts|lowcode\//.test(cockpitMain),
-    cockpitMain.slice(0, 200),
-  );
-  const cockpitImports = cockpitMain.match(/@modu\/core\/[^"']+/g) ?? [];
-  check(
-    "驾驶舱只 import 自己的面 + 主题 + styles",
-    cockpitImports.every(
-      (item) =>
-        item.startsWith("@modu/core/pages/cockpit/") ||
-        item.startsWith("@modu/core/cockpit/") ||
-        item.startsWith("@modu/core/theme/") ||
-        item === "@modu/core/styles.css",
-    ),
-    cockpitImports,
-  );
 }
 
 // ---- 7. sidecar（真起服务，端口 0） ----

@@ -10,17 +10,14 @@
   "workspaces": [
     "packages/*",
     "modu-server",
-    "modu-workbench",
-    "modu-cockpit"
+    "modu-workbench"
   ],
   "scripts": {
     "dev:server": "npm run dev -w modu-server",
     "dev:workbench": "npm run dev -w modu-workbench",
-    "dev:cockpit": "npm run dev -w modu-cockpit",
     "dev": "npm run dev:workbench",
     "build:workbench": "npm run build -w modu-workbench",
     "first-paint": "node scripts/inspect-first-paint.mjs",
-    "build:cockpit": "npm run build -w modu-cockpit",
     "build:server": "npm run build -w modu-server",
     "build:core": "node scripts/build-core.mjs",
     "build:native": "npm run build -w @modu/native",

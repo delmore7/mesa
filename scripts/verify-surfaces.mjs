@@ -64,7 +64,7 @@ check("modu-studio 目录不存在", !existsSync(path.join(root, "modu-studio"))
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 check("workspaces 不再包含 studio", !pkg.workspaces.includes("modu-studio"), pkg.workspaces);
 check("构建脚本不再有 build:studio", !("build:studio" in pkg.scripts), Object.keys(pkg.scripts).filter((k) => k.includes("studio")));
-check("workspaces 含 modu-cockpit（第二个壳是登记过的，不是野生目录）", pkg.workspaces.includes("modu-cockpit"), pkg.workspaces);
+check("workspaces 不再含 modu-cockpit（驾驶舱 UI 已迁 MESA Pro）", !pkg.workspaces.includes("modu-cockpit"), pkg.workspaces);
 
 section("2. 构建 workbench 并读产物");
 build("modu-workbench");
@@ -160,28 +160,8 @@ for (const marker of ["createCommandExecutor", "MemoryUnitOfWork", "integration_
   check(`workbench 不含「${marker}」`, count === 0, { 出现次数: count });
 }
 
-section("6. 构建 cockpit 并读产物");
-build("modu-cockpit");
-const cockpit = bundleOf("modu-cockpit");
-check("cockpit 产物存在", cockpit.length > 0);
-// 先证明「构建出来的确实是驾驶舱」，否则下面「不含什么」的断言在空产物上也会过
-for (const marker of ["变更评审", "发布检查", "权限矩阵"]) {
-  const count = cockpit.split(marker).length - 1;
-  check(`cockpit 产物含「${marker}」`, count > 0, { 出现次数: count });
-}
-
-section("7. 两个产物互不包含");
-// cockpit 只有六面 + 变更评审；出现这些就是 workbench 的配置/管理面漏进来了
-const WORKBENCH_ONLY = ["低码工作台", "外观设置", "用户与组织", "数据预览", "严格只读", "接管已有项目"];
-for (const marker of WORKBENCH_ONLY) {
-  const count = cockpit.split(marker).length - 1;
-  check(`cockpit 不含 workbench 的「${marker}」`, count === 0, { 出现次数: count });
-}
-for (const marker of ["createCommandExecutor", "MemoryUnitOfWork", "integration_call_log", "CALL_IN_TRANSACTION"]) {
-  const count = cockpit.split(marker).length - 1;
-  check(`cockpit 不含权威逻辑的「${marker}」`, count === 0, { 出现次数: count });
-}
-// 反向：workbench 装不出驾驶舱的评审面（这些文案只在 pages/cockpit/ 里）
+section("6. cockpit UI 已迁 MESA Pro");
+check("base 不再构建 modu-cockpit", !pkg.workspaces.includes("modu-cockpit"));
 const COCKPIT_ONLY = ["变更评审", "生成提案", "发布检查", "提案 target"];
 for (const marker of COCKPIT_ONLY) {
   const count = bundle.split(marker).length - 1;
@@ -196,7 +176,7 @@ const mapFiles = (endDir) =>
     ? readdirSync(path.join(root, endDir, "dist", "assets")).filter((name) => name.endsWith(".map"))
     : [];
 check("workbench dist/assets 零 .map", mapFiles("modu-workbench").length === 0, mapFiles("modu-workbench"));
-check("cockpit dist/assets 零 .map", mapFiles("modu-cockpit").length === 0, mapFiles("modu-cockpit"));
 
-console.log(`\n${failed === 0 ? "✓" : "✗"} 双壳隔离（workbench / cockpit）契约：${passed} 通过 / ${failed} 失败${failed ? `：${failures.join("；")}` : ""}`);
+
+console.log(`\n${failed === 0 ? "✓" : "✗"} workbench / cockpit 边界契约：${passed} 通过 / ${failed} 失败${failed ? `：${failures.join("；")}` : ""}`);
 process.exit(failed === 0 ? 0 : 1);
