@@ -44,7 +44,7 @@ const positionals = argv.slice(1).filter((item) => !item.startsWith("--"));
  * 会被当成「安装坏了」排查——而实际是设计好的载体边界。
  * 集合必须与 §2.2 表里 `载体=R` 的行**双向一致**，差一个 `verify:cli` 就红。
  */
-const REPO_ONLY = new Set(["build", "compile-workflow", "drift", "eval", "generate", "grow", "migrate", "prompt", "recipe", "scaffold"]);
+const REPO_ONLY = new Set(["compile-workflow", "drift", "eval", "generate", "grow", "migrate", "prompt", "recipe", "scaffold"]);
 
 const C = {
   dim: (s) => `\x1b[2m${s}\x1b[0m`,
@@ -134,6 +134,7 @@ function help() {
   modu gap list|report --project <dir> [--json]   项目缺口台账（读 .modu/proposals/gaps/）
   modu logic apply --project <dir> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] 替换一个逻辑键（校验+备份+原子写）
   modu proposal submit --project <dir> --file <changeset.json|-> [--json]  提案落盘（不应用配置）
+  modu build --project <dir> --dist <workbench dist> [--out <dir>] [--server <url>] [--json] 发布静态包（配置内联）
   modu generate --project <dir> --prompt <需求>  领域循环：生成→校验→修复→提案（--dry-run 零网络）
   modu work <start|list|show> --project <dir>   工作项：交付闭环的 join key（状态派生自提案）
   modu eval [--model <id>] [--dry-run]          离线基准评估（真模型；不进 CI）
@@ -847,7 +848,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。

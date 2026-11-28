@@ -219,7 +219,27 @@ try {
   const proposalBadWrite = run("modu-server/src/cli.ts", ["proposal", "submit", "--project", projectDir, "--file", proposalBad, "--json"]);
   assert.equal(proposalBadWrite.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, proposal submit, catalog --json, dispatcher forwarding");
+  const buildDist = path.join(tmp, "workbench-dist");
+  mkdirSync(buildDist, { recursive: true });
+  writeFileSync(path.join(buildDist, "index.html"), "<!doctype html><html><head><title>old</title></head><body></body></html>\n");
+  const buildProject = path.join(tmp, "build-project");
+  mkdirSync(path.join(buildProject, ".modu", "specs"), { recursive: true });
+  writeFileSync(path.join(buildProject, ".modu", "project.json"), JSON.stringify({ id: "build-test", title: "构建测试" }));
+  copyFileSync(path.join(root, "examples/pm/.modu/specs/task-board.json"), path.join(buildProject, ".modu", "specs", "task-board.json"));
+  const buildOut = path.join(tmp, "release");
+  const build = run("modu-server/src/cli.ts", ["build", "--project", buildProject, "--dist", buildDist, "--out", buildOut, "--json"]);
+  assert.equal(build.status, 0, build.stderr);
+  assert.equal(existsSync(path.join(buildOut, "dist", "index.html")), true);
+  assert.equal(readFileSync(path.join(buildOut, "dist", "index.html"), "utf8").includes("__MODU_RELEASE__"), true);
+  assert.equal(JSON.parse(readFileSync(path.join(buildOut, "release.json"), "utf8")).counts.pages, 1);
+  const badBuildProject = path.join(tmp, "bad-build-project");
+  mkdirSync(path.join(badBuildProject, ".modu", "specs"), { recursive: true });
+  writeFileSync(path.join(badBuildProject, ".modu", "project.json"), JSON.stringify({ id: "bad-build", title: "坏包" }));
+  writeFileSync(path.join(badBuildProject, ".modu", "specs", "bad.json"), "{}");
+  const badBuild = run("modu-server/src/cli.ts", ["build", "--project", badBuildProject, "--dist", buildDist, "--out", path.join(tmp, "bad-release"), "--json"]);
+  assert.equal(badBuild.status, 1);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, proposal submit, build, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

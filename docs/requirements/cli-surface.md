@@ -137,7 +137,7 @@
 | 领域循环 | `modu generate --project <dir> --prompt <需求> [--rounds 6] [--dry-run] [--json]` | oneshot | propose | R | S | JSON+text | 同左（燃料 flag→env→`.modu/ai.json`；`--dry-run` 零网络；只产提案，应用仍走人审/ChangeSet） | ✅ |
 | spec 迁移 | `modu migrate <args>` | oneshot | gated-write | R | O | text | `npm run modu -- migrate` | ✅（安装态不可用，repoScriptEntry 显式报错） |
 | 外部工作流表单 | `modu compile-workflow <def.json> [--out]` | codegen | read | R | O | text | 无 npm 别名 | ✅ |
-| 前端构建 | `modu build [--project <dir>]` | codegen | read | R | O | text | `npm run project:build` | 🟡 |
+| 前端构建 | `modu build --project <dir> --dist <workbench dist> [--out <dir>] [--server <url>] [--json]` | codegen | read | R I B | S | JSON+text | 同左（`--dist` 提供 workbench 壳；浏览器静态包与配置内联） | ✅ |
 | 服务端 | `modu serve [--project <项目目录>] [--dist <目录>]` | service | read | R I B | S | text | `npm run modu -- serve` | ✅ |
 | 本地 hub | `modu hub --project <dir> [--port] [--dist]` | service | read | R I B | S | text | `npm run modu -- hub` | ✅ |
 | 驾驶舱 | `modu cockpit --project <dir> [--port 5190]` | service | read | R I B | S | text | `npm run modu -- cockpit` | ✅ |
@@ -192,7 +192,7 @@
 | 能力 | MCP 工具 | 命令 | 对称性 |
 |---|---|---|---|
 | 建项目 | `project_create` | `modu new` | 对称 |
-| 起停/构建项目 | `project_serve` / `project_stop` / `project_build` | `modu hub` / `modu serve` / `modu build 🟡` | 对称 |
+| 起停/构建项目 | `project_serve` / `project_stop` / `project_build` | `modu hub` / `modu serve` / `modu build` | 对称（build 需 `--dist`） |
 | 校验页面 spec | `validate_spec` | `modu validate` | 对称 |
 | 列/读 spec | `list_specs` / `get_spec` | `modu catalog`（物料）+ 直读 `.modu/specs/` | 对称 |
 | 修复指令（错误→修法） | `repair_turn` | 无 | 仅 MCP |

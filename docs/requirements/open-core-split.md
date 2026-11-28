@@ -149,7 +149,7 @@
 > `logic/types.ts` 已迁：`MbelFunctionDef` 先抽到 `contracts/mbel/types.ts`，`mbel/functions.ts` 只 import type，逻辑 DSL 契约不再拉 wasm/kernel。
 > 契约包已可 `tsc` 构建 `dist/`（JS + d.ts），`npm pack` 不含裸 `.ts`；发布通道（私有 npm/签名下载）与 `private` 开关未定。
 > license 校验已迁 contracts（Node crypto），`modu-server` 启动期改用它；native 不再是唯一路径。pack 验签待做。
-> P2 起步（2026-11-28）：`modu contract --json`（版本/子路径握手）、`modu license verify|show`、`modu validate --kind menu|datasource|model`、`modu menu replace`、`modu datasource upsert`、`modu spec apply`、`modu requirement submit`、`modu catalog --json`、`modu gap list|report`、`modu logic apply`、`validate --kind logic`、`modu proposal submit` 已进 server CLI 与 dispatcher；`verify:contract-cli` / `verify:gap-cli` 守。
+> P2 起步（2026-11-28）：`modu contract --json`（版本/子路径握手）、`modu license verify|show`、`modu validate --kind menu|datasource|model`、`modu menu replace`、`modu datasource upsert`、`modu spec apply`、`modu requirement submit`、`modu catalog --json`、`modu gap list|report`、`modu logic apply`、`validate --kind logic`、`modu proposal submit`、`modu build` 已进 server CLI 与 dispatcher；`verify:contract-cli` / `verify:gap-cli` 守。
 > 共享语料：`packages/contracts/conformance/contracts.json`（menu/model/datasource/logic 用例），本仓 `verify:contracts` 与 Pro CI 复用。
 > 分发：`.github/workflows/contracts-release.yml`（`contracts-v*` tag → 私有 Release tarball + SHA256SUMS）；首个 release `contracts-v0.3.0` 已发布，见 [contracts-distribution.md](contracts-distribution.md)。
 > Pack 签名：base `modu pack verify` + Pro `mesa-pack sign` 已落（跨仓 e2e 验过），见 [pack-signing.md](pack-signing.md)。
