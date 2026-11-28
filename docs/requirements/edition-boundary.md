@@ -1,0 +1,62 @@
+# MESA 版次边界：开源核心 vs MESA Pro
+
+状态：**目标边界已定，迁移中（2026-11-28）**。本文件是功能归属的唯一清单；迁移批次与保留结构在这里维护。
+
+## 一句话
+
+**MESA 是核心引擎；MESA Pro 是企业级运营面、高级内容与 MCP 编排面。**
+基础仓不锁核心能力；Pro 卖 base 没有的能力，而不是把 base 已有功能上锁。
+
+## 归属
+
+| 能力 | 基础仓 `mesa` | MESA Pro | 说明 |
+|---|---|---|---|
+| server / workbench 运行时 | ✅ | — | 单项目、自部署的基础运行面 |
+| 配置/页面/逻辑/模型/数据源的**核心契约与校验** | ✅ | — | `@modu/contracts` 公开 API |
+| CLI（serve/hub/check/validate/backup/restore/build…） | ✅ | — | 单写者；Pro 只编排 |
+| 单项目 + 内置项目库数据源 | ✅ | — | 开箱即用 |
+| **cockpit**（评审/配置面） | — | ✅ | 高级运营面；base 只保留 CLI/文件契约 |
+| **审批引擎/审批 UI** | — | ✅ | 含 `approvals.json` 运行时与驾驶舱页面 |
+| **多数据源连接器**（PostgREST/REST/OPC UA/MQTT/jsondir 等） | 仅接口/最小示例 | ✅ | 连接器实现、凭据、连接健康检查 |
+| **packs**（数据包/绑定包/分发） | 仅格式契约/目录约定 | ✅ | 包校验、安装、升级、回滚 |
+| **MCP 编排面 + context 记忆** | 仅目录/路径契约 | ✅ | `mesa-mcp`、工具面、context 实现 |
+| license 签发 / pack 签名 | 仅验签 | ✅ | 签发私钥永不进 base |
+| 高级 packs/行业模板/连接器 | — | ✅ | 商业内容 |
+| 企业治理（SSO/SCIM/多租户/合规/审计留存） | — | ✅ | 后续 Pro 主线 |
+| 校验/门禁/缺口回流/导出/备份/审计读 | ✅ 永久免费 | — | base 的承诺不改 |
+
+## base 必须保留的结构（即使能力在 Pro）
+
+这些是 Pro 的插入点，**不能因为功能迁移而删除**：
+
+```
+<项目>/.modu/
+├── mcp/context/          # Pro 记忆，base 不读；保留目录与约定
+├── proposals/            # 评审提案（cockpit/Pro 写，base CLI 可应用）
+├── packs.lock.json       # pack 安装台账格式
+├── approvals.json        # 审批定义格式（Pro 运行时消费）
+└── datasources.json      # 多数据源描述符格式（Pro 连接器消费）
+```
+
+base 侧保留：
+
+- `@modu/contracts` 中对应的**类型/校验/版本**，Pro 只依赖 contracts；
+- CLI 的只读/校验入口（`validate`、`check`、`pack verify` 等）；
+- 目录初始化与文档约定（`modu new` 不因 Pro 缺失而报错）；
+- 不得在 base 里实现 Pro 的运行时（cockpit 服务、审批执行器、真实连接器、pack 安装器、MCP context 写入）。
+
+## 迁移顺序（每批必须两边都绿）
+
+1. **边界 + README + context 实现移出**（本批）：base 删 context 写入实现，只留目录/文档；Pro 已有 `context_*` 工具。
+2. **packs**：base 删安装/升级/回滚实现，只留格式校验与 `pack verify`；Pro 接安装器。
+3. **cockpit**：`modu-cockpit` 包移到 Pro；base 删 CLI `cockpit` 与依赖；Pro 补构建/启动。
+4. **审批**：审批运行时/路由/UI 移到 Pro；base 保留 `approvals.json` 契约与校验。
+5. **多数据源**：base 保留 registry 接口与单内置源；连接器移到 Pro；Pro 注册。
+6. **收尾**：删 base 的 Pro 文档/示例/测试，更新 gates、README、契约语料、发布说明。
+
+## 硬约束
+
+- **不破坏已公开的 base 承诺**：校验、门禁、缺口、导出、备份、审计读永久免费。
+- **Pro 不 import base 源码**：只经 `@modu/contracts` + `modu ... --json`。
+- **单写者**：`.modu/` 仍由 base CLI 写；Pro 只写 `.modu/mcp/context/`。
+- **删除前先有 Pro 对应实现与测试**：不允许 base 删了、Pro 没接，留下空洞。
