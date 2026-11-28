@@ -135,6 +135,35 @@ function connectorsSection(projectDir: string): Section | undefined {
   return { name: "connectors", errors, warnings };
 }
 
+function connectorsCrossSection(projectDir: string): Section | undefined {
+  const connectorDir = path.join(projectDir, ".modu", "connectors");
+  const dataFile = path.join(projectDir, ".modu", "datasources.json");
+  if (!existsSync(dataFile)) return undefined;
+  const errors: string[] = [];
+  const connectors = new Map<string, string>();
+  if (existsSync(connectorDir)) {
+    for (const file of readdirSync(connectorDir).filter((name) => name.endsWith(".json"))) {
+      try {
+        const parsed = parseConnectorFile(JSON.parse(readFileSync(path.join(connectorDir, file), "utf8")));
+        if (parsed.connector) connectors.set(parsed.connector.id, parsed.connector.kind);
+      } catch {
+        // shape errors are reported by connectorsSection
+      }
+    }
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(dataFile, "utf8"));
+    const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.datasources) ? parsed.datasources : [];
+    for (const item of list) {
+      if (!item || typeof item !== "object" || typeof item.connector !== "string") continue;
+      if (!connectors.has(item.connector)) errors.push(`datasource ${String(item.id ?? "?")}: connector 不存在：${item.connector}`);
+    }
+  } catch {
+    // datasourcesSection reports JSON errors
+  }
+  return errors.length > 0 ? { name: "connectors ↔ datasources", errors, warnings: [] } : undefined;
+}
+
 function menusSection(projectDir: string): Section | undefined {
   if (!existsSync(path.join(projectDir, ".modu", "menus.json"))) return undefined;
   try {
@@ -446,6 +475,8 @@ export async function collectCheckSections(projectDir: string, options: { fix?: 
   if (datasources) sections.push(datasources);
   const connectors = connectorsSection(projectDir);
   if (connectors) sections.push(connectors);
+  const connectorRefs = connectorsCrossSection(projectDir);
+  if (connectorRefs) sections.push(connectorRefs);
   const menus = menusSection(projectDir);
   if (menus) sections.push(menus);
   const api = apiSection(projectDir);

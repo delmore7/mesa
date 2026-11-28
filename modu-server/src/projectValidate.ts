@@ -65,6 +65,7 @@ export function validateDatasourcesFile(raw: unknown): FileVerdict {
     else if (seen.has(record.id)) errors.push(`[${index}] id 重复：${record.id}`);
     else seen.add(record.id);
     if (typeof record.kind !== "string" || !record.kind) errors.push(`[${index}] 缺 kind`);
+    if (record.connector !== undefined && (typeof record.connector !== "string" || record.connector === "")) errors.push(`[${index}] connector 必须是非空 manifest id`);
     for (const key of PLAINTEXT_CREDENTIAL_KEYS) {
       if (key in record) errors.push(`[${index}] 出现明文凭据字段 ${key}（只允许 authRef/apiKeyRef 引用名）`);
     }

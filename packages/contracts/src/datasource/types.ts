@@ -31,6 +31,8 @@ export interface DataSourceDescriptor {
   baseUrl: string;
   /** postgrest: 需要 introspection 的 db-schemas */
   schemas: string[];
+  /** Pro connector manifest id（.modu/connectors/<id>.json）；base 只做引用交叉校验 */
+  connector?: string;
   /** rest: 手工声明的资源名（没有 OpenAPI 可读） */
   resources?: string[];
   /** rest: 连接测试时 GET 的资源名 */
