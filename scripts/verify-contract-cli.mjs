@@ -24,6 +24,8 @@ const modelGood = path.join(tmp, "models.json");
 const modelBad = path.join(tmp, "models-bad.json");
 const specGood = path.join(tmp, "spec.json");
 const specBad = path.join(tmp, "spec-bad.json");
+const reqGood = path.join(tmp, "requirement.json");
+const reqBad = path.join(tmp, "requirement-bad.json");
 
 function run(entry, args) {
   return spawnSync(process.execPath, ["--no-warnings", path.join(root, entry), ...args], {
@@ -59,6 +61,8 @@ try {
   );
   writeFileSync(specGood, readFileSync(path.join(root, "examples/pm/.modu/specs/task-board.json"), "utf8"));
   writeFileSync(specBad, JSON.stringify({}));
+  writeFileSync(reqGood, JSON.stringify({ id: "req-drawer-focus", title: "Drawer focus", problem: "focus is lost", proposal: "restore focus on close", priority: "P1" }));
+  writeFileSync(reqBad, JSON.stringify({ title: "" }));
 
   const contract = run("modu-server/src/cli.ts", ["contract", "--json"]);
   assert.equal(contract.status, 0, contract.stderr);
@@ -133,7 +137,17 @@ try {
   const specBadWrite = run("modu-server/src/cli.ts", ["spec", "apply", "--project", projectDir, "--file", specBad, "--json"]);
   assert.equal(specBadWrite.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, dispatcher forwarding");
+  const reqWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqGood, "--json"]);
+  assert.equal(reqWrite.status, 0, reqWrite.stderr);
+  const requirement = JSON.parse(readFileSync(path.join(projectDir, ".modu", "proposals", "requirements", "req-drawer-focus.json"), "utf8"));
+  assert.equal(requirement.status, "proposed");
+  assert.equal(readFileSync(path.join(projectDir, ".modu", "audit", "cli.jsonl"), "utf8").includes("requirement_submit"), true);
+  const reqDuplicate = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqGood, "--json"]);
+  assert.equal(reqDuplicate.status, 1);
+  const reqBadWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqBad, "--json"]);
+  assert.equal(reqBadWrite.status, 1);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
