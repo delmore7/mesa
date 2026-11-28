@@ -12,7 +12,7 @@
     "dev": "node --watch --no-warnings src/main.ts",
     "start": "node --no-warnings src/main.ts",
     "build": "node build.mjs",
-    "build:binary": "node build.mjs && node build.mcp.mjs && bun build.binary.mjs",
+    "build:binary": "node build.mjs && bun build.binary.mjs",
     "start:dist": "node dist/modu.mjs",
     "hub": "node --no-warnings src/cli.ts hub",
     "typecheck": "tsc --noEmit -p tsconfig.json"

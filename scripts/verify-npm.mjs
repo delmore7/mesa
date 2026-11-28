@@ -41,9 +41,9 @@ const rootVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "ut
 
 // 与 build-npm.mjs 的 PLATFORMS 同源
 const PLATFORMS = [
-  { dir: "darwin-arm64", pkg: "modu-platform-darwin-arm64", files: ["modu-darwin-arm64", "modu-mcp-darwin-arm64"], magic: [0xcf, 0xfa, 0xed, 0xfe], label: "Mach-O arm64", platform: "darwin", arch: "arm64" },
-  { dir: "linux-x64", pkg: "modu-platform-linux-x64", files: ["modu-linux-x64", "modu-mcp-linux-x64"], magic: [0x7f, 0x45, 0x4c, 0x46], label: "ELF x64", platform: "linux", arch: "x64" },
-  { dir: "windows-x64", pkg: "modu-platform-windows-x64", files: ["modu-windows-x64.exe", "modu-mcp-windows-x64.exe"], magic: [0x4d, 0x5a], label: "PE x64", platform: "win32", arch: "x64" },
+  { dir: "darwin-arm64", pkg: "modu-platform-darwin-arm64", files: ["modu-darwin-arm64"], magic: [0xcf, 0xfa, 0xed, 0xfe], label: "Mach-O arm64", platform: "darwin", arch: "arm64" },
+  { dir: "linux-x64", pkg: "modu-platform-linux-x64", files: ["modu-linux-x64"], magic: [0x7f, 0x45, 0x4c, 0x46], label: "ELF x64", platform: "linux", arch: "x64" },
+  { dir: "windows-x64", pkg: "modu-platform-windows-x64", files: ["modu-windows-x64.exe"], magic: [0x4d, 0x5a], label: "PE x64", platform: "win32", arch: "x64" },
 ];
 const native = PLATFORMS.find((p) => p.platform === process.platform && p.arch === process.arch);
 if (!native) {
@@ -253,13 +253,7 @@ for (const platform of shipped) {
       assert(foreign.length === 0, `命中：${foreign.map((binding) => binding.key).join("、")}（0.1.12 linux 就是此缺陷）`);
       return ownKey;
     });
-    if (file.includes("modu-mcp")) {
-      check(`${file}：MCP 二进制不含任何原生绑定`, () => {
-        const hit = allBindings.filter((binding) => content.includes(binding.bytes));
-        assert(hit.length === 0, `命中：${hit.map((binding) => binding.key).join("、")}`);
-        return "";
-      });
-    } else if (file.includes("modu-") && platform === native) {
+if (file.includes("modu-") && platform === native) {
       check(`${file}：原生目标内嵌本平台绑定`, () => {
         const own = allBindings.find((binding) => binding.key === ownKey);
         assert(own && content.includes(own.bytes), "缺本平台原生绑定");
@@ -597,104 +591,17 @@ await (async () => {
   }
 })();
 
-// modu mcp 完整 stdio 会话（wrapper 拦截 mcp → modu-mcp 二进制，stdio 直通）
-console.log("\n⑥ MCP 协议面（modu mcp，经 wrapper 拦截）");
-await (async () => {
-  const sidecarPort = await new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => { const p = server.address().port; server.close(() => resolve(p)); });
+// MCP 已迁 MESA Pro：基础包只指路，不启动服务
+console.log("\n⑥ MCP 指路（基础包不含 MCP 本体）");
+{
+  const result = spawnSync(bin, ["mcp"], { encoding: "utf8" });
+  check("modu mcp 指向 MESA Pro", () => {
+    const output = `${result.stdout}${result.stderr}`;
+    assert(result.status !== 0, "不应成功启动 MCP");
+    assert(/MESA Pro|mesa-pro|mesa-mcp/.test(output), `输出未指路：${output.slice(0, 200)}`);
+    return "";
   });
-  const probeProj = await mkdtemp(path.join(tmpdir(), "modu-npm-proj-"));
-  const probeCwd = await mkdtemp(path.join(tmpdir(), "modu-npm-cwd-"));
-  mkdirSync(path.join(probeProj, ".modu"), { recursive: true });
-  writeFileSync(path.join(probeProj, ".modu", "project.json"), JSON.stringify({ id: "probe", title: "probe" }));
-  try {
-    const child = spawn(bin, ["mcp"], {
-      cwd: probeCwd,
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, MODU_PROJECT_DIR: probeProj, MODU_MCP_HTTP_PORT: String(sidecarPort) },
-    });
-    let stdoutBuf = "";
-    const stderrTail = [];
-    child.stdout.on("data", (chunk) => (stdoutBuf += String(chunk)));
-    child.stderr.on("data", (chunk) => stderrTail.push(String(chunk)));
-    const tc = (id, name, args = {}) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })}\n`);
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "verify-npm", version: "0" } } })}\n`);
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
-    tc(3, "list_materials");
-    tc(4, "project_build");
-    tc(5, "project_serve");
-    tc(6, "project_create", { path: path.join(probeCwd, "created"), id: "created" });
-    tc(7, "spec_apply");
-
-    const wantIds = [1, 2, 3, 4, 5, 6, 7];
-    let parsed = [];
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
-      parsed = stdoutBuf.split("\n").filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
-      if (wantIds.every((id) => parsed.some((frame) => frame.id === id))) break;
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
-    child.kill("SIGTERM");
-    await Promise.race([new Promise((resolve) => child.on("exit", resolve)), new Promise((resolve) => setTimeout(resolve, 3000))]);
-
-    const lines = stdoutBuf.split("\n").filter(Boolean);
-    const byId = (id) => parsed.find((frame) => frame.id === id);
-    const toolText = (id) => byId(id)?.result?.content?.[0]?.text ?? "";
-
-    check("wrapper mcp 拦截生效（stdout 每行合法 JSON-RPC，无装饰输出）", () => {
-      assert(lines.length > 0, `无输出，stderr：${stderrTail.join("").slice(0, 300)}`);
-      const bad = lines.filter((line) => { try { JSON.parse(line); return false; } catch { return true; } });
-      assert(bad.length === 0, `${bad.length} 行非 JSON，首行：${(bad[0] ?? "").slice(0, 120)}`);
-      return `${lines.length} 行`;
-    });
-    check("initialize 握手（serverInfo = modu-studio-mcp）", () => {
-      assert(byId(1)?.result?.serverInfo?.name === "modu-studio-mcp", `实际：${JSON.stringify(byId(1))?.slice(0, 160)}`);
-      return "";
-    });
-    check("serverInfo.version 与包版本同源", () => {
-      assert(byId(1)?.result?.serverInfo?.version === rootVersion, `实际 ${byId(1)?.result?.serverInfo?.version} ≠ ${rootVersion}`);
-      return "";
-    });
-    check("tools/list 齐全（≥22 工具，含 project_create）", () => {
-      const tools = byId(2)?.result?.tools;
-      assert(Array.isArray(tools) && tools.length >= 22, `工具只有 ${tools?.length} 个`);
-      assert(tools.some((tool) => tool.name === "project_create"), "缺 project_create");
-      return `${tools.length} 个工具`;
-    });
-    check("list_materials 实调（物料目录在二进制内可用）", () => {
-      const text = toolText(3);
-      assert(text.includes("materials") && text.length > 200, `内容异常：${text.slice(0, 120)}`);
-      return "";
-    });
-    check("project_build 二进制态明确拒绝（需要仓库态，不假成功）", () => {
-      assert(byId(4)?.result?.isError === true && toolText(4).includes("需要仓库态"), `实际：${toolText(4).slice(0, 120)}`);
-      return "";
-    });
-    check("project_serve 二进制态明确拒绝（指路 modu hub）", () => {
-      assert(byId(5)?.result?.isError === true && toolText(5).includes("需要仓库态"), `实际：${toolText(5).slice(0, 120)}`);
-      return "";
-    });
-    check("project_create 建项目骨架（护栏 no-op，非仓库 cwd 可建）", () => {
-      assert(byId(6)?.result?.isError !== true, `失败：${toolText(6).slice(0, 160)}`);
-      assert(toolText(6).includes('"ok": true'), `返回：${toolText(6).slice(0, 160)}`);
-      assert(existsSync(path.join(probeCwd, "created", ".modu", "project.json")), "没建出 created/.modu/project.json");
-      return "";
-    });
-    check("spec_apply 默认提案制（无 --allow-apply 拒绝）", () => {
-      assert(byId(7)?.result?.isError === true && toolText(7).includes("未启用"), `实际：${toolText(7).slice(0, 120)}`);
-      return "";
-    });
-    check("只读 sidecar healthz 200 + 跨源 Origin 拒绝 403", () => {
-      // MCP 进程已退，sidecar 断言在进程死后不可测——只验证 HTTP 端口曾被占用且无崩溃签名
-      assert(!stderrTail.join("").includes("EADDRINUSE"), "sidecar 端口冲突");
-      return "sidecar 无冲突";
-    });
-  } finally {
-    rmSync(probeProj, { recursive: true, force: true });
-    rmSync(probeCwd, { recursive: true, force: true });
-  }
-})();
+}
 
 // ---------------------------------------------------------------- 汇总
 console.log(`\n${"─".repeat(60)}`);

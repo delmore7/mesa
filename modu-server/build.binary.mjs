@@ -8,10 +8,10 @@
  *   bun build.binary.mjs --edition community  # 社区版：包装 dist-community/modu.mjs +
  *                                       #   modu-workbench/dist-community（产物落 dist-community/bin）
  *
- * 前置：dist/modu.mjs（serve/hub 子命令合一）+ dist/modu-mcp.mjs（MCP stdio 服务，
- *       cli-surface.md §14 方案 D 第二个二进制）+ wasm 资产已由 node build.mjs && node build.mcp.mjs 产出。
+ * 前置：dist/modu.mjs（serve/hub 子命令合一）+ wasm 资产已由 node build.mjs 产出。
+ *       MCP 已迁 MESA Pro，不再产出 modu-mcp 二进制。
  *       社区版（--edition community）前置是 MODU_EDITION=community 的 build.mjs 产物 + 同版次 workbench 壳；
- *       modu-mcp 不裁版（editions.md §3.3），社区版直接复用标准 dist/modu-mcp.mjs。
+
  *
  * 资产内嵌机制（bun 1.3.14 实测）：CLI --asset 与 Bun.build compile.assets **静默不嵌入**；
  * 可靠通道是 import attribute `with { type: "file" }` + `--asset-naming "[name].[ext]"`：
@@ -184,8 +184,7 @@ if (targets.length === 0) {
 const outDir = path.join(distDir, "bin");
 for (const target of targets) {
   for (const entry of [{ wrapper: writeModuWrapper(target), label: "modu" }]) {
-    const binName = entry.label === "modu" ? target.outfile : target.outfile.replace(/^modu-/, "modu-mcp-");
-    const outfile = path.join(outDir, binName);
+    const outfile = path.join(outDir, target.outfile);
     const args = [
       "build",
       entry.wrapper,

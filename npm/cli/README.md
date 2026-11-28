@@ -29,10 +29,10 @@ npx -y modu-platform <verb>   # 一次性执行（注意：包名是 modu-platfo
 | `modu admin credential set --project <dir> --password <pw> [--username] [--dsn]` | **设初始口令**（打破「首个账号没口令登不进去」） |
 | `modu backup` / `modu restore` | 项目库备份 / 恢复 |
 | `modu env <create\|list\|promote>` | 派生环境（UAT / 预发） |
-| `modu cockpit --project <dir>` | 驾驶舱 sidecar（只读六面 + 提案端点，只绑 127.0.0.1） |
+| `modu cockpit --project <dir>` | API-only sidecar（Pro cockpit UI 的数据源；只绑 127.0.0.1） |
 | `modu change <list\|show\|apply\|rollback>` | 变更集管理 |
 | `modu release <show\|note>` | 发布记录 |
-| `modu mcp` | 启动 MCP stdio 服务（JSON-RPC） |
+| `modu mcp` | 指路 MESA Pro（MCP 本体在 `mesa-pro`） |
 | `modu help` / `modu --help` | 用法（缺少动词时也会打印） |
 
 ## 从零起一个应用（六条命令）
@@ -272,20 +272,10 @@ MODU_S3_FORCE_PATH_STYLE=true               # 已忽略：实现恒为 path-styl
 
 ## MCP 配置
 
-`modu mcp` 直接启动 MCP stdio 服务（标准 JSON-RPC over stdio，22+ 工具），供 AI 宿主接入：
+MCP 已迁入 MESA Pro；基础包不含 MCP 本体。`modu mcp` 只打印指路（安装 `mesa-pro` 后使用 `mesa-mcp`）：
 
-```json
-{
-  "mcpServers": {
-    "modu": { "command": "modu", "args": ["mcp"] }
-  }
-}
-```
-
-工具面覆盖：项目建立（`project_create` 建项目骨架）、研发（`list_materials` / `validate_spec` / `spec_apply` 等）、数据源接入等。`spec_apply` 默认走提案制，`--allow-apply` 显式开启直写：
-
-```json
-{ "command": "modu", "args": ["mcp", "--allow-apply"] }
+```bash
+modu mcp   # → 提示使用 MESA Pro 的 mesa-mcp
 ```
 
 ## 安装态能力边界
@@ -293,7 +283,7 @@ MODU_S3_FORCE_PATH_STYLE=true               # 已忽略：实现恒为 path-styl
 本包是**纯二进制载体**，与仓库态 CLI 的边界：
 
 - `project_build` / `project_serve` 等需要仓库态的子进程工具明确拒绝（不假成功）——本地运行请用 `modu hub`；
-- `doctor` / `catalog` / `prompt` / `grow` / `drift` / `migrate` 等工程脚手架动词不在此载体（建项目用 `modu new`，或用 MCP 的 `project_create`；校验与测试用 `modu validate` / `modu test`）；
+- `doctor` / `catalog` / `prompt` / `grow` / `drift` / `migrate` 等工程脚手架动词不在此载体（建项目用 `modu new`；校验与测试用 `modu validate` / `modu test`）；
 - 运行时无 Node 依赖要求——二进制自包含（PGlite / wasm 与 workbench 壳产物已内嵌，`modu hub` 不需要仓库里的 dist），Node 只用于执行本包的入口脚本。
 
 ## 平台支持

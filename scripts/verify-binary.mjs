@@ -5,7 +5,7 @@
  *   npm run verify:binary   # = build:binary（bun compile 三平台）+ node scripts/verify-binary.mjs
  *
  * 断言：
- *  1. 产物形态：三平台二进制在场（modu + modu-mcp 双产物，cli-surface.md §14 方案 D）、
+ *  1. 产物形态：三平台二进制在场（modu 单产物）、
  *     体积合理（bun 运行时 ~60MB + bundle + wasm 资产）、文件头与目标平台相符（Mach-O / ELF / PE）
  *  2. 可启动（仅原生 darwin-arm64 可在本机实测）：单文件启动即证明 PGlite 迁移、
  *     MBEL wasm（import attribute 内嵌）、逻辑 spec 校验全部在二进制内完成
@@ -13,7 +13,7 @@
  *     verify:server 守护；二进制与 dist 是同一份 bundle，此处抽查资产内嵌通道）
  *  4. hub 子命令：同一二进制 `modu hub` 启动本地 hub（/healthz + /__modu/config）
  *     —— server+hub 合一的冒烟（deployment.md 路线 ②）
- *  5. modu-mcp 二进制协议冒烟 + 载体边界（§14.1，L25）：initialize / tools/list / tools/call 全走 stdio，
+ *  5. MCP 已迁 MESA Pro；基础二进制只做 `modu mcp` 指路断言。
  *     stdout 纯净（每行合法 JSON-RPC）+ 22 工具齐全 + list_materials 实调 + 版本同源；
  *     子进程工具（project_build/serve）二进制态明确拒绝不假成功、project_create 护栏 no-op、
  *     spec_apply 默认提案制 / --allow-apply 开启、只读 sidecar healthz 200 + 跨源 Origin 403
@@ -77,13 +77,13 @@ function headBytes(file, count) {
   return buffer;
 }
 
-// ---- 1. 产物形态（modu 与 modu-mcp 双产物同标准）----
-console.log("产物形态（modu + modu-mcp）");
+// ---- 1. 产物形态（modu 单产物）----
+console.log("产物形态（modu）");
 // sourcemap 不进二进制（L146 阶段 2c）：断言对象是**内嵌的 JS 源**（bundle + workbench 壳），
 // 不是整份二进制。为什么改了实现（L164 实测）：bun 自己的 linux/windows 运行时里就带着
 // `.js.map` 与 `sourceMappingURL=` 字面量（sourcemap 处理机器码），对 125MB 二进制做 needle
 // 扫描会在跨平台产物上假红（darwin 运行时恰好没有这个串，所以以前只测原生产物时看不出来）。
-const embeddedJs = [path.join(distDir, "modu.mjs"), path.join(distDir, "modu-mcp.mjs")];
+const embeddedJs = [path.join(distDir, "modu.mjs")];
 (function walkEmbeddedJs(dir) {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -97,8 +97,7 @@ check(`内嵌 JS 零 .js.map 引用（${embeddedJs.length} 个文件；抓旧产
 
 let skipped = 0;
 for (const target of TARGETS) {
-  const mcpFile = target.file.replace(/^modu-/, "modu-mcp-");
-  for (const file of [target.file, mcpFile]) {
+  for (const file of [target.file]) {
     const full = path.join(binDir, file);
     if (!existsSync(full)) {
       if (target.native) {
@@ -326,14 +325,15 @@ if (native) {
     return { code, output };
   }
 
+  const projectAgnostic = new Set(["contract", "catalog"]);
   for (const verb of serverVerbs) {
     const emptyDir = await mkdtemp(path.join(tmpdir(), "modu-bin-verb-"));
     try {
       const { code, output } = await runBinary([verb, "--project", emptyDir]);
       const crashed = crashSignatures.some((signature) => output.includes(signature));
       check(
-        `modu ${verb}：快速失败退出（退出码 ${code}，无崩溃签名）`,
-        code !== "timeout" && code !== 0 && !crashed,
+        `modu ${verb}：${projectAgnostic.has(verb) ? "无需项目成功退出" : "快速失败退出"}（退出码 ${code}，无崩溃签名）`,
+        code !== "timeout" && (projectAgnostic.has(verb) ? code === 0 : code !== 0) && !crashed,
         crashed ? output.slice(0, 160) : code === "timeout" ? "挂住（把坏项目当好的起服务了？）" : "",
       );
     } finally {
@@ -383,119 +383,15 @@ if (native) {
     );
   }
   {
-    // mcp 指路分支（L25）：退出 1 且指向并排 modu-mcp 二进制，不死胡同「未知命令」
+    // mcp 指路分支：退出 1 且指向 MESA Pro/mesa-mcp，不死胡同「未知命令」
     const { code, output } = await runBinary(["mcp"]);
     check(
-      "modu mcp 指路并排 modu-mcp 二进制（退出 1，含 modu-mcp）",
-      code === 1 && output.includes("modu-mcp") && !output.includes("未知命令"),
+      "modu mcp 指路 MESA Pro（退出 1，含 mesa-mcp）",
+      code === 1 && output.includes("mesa-mcp") && !output.includes("未知命令"),
       `退出码 ${code}`,
     );
   }
 
-  // ---- 5. modu-mcp 二进制：协议冒烟 + 载体边界（§14 方案 D / §14.1，L25）----
-  console.log("modu-mcp 二进制（MCP stdio 协议 + 载体边界冒烟）");
-  {
-    const mcpPath = path.join(binDir, native.file.replace(/^modu-/, "modu-mcp-"));
-    if (!existsSync(mcpPath)) {
-      check("modu-mcp 二进制在场", false);
-    } else {
-      const pkgVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
-      // 空闲回环端口给只读 sidecar（缺省 3218 可能被占）
-      const sidecarPort = await new Promise((resolve) => {
-        const srv = net.createServer();
-        srv.listen(0, "127.0.0.1", () => { const p = srv.address().port; srv.close(() => resolve(p)); });
-      });
-      // 临时绑定项目（让 requireProject 通过，载体护栏才是被测项）+ 非仓库 cwd（project_create 护栏 no-op）
-      const probeProj = await mkdtemp(path.join(tmpdir(), "modu-mcp-proj-"));
-      await mkdir(path.join(probeProj, ".modu"), { recursive: true });
-      await writeFile(path.join(probeProj, ".modu", "project.json"), JSON.stringify({ id: "probe", title: "probe" }));
-      const probeCwd = await mkdtemp(path.join(tmpdir(), "modu-mcp-cwd-"));
-
-      // 跑一场 MCP 会话：发请求 → 等齐响应 →（可选）sidecar 实测 → 杀进程
-      async function mcpSession(requests, { args = [], sidecar = false } = {}) {
-        const child = spawn(mcpPath, args, {
-          stdio: ["pipe", "pipe", "pipe"],
-          cwd: probeCwd,
-          env: { ...process.env, MODU_PROJECT_DIR: probeProj, MODU_MCP_HTTP_PORT: String(sidecarPort) },
-        });
-        let stdoutBuf = "";
-        let stderrTail = "";
-        child.stdout.on("data", (chunk) => (stdoutBuf += String(chunk)));
-        child.stderr.on("data", (chunk) => (stderrTail += String(chunk)));
-        for (const r of requests) child.stdin.write(JSON.stringify(r) + "\n");
-        const wantIds = requests.map((r) => r.id);
-        let parsed = [];
-        const deadline = Date.now() + 20_000;
-        while (Date.now() < deadline) {
-          parsed = stdoutBuf.split("\n").filter(Boolean).flatMap((line) => {
-            try { return [JSON.parse(line)]; } catch { return []; }
-          });
-          if (wantIds.every((id) => parsed.some((m) => m.id === id))) break;
-          await new Promise((resolve) => setTimeout(resolve, 150));
-        }
-        let sidecarResult;
-        if (sidecar) {
-          try {
-            const hz = await fetch(`http://127.0.0.1:${sidecarPort}/healthz`, { signal: AbortSignal.timeout(2000) });
-            const evil = await fetch(`http://127.0.0.1:${sidecarPort}/specs`, { headers: { Origin: "https://evil.example" }, signal: AbortSignal.timeout(2000) });
-            sidecarResult = { health: hz.status, evil: evil.status };
-          } catch (error) { sidecarResult = { error: String(error?.message ?? error) }; }
-        }
-        child.kill("SIGTERM");
-        await Promise.race([
-          new Promise((resolve) => child.on("exit", resolve)),
-          new Promise((resolve) => setTimeout(resolve, 3000)),
-        ]);
-        const lines = stdoutBuf.split("\n").filter(Boolean);
-        const allJson = lines.length > 0 && lines.every((line) => {
-          try { JSON.parse(line); return true; } catch { return false; }
-        });
-        const byId = (id) => parsed.find((m) => m.id === id);
-        const toolText = (id) => byId(id)?.result?.content?.[0]?.text ?? "";
-        return { allJson, byId, toolText, sidecarResult, stderrTail };
-      }
-
-      const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "verify-binary", version: "0" } } };
-      const tc = (id, name, args = {}) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
-
-      try {
-        // 会话 A：协议 + 只读 + 载体拒绝 + project_create 护栏 no-op + spec_apply 默认提案制 + sidecar
-        const A = await mcpSession([
-          init,
-          { jsonrpc: "2.0", id: 2, method: "tools/list" },
-          tc(3, "list_materials"),
-          tc(4, "project_build"),
-          tc(5, "project_serve"),
-          tc(6, "project_create", { path: path.join(probeCwd, "created"), id: "created" }),
-          tc(7, "spec_apply"),
-        ], { sidecar: true });
-        check("modu-mcp stdout 纯净（每行合法 JSON-RPC，无 banner 污染）", A.allJson);
-        check("initialize 握手（serverInfo = modu-studio-mcp）", A.byId(1)?.result?.serverInfo?.name === "modu-studio-mcp");
-        check("serverInfo.version 与包版本同源（L25，不再硬编码）", A.byId(1)?.result?.serverInfo?.version === pkgVersion, A.byId(1)?.result?.serverInfo?.version);
-        const tools = A.byId(2)?.result?.tools;
-        check("tools/list 齐全（≥22 工具）", Array.isArray(tools) && tools.length >= 22, tools?.length);
-        const mat = A.toolText(3);
-        check("tools/call list_materials 实调（物料目录在二进制内可用，资产内嵌通道命中）", mat.includes("materials") && mat.length > 200);
-        check("project_build 二进制态明确拒绝（不假成功，L25）", A.byId(4)?.result?.isError === true && A.toolText(4).includes("需要仓库态"));
-        check("project_serve 二进制态明确拒绝（指路 modu hub，L25）", A.byId(5)?.result?.isError === true && A.toolText(5).includes("需要仓库态"));
-        check("project_create 非仓库 cwd 可建（护栏 no-op，L25）", A.byId(6)?.result?.isError !== true && A.toolText(6).includes('"ok": true'));
-        check("spec_apply 默认提案制（无 --allow-apply 拒绝，铁律 4）", A.byId(7)?.result?.isError === true && A.toolText(7).includes("未启用"));
-        check("只读 sidecar healthz 200（二进制内提案端口可用）", A.sidecarResult?.health === 200, A.sidecarResult);
-        check("sidecar 跨源 Origin 拒绝 403（窄例外 3）", A.sidecarResult?.evil === 403, A.sidecarResult);
-
-        // 会话 B：--allow-apply 显式开启 → spec_apply 越过提案制门禁
-        const B = await mcpSession([init, tc(2, "spec_apply")], { args: ["--allow-apply"] });
-        check("--allow-apply 开启 spec_apply（不再「未启用」，L25）", B.byId(2)?.result?.isError === true && !B.toolText(2).includes("未启用"), B.toolText(2).slice(0, 80));
-      } catch (error) {
-        failed += 1;
-        failures.push(String(error instanceof Error ? error.message : error));
-        console.log(`  ✗ modu-mcp 执行中断：${error instanceof Error ? error.message : error}`);
-      } finally {
-        await rm(probeProj, { recursive: true, force: true });
-        await rm(probeCwd, { recursive: true, force: true });
-      }
-    }
-  }
 } else {
   console.log("可启动：本机不是 darwin-arm64，跳过原生实测（跨平台产物仅文件头校验）");
 }

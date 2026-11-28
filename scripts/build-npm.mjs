@@ -25,7 +25,7 @@ const npmDir = path.join(root, "npm");
 
 const allowPartial = process.argv.includes("--allow-partial");
 
-// 与 modu-server/build.binary.mjs 的 TARGETS 同源：目标 id / 发布目录 / 平台包名 / 双产物文件名
+// 与 modu-server/build.binary.mjs 的 TARGETS 同源：目标 id / 发布目录 / 平台包名 / 单产物文件名
 const PLATFORMS = [
   { id: "darwin", dir: "darwin-arm64", pkg: "modu-platform-darwin-arm64", files: ["modu-darwin-arm64"] },
   { id: "linux", dir: "linux-x64", pkg: "modu-platform-linux-x64", files: ["modu-linux-x64"] },
@@ -79,7 +79,7 @@ for (const platform of PLATFORMS) {
 }
 
 // ---------------------------------------------------------------- 3. 拷贝双产物
-console.log("[build:npm] 4/5 拷贝双产物到 npm/<dir>/（0o755）");
+console.log("[build:npm] 4/5 拷贝二进制到 npm/<dir>/（0o755）");
 for (const platform of built) {
   for (const file of platform.files) {
     const src = path.join(serverDir, "dist", "bin", file);

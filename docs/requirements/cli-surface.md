@@ -1,7 +1,7 @@
 # 命令面契约（CLI Surface）
 
 > 状态：**P0 + P0.5 + P1 + P2 已实施（2026-11-12）**，npm 安装形态与命令面对拍门禁均已实测跑通（§12/§13）。
-> `mcp` 进二进制已落地（§14 方案 D：独立 `modu-mcp` 二进制，2026-11-12）。
+> MCP 已迁 MESA Pro（2026-11-28）：基础包只保留 `modu mcp` 指路，不再产出 `modu-mcp` 二进制。
 > `new` 保持仓库态/npm 态限定：它是工程脚手架，交付二进制的场景里不存在「建新工程」这个动作。
 > 四项设计决策（§9）：`check` → `validate` 消歧 · `bin` 指构建产物 · 纲领命令区随 P0 改 · 不开写配置动词。
 > P0.5 的三个取舍（§11.6）：**带** `modu-server/dist` · 产物与 `.ts` **并列** · 类型错误**修干净**。
@@ -15,7 +15,7 @@
 
 ## 0. 一句话
 
-**modu 对应用侧只暴露一个命令：`modu <verb>`。MCP 服务是其中一个 verb（`modu mcp`），不是需要写死仓库路径的旁路脚本。**
+**modu 对应用侧只暴露一个命令：`modu <verb>`。MCP 服务已迁 MESA Pro；基础包的 `modu mcp` 只是指路。**
 
 `app-integration-boundary.md` §0 已经把「应用侧只通过 modu 二进制命令和 MCP 服务交互」写成了原则。
 本文补的是那个原则缺的下半句：**命令面本身长什么样**。原则已立，命令面是虚的。
@@ -126,7 +126,7 @@
 | 实现 | `O` / `S` / `O+S` | `scripts/modu.mjs` / `modu-server` 载体 / 一份实现两载体 |
 | 输出 | `JSON` / `text` / `JSON+text` | 标 `JSON` 的必须支持 `--json` 且 stdout 纯数据 |
 | 环境自检 | `modu doctor [--json] [--ai [--project <dir>]]` | oneshot | read | R I | O | JSON+text | 同左（`--ai`：查 AI 燃料不发请求，齐全才发一条 ping 测连通） | ✅ |
-| **启动 MCP** | `modu mcp [--allow-apply] [--http-port <n>]` | service | read | R I | O | text | 同左（`node scripts/modu-mcp.mjs` 仍可用） | ✅ |
+| **MCP 指路** | `modu mcp` | oneshot | read | R I | O | text | 指路 MESA Pro 的 `mesa-mcp`；基础包不含 MCP 本体 | ✅ |
 | **建项目** | `modu new <dir> --id <id> --title <标题> [--dry] [--json]` | oneshot | gated-write | R I B | O+S | JSON+text | 同左 | ✅ |
 | 校验 | `modu validate <file\|dir> [--kind spec\|page\|menu\|datasource\|model\|logic] [--json]` | oneshot | read | R I B | O+S | JSON+text | 同左（PageSpec + 菜单/数据源/模型/逻辑 bundle；L53 实现收敛 server 载体，安装态可用） | ✅ |
 | 物料目录 | `modu catalog [--json]` | codegen | read | R I B | S | JSON+text | 同左（catalog 进 server 载体，安装态可用） | ✅ |

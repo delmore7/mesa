@@ -40,7 +40,7 @@ function resolveBinary(subpath) {
 
 const userArgs = process.argv.slice(2);
 if (userArgs[0] === "mcp") {
-  console.error("modu mcp 需要 MESA Pro：安装 mesa-pro 后把 modu-mcp 放到 PATH，或设置 MODU_MCP_BIN。");
+  console.error("modu mcp 需要 MESA Pro：安装 mesa-pro 后把 mesa-mcp 放到 PATH，或设置 MODU_MCP_BIN。");
   console.error("基础版（MESA）不包含 MCP 本体；见 docs/requirements/open-core-split.md。");
   process.exit(1);
 }
