@@ -15,6 +15,11 @@ import * as logicContracts from "../packages/contracts/src/logic/types.ts";
 import * as logicCore from "../packages/core/src/logic/types.ts";
 import * as dateContracts from "../packages/contracts/src/logic/dateFormat.ts";
 import * as dateCore from "../packages/core/src/logic/dateFormat.ts";
+import {
+  validateDescriptorInput,
+  WRITABLE_DATA_SOURCE_KINDS,
+} from "../packages/contracts/src/datasource/operations.ts";
+import { validateDescriptorInput as coreValidateDescriptor } from "../packages/core/src/datasources/operations.ts";
 
 const valid = [
   { id: "home", label: "首页", kind: "group" },
@@ -64,4 +69,25 @@ assert.equal(logicCore.STEP_REF_ROOTS, logicContracts.STEP_REF_ROOTS);
 assert.equal(dateContracts.formatDateValue({ from: "2026-11-28" }), "2026-11-28");
 assert.equal(dateContracts.formatDateValue({ from: "not-a-date" }), undefined);
 assert.equal(dateCore.formatDateValue, dateContracts.formatDateValue);
-console.log("✓ contracts: menu + model + spec/logic/date conformance (menu/model cases + PageSpec guard + action list + MBEL ctor + date format)");
+
+const descriptor = validateDescriptorInput({
+  id: "demo-pg",
+  kind: "postgrest",
+  label: "Demo",
+  baseUrl: "http://127.0.0.1:3000",
+  schemas: ["public"],
+});
+assert.equal(descriptor.ok, true, `valid descriptor rejected: ${descriptor.errors.join("; ")}`);
+assert.equal(descriptor.value?.id, "demo-pg");
+assert.equal(descriptor.value?.readOnly, true, "接入数据源必须强制只读");
+
+const protectedDescriptor = validateDescriptorInput({ id: "pglite", kind: "pglite", label: "内置" });
+assert.equal(protectedDescriptor.ok, false);
+assert.match(protectedDescriptor.errors.join("\n"), /内置默认源/);
+
+const badKind = validateDescriptorInput({ id: "demo", kind: "mysql", label: "X" });
+assert.match(badKind.errors.join("\n"), /kind/);
+assert.equal(WRITABLE_DATA_SOURCE_KINDS.has("proxy"), true);
+assert.equal(WRITABLE_DATA_SOURCE_KINDS.has("postgrest"), false);
+assert.equal(coreValidateDescriptor, validateDescriptorInput, "core re-export must expose the same implementation");
+console.log("✓ contracts: menu + model + spec/logic/date + datasource conformance (readOnly / protected id / bad kind)");

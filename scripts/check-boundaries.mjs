@@ -386,6 +386,9 @@ const CORE_SERVER_SAFE = [
   "packages/contracts/src/mbel/types.ts",
   "packages/contracts/src/logic/types.ts",
   "packages/contracts/src/logic/dateFormat.ts",
+  // P1（2026-11-28）：数据源纯配置类型/校验已迁入 contracts；RegistryFactories 仍留 core。
+  "packages/contracts/src/datasource/types.ts",
+  "packages/contracts/src/datasource/operations.ts",
   // L53（2026-11-14，cli-surface.md §14.1）：validate / test 研发动词进 server 载体——
   // 安装态跑「与浏览器同一 validateSpec」与 .modu/tests 不再回仓库。物料词表闭包
   // （catalog + contracts + refineContracts）与 DSL 测试执行器（dsltest/，runner 本就

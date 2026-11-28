@@ -330,11 +330,11 @@ check(
 // 所以两处都守，且都从源码/JSON 现场取基准：
 //   D7a 文档里凡声明可写 kind 白名单的句子，其 kind 集合必须等于 WRITABLE_DATA_SOURCE_KINDS；
 //   D7b 文档里凡写「✅ N / 🟡 M / ❌ K」这种状态计数的，必须等于 capabilities.json 的实况。
-const kindsSrc = read("packages/core/src/datasources/types.ts");
+const kindsSrc = read("packages/contracts/src/datasource/types.ts");
 const allKinds = new Set(
   [...((kindsSrc.match(/export type DataSourceKind =([^;]+);/) ?? [, ""])[1]).matchAll(/"([a-z]+)"/g)].map((m) => m[1]),
 );
-const writableSource = read("packages/core/src/datasources/operations.ts");
+const writableSource = read("packages/contracts/src/datasource/operations.ts");
 const writableMatch = writableSource.match(
   /WRITABLE_DATA_SOURCE_KINDS[^=]*=\s*new Set<DataSourceKind>\(\[([^\]]*)\]\)/,
 );
