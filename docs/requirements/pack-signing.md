@@ -1,6 +1,7 @@
 # Pack signing (Ed25519, `pack.sig`)
 
-Status: **base verifier implemented (2026-11-28); Pro signer next.**
+Status: **base verifier + Pro signer implemented (2026-11-28).** Pro `mesa-pack sign` writes this
+format; cross-repo e2e verified against `modu pack verify`.
 
 ## Format
 
@@ -40,6 +41,6 @@ the operator explicitly keeps it.
 
 ## Roadmap
 
-- Pro `mesa-pack sign --pack <dir> --private-key-file <pem>` writes `pack.sig`.
 - Optional: `modu pack apply` refuses unsigned packs when `MODU_PACK_PUBLIC_KEY` is set.
 - Optional: include the signer key id/`kid` in the envelope for rotation.
+- Optional: attach the verified public key/fingerprint to `.modu/audit/pack.jsonl`.

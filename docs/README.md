@@ -100,7 +100,7 @@
 | [delivery-loop-phase2.md](requirements/delivery-loop-phase2.md) | **交付闭环二期（提案）**：一期（判决/工作项/注意力/准入单机）已落地后的增量——R1 变更级预览（一次性派生环境 + serve + TTL，源目录 digest 零变化断言）· R2 自动化档位 `.modu/policy.json`（MBEL 事实判据，高风险 kind 永远人审）· R3 渠道深链（耦合 Q4 M2，渠道内无写通道）· D 跨主机准入（观察项零动作）· 三批实施计划不进 Q4 排期 | 📋 提案(2026-11-26) |
 | [open-core-split.md](requirements/open-core-split.md) | **开源/商业拆分（MESA，已实施基础切分）**：新仓 `mesa`（上游核心库 + 基础发行版，Apache）· `mesa-pro`（下游商业版 MESA Pro：MCP/高级内容/license 签发）· 唯一公开 API = contracts + `modu ... --json` · 单向依赖 / 单一写者 / 一份验签 / 版本握手 · 迁移 P0–P3 + 仓库切分 §15 | ✅ 已实施基础切分（2026-11-28；P1/P2 未完成） |
 | [contracts-distribution.md](requirements/contracts-distribution.md) | **contracts 分发（私有 Release tarball）**：`contracts-v*` tag → `npm run verify:contracts` → pack + SHA256SUMS → 私有 Release；Pro 校验 checksum 后安装；GitHub Packages/npm 的 scope 取舍记录 | ✅ 私有 Release `contracts-v0.3.0` 已发布（2026-11-28） |
-| [pack-signing.md](requirements/pack-signing.md) | **pack 签名（Ed25519 `pack.sig`）**：canonical JSON 清单 + 全文件 sha256 + 拒绝符号链接；`modu pack verify`；Pro 签发 | 🟡 base 验签已落（2026-11-28），Pro signer 待补 |
+| [pack-signing.md](requirements/pack-signing.md) | **pack 签名（Ed25519 `pack.sig`）**：canonical JSON 清单 + 全文件 sha256 + 拒绝符号链接；`modu pack verify`；Pro 签发 | ✅ base 验签 + Pro `mesa-pack sign`（2026-11-28） |
 | [cli-surface-contract-v2.md](requirements/cli-surface-contract-v2.md) | **命令面契约 v2（修订方案）**：§2.2 从一维扩成五维（型态/危险度/载体/实现/输出）+ 列序契约 · §2.3 对称规则改成「不对称矩阵 + 差集断言」· 新增 §2.4 载体契约（从 §14.1 提升）· `admin iam`→`iam`、`author` 家族、`work/context` 预留三步行名迁移 · 四段门禁改造与三期验收 | 📋 提案 |
 | [pending-persist-resource.md](requirements/pending-persist-resource.md) | persist.resource 引用完整性待办记录 | 📋 |
 | [platform-feature-modules.md](requirements/platform-feature-modules.md) | 平台功能模块可拔插（三级开关）提案 | 📋 |
