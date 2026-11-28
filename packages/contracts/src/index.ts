@@ -8,3 +8,4 @@ export * from "./logic/types.ts";
 export * from "./logic/dateFormat.ts";
 export * from "./datasource/types.ts";
 export * from "./datasource/operations.ts";
+export * from "./license/verify.ts";

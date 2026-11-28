@@ -4,6 +4,7 @@
  * package and through the core compatibility re-export.
  */
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { validateMenuItems as fromContracts } from "../packages/contracts/src/menu/menuSchema.ts";
 import { validateMenuItems as fromCore } from "../packages/core/src/lowcode/menuSchema.ts";
 import { parseModelsFile } from "../packages/contracts/src/model/modelFile.ts";
@@ -20,6 +21,8 @@ import {
   WRITABLE_DATA_SOURCE_KINDS,
 } from "../packages/contracts/src/datasource/operations.ts";
 import { validateDescriptorInput as coreValidateDescriptor } from "../packages/core/src/datasources/operations.ts";
+import { verifyLicense, parseLicensePayload } from "../packages/contracts/src/license/verify.ts";
+import { verifyLicense as coreVerifyLicense } from "../packages/core/src/license/verify.ts";
 
 const valid = [
   { id: "home", label: "首页", kind: "group" },
@@ -90,4 +93,26 @@ assert.match(badKind.errors.join("\n"), /kind/);
 assert.equal(WRITABLE_DATA_SOURCE_KINDS.has("proxy"), true);
 assert.equal(WRITABLE_DATA_SOURCE_KINDS.has("postgrest"), false);
 assert.equal(coreValidateDescriptor, validateDescriptorInput, "core re-export must expose the same implementation");
-console.log("✓ contracts: menu + model + spec/logic/date + datasource conformance (readOnly / protected id / bad kind)");
+
+const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+const rawPublic = Buffer.from(publicKey.export({ format: "der", type: "spki" })).subarray(-32).toString("base64");
+const nowIso = new Date().toISOString();
+const payloadText = JSON.stringify({
+  customer: "conformance",
+  issuedAt: nowIso,
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+});
+const signPayload = (text) => sign(null, Buffer.from(text), privateKey).toString("base64");
+const license = `${Buffer.from(payloadText).toString("base64")}.${signPayload(payloadText)}`;
+const licenseCheck = verifyLicense(license, rawPublic, nowIso);
+assert.equal(licenseCheck.ok, true, `valid license rejected: ${licenseCheck.reason}`);
+assert.equal(parseLicensePayload(licenseCheck.payload)?.customer, "conformance");
+const tampered = `${Buffer.from(payloadText).toString("base64")}.${signPayload(payloadText).slice(0, -4)}AAAA`;
+assert.equal(verifyLicense(tampered, rawPublic, nowIso).ok, false);
+const expiredText = JSON.stringify({ customer: "old", expiresAt: "2000-01-01T00:00:00.000Z" });
+const expired = `${Buffer.from(expiredText).toString("base64")}.${signPayload(expiredText)}`;
+const expiredCheck = verifyLicense(expired, rawPublic, nowIso);
+assert.equal(expiredCheck.ok, false);
+assert.match(expiredCheck.reason ?? "", /过期/);
+assert.equal(coreVerifyLicense, verifyLicense, "core re-export must expose the same implementation");
+console.log("✓ contracts: menu + model + spec/logic/date + datasource + license conformance (readOnly / protected id / bad kind / Ed25519 valid+tampered+expired)");

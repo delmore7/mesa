@@ -1,6 +1,6 @@
 # 开源核心（MESA）与商业版（MESA Pro）的划分
 
-> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model + spec/logic/date + datasource 契约已抽；契约包可构建/可 pack）· P1/P2 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
+> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model + spec/logic/date + datasource 契约已抽；契约包可构建/可 pack；license 校验已迁）· P1/P2 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
 > 关联：[AGENTS.md](../../AGENTS.md) 铁律 10 v2.14 · [app-integration-boundary.md](app-integration-boundary.md) · [cli-surface.md](cli-surface.md) §14 · [editions.md](editions.md) §3.3 · [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录）· [platform-stability.md](platform-stability.md)（契约与弃用）
 > 本文只定义边界与迁移顺序，不定义排期；实施前现状不变。
 > **命名**：产品名 **MESA**，商业版 **MESA Pro**；新仓 `mesa` / `mesa-pro`。**代码命名空间在 0.x 仍用 `modu`**（`modu` 二进制、`.modu/`、`MODU_*`、`@modu/contracts`），1.0 再做全量改名。
@@ -59,7 +59,7 @@
 1. **单向依赖**：Pro → contracts + `modu` CLI；本仓永不依赖 Pro。仓内出现 `mesa-pro` 的代码引用即违规。
 2. **唯一公开 API**：Pro 只能 import `@modu/contracts`；需要新能力先提升进 contracts（带一致性语料），不许 import core 内部模块。
 3. **单一写者**：Pro 不直接写 `.modu/specs`、`menus.json`、`models.json`、`workitems/`、`proposals/`；一律调 `modu ... --json`。只有 `.modu/mcp/context/` 是 Pro 自己的命名空间。
-4. **一份验签**：license 与 pack 的 Ed25519 验签只实现一次，放 contracts；基础 CLI 与 Pro 共用。现状验签只在原生内核，Pro bundle 不含它——迁移时必须先把规范实现放进 contracts（Node `crypto.verify` 即可），native 只做可选加速，两边跑同一组向量。
+4. **一份验签**：license 与 pack 的 Ed25519 验签只实现一次，放 contracts；基础 CLI 与 Pro 共用。license 规范实现已落地（2026-11-28，`packages/contracts/src/license/verify.ts`，Node `crypto.verify`），server 经 core re-export 调用；native 只保留可选助手。pack 验签仍待迁。
 5. **一份语料**：contracts 里放 conformance fixtures；本仓与 Pro 仓 CI 都跑。契约变更先过语料。
 6. **版本握手**：contracts 与基础 minor 对齐；`contract --json`（📋）返回契约版本、动词、schema 版本；Pro 声明支持范围，不匹配 fail-closed。
 
@@ -148,6 +148,7 @@
 > 数据源已拆：纯配置类型 + `operations.ts` 迁 contracts；`RegistryFactories`（依赖 `@refinedev/core` 的 `DataProvider` 与 `postgrest/types.ts` 的 `SchemaMeta`）留在 core adapter 层。
 > `logic/types.ts` 已迁：`MbelFunctionDef` 先抽到 `contracts/mbel/types.ts`，`mbel/functions.ts` 只 import type，逻辑 DSL 契约不再拉 wasm/kernel。
 > 契约包已可 `tsc` 构建 `dist/`（JS + d.ts），`npm pack` 不含裸 `.ts`；发布通道（私有 npm/签名下载）与 `private` 开关未定。
+> license 校验已迁 contracts（Node crypto），`modu-server` 启动期改用它；native 不再是唯一路径。pack 验签待做。
 >
 > 规划中的边界/一致性门禁在实施时注册，不在本文写 `verify:` 名字（避免文档指向不存在的门禁）。
 

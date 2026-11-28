@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **bundle 产物** | `modu-server/dist/`（modu.mjs + wasm/data/绑定/casbin vendor） | 目录，Node 24 直跑 | 有 Node 环境的客户机；与二进制同源（行为等价由 `verify:server` 守护） |
 | **单文件二进制** | `modu-server/dist/bin/modu-<platform>` + `modu-mcp-<platform>` | 双产物单文件（内嵌 PGlite/MBEL wasm、Rust 原生绑定、casbin；modu-mcp 含 MCP stdio 服务，无原生绑定依赖） | 私有化交付首选；modu：`serve` / `hub` 子命令；modu-mcp：外部 agent 接入 |
-| **原生内核** | `packages/native/<platform>-<arch>/index.node` | .node（Ed25519 license + 数据范围 + 生成内核） | 二进制内已内嵌；独立分发仅调试用 |
+| **原生内核** | `packages/native/<platform>-<arch>/index.node` | .node（数据范围 + 生成内核；license 签发/校验助手，规范校验已迁 contracts） | 二进制内已内嵌；独立分发仅调试用 |
 | **workbench 前端** | `modu-workbench/dist/` | 静态目录（hub serve / 反代） | 随项目运行；**不含 sourcemap**（L146：map 是完整源码，永不出网——构建关闭 + 静态层 `isStaticBlocked` 双保险） |
 | **驾驶舱前端** | `modu-cockpit/dist/` | 静态目录（`modu cockpit --dist` 单进程起，只绑 127.0.0.1） | 实施者本机评审用；不是客户交付物 |
 | **项目目录** | `<project>/.modu/` | 明文 JSON（铁律 4：可校验可 diff） | 客户数据，**不混淆不加密** |
@@ -242,7 +242,7 @@ node -e 'import("@modu/native").then(n =>
 3. **菜单组排序**：ICU zh collation 用「含汉字者在前 + 同类码点序」近似；两个互不相同的纯汉字组名之间按拼音与按码点可能不同（真实域 group = ASCII schema 名 + "系统管理"，无此输入）。
 4. **license 为离线基线**：在线激活/吊销列表 📋；严格模式（拒启）需显式开启。
 5. **casbin 双通道**：Node 走 CJS vendor（lib/esm 有 AwaitLock 互操作缺陷）；bun 二进制走 esbuild alias 内联的 CJS 副本——两条通道行为一致（verify:scope/verify:binary 双向覆盖）。
-6. **二进制不是加密容器（L146 阶段 2 实测结论）**：JS 产物的字节码化在本版本**不提供提取保护**——bun 1.3.14 `--bytecode`（缺省 cjs 因顶层 await 报 `Unexpected .`；`--format=esm` 可编译且功能完好，已实测 serve/登录全链通）但**明文源码与字节码共存**：最小样本（一个 `console.log`）编译后 `strings` 仍命中，完整 bundle 的明文特征串计数与不加 bytecode 完全相同。因此**构建不加 `--bytecode`**（只有体积 +23% 与潜在启动开销，无保护收益）。诚实口径：**确定性的攻击者仍可从二进制提取 JS 产物并逆向**；提高门槛的手段已用尽——生产 sourcemap 关闭（§1a）+ 静态层拒 map（§1b）+ vendor map 剥离。真正的机密（license 验签、数据范围过滤、生成内核）**住在 Rust**（`@modu/native`，verify:native 守 parity），不经手 JS；IAM/审计/迁移属业务编排，明确不再下沉（收益/成本不称）。bun 未来版本若 bytecode 真正剥离源码，重跑本实验（`bun build dist/modu-embed.mjs --compile --bytecode --format=esm …`）再评估。
+6. **二进制不是加密容器（L146 阶段 2 实测结论）**：JS 产物的字节码化在本版本**不提供提取保护**——bun 1.3.14 `--bytecode`（缺省 cjs 因顶层 await 报 `Unexpected .`；`--format=esm` 可编译且功能完好，已实测 serve/登录全链通）但**明文源码与字节码共存**：最小样本（一个 `console.log`）编译后 `strings` 仍命中，完整 bundle 的明文特征串计数与不加 bytecode 完全相同。因此**构建不加 `--bytecode`**（只有体积 +23% 与潜在启动开销，无保护收益）。诚实口径：**确定性的攻击者仍可从二进制提取 JS 产物并逆向**；提高门槛的手段已用尽——生产 sourcemap 关闭（§1a）+ 静态层拒 map（§1b）+ vendor map 剥离。真正需要保护的是数据范围过滤与生成内核，**住在 Rust**（`@modu/native`，verify:native 守 parity）；license 验签用的是公钥、不是机密，其规范实现已迁 contracts（Node crypto），native 只保留签发/校验助手；IAM/审计/迁移属业务编排，明确不再下沉（收益/成本不称）。bun 未来版本若 bytecode 真正剥离源码，重跑本实验（`bun build dist/modu-embed.mjs --compile --bytecode --format=esm …`）再评估。
 7. **sourcemap 出网双保险**：构建关生产 map（workbench/cockpit `build.sourcemap:false`）+ 静态层 `isStaticBlocked` 拒绝（hub `resolveStatic` 与 serve 形态 A 同一条判定，verify:hub 用诱饵文件断言 404）。线上排障靠日志与 chunk 级定位，不需要 map。
 
 ## 9. 故障排查

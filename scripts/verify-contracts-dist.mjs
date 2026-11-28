@@ -5,12 +5,14 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { validateMenuItems } from "../packages/contracts/dist/menu/menuSchema.js";
 import { validateDescriptorInput } from "../packages/contracts/dist/datasource/operations.js";
 import { formatDateValue } from "../packages/contracts/dist/logic/dateFormat.js";
 import { parseModelsFile } from "../packages/contracts/dist/model/modelFile.js";
+import { verifyLicense } from "../packages/contracts/dist/license/verify.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const pkgDir = path.join(root, "packages/contracts");
@@ -21,6 +23,12 @@ assert.equal(validateMenuItems([{ id: "home", label: "首页", kind: "group" }])
 assert.equal(validateDescriptorInput({ id: "demo-pg", kind: "postgrest", label: "Demo", baseUrl: "http://127.0.0.1:3000" }).ok, true);
 assert.equal(parseModelsFile({ version: 1, models: [{ id: "task" }] }).length, 1);
 assert.equal(formatDateValue({ from: "2026-11-28" }), "2026-11-28");
+
+const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+const rawPublic = Buffer.from(publicKey.export({ format: "der", type: "spki" })).subarray(-32).toString("base64");
+const payload = JSON.stringify({ customer: "dist", issuedAt: new Date().toISOString() });
+const license = `${Buffer.from(payload).toString("base64")}.${sign(null, Buffer.from(payload), privateKey).toString("base64")}`;
+assert.equal(verifyLicense(license, rawPublic).ok, true, "dist license verify failed");
 
 const packed = JSON.parse(
   execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: pkgDir, encoding: "utf8" }),

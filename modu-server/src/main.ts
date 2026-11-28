@@ -28,7 +28,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { licenseVerify, nativeKernel, nativeProblem } from "./nativeKernel.ts";
+import { nativeKernel, nativeProblem } from "./nativeKernel.ts";
+import { verifyLicense as verifyLicenseContract } from "@modu/core/license/verify.ts";
 import type { CommandAuditEntry } from "@modu/core/logic/types.ts";
 import { listFeatures } from "@modu/core/features/registry.ts";
 import { createAttachmentStore, type AttachmentStore } from "./attachmentStore.ts";
@@ -208,18 +209,12 @@ async function main(): Promise<void> {
       : `[modu-server] 数据范围内核：TS 兜底（${nativeProblem ?? "原生绑定未加载"}）`,
   );
 
-  // license（deployment.md 路线③ 基线）：提供 MODU_LICENSE_FILE 即校验（Ed25519，只有原生实现）；
-  // MODU_LICENSE_STRICT=1 时无效即拒启；缺省只告警——本地开发与既有门禁不受影响。
-  // 无原生内核时无法校验（win32 产物即此形态）：同样只告警，STRICT 下拒启——fail-closed 语义一致。
+  // license（deployment.md 路线③ 基线）：提供 MODU_LICENSE_FILE 即校验（Ed25519，contracts 的
+  // Node crypto 实现；native 不再是唯一路径）。MODU_LICENSE_STRICT=1 时无效即拒启；缺省只告警。
   const licenseFile = process.env.MODU_LICENSE_FILE;
-  if (licenseFile && !licenseVerify) {
-    console.error(
-      `[modu-server] license 无法校验：原生内核未加载（${nativeProblem ?? "未知原因"}）——本产物不含 license 校验能力`,
-    );
-    if (process.env.MODU_LICENSE_STRICT === "1") process.exit(1);
-  } else if (licenseFile && licenseVerify) {
+  if (licenseFile) {
     const license = readFileSync(licenseFile, "utf8").trim();
-    const check = licenseVerify(license, licensePublicKey(), new Date().toISOString());
+    const check = verifyLicenseContract(license, licensePublicKey(), new Date().toISOString());
     if (!check.ok) {
       console.error(`[modu-server] license 无效：${check.reason}`);
       if (process.env.MODU_LICENSE_STRICT === "1") process.exit(1);
