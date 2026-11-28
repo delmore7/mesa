@@ -1,0 +1,485 @@
+{
+  "version": 1,
+  "orgs": [],
+  "roles": [
+    {
+      "id": "r-super",
+      "code": "super_admin",
+      "name": "超级管理员",
+      "description": "兜底超管：不可删除、不可自我降权（403 LAST_SUPER_ADMIN / SELF_DEMOTION）",
+      "isBuiltin": true,
+      "isProtected": true,
+      "sort": 1
+    },
+    {
+      "id": "r-manager",
+      "code": "pm_manager",
+      "name": "项目经理",
+      "description": "看全部项目与任务，管立项/拆解/结项/扫描（password 档无组织树，数据范围用 tenant=全量）",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 10
+    },
+    {
+      "id": "r-member",
+      "code": "pm_member",
+      "name": "项目成员",
+      "description": "看全部项目与里程碑，但任务只算自己名下的（self：owner_id = 创建者 $actor 盖章）",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 20
+    },
+    {
+      "id": "r-sched",
+      "code": "scheduler",
+      "name": "调度身份",
+      "description": "schedules.json 的 actor 专用：只有两个扫描命令的权限码，跑不了任何业务写",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 30
+    }
+  ],
+  "users": [
+    {
+      "id": "u-admin",
+      "username": "admin",
+      "nickname": "管理员",
+      "email": "admin@example.invalid",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-chen",
+      "username": "pm.chen",
+      "nickname": "陈经理（项目经理）",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-liu",
+      "username": "dev.liu",
+      "nickname": "刘工（开发）",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-zhao",
+      "username": "qa.zhao",
+      "nickname": "赵工（测试）",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-scheduler",
+      "username": "scheduler",
+      "nickname": "调度专用身份",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    }
+  ],
+  "userRoles": [
+    {
+      "userId": "u-admin",
+      "roleId": "r-super"
+    },
+    {
+      "userId": "u-chen",
+      "roleId": "r-manager"
+    },
+    {
+      "userId": "u-liu",
+      "roleId": "r-member"
+    },
+    {
+      "userId": "u-zhao",
+      "roleId": "r-member"
+    },
+    {
+      "userId": "u-scheduler",
+      "roleId": "r-sched"
+    }
+  ],
+  "rolePermissions": [
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.write",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.role.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.menu.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.dict.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.audit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.pm-overview.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.project-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.task-board.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.milestone-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.customer-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.overdue-board.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.customers.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.customers.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.projects.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.projects.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.tasks.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.tasks.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.milestones.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.milestones.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.closures.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.customer.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.project.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.project.close",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.task.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.task.progress",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.milestone.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.milestone.reach",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.task.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.project.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.pm-overview.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.project-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.task-board.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.milestone-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.customer-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.page.overdue-board.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.customers.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.customers.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.projects.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.projects.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.tasks.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.tasks.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.milestones.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.milestones.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "modu.resource.modu_app.closures.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.customer.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.project.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.project.close",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.task.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.task.progress",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.milestone.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.milestone.reach",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.task.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.project.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.page.pm-overview.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.page.task-board.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.page.milestone-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.customers.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.projects.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.tasks.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.tasks.update",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.milestones.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "modu.resource.modu_app.closures.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "pm.task.progress",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-member",
+      "permissionCode": "pm.milestone.reach",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sched",
+      "permissionCode": "pm.task.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-sched",
+      "permissionCode": "pm.project.scan",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.project.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.customer.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.milestone.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.project.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.customer.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.milestone.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-manager",
+      "permissionCode": "pm.task.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "pm.task.update",
+      "dataScope": "tenant"
+    }
+  ],
+  "note": "授权源唯一（AGENTS 2.3 v2.6）：本文件是 workbench 菜单/页面与服务端判定的同一份数据。password 档没有组织树（orgs 为空、users 无 orgId），数据范围只剩两档可用：tenant（全量）与 self（owner_id = 当前用户）。self 的靶子是任务：种子数据把 owner_id 记在创建人名下（dev.liu 的任务 owner_id=u-liu……），成员登录后看板/列表只出现自己名下的行——「按负责人看工作量」在权限层的表达。口令不在这里——登录摘要只在浏览器本地库（铁律 1），首启口令用 scripts/seed-example-credentials.ts 统一种入。"
+}

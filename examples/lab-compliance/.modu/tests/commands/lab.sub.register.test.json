@@ -1,0 +1,72 @@
+{
+ "target": { "kind": "command", "id": "lab.sub.register" },
+ "tier": "④",
+ "note": "分装/留样登记：仅已接收可做；留样库位+保存到期日硬要求；子单号按 kind 走 FZ/LY 两条编号规则（compute 按 kind 拾取 format/start）；登记人 = $actor（工号）受控读姓名快照。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_order": [
+    { "id": "o-3", "no": "SP-20261120-003", "sample_no": "YP-20261120-003", "stype": "液体", "point_code": "P-OUT", "way": "瞬时样", "sampler_no": "0117", "sample_date": "2026-11-20", "status": "已接收", "owner_id": "0121", "org_id": "o-lab-2" },
+    { "id": "o-4", "no": "SP-20261120-004", "sample_no": "YP-20261120-004", "status": "已交接", "owner_id": "0121", "org_id": "o-lab-2" }
+   ],
+   "modu_app.lab_person": [
+    { "id": "p-1", "no": "0121", "name": "王五", "dept": "化验室", "team": "二组", "org_id": "o-lab-2" }
+   ],
+   "modu_app.lab_sample_sub": [],
+   "modu_app.lab_seq_rule": [
+    { "id": "r-fz", "code": "FZ", "doc": "分装子单", "format": "FZ-YYYYMMDD-##", "prefix": "FZ", "kind": "datetime", "time_part": "YYYYMMDD", "digits": 2, "start_value": 1, "period": "day", "enabled": true, "org_id": "o-lab" },
+    { "id": "r-ly", "code": "LY", "doc": "留样子单", "format": "LY-YYYYMMDD-##", "prefix": "LY", "kind": "datetime", "time_part": "YYYYMMDD", "digits": 2, "start_value": 1, "period": "day", "enabled": true, "org_id": "o-lab" }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "分装登记成功：FZ 发号 + 登记人姓名快照",
+   "input": { "ticket": "t-1", "parentNo": "SP-20261120-003", "kind": "分装", "qty": 250, "unit": "mL", "loc": "A-01-03", "spot": false, "regDate": "2026-11-20" },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_sub": [
+      { "no": "FZ-20261120-01", "parent_no": "SP-20261120-003", "kind": "分装", "qty": 250, "status": "在库", "by_no": "0121", "by_name": "王五" }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "留样登记成功：LY 发号 + 库位/到期日落列",
+   "input": { "ticket": "t-2", "parentNo": "SP-20261120-003", "kind": "留样", "qty": 500, "unit": "mL", "loc": "留样柜-L1", "keepUntil": "2026-12-20", "spot": false, "regDate": "2026-11-20" },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_sub": [
+      { "no": "FZ-20261120-01" },
+      { "no": "LY-20261120-01", "kind": "留样", "loc": "留样柜-L1", "keep_until": "2026-12-20" }
+     ]
+    }
+   }
+  },
+  {
+   "name": "留样缺库位被拒",
+   "input": { "ticket": "t-3", "parentNo": "SP-20261120-003", "kind": "留样", "qty": 500, "unit": "mL", "keepUntil": "2026-12-20", "spot": false, "regDate": "2026-11-20" },
+   "actor": "0121",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "留样缺保存到期日被拒",
+   "input": { "ticket": "t-4", "parentNo": "SP-20261120-003", "kind": "留样", "qty": 500, "unit": "mL", "loc": "留样柜-L1", "spot": false, "regDate": "2026-11-20" },
+   "actor": "0121",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "样品未验收（已交接）被拒",
+   "input": { "ticket": "t-5", "parentNo": "SP-20261120-004", "kind": "分装", "qty": 250, "unit": "mL", "loc": "A-01-03", "spot": false, "regDate": "2026-11-20" },
+   "actor": "0121",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  }
+ ]
+}

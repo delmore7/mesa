@@ -1,0 +1,2512 @@
+{
+ "version": 2,
+ "id": "sample-list",
+ "title": "采样单",
+ "group": "采样管理",
+ "description": "采样单全链：建单（SP+YP 双发号）→ 登记采样（瓶清单 insertMany + 现场质控）→ 交接 → 验收（合格/让步/拒收自动生成异常单）→ 分装留样入口在任务链。状态机 lab-sample-flow 七态；重采只能从异常单发起。",
+ "state": {
+  "/rows": [],
+  "/total": null,
+  "/activeTab": "",
+  "/filter": {},
+  "/countWait": 0,
+  "/countSampled": 0,
+  "/countHandover": 0,
+  "/countAccepted": 0,
+  "/countBad": 0,
+  "/drawerOpen": false,
+  "/form": {},
+  "/result": null,
+  "/saving": false,
+  "/detailOpen": false,
+  "/detailRow": null,
+  "/regOpen": false,
+  "/regRow": null,
+  "/regForm": {},
+  "/regResult": null,
+  "/acceptOpen": false,
+  "/acceptRow": null,
+  "/acceptForm": {},
+  "/acceptResult": null,
+  "/rejectOpen": false,
+  "/rejectRow": null,
+  "/rejectForm": {},
+  "/rejectResult": null,
+  "/overdueOpen": false,
+  "/overdueRow": null,
+  "/overdueForm": {},
+  "/overdueResult": null,
+  "/resampleOpen": false,
+  "/resampleRow": null,
+  "/resampleForm": {},
+  "/resampleResult": null,
+  "/excRows": [],
+  "/subOpen": false,
+  "/subRow": null,
+  "/subForm": {},
+  "/subResult": null,
+  "/ticket": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "callout",
+    "board",
+    "formDrawer",
+    "regDrawer",
+    "acceptDrawer",
+    "rejectDrawer",
+    "overdueDrawer",
+    "resampleDrawer",
+    "subDrawer",
+    "detailDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "采样单",
+    "subTitle": "建单即发 采样单号 SP + 样品号 YP · 登记采样落样品瓶清单 · 只有已接收的样品可分装/留样/建任务",
+    "divider": true
+   },
+   "slots": {
+    "extra": [
+     "addOrder"
+    ]
+   }
+  },
+  "addOrder": {
+   "type": "Button",
+   "props": {
+    "label": "+ 新建采样单",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/result",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/ticket",
+      "value": {
+       "$computed": "now"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_sample_order",
+     "pageSize": 200,
+     "into": "/rows",
+     "totalInto": "/total",
+     "sort": [
+      {
+       "field": "sample_date",
+       "order": "desc"
+      }
+     ]
+    },
+    {
+     "kind": "state.set",
+     "path": "/countWait",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "status",
+       "value": "待采样"
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countSampled",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "status",
+       "value": "已采样"
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countHandover",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "status",
+       "value": "已交接"
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countAccepted",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "status",
+       "value": "已接收"
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countBad",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "status",
+       "value": "已拒收"
+      }
+     }
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "瓶清单在「登记采样」时落真子表（逐瓶给 检测项目/容器/采样量，至少一瓶现场封样）；采样总量由内核按瓶量求和。拒收 / 标记超期会自动生成采样异常单（YC）。",
+    "showIcon": true
+   }
+  },
+  "board": {
+   "type": "Card",
+   "props": {
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "statsRow",
+    "tabs",
+    "filter",
+    "table"
+   ]
+  },
+  "statsRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 24
+   },
+   "children": [
+    "colWait",
+    "colSampled",
+    "colHandover",
+    "colAccepted",
+    "colBad"
+   ]
+  },
+  "colWait": {
+   "type": "Col",
+   "props": {
+    "span": 4
+   },
+   "children": [
+    "statWait"
+   ]
+  },
+  "colSampled": {
+   "type": "Col",
+   "props": {
+    "span": 4
+   },
+   "children": [
+    "statSampled"
+   ]
+  },
+  "colHandover": {
+   "type": "Col",
+   "props": {
+    "span": 4
+   },
+   "children": [
+    "statHandover"
+   ]
+  },
+  "colAccepted": {
+   "type": "Col",
+   "props": {
+    "span": 4
+   },
+   "children": [
+    "statAccepted"
+   ]
+  },
+  "colBad": {
+   "type": "Col",
+   "props": {
+    "span": 4
+   },
+   "children": [
+    "statBad"
+   ]
+  },
+  "statWait": {
+   "type": "Stat",
+   "props": {
+    "title": "待采样",
+    "value": {
+     "$state": "/countWait"
+    },
+    "suffix": "单"
+   }
+  },
+  "statSampled": {
+   "type": "Stat",
+   "props": {
+    "title": "已采样",
+    "value": {
+     "$state": "/countSampled"
+    },
+    "suffix": "单"
+   }
+  },
+  "statHandover": {
+   "type": "Stat",
+   "props": {
+    "title": "已交接待验收",
+    "value": {
+     "$state": "/countHandover"
+    },
+    "suffix": "单"
+   }
+  },
+  "statAccepted": {
+   "type": "Stat",
+   "props": {
+    "title": "已接收",
+    "value": {
+     "$state": "/countAccepted"
+    },
+    "suffix": "单"
+   }
+  },
+  "statBad": {
+   "type": "Stat",
+   "props": {
+    "title": "已拒收",
+    "value": {
+     "$state": "/countBad"
+    },
+    "suffix": "单"
+   }
+  },
+  "tabs": {
+   "type": "Tabs",
+   "props": {
+    "defaultActiveKey": "",
+    "items": [
+     {
+      "key": "",
+      "label": "全部"
+     },
+     {
+      "key": "待采样",
+      "label": "待采样"
+     },
+     {
+      "key": "已采样",
+      "label": "已采样"
+     },
+     {
+      "key": "已交接",
+      "label": "已交接"
+     },
+     {
+      "key": "已接收",
+      "label": "已接收"
+     },
+     {
+      "key": "已拒收",
+      "label": "已拒收"
+     },
+     {
+      "key": "已超期",
+      "label": "已超期"
+     },
+     {
+      "key": "已重采",
+      "label": "已重采"
+     }
+    ]
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/activeTab",
+      "value": {
+       "$event": "key"
+      }
+     }
+    ]
+   }
+  },
+  "filter": {
+   "type": "FilterBar",
+   "props": {
+    "fields": [
+     {
+      "name": "point_code",
+      "label": "点位",
+      "type": "select",
+      "options": [
+       {
+        "label": "进水口",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "sample_date",
+      "label": "采样日期",
+      "type": "date"
+     }
+    ],
+    "submitText": "查询",
+    "resetText": "重置",
+    "inline": true
+   },
+   "events": {
+    "query": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_order",
+      "filter": {
+       "point_code": {
+        "$state": "/filter/point_code"
+       },
+       "sample_date": {
+        "$state": "/filter/sample_date",
+        "$default": null
+       }
+      },
+      "pageSize": 200,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ],
+    "reset": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/activeTab",
+      "value": ""
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_order",
+      "pageSize": 200,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ]
+   }
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$computed": "filterRows",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "status",
+      "eq": {
+       "$state": "/activeTab"
+      }
+     }
+    },
+    "columns": [
+     "no",
+     "sample_no",
+     "stype",
+     "point_code",
+     "way",
+     "sampler_name",
+     "sample_date",
+     "sample_time",
+     "qty_total",
+     "items",
+     "accept_result",
+     "status"
+    ],
+    "resource": "modu_app.lab_sample_order",
+    "columnStyle": {
+     "no": {
+      "title": "采样单号",
+      "width": 130
+     },
+     "sample_no": {
+      "title": "样品号",
+      "width": 130
+     },
+     "stype": {
+      "title": "类型",
+      "width": 70,
+      "render": "tag",
+      "valueMap": {
+       "液体": "液体",
+       "污泥": "污泥",
+       "混合液": "混合液"
+      },
+      "colorMap": {
+       "液体": "blue",
+       "污泥": "orange",
+       "混合液": "cyan"
+      }
+     },
+     "point_code": {
+      "title": "点位",
+      "width": 100,
+      "valueMap": {
+       "P-01": "进水口",
+       "P-02": "调节池",
+       "P-03": "生化池",
+       "P-04": "生化池出水口",
+       "P-05": "二沉池出水口",
+       "P-06": "总排口",
+       "P-07": "污泥回流",
+       "P-08": "污泥脱水间"
+      }
+     },
+     "way": {
+      "title": "方式",
+      "width": 100
+     },
+     "sampler_name": {
+      "title": "采样人",
+      "width": 80
+     },
+     "sample_date": {
+      "title": "采样日期",
+      "render": "date",
+      "width": 100
+     },
+     "sample_time": {
+      "title": "时间",
+      "width": 60,
+      "emptyText": "待登记"
+     },
+     "qty_total": {
+      "title": "总量",
+      "width": 70,
+      "emptyText": "—"
+     },
+     "items": {
+      "title": "检测项目",
+      "render": "tags",
+      "width": 150
+     },
+     "accept_result": {
+      "title": "验收",
+      "width": 80,
+      "render": "tag",
+      "emptyText": "—",
+      "colorMap": {
+       "合格": "success",
+       "让步接收": "warning",
+       "拒收": "error"
+      }
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80,
+      "colorMap": {
+       "待采样": "default",
+       "已采样": "processing",
+       "已交接": "cyan",
+       "已接收": "success",
+       "已拒收": "error",
+       "已超期": "warning",
+       "已重采": "purple"
+      }
+     }
+    },
+    "rowActions": [
+     {
+      "key": "detail",
+      "label": "详情"
+     },
+     {
+      "key": "register",
+      "label": "登记采样",
+      "when": "row.status == \"待采样\""
+     },
+     {
+      "key": "handover",
+      "label": "提交交接",
+      "when": "row.status == \"已采样\""
+     },
+     {
+      "key": "accept",
+      "label": "验收",
+      "when": "row.status == \"已交接\""
+     },
+     {
+      "key": "reject",
+      "label": "拒收",
+      "when": "row.status == \"已交接\"",
+      "danger": true
+     },
+     {
+      "key": "overdue",
+      "label": "标记超期",
+      "when": "row.status == \"待采样\"",
+      "danger": true
+     },
+     {
+      "key": "resample",
+      "label": "发起重采",
+      "when": "row.status == \"已拒收\" || row.status == \"已超期\""
+     },
+     {
+      "key": "sub",
+      "label": "分装/留样",
+      "when": "row.status == \"已接收\""
+     }
+    ],
+    "total": {
+     "$state": "/total"
+    },
+    "pageSize": 200,
+    "size": "small",
+    "emptyText": "暂无采样单",
+    "scrollX": 1240
+   },
+   "events": {
+    "rowClick": [
+     {
+      "kind": "state.set",
+      "path": "/detailRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": true
+     }
+    ],
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"detail\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/detailRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/detailOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"register\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/regRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/regForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "bottles": {
+          "$expr": "[ { bottleNo: r.sample_no + \"-01\", items: r.items ?? [], container: \"玻璃瓶 G 1000 mL\", keepReq: \"冷藏 ≤4℃ 避光\", qty: 1000, unit: \"mL\", sealed: true } ]",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/regResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/regOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"handover\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "command.invoke",
+        "command": "lab.order.handover",
+        "input": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "handoverAt": {
+          "$computed": "now"
+         }
+        },
+        "into": "/result",
+        "loadingInto": "/saving"
+       },
+       {
+        "kind": "if",
+        "when": {
+         "$state": "/result/ok"
+        },
+        "then": [
+         {
+          "kind": "notify",
+          "type": "success",
+          "message": "已交接（交接人 = 当前登录者）"
+         },
+         {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_sample_order",
+          "pageSize": 200,
+          "into": "/rows",
+          "totalInto": "/total",
+          "refresh": true
+         }
+        ],
+        "else": [
+         {
+          "kind": "notify",
+          "type": "error",
+          "message": {
+           "$template": "交接被拒：${/result/error/message}"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"accept\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/acceptRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/acceptForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "result": "合格",
+         "acceptByNo": {
+          "$expr": "r.sampler_no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "acceptDate": {
+          "$computed": "now"
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/acceptResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/acceptOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"reject\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/rejectRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/rejectForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "acceptByNo": {
+          "$expr": "r.sampler_no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "acceptDate": {
+          "$computed": "now"
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/rejectResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/rejectOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"overdue\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/overdueRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/overdueForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/overdueResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/overdueOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"resample\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/resampleRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/resampleForm",
+        "value": {
+         "pointCode": {
+          "$expr": "r.point_code",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "way": {
+          "$expr": "r.way",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "items": {
+          "$expr": "r.items ?? []",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "sampleDate": {
+          "$computed": "now"
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/resampleResult",
+        "value": null
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_exc",
+        "filter": {
+         "order_no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "handle": "待处理"
+        },
+        "pageSize": 5,
+        "into": "/excRows",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/resampleOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"sub\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/subRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/subForm",
+        "value": {
+         "parentNo": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "kind": "分装",
+         "unit": "mL",
+         "spot": false,
+         "regDate": {
+          "$computed": "now"
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/subResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/ticket",
+        "value": {
+         "$computed": "now"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/subOpen",
+        "value": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "formDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/drawerOpen"
+    },
+    "title": "新建采样单",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "form"
+   ]
+  },
+  "form": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建单（SP + YP 发号）",
+    "fields": [
+     {
+      "name": "planNo",
+      "label": "采样计划（留空 = 计划外）",
+      "type": "select",
+      "options": [
+       {
+        "label": "CY-01 总排口日采",
+        "value": "CY-01"
+       },
+       {
+        "label": "CY-03 进水口日采",
+        "value": "CY-03"
+       },
+       {
+        "label": "CY-05 生化池工艺巡检",
+        "value": "CY-05"
+       },
+       {
+        "label": "CY-07 污泥脱水间泥质",
+        "value": "CY-07"
+       }
+      ]
+     },
+     {
+      "name": "stype",
+      "label": "采样类型",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "液体",
+        "value": "液体"
+       },
+       {
+        "label": "污泥",
+        "value": "污泥"
+       },
+       {
+        "label": "混合液",
+        "value": "混合液"
+       }
+      ]
+     },
+     {
+      "name": "pointCode",
+      "label": "采样点位",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "进水口 (P-01)",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池 (P-02)",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池 (P-03)",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口 (P-04)",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口 (P-05)",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口 (P-06)",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流 (P-07)",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间 (P-08)",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "way",
+      "label": "采样方式",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "瞬时样",
+        "value": "瞬时样"
+       },
+       {
+        "label": "等时混合样",
+        "value": "等时混合样"
+       },
+       {
+        "label": "等比例混合样",
+        "value": "等比例混合样"
+       },
+       {
+        "label": "多点混合（梅花）",
+        "value": "多点混合（梅花）"
+       },
+       {
+        "label": "池内多点混合",
+        "value": "池内多点混合"
+       },
+       {
+        "label": "单点样",
+        "value": "单点样"
+       }
+      ]
+     },
+     {
+      "name": "samplerNo",
+      "label": "采样人",
+      "required": true,
+      "placeholder": "如 0117（移动端为自动读取）",
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "sampleDate",
+      "label": "采样日期",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "items",
+      "label": "检测项目（留空 = 散样）",
+      "type": "tags"
+     },
+     {
+      "name": "spotTest",
+      "label": "现采现测",
+      "type": "switch"
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.order.create",
+      "input": {
+       "ticket": {
+        "$state": "/ticket"
+       },
+       "planNo": {
+        "$state": "/form/planNo",
+        "$default": null
+       },
+       "stype": {
+        "$state": "/form/stype"
+       },
+       "pointCode": {
+        "$state": "/form/pointCode"
+       },
+       "way": {
+        "$state": "/form/way"
+       },
+       "samplerNo": {
+        "$state": "/form/samplerNo"
+       },
+       "sampleDate": {
+        "$state": "/form/sampleDate"
+       },
+       "items": {
+        "$state": "/form/items",
+        "$default": null
+       },
+       "spotTest": {
+        "$state": "/form/spotTest",
+        "$default": false
+       },
+       "note": {
+        "$state": "/form/note",
+        "$default": ""
+       }
+      },
+      "into": "/result",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/result/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "采样单已建档（SP 单号 + YP 样品号已发）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/drawerOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "建单被拒：${/result/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "regDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/regOpen"
+    },
+    "title": "登记采样（PC / 移动端同口径）",
+    "width": 720,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/regOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "regForm"
+   ]
+  },
+  "regForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "完成采样（待采样 → 已采样）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "采样单号（不可改）"
+     },
+     {
+      "name": "sampleTime",
+      "label": "采样时间",
+      "type": "time",
+      "required": true
+     },
+     {
+      "name": "splitWay",
+      "label": "分装方式",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "现场按项目分装（一项目一瓶）",
+        "value": "现场按项目分装（一项目一瓶）"
+       },
+       {
+        "label": "现场粗分 + 实验室细分（推荐）",
+        "value": "现场粗分 + 实验室细分（推荐）"
+       },
+       {
+        "label": "整批回实验室分装",
+        "value": "整批回实验室分装"
+       }
+      ]
+     },
+     {
+      "name": "waterTemp",
+      "label": "现场测定：水温 ℃",
+      "placeholder": "如 19.6"
+     },
+     {
+      "name": "ph",
+      "label": "现场测定：pH",
+      "placeholder": "如 7.3"
+     },
+     {
+      "name": "dissolvedOxygen",
+      "label": "现场测定：溶解氧 mg/L",
+      "placeholder": "如 4.6"
+     },
+     {
+      "name": "bottles",
+      "label": "样品瓶清单（JSON 数组：逐瓶 bottleNo/items/container/keepReq/qty/unit/sealed；可编辑加瓶）",
+      "type": "textarea",
+      "required": true
+     },
+     {
+      "name": "qcBlank",
+      "label": "现场质控：现场空白",
+      "type": "switch"
+     },
+     {
+      "name": "qcParallel",
+      "label": "现场质控：现场平行 ×1",
+      "type": "switch"
+     },
+     {
+      "name": "qcTransport",
+      "label": "现场质控：运输空白",
+      "type": "switch"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/regForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.order.register",
+      "input": {
+       "no": {
+        "$state": "/regForm/no"
+       },
+       "sampleTime": {
+        "$state": "/regForm/sampleTime"
+       },
+       "splitWay": {
+        "$state": "/regForm/splitWay"
+       },
+       "fieldReadings": {
+        "水温": {
+         "$state": "/regForm/waterTemp",
+         "$default": ""
+        },
+        "pH": {
+         "$state": "/regForm/ph",
+         "$default": ""
+        },
+        "溶解氧": {
+         "$state": "/regForm/dissolvedOxygen",
+         "$default": ""
+        }
+       },
+       "bottles": {
+        "$state": "/regForm/bottles"
+       },
+       "qcFlags": {
+        "blank": {
+         "$state": "/regForm/qcBlank",
+         "$default": false
+        },
+        "parallel": {
+         "$state": "/regForm/qcParallel",
+         "$default": false
+        },
+        "transport": {
+         "$state": "/regForm/qcTransport",
+         "$default": false
+        }
+       }
+      },
+      "into": "/regResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/regResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "采样已登记（瓶清单落子表，总量 = Σ瓶量）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/regOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "登记被拒：${/regResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "acceptDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/acceptOpen"
+    },
+    "title": "验收（合格 / 让步接收）",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/acceptOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "acceptForm"
+   ]
+  },
+  "acceptForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "确认验收（已交接 → 已接收）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "采样单号（不可改）"
+     },
+     {
+      "name": "result",
+      "label": "验收结论",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "合格",
+        "value": "合格"
+       },
+       {
+        "label": "让步接收",
+        "value": "让步接收"
+       }
+      ]
+     },
+     {
+      "name": "acceptByNo",
+      "label": "验收人",
+      "required": true,
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "acceptDate",
+      "label": "验收日期",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "acceptNote",
+      "label": "验收说明（让步接收必填）",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/acceptForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.order.accept",
+      "input": {
+       "no": {
+        "$state": "/acceptForm/no"
+       },
+       "result": {
+        "$state": "/acceptForm/result"
+       },
+       "acceptByNo": {
+        "$state": "/acceptForm/acceptByNo"
+       },
+       "acceptDate": {
+        "$state": "/acceptForm/acceptDate"
+       },
+       "acceptNote": {
+        "$state": "/acceptForm/acceptNote",
+        "$default": ""
+       }
+      },
+      "into": "/acceptResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/acceptResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "验收完成（已接收，可分装/留样/建任务）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/acceptOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "验收被拒：${/acceptResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "rejectDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/rejectOpen"
+    },
+    "title": "验收拒收（自动生成异常单）",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/rejectOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "rejectForm"
+   ]
+  },
+  "rejectForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "拒收（已交接 → 已拒收 + YC 异常单）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "采样单号（不可改）"
+     },
+     {
+      "name": "acceptByNo",
+      "label": "验收人",
+      "required": true,
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "acceptDate",
+      "label": "验收日期",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "label": "拒收原因（必填，随异常单留痕）",
+      "type": "textarea",
+      "required": true
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/rejectForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.order.reject",
+      "input": {
+       "no": {
+        "$state": "/rejectForm/no"
+       },
+       "acceptByNo": {
+        "$state": "/rejectForm/acceptByNo"
+       },
+       "acceptDate": {
+        "$state": "/rejectForm/acceptDate"
+       },
+       "reason": {
+        "$state": "/rejectForm/reason"
+       }
+      },
+      "into": "/rejectResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/rejectResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已拒收并生成采样异常单（YC）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/rejectOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "拒收被拒：${/rejectResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "overdueDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/overdueOpen"
+    },
+    "title": "标记超期（自动生成异常单）",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/overdueOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "overdueForm"
+   ]
+  },
+  "overdueForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "标记超期（待采样 → 已超期 + YC 异常单）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "采样单号（不可改）"
+     },
+     {
+      "name": "reason",
+      "label": "超期原因（必填）",
+      "type": "textarea",
+      "required": true
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/overdueForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.order.mark-overdue",
+      "input": {
+       "no": {
+        "$state": "/overdueForm/no"
+       },
+       "reason": {
+        "$state": "/overdueForm/reason"
+       }
+      },
+      "into": "/overdueResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/overdueResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已标记超期并生成采样异常单（YC）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/overdueOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "操作被拒：${/overdueResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "resampleDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/resampleOpen"
+    },
+    "title": "发起重新采样（异常单入口）",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/resampleOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "resampleForm"
+   ]
+  },
+  "resampleForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "发起重采（新单 SP+YP 发号，原单置已重采）",
+    "fields": [
+     {
+      "name": "excNo",
+      "label": "异常单号（待处理，自动带出）",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "label": "重采原因（必填，随异常单留痕）",
+      "type": "textarea",
+      "required": true
+     },
+     {
+      "name": "pointCode",
+      "label": "采样点位",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "进水口 (P-01)",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池 (P-02)",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池 (P-03)",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口 (P-04)",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口 (P-05)",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口 (P-06)",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流 (P-07)",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间 (P-08)",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "way",
+      "label": "采样方式",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "瞬时样",
+        "value": "瞬时样"
+       },
+       {
+        "label": "等时混合样",
+        "value": "等时混合样"
+       },
+       {
+        "label": "等比例混合样",
+        "value": "等比例混合样"
+       },
+       {
+        "label": "多点混合（梅花）",
+        "value": "多点混合（梅花）"
+       },
+       {
+        "label": "池内多点混合",
+        "value": "池内多点混合"
+       },
+       {
+        "label": "单点样",
+        "value": "单点样"
+       }
+      ]
+     },
+     {
+      "name": "samplerNo",
+      "label": "采样人",
+      "required": true,
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "sampleDate",
+      "label": "采样日期",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "items",
+      "label": "检测项目（因子代码）",
+      "type": "tags",
+      "required": true
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/resampleForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.exc.resample",
+      "input": {
+       "excNo": {
+        "$state": "/resampleForm/excNo"
+       },
+       "reason": {
+        "$state": "/resampleForm/reason"
+       },
+       "pointCode": {
+        "$state": "/resampleForm/pointCode"
+       },
+       "way": {
+        "$state": "/resampleForm/way"
+       },
+       "samplerNo": {
+        "$state": "/resampleForm/samplerNo"
+       },
+       "sampleDate": {
+        "$state": "/resampleForm/sampleDate"
+       },
+       "items": {
+        "$state": "/resampleForm/items"
+       }
+      },
+      "into": "/resampleResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/resampleResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "重采单已建档（原单已置已重采）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_order",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/resampleOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "重采被拒：${/resampleResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "subDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/subOpen"
+    },
+    "title": "分装 / 留样登记",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/subOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "subForm"
+   ]
+  },
+  "subForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "登记（FZ / LY 发号）",
+    "fields": [
+     {
+      "name": "parentNo",
+      "label": "采样单号（不可改）"
+     },
+     {
+      "name": "kind",
+      "label": "类型",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "分装",
+        "value": "分装"
+       },
+       {
+        "label": "留样",
+        "value": "留样"
+       }
+      ]
+     },
+     {
+      "name": "qty",
+      "label": "数量",
+      "type": "number",
+      "required": true
+     },
+     {
+      "name": "unit",
+      "label": "单位",
+      "required": true
+     },
+     {
+      "name": "loc",
+      "label": "库位（留样必填；非现采现测分装必填）",
+      "placeholder": "如 A-01-03 / 留样柜-L1"
+     },
+     {
+      "name": "keepUntil",
+      "label": "保存到期日（留样必填）",
+      "type": "date"
+     },
+     {
+      "name": "spot",
+      "label": "现采现测（免填库位）",
+      "type": "switch"
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/subForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.sub.register",
+      "input": {
+       "ticket": {
+        "$state": "/ticket"
+       },
+       "parentNo": {
+        "$state": "/subForm/parentNo"
+       },
+       "kind": {
+        "$state": "/subForm/kind"
+       },
+       "qty": {
+        "$state": "/subForm/qty"
+       },
+       "unit": {
+        "$state": "/subForm/unit"
+       },
+       "loc": {
+        "$state": "/subForm/loc",
+        "$default": null
+       },
+       "keepUntil": {
+        "$state": "/subForm/keepUntil",
+        "$default": null
+       },
+       "spot": {
+        "$state": "/subForm/spot",
+        "$default": false
+       },
+       "regDate": {
+        "$computed": "now"
+       },
+       "note": {
+        "$state": "/subForm/note",
+        "$default": ""
+       }
+      },
+      "into": "/subResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/subResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": {
+         "$template": "已登记：（号码见台账）"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/subOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "登记被拒：${/subResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": "采样单详情",
+    "width": 760,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detailBody"
+   ]
+  },
+  "detailBody": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "detail",
+    "detailHint"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "resource": "modu_app.lab_sample_order",
+    "columns": [
+     "no",
+     "sample_no",
+     "plan_no",
+     "stype",
+     "point_code",
+     "way",
+     "sampler_no",
+     "sampler_name",
+     "sample_date",
+     "sample_time",
+     "qty_total",
+     "items",
+     "split_way",
+     "accept_result",
+     "accept_by_no",
+     "accept_date",
+     "accept_note",
+     "handover_by_no",
+     "handover_at",
+     "retest_of_no",
+     "retest_reason",
+     "status",
+     "note"
+    ],
+    "columnStyle": {
+     "no": {
+      "title": "采样单号"
+     },
+     "sample_no": {
+      "title": "样品号"
+     },
+     "plan_no": {
+      "title": "采样计划",
+      "emptyText": "计划外"
+     },
+     "stype": {
+      "title": "类型"
+     },
+     "point_code": {
+      "title": "点位"
+     },
+     "way": {
+      "title": "方式"
+     },
+     "sampler_no": {
+      "title": "采样人工号"
+     },
+     "sampler_name": {
+      "title": "采样人"
+     },
+     "sample_date": {
+      "title": "采样日期",
+      "render": "date"
+     },
+     "sample_time": {
+      "title": "采样时间",
+      "emptyText": "待登记"
+     },
+     "qty_total": {
+      "title": "采样总量"
+     },
+     "items": {
+      "title": "检测项目"
+     },
+     "split_way": {
+      "title": "分装方式",
+      "emptyText": "待登记"
+     },
+     "accept_result": {
+      "title": "验收结论",
+      "render": "tag",
+      "emptyText": "未验收"
+     },
+     "accept_by_no": {
+      "title": "验收人"
+     },
+     "accept_date": {
+      "title": "验收日期",
+      "render": "date"
+     },
+     "accept_note": {
+      "title": "验收说明"
+     },
+     "handover_by_no": {
+      "title": "交接人",
+      "emptyText": "未交接"
+     },
+     "handover_at": {
+      "title": "交接时间"
+     },
+     "retest_of_no": {
+      "title": "重采自",
+      "emptyText": "—"
+     },
+     "retest_reason": {
+      "title": "重采原因",
+      "emptyText": "—"
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag"
+     },
+     "note": {
+      "title": "备注"
+     }
+    },
+    "column": 2,
+    "bordered": true
+   },
+   "when": {
+    "$state": "/detailRow"
+   }
+  },
+  "detailHint": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "样品瓶清单 / 现场照片 / 现场质控明细在「登记采样」抽屉维护；重采入口在状态为已拒收/已超期的行操作里（经异常单发起）。",
+    "showIcon": true
+   }
+  }
+ }
+}

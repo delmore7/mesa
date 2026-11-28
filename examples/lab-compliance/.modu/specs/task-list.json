@@ -1,0 +1,593 @@
+{
+  "version": 2,
+  "id": "task-list",
+  "title": "检测任务",
+  "group": "检测管理",
+  "description": "任务全链：建任务（绑定七件套）→ 开始 → 录结果（四类质控 + 判定由 compute 规则落列）→ 提交复核（三前置）→ 复核（人≠人 + RCHK 五项）/退回。超标不阻断但须三步处置。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/countWait": 0,
+    "/countDoing": 0,
+    "/countReview": 0,
+    "/countDone": 0,
+    "/countOver": 0,
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/recordOpen": false,
+    "/recordRow": null,
+    "/recordForm": {},
+    "/recordResult": null,
+    "/approveOpen": false,
+    "/approveRow": null,
+    "/approveForm": {},
+    "/approveResult": null,
+    "/backOpen": false,
+    "/backRow": null,
+    "/backForm": {},
+    "/backResult": null,
+    "/dispOpen": false,
+    "/dispRow": null,
+    "/dispForm": {},
+    "/dispResult": null,
+    "/osOpen": false,
+    "/osRow": null,
+    "/osForm": {},
+    "/osResult": null,
+    "/ticket": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": [
+        "header", "loader", "callout", "board",
+        "formDrawer", "recordDrawer", "approveDrawer", "backDrawer", "dispDrawer", "osDrawer", "detailDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "检测任务",
+        "subTitle": "一任务一因子 · 质控结论与结果判定由规则算出落列（请求体自报无效）· 提交三前置：质控合格 + 已录值 + 曲线可用",
+        "divider": true
+      },
+      "slots": { "extra": ["addTask"] }
+    },
+    "addTask": {
+      "type": "Button",
+      "props": { "label": "+ 建检测任务", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "desc" }] },
+        { "kind": "state.set", "path": "/countWait", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "status", "value": "待检测" } } },
+        { "kind": "state.set", "path": "/countDoing", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "status", "value": "检测中" } } },
+        { "kind": "state.set", "path": "/countReview", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "status", "value": "待复核" } } },
+        { "kind": "state.set", "path": "/countDone", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "status", "value": "已完成" } } },
+        { "kind": "state.set", "path": "/countOver", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "judge", "value": "超标" } } }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "四类质控（空白/平行/质控样/加标）可只录已做的项，没录的跳过判定；修改测定值走版本链留痕；超标处置三步（复测确认→原因说明→通报班组）不阻断提交复核。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["statsRow", "tabs", "table"]
+    },
+    "statsRow": {
+      "type": "Row",
+      "props": { "gutter": 24 },
+      "children": ["colWait", "colDoing", "colReview", "colDone", "colOver"]
+    },
+    "colWait": { "type": "Col", "props": { "span": 4 }, "children": ["statWait"] },
+    "colDoing": { "type": "Col", "props": { "span": 4 }, "children": ["statDoing"] },
+    "colReview": { "type": "Col", "props": { "span": 4 }, "children": ["statReview"] },
+    "colDone": { "type": "Col", "props": { "span": 4 }, "children": ["statDone"] },
+    "colOver": { "type": "Col", "props": { "span": 4 }, "children": ["statOver"] },
+    "statWait": { "type": "Stat", "props": { "title": "待检测", "value": { "$state": "/countWait" }, "suffix": "条" } },
+    "statDoing": { "type": "Stat", "props": { "title": "检测中", "value": { "$state": "/countDoing" }, "suffix": "条" } },
+    "statReview": { "type": "Stat", "props": { "title": "待复核", "value": { "$state": "/countReview" }, "suffix": "条" } },
+    "statDone": { "type": "Stat", "props": { "title": "已完成", "value": { "$state": "/countDone" }, "suffix": "条" } },
+    "statOver": { "type": "Stat", "props": { "title": "判定超标", "value": { "$state": "/countOver" }, "suffix": "条" } },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "待检测", "label": "待检测" },
+        { "key": "检测中", "label": "检测中" },
+        { "key": "委外中", "label": "委外中" },
+        { "key": "待复核", "label": "待复核" },
+        { "key": "已完成", "label": "已完成" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "status", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "sample_no", "factor_code", "tester_name", "curve_no", "qc_batch_no", "result_value", "qc_verdict", "judge", "status"],
+        "resource": "modu_app.lab_task",
+        "columnStyle": {
+          "no": { "title": "任务号", "width": 120 },
+          "sample_no": { "title": "样品号", "width": 130 },
+          "factor_code": { "title": "因子", "width": 80 },
+          "tester_name": { "title": "检测人", "width": 80 },
+          "curve_no": { "title": "引用曲线", "width": 110 },
+          "qc_batch_no": { "title": "质控样", "width": 110 },
+          "result_value": { "title": "测定值", "width": 80, "emptyText": "未录入" },
+          "qc_verdict": { "title": "质控结论", "render": "tag", "width": 90, "colorMap": { "合格": "success", "不合格": "error", "不完整": "warning", "未录入": "default" } },
+          "judge": { "title": "结果判定", "render": "tag", "width": 90, "colorMap": { "达标": "success", "超标": "error", "未录入": "default", "未绑限值": "warning" } },
+          "status": { "title": "状态", "render": "tag", "width": 80, "colorMap": {
+            "待检测": "default", "检测中": "processing", "委外中": "cyan", "待复核": "warning", "已完成": "success"
+          } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "start", "label": "开始检测", "when": "row.status == \"待检测\"" },
+          { "key": "record", "label": "录结果", "when": "row.status == \"检测中\" || row.status == \"待复核\"" },
+          { "key": "submit", "label": "提交复核", "when": "row.status == \"检测中\"" },
+          { "key": "approve", "label": "复核通过", "when": "row.status == \"待复核\"" },
+          { "key": "back", "label": "退回整改", "when": "row.status == \"待复核\"", "danger": true },
+          { "key": "disp", "label": "超标处置", "when": "row.judge == \"超标\"" },
+          { "key": "outsource", "label": "发起委外", "when": "row.status == \"待检测\" || row.status == \"检测中\"" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无检测任务",
+        "scrollX": 960
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"start\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "command.invoke", "command": "lab.task.start",
+                "input": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } },
+                "into": "/result", "loadingInto": "/saving" },
+              { "kind": "if", "when": { "$state": "/result/ok" },
+                "then": [
+                  { "kind": "notify", "type": "success", "message": "已开始检测（曲线可用性再拦一道）" },
+                  { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true }
+                ],
+                "else": [ { "kind": "notify", "type": "error", "message": { "$template": "开始被拒：${/result/error/message}" } } ] }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"record\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/recordRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/recordForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/recordResult", "value": null },
+              { "kind": "state.set", "path": "/recordOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"submit\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "command.invoke", "command": "lab.task.submit",
+                "input": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } },
+                "into": "/result", "loadingInto": "/saving" },
+              { "kind": "if", "when": { "$state": "/result/ok" },
+                "then": [
+                  { "kind": "notify", "type": "success", "message": "已提交复核（待复核）" },
+                  { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true }
+                ],
+                "else": [ { "kind": "notify", "type": "error", "message": { "$template": "提交被拒：${/result/error/message}" } } ] }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"approve\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/approveRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/approveForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/approveResult", "value": null },
+              { "kind": "state.set", "path": "/approveOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"back\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/backRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/backForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/backResult", "value": null },
+              { "kind": "state.set", "path": "/backOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"disp\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/dispRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/dispForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "done": 1 } },
+              { "kind": "state.set", "path": "/dispResult", "value": null },
+              { "kind": "state.set", "path": "/dispOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"outsource\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/osRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/osForm", "value": { "taskNo": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "sampleNo": { "$expr": "r.sample_no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/osResult", "value": null },
+              { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+              { "kind": "state.set", "path": "/osOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "建检测任务（绑定七件套）", "width": 720, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建档（RW 发号）",
+        "fields": [
+          { "name": "sampleNo", "label": "样品号", "required": true, "placeholder": "如 YP-20261122-001" },
+          { "name": "orderNo", "label": "采样单（须已接收）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_sample_order", "labelField": "no", "valueField": "no", "pageSize": 200 } },
+          { "name": "subNo", "label": "检测用子单（空 = 整瓶检测）", "type": "relation",
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_sample_sub", "labelField": "no", "valueField": "no", "pageSize": 200 } },
+          { "name": "taskType", "label": "任务类型", "type": "select", "options": [
+            { "label": "正常检测", "value": "正常检测" },
+            { "label": "复测", "value": "复测" }
+          ] },
+          { "name": "factorCode", "label": "检测因子", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_factor", "labelField": "name", "valueField": "code", "pageSize": 200 } },
+          { "name": "testerNo", "label": "检测人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "curveNo", "label": "引用曲线（可用且未替代）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_curve", "labelField": "no", "valueField": "no", "pageSize": 200 } },
+          { "name": "qcBatchNo", "label": "质控样（未过期且与曲线不同源）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_qc_batch", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "qcPlanNo", "label": "质控计划", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_qc_plan", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "limitNo", "label": "判定依据（须现行）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_limit", "labelField": "limit_text", "valueField": "no", "pageSize": 200 } },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.task.create",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "sampleNo": { "$state": "/form/sampleNo" },
+              "orderNo": { "$state": "/form/orderNo" },
+              "subNo": { "$state": "/form/subNo", "$default": null },
+              "taskType": { "$state": "/form/taskType", "$default": null },
+              "factorCode": { "$state": "/form/factorCode" },
+              "testerNo": { "$state": "/form/testerNo" },
+              "curveNo": { "$state": "/form/curveNo" },
+              "qcBatchNo": { "$state": "/form/qcBatchNo" },
+              "qcPlanNo": { "$state": "/form/qcPlanNo" },
+              "limitNo": { "$state": "/form/limitNo" },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": { "$template": "任务已建档：（号码见命令响应 / 台账首行）" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "建任务被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "recordDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/recordOpen" }, "title": "录入检验结果（四类质控 + 测定值）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/recordOpen", "value": false } ] },
+      "children": ["recordForm"]
+    },
+    "recordForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "落列（qc_verdict / judge 由规则算）",
+        "fields": [
+          { "name": "no", "label": "任务号（不可改）" },
+          { "name": "value", "label": "测定值（原始值，判定按它与限值比较）", "type": "number", "required": true },
+          { "name": "blank", "label": "实验室空白（空 = 未做，跳过判定）", "type": "number" },
+          { "name": "p1", "label": "平行样 1", "type": "number" },
+          { "name": "p2", "label": "平行样 2", "type": "number" },
+          { "name": "qc", "label": "质控样读数", "type": "number" },
+          { "name": "add", "label": "加标量", "type": "number" },
+          { "name": "delta", "label": "加标增量", "type": "number" },
+          { "name": "recordedAt", "label": "记录时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/recordForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.task.record",
+            "input": {
+              "no": { "$state": "/recordForm/no" },
+              "value": { "$state": "/recordForm/value" },
+              "blank": { "$state": "/recordForm/blank", "$default": null },
+              "p1": { "$state": "/recordForm/p1", "$default": null },
+              "p2": { "$state": "/recordForm/p2", "$default": null },
+              "qc": { "$state": "/recordForm/qc", "$default": null },
+              "add": { "$state": "/recordForm/add", "$default": null },
+              "delta": { "$state": "/recordForm/delta", "$default": null },
+              "recordedAt": { "$state": "/recordForm/recordedAt" }
+            },
+            "into": "/recordResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/recordResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": { "$template": "结果已落列：质控 质控结论与判定已由规则落列" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/recordOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "录入被拒：${/recordResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "approveDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/approveOpen" }, "title": "复核通过（人 ≠ 检测人 + 五项核对全勾）", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/approveOpen", "value": false } ] },
+      "children": ["approveForm"]
+    },
+    "approveForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "复核通过（待复核 → 已完成）",
+        "fields": [
+          { "name": "no", "label": "任务号（不可改）" },
+          { "name": "reviewerNo", "label": "复核人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "reviewAt", "label": "复核时间", "type": "datetime", "required": true },
+          { "name": "chkData", "label": "原始记录与录入数据一致，无涂改", "type": "checkbox", "required": true },
+          { "name": "chkQc", "label": "四类质控齐全，质控判定合格", "type": "checkbox", "required": true },
+          { "name": "chkCurve", "label": "标准曲线在有效期内、未被替代", "type": "checkbox", "required": true },
+          { "name": "chkEquip", "label": "所用计量器具校验在有效期内", "type": "checkbox", "required": true },
+          { "name": "chkReagent", "label": "药剂领用与消耗可追溯，无超领", "type": "checkbox", "required": true },
+          { "name": "reviewNote", "label": "复核意见", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/approveForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.task.approve",
+            "input": {
+              "no": { "$state": "/approveForm/no" },
+              "reviewerNo": { "$state": "/approveForm/reviewerNo" },
+              "reviewAt": { "$state": "/approveForm/reviewAt" },
+              "chkData": { "$state": "/approveForm/chkData", "$default": false },
+              "chkQc": { "$state": "/approveForm/chkQc", "$default": false },
+              "chkCurve": { "$state": "/approveForm/chkCurve", "$default": false },
+              "chkEquip": { "$state": "/approveForm/chkEquip", "$default": false },
+              "chkReagent": { "$state": "/approveForm/chkReagent", "$default": false },
+              "reviewNote": { "$state": "/approveForm/reviewNote", "$default": "" }
+            },
+            "into": "/approveResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/approveResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "复核通过（已完成；review_checks 留痕）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/approveOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "复核被拒：${/approveResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "backDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/backOpen" }, "title": "退回整改", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/backOpen", "value": false } ] },
+      "children": ["backForm"]
+    },
+    "backForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "退回（待复核 → 检测中）",
+        "fields": [
+          { "name": "no", "label": "任务号（不可改）" },
+          { "name": "reviewerNo", "label": "复核人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "reviewAt", "label": "复核时间", "type": "datetime", "required": true },
+          { "name": "reason", "label": "退回原因（必填，back_count 留痕）", "type": "textarea", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/backForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.task.back",
+            "input": {
+              "no": { "$state": "/backForm/no" },
+              "reviewerNo": { "$state": "/backForm/reviewerNo" },
+              "reviewAt": { "$state": "/backForm/reviewAt" },
+              "reason": { "$state": "/backForm/reason" }
+            },
+            "into": "/backResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/backResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已退回（检测中；检测人改数后重新提交）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/backOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "退回被拒：${/backResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "dispDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/dispOpen" }, "title": "超标处置登记（复测确认 → 原因说明 → 通报班组）", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/dispOpen", "value": false } ] },
+      "children": ["dispForm"]
+    },
+    "dispForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "落处置（exc_disp json 留痕）",
+        "fields": [
+          { "name": "no", "label": "任务号（不可改）" },
+          { "name": "done", "label": "处置步骤（1-3）", "type": "select", "required": true, "options": [
+            { "label": "1 · 复测确认", "value": 1 },
+            { "label": "2 · 原因说明", "value": 2 },
+            { "label": "3 · 通报班组", "value": 3 }
+          ] },
+          { "name": "recheck", "label": "复测确认说明", "placeholder": "如 留样复测均值 x.xx" },
+          { "name": "reason", "label": "原因说明（步骤 2 起必填）", "type": "textarea" },
+          { "name": "notify", "label": "通报情况", "placeholder": "如 已通报运行班组" },
+          { "name": "dispAt", "label": "处置时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/dispForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.task.exc-disp",
+            "input": {
+              "no": { "$state": "/dispForm/no" },
+              "done": { "$state": "/dispForm/done" },
+              "recheck": { "$state": "/dispForm/recheck", "$default": null },
+              "reason": { "$state": "/dispForm/reason", "$default": null },
+              "notify": { "$state": "/dispForm/notify", "$default": null },
+              "dispAt": { "$state": "/dispForm/dispAt" }
+            },
+            "into": "/dispResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/dispResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "处置已登记（不阻断提交复核，报告汇集时超标行带处置状态）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/dispOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "处置被拒：${/dispResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "osDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/osOpen" }, "title": "发起委外（任务 → 委外中）", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/osOpen", "value": false } ] },
+      "children": ["osForm"]
+    },
+    "osForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建委外单（WW 发号 + 任务转委外中）",
+        "fields": [
+          { "name": "taskNo", "label": "关联任务（不可改）" },
+          { "name": "orgName", "label": "委外机构", "required": true },
+          { "name": "contact", "label": "联系人 / 电话" },
+          { "name": "qualification", "label": "资质（CMA / CNAS）", "placeholder": "如 CMA 2026010234" },
+          { "name": "pointCode", "label": "点位", "type": "select", "options": [
+            { "label": "进水口 (P-01)", "value": "P-01" },
+            { "label": "总排口 (P-06)", "value": "P-06" },
+            { "label": "污泥脱水间 (P-08)", "value": "P-08" }
+          ] },
+          { "name": "sampleDate", "label": "取样日期", "type": "date" },
+          { "name": "dueAt", "label": "要求完成日（剩 ≤3 天提醒）", "type": "date", "required": true },
+          { "name": "fee", "label": "费用（元）", "type": "number" },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/osForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.outsource.create",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "taskNo": { "$state": "/osForm/taskNo" },
+              "orgName": { "$state": "/osForm/orgName" },
+              "contact": { "$state": "/osForm/contact", "$default": null },
+              "qualification": { "$state": "/osForm/qualification", "$default": null },
+              "pointCode": { "$state": "/osForm/pointCode", "$default": null },
+              "sampleDate": { "$state": "/osForm/sampleDate", "$default": null },
+              "dueAt": { "$state": "/osForm/dueAt" },
+              "fee": { "$state": "/osForm/fee", "$default": null },
+              "note": { "$state": "/osForm/note", "$default": "" }
+            },
+            "into": "/osResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/osResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": { "$template": "委外单已建档：（任务已转委外中）" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/osOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "委外被拒：${/osResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "任务详情", "width": 820, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detailBody"]
+    },
+    "detailBody": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["detail", "detailHint"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_task",
+        "columns": ["no", "sample_no", "order_no", "sub_no", "task_type", "factor_code", "tester_no", "tester_name", "curve_no", "qc_batch_no", "qc_plan_no", "limit_no", "result_value", "result_blank", "result_p1", "result_p2", "result_qc", "result_add", "result_delta", "result_at", "qc_verdict", "judge", "status", "exec_mode", "outsource_no", "reviewer_name", "review_at", "review_note", "back_count", "retest_from_no", "note"],
+        "columnStyle": {
+          "no": { "title": "任务号" },
+          "sample_no": { "title": "样品号" },
+          "order_no": { "title": "采样单" },
+          "sub_no": { "title": "检测用子单", "emptyText": "整瓶检测" },
+          "task_type": { "title": "类型" },
+          "factor_code": { "title": "因子" },
+          "tester_no": { "title": "检测人工号" },
+          "tester_name": { "title": "检测人" },
+          "curve_no": { "title": "引用曲线" },
+          "qc_batch_no": { "title": "质控样" },
+          "qc_plan_no": { "title": "质控计划" },
+          "limit_no": { "title": "判定依据" },
+          "result_value": { "title": "测定值", "emptyText": "未录入" },
+          "result_blank": { "title": "空白", "emptyText": "—" },
+          "result_p1": { "title": "平行 1", "emptyText": "—" },
+          "result_p2": { "title": "平行 2", "emptyText": "—" },
+          "result_qc": { "title": "质控样读数", "emptyText": "—" },
+          "result_add": { "title": "加标量", "emptyText": "—" },
+          "result_delta": { "title": "加标增量", "emptyText": "—" },
+          "result_at": { "title": "记录时间" },
+          "qc_verdict": { "title": "质控结论", "render": "tag" },
+          "judge": { "title": "结果判定", "render": "tag" },
+          "status": { "title": "状态", "render": "tag" },
+          "exec_mode": { "title": "执行方式", "emptyText": "厂内" },
+          "outsource_no": { "title": "委外单", "emptyText": "—" },
+          "reviewer_name": { "title": "复核人", "emptyText": "未复核" },
+          "review_at": { "title": "复核时间", "emptyText": "—" },
+          "review_note": { "title": "复核意见", "emptyText": "—" },
+          "back_count": { "title": "退回次数" },
+          "retest_from_no": { "title": "复测自", "emptyText": "—" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    },
+    "detailHint": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "修改测定值（版本链）在「录结果」入口用 value-revise 命令；药剂消耗登记走命令管道（lab.task.consume）；质控附件与 ver_history 在详情区不做树展示（登记缺口）。", "showIcon": true }
+    }
+  }
+}

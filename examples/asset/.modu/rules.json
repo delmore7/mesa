@@ -1,0 +1,197 @@
+[
+ {
+  "id": "asset.create-check",
+  "resource": "modu_app.assets",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "entity"
+  ],
+  "rules": [
+   {
+    "when": "input.code == nil || input.code == \"\"",
+    "then": {
+     "allow": false,
+     "reason": "资产编码必填"
+    }
+   },
+   {
+    "when": "entity != nil",
+    "then": {
+     "allow": false,
+     "reason": "资产编码已存在，请走编辑而不是再建一条"
+    }
+   }
+  ],
+  "default": "auto",
+  "note": "建档闸门：编码必填 + 查重（beforeLoad 受控读，不信前端自报）。"
+ },
+ {
+  "id": "asset.borrow-check",
+  "resource": "modu_app.assets",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "entity"
+  ],
+  "rules": [
+   {
+    "when": "entity == nil",
+    "then": {
+     "allow": false,
+     "reason": "资产不存在，先建档再借出"
+    }
+   },
+   {
+    "when": "entity != nil && entity.status != \"在库\"",
+    "then": {
+     "allow": false,
+     "reason": "资产当前不在库（领用中/维修中/已报废），不能借出"
+    }
+   },
+   {
+    "when": "input.borrowerId == nil || input.borrowerId == \"\"",
+    "then": {
+     "allow": false,
+     "reason": "借用人必填"
+    }
+   }
+  ],
+  "default": "allow",
+  "note": "借出闸门：资产必须在库 + 借用人必填（状态读真行，不读 payload）。"
+ },
+ {
+  "id": "asset.return-check",
+  "resource": "modu_app.asset_borrows",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "log",
+   "entity"
+  ],
+  "rules": [
+   {
+    "when": "log == nil",
+    "then": {
+     "allow": false,
+     "reason": "借还记录不存在"
+    }
+   },
+   {
+    "when": "log != nil && log.state != \"借出\"",
+    "then": {
+     "allow": false,
+     "reason": "该记录已归还，不能重复归还"
+    }
+   },
+   {
+    "when": "entity == nil",
+    "then": {
+     "allow": false,
+     "reason": "资产不存在"
+    }
+   }
+  ],
+  "default": "allow",
+  "note": "归还闸门：记录必须处于借出，资产必须存在。"
+ },
+ {
+  "id": "asset.retire-check",
+  "resource": "modu_app.assets",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "entity"
+  ],
+  "rules": [
+   {
+    "when": "entity == nil",
+    "then": {
+     "allow": false,
+     "reason": "资产不存在"
+    }
+   },
+   {
+    "when": "entity != nil && entity.status == \"报废\"",
+    "then": {
+     "allow": false,
+     "reason": "资产已报废"
+    }
+   },
+   {
+    "when": "entity != nil && entity.status == \"领用\"",
+    "then": {
+     "allow": false,
+     "reason": "资产领用中，先归还再报废"
+    }
+   }
+  ],
+  "default": "allow",
+  "note": "报废闸门：已报废/领用中不可报废。"
+ },
+ {
+  "id": "asset.stocktake-check",
+  "resource": "modu_app.assets",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "record"
+  ],
+  "rules": [
+   {
+    "when": "record == nil",
+    "then": {
+     "allow": false,
+     "reason": "盘点记录不存在"
+    }
+   },
+   {
+    "when": "record != nil && record.state != \"待盘\"",
+    "then": {
+     "allow": false,
+     "reason": "该记录已盘点"
+    }
+   },
+   {
+    "when": "input.actualStatus != \"在库\" && input.actualStatus != \"领用\" && input.actualStatus != \"维修\" && input.actualStatus != \"报废\"",
+    "then": {
+     "allow": false,
+     "reason": "实盘状态必须是 在库/领用/维修/报废 之一"
+    }
+   }
+  ],
+  "default": "allow",
+  "note": "盘点确认闸门：记录必须待盘，实盘状态必须在状态机取值内。"
+ },
+ {
+  "id": "asset.overdue-flag",
+  "resource": "modu_app.asset_borrows",
+  "kind": "compute",
+  "inputs": [
+   "row",
+   "today_ns"
+  ],
+  "expr": "row.state != \"借出\" ? false : (row.due_at == nil ? false : (row.return_at != nil ? false : date(row.due_at) < today_ns))",
+  "note": "逾期 = 还没还（state=借出 且 return_at 空）、有预计归还时间、且该时间已过。基准日 today_ns 由 batch steps 先算好传进来（input.today 显式传参可复现；缺省回退 now() 墙钟——调度路径传不了动态时间也能跑对，pm task.late-flag 同款）。due_at（datetime）与 now() 同为 epoch-ns，同基可比。"
+ },
+ {
+  "id": "asset.receipt-check",
+  "resource": "modu_app.asset_borrows",
+  "kind": "judge",
+  "inputs": [
+   "input",
+   "log"
+  ],
+  "rules": [
+   {
+    "when": "log == nil",
+    "then": {
+     "allow": false,
+     "reason": "借还记录不存在"
+    }
+   }
+  ],
+  "default": "allow",
+  "note": "凭证闸门：记录必须存在（beforeLoad 受控读，不信前端自报）。凭证 id 由 Upload(mode:server) 经 /api/attachments 产生，命令只落引用。"
+ }
+]

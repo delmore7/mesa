@@ -1,0 +1,129 @@
+{
+ "target": {
+  "kind": "scenario",
+  "id": "asset-loop"
+ },
+ "tier": "④",
+ "note": "业务闭环：建档 → 借出（状态机） → 归还（状态机） → 盘点扫描（batch） → 盘点确认。最终库态逐行核对；状态列的两次写入都来自流转。",
+ "setup": {
+  "store": {
+   "modu_app.assets": [],
+   "modu_app.asset_borrows": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "steps": [
+  {
+   "command": "asset.create",
+   "input": {
+    "code": "A-2001",
+    "name": "激光测距仪",
+    "category": "工具",
+    "location": "工具间"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "asset.borrow",
+   "input": {
+    "code": "B-3001",
+    "assetCode": "A-2001",
+    "borrowerId": "u-staff",
+    "dueAt": "2026-12-01"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-2001",
+       "status": "领用"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "asset.return",
+   "input": {
+    "code": "B-3001",
+    "assetCode": "A-2001"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-2001",
+       "status": "在库"
+      }
+     ],
+     "modu_app.asset_borrows": [
+      {
+       "code": "B-3001",
+       "state": "归还"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "asset.stocktake.scan",
+   "input": {
+    "round": "2026-11",
+    "checkedBy": "u-ops"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_stocktakes": [
+      {
+       "code": "ST-A-2001-2026-11",
+       "state": "待盘"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "asset.stocktake.confirm",
+   "input": {
+    "code": "ST-A-2001-2026-11",
+    "actualStatus": "在库"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "finalStore": {
+     "modu_app.assets": [
+      {
+       "code": "A-2001",
+       "status": "在库"
+      }
+     ],
+     "modu_app.asset_borrows": [
+      {
+       "code": "B-3001",
+       "state": "归还"
+      }
+     ],
+     "modu_app.asset_stocktakes": [
+      {
+       "code": "ST-A-2001-2026-11",
+       "state": "盘点完成",
+       "actual_status": "在库"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,1215 @@
+{
+ "version": 2,
+ "id": "factor-list",
+ "title": "检测因子",
+ "group": "检测管理",
+ "description": "因子字典（ZD-YZ 44 项同源）：code 是贯穿采样/检验/报表的单一事实源；方法指向必填；只允许停用不允许删除（被曲线/质控样/任务引用）。",
+ "state": {
+  "/rows": [],
+  "/total": null,
+  "/activeTab": "",
+  "/filter": {},
+  "/countAll": 0,
+  "/countOn": 0,
+  "/countOff": 0,
+  "/drawerOpen": false,
+  "/form": {},
+  "/result": null,
+  "/saving": false,
+  "/detailOpen": false,
+  "/detailRow": null,
+  "/editOpen": false,
+  "/editRow": null,
+  "/editForm": {},
+  "/editResult": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "callout",
+    "board",
+    "formDrawer",
+    "detailDrawer",
+    "editDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "检测因子",
+    "subTitle": "因子代码 = 单一事实源（采样计划/采样单/任务/曲线/质控/限值/药剂适用范围全引用它）· 只停用不删除",
+    "divider": true
+   },
+   "slots": {
+    "extra": [
+     "addFactor"
+    ]
+   }
+  },
+  "addFactor": {
+   "type": "Button",
+   "props": {
+    "label": "+ 新增因子",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/result",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_factor",
+     "pageSize": 200,
+     "into": "/rows",
+     "totalInto": "/total",
+     "sort": [
+      {
+       "field": "code",
+       "order": "asc"
+      }
+     ]
+    },
+    {
+     "kind": "state.set",
+     "path": "/countAll",
+     "value": {
+      "$computed": "count",
+      "args": {
+       "value": {
+        "$state": "/rows"
+       }
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countOn",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "enabled",
+       "value": true
+      }
+     }
+    },
+    {
+     "kind": "state.set",
+     "path": "/countOff",
+     "value": {
+      "$computed": "countWhere",
+      "args": {
+       "rows": {
+        "$state": "/rows"
+       },
+       "field": "enabled",
+       "value": false
+      }
+     }
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "检出限空 = 不适用（pH/水温类）；修约位数 0-6（GB/T 8170）；现行限值不再挂在因子上——判定一律走任务绑定的排放限值（lab_limit）。",
+    "showIcon": true
+   }
+  },
+  "board": {
+   "type": "Card",
+   "props": {
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "statsRow",
+    "tabs",
+    "filter",
+    "table"
+   ]
+  },
+  "statsRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 24
+   },
+   "children": [
+    "colAll",
+    "colOn",
+    "colOff"
+   ]
+  },
+  "colAll": {
+   "type": "Col",
+   "props": {
+    "span": 8
+   },
+   "children": [
+    "statAll"
+   ]
+  },
+  "colOn": {
+   "type": "Col",
+   "props": {
+    "span": 8
+   },
+   "children": [
+    "statOn"
+   ]
+  },
+  "colOff": {
+   "type": "Col",
+   "props": {
+    "span": 8
+   },
+   "children": [
+    "statOff"
+   ]
+  },
+  "statAll": {
+   "type": "Stat",
+   "props": {
+    "title": "全部因子",
+    "value": {
+     "$state": "/countAll"
+    },
+    "suffix": "项"
+   }
+  },
+  "statOn": {
+   "type": "Stat",
+   "props": {
+    "title": "启用",
+    "value": {
+     "$state": "/countOn"
+    },
+    "suffix": "项"
+   }
+  },
+  "statOff": {
+   "type": "Stat",
+   "props": {
+    "title": "停用",
+    "value": {
+     "$state": "/countOff"
+    },
+    "suffix": "项"
+   }
+  },
+  "tabs": {
+   "type": "Tabs",
+   "props": {
+    "defaultActiveKey": "",
+    "items": [
+     {
+      "key": "",
+      "label": "全部"
+     },
+     {
+      "key": "理化综合",
+      "label": "理化综合"
+     },
+     {
+      "key": "营养盐",
+      "label": "营养盐"
+     },
+     {
+      "key": "金属",
+      "label": "金属"
+     },
+     {
+      "key": "有机物与毒性",
+      "label": "有机物与毒性"
+     },
+     {
+      "key": "微生物",
+      "label": "微生物"
+     },
+     {
+      "key": "工艺控制",
+      "label": "工艺控制"
+     },
+     {
+      "key": "污泥",
+      "label": "污泥"
+     }
+    ]
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/activeTab",
+      "value": {
+       "$event": "key"
+      }
+     }
+    ]
+   }
+  },
+  "filter": {
+   "type": "FilterBar",
+   "props": {
+    "fields": [
+     {
+      "name": "enabled",
+      "label": "状态",
+      "type": "select",
+      "options": [
+       {
+        "label": "启用",
+        "value": "true"
+       },
+       {
+        "label": "停用",
+        "value": "false"
+       }
+      ]
+     }
+    ],
+    "submitText": "查询",
+    "resetText": "重置",
+    "inline": true
+   },
+   "events": {
+    "query": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_factor",
+      "filter": {
+       "enabled": {
+        "$state": "/filter/enabled",
+        "$default": null
+       }
+      },
+      "pageSize": 200,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ],
+    "reset": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/activeTab",
+      "value": ""
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_factor",
+      "pageSize": 200,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ]
+   }
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$computed": "filterRows",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "category",
+      "eq": {
+       "$state": "/activeTab"
+      }
+     }
+    },
+    "columns": [
+     "code",
+     "name",
+     "short_name",
+     "category",
+     "unit",
+     "detection_limit",
+     "rounding_decimals",
+     "method_std",
+     "method_name",
+     "enabled"
+    ],
+    "resource": "modu_app.lab_factor",
+    "columnStyle": {
+     "code": {
+      "title": "因子代码",
+      "width": 90
+     },
+     "name": {
+      "title": "因子全称",
+      "width": 170
+     },
+     "short_name": {
+      "title": "简称",
+      "width": 90
+     },
+     "category": {
+      "title": "类别",
+      "render": "tag",
+      "width": 110,
+      "colorMap": {
+       "理化综合": "blue",
+       "营养盐": "cyan",
+       "金属": "purple",
+       "有机物与毒性": "orange",
+       "微生物": "green",
+       "工艺控制": "default",
+       "污泥": "default"
+      }
+     },
+     "unit": {
+      "title": "单位",
+      "width": 80
+     },
+     "detection_limit": {
+      "title": "检出限",
+      "width": 90,
+      "emptyText": "不适用"
+     },
+     "rounding_decimals": {
+      "title": "修约位数",
+      "width": 80
+     },
+     "method_std": {
+      "title": "方法标准号",
+      "width": 140
+     },
+     "method_name": {
+      "title": "方法名称",
+      "width": 180
+     },
+     "enabled": {
+      "title": "状态",
+      "render": "tag",
+      "width": 70,
+      "valueMap": {
+       "true": "启用",
+       "false": "停用"
+      },
+      "colorMap": {
+       "true": "success",
+       "false": "default"
+      }
+     }
+    },
+    "rowActions": [
+     {
+      "key": "detail",
+      "label": "详情"
+     },
+     {
+      "key": "edit",
+      "label": "编辑"
+     },
+     {
+      "key": "toggle",
+      "label": "停用",
+      "when": "row.enabled == true"
+     },
+     {
+      "key": "toggle",
+      "label": "启用",
+      "when": "row.enabled == false"
+     }
+    ],
+    "total": {
+     "$state": "/total"
+    },
+    "pageSize": 200,
+    "size": "small",
+    "emptyText": "暂无检测因子",
+    "scrollX": 1120
+   },
+   "events": {
+    "rowClick": [
+     {
+      "kind": "state.set",
+      "path": "/detailRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": true
+     }
+    ],
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"detail\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/detailRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/detailOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"edit\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/editRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/editForm",
+        "value": {
+         "no": {
+          "$expr": "r.code",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "name": {
+          "$expr": "r.name",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "shortName": {
+          "$expr": "r.short_name ?? \"\"",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "category": {
+          "$expr": "r.category",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "unit": {
+          "$expr": "r.unit",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "methodNo": {
+          "$expr": "r.method_no ?? \"\"",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "detectionLimit": {
+          "$expr": "r.detection_limit",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "roundingDecimals": {
+          "$expr": "r.rounding_decimals",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "note": {
+          "$expr": "r.note ?? \"\"",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/editResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"toggle\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "command.invoke",
+        "command": "lab.factor.toggle",
+        "input": {
+         "no": {
+          "$expr": "r.code",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "enabled": {
+          "$expr": "!(r.enabled)",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        },
+        "into": "/result",
+        "loadingInto": "/saving"
+       },
+       {
+        "kind": "if",
+        "when": {
+         "$state": "/result/ok"
+        },
+        "then": [
+         {
+          "kind": "notify",
+          "type": "success",
+          "message": "因子状态已切换（停用不再出现在新单据选项）"
+         },
+         {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_factor",
+          "pageSize": 200,
+          "into": "/rows",
+          "totalInto": "/total",
+          "refresh": true
+         }
+        ],
+        "else": [
+         {
+          "kind": "notify",
+          "type": "error",
+          "message": {
+           "$template": "切换被拒：${/result/error/message}"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "formDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/drawerOpen"
+    },
+    "title": "新增检测因子",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "form"
+   ]
+  },
+  "form": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建档",
+    "fields": [
+     {
+      "name": "no",
+      "label": "因子代码",
+      "required": true,
+      "placeholder": "如 YZ-045（唯一键）"
+     },
+     {
+      "name": "name",
+      "label": "因子全称",
+      "required": true
+     },
+     {
+      "name": "shortName",
+      "label": "简称",
+      "placeholder": "如 COD（仅展示，不作关联键）"
+     },
+     {
+      "name": "category",
+      "label": "类别",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "理化综合",
+        "value": "理化综合"
+       },
+       {
+        "label": "营养盐",
+        "value": "营养盐"
+       },
+       {
+        "label": "金属",
+        "value": "金属"
+       },
+       {
+        "label": "有机物与毒性",
+        "value": "有机物与毒性"
+       },
+       {
+        "label": "微生物",
+        "value": "微生物"
+       },
+       {
+        "label": "工艺控制",
+        "value": "工艺控制"
+       },
+       {
+        "label": "污泥",
+        "value": "污泥"
+       }
+      ]
+     },
+     {
+      "name": "methodNo",
+      "label": "检验方法（必填，先到方法档案建档）",
+      "type": "relation",
+      "required": true,
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_method",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "unit",
+      "label": "单位",
+      "required": true,
+      "placeholder": "如 mg/L"
+     },
+     {
+      "name": "detectionLimit",
+      "label": "检出限（空 = 不适用）",
+      "type": "number"
+     },
+     {
+      "name": "roundingDecimals",
+      "label": "修约位数（0-6）",
+      "type": "number",
+      "required": true
+     },
+     {
+      "name": "enabled",
+      "label": "启用",
+      "type": "switch",
+      "required": true
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.factor.create",
+      "input": {
+       "no": {
+        "$state": "/form/no"
+       },
+       "name": {
+        "$state": "/form/name"
+       },
+       "shortName": {
+        "$state": "/form/shortName",
+        "$default": null
+       },
+       "category": {
+        "$state": "/form/category"
+       },
+       "methodNo": {
+        "$state": "/form/methodNo"
+       },
+       "unit": {
+        "$state": "/form/unit"
+       },
+       "detectionLimit": {
+        "$state": "/form/detectionLimit",
+        "$default": null
+       },
+       "roundingDecimals": {
+        "$state": "/form/roundingDecimals"
+       },
+       "enabled": {
+        "$state": "/form/enabled",
+        "$default": true
+       },
+       "note": {
+        "$state": "/form/note",
+        "$default": ""
+       }
+      },
+      "into": "/result",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/result/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": {
+         "$template": "因子已建档：（方法快照已从档案带出）"
+        }
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_factor",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/drawerOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "建档被拒：${/result/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": "因子详情",
+    "width": 680,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detail"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "resource": "modu_app.lab_factor",
+    "columns": [
+     "code",
+     "name",
+     "short_name",
+     "category",
+     "method_no",
+     "method_std",
+     "method_name",
+     "unit",
+     "detection_limit",
+     "rounding_decimals",
+     "enabled",
+     "note"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "因子代码"
+     },
+     "name": {
+      "title": "因子全称"
+     },
+     "short_name": {
+      "title": "简称"
+     },
+     "category": {
+      "title": "类别",
+      "render": "tag"
+     },
+     "method_no": {
+      "title": "方法编号"
+     },
+     "method_std": {
+      "title": "方法标准号"
+     },
+     "method_name": {
+      "title": "方法名称"
+     },
+     "unit": {
+      "title": "单位"
+     },
+     "detection_limit": {
+      "title": "检出限",
+      "emptyText": "不适用"
+     },
+     "rounding_decimals": {
+      "title": "修约位数"
+     },
+     "enabled": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "true": "启用",
+       "false": "停用"
+      }
+     },
+     "note": {
+      "title": "备注"
+     }
+    },
+    "column": 2,
+    "bordered": true
+   },
+   "when": {
+    "$state": "/detailRow"
+   }
+  },
+  "editDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/editOpen"
+    },
+    "title": "编辑检测因子",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/editOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "editForm"
+   ]
+  },
+  "editForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "保存（因子代码不可改）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "因子代码（不可改）"
+     },
+     {
+      "name": "name",
+      "label": "因子全称",
+      "required": true
+     },
+     {
+      "name": "shortName",
+      "label": "简称"
+     },
+     {
+      "name": "category",
+      "label": "类别",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "理化综合",
+        "value": "理化综合"
+       },
+       {
+        "label": "营养盐",
+        "value": "营养盐"
+       },
+       {
+        "label": "金属",
+        "value": "金属"
+       },
+       {
+        "label": "有机物与毒性",
+        "value": "有机物与毒性"
+       },
+       {
+        "label": "微生物",
+        "value": "微生物"
+       },
+       {
+        "label": "工艺控制",
+        "value": "工艺控制"
+       },
+       {
+        "label": "污泥",
+        "value": "污泥"
+       }
+      ]
+     },
+     {
+      "name": "methodNo",
+      "label": "检验方法",
+      "type": "relation",
+      "required": true,
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_method",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "unit",
+      "label": "单位",
+      "required": true
+     },
+     {
+      "name": "detectionLimit",
+      "label": "检出限（空 = 不适用）",
+      "type": "number"
+     },
+     {
+      "name": "roundingDecimals",
+      "label": "修约位数（0-6）",
+      "type": "number",
+      "required": true
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/editForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.factor.update",
+      "input": {
+       "no": {
+        "$state": "/editForm/no"
+       },
+       "name": {
+        "$state": "/editForm/name"
+       },
+       "shortName": {
+        "$state": "/editForm/shortName",
+        "$default": null
+       },
+       "category": {
+        "$state": "/editForm/category"
+       },
+       "methodNo": {
+        "$state": "/editForm/methodNo"
+       },
+       "unit": {
+        "$state": "/editForm/unit"
+       },
+       "detectionLimit": {
+        "$state": "/editForm/detectionLimit",
+        "$default": null
+       },
+       "roundingDecimals": {
+        "$state": "/editForm/roundingDecimals"
+       },
+       "enabled": {
+        "$state": "/editRow/enabled",
+        "$default": true
+       },
+       "note": {
+        "$state": "/editForm/note",
+        "$default": ""
+       }
+      },
+      "into": "/editResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/editResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "因子已更新"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_factor",
+        "pageSize": 200,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "更新被拒：${/editResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

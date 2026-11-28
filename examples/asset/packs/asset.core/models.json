@@ -1,0 +1,170 @@
+[
+ {
+  "version": 1,
+  "id": "asset",
+  "table": "assets",
+  "title": "资产台账",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "业务主键：借还/盘点都按它引用"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "required": true,
+    "note": "工具/设备/IT 三类（枚举值由规则与页面下拉共同约束）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "note": "状态列唯一写入口是 asset-lifecycle 状态机；create 写初值 在库"
+   },
+   {
+    "name": "location",
+    "type": "string"
+   },
+   {
+    "name": "purchase_date",
+    "type": "date"
+   },
+   {
+    "name": "note",
+    "type": "text"
+   },
+   {
+    "name": "owner_id",
+    "type": "text",
+    "note": "责任人（self 档属主列）"
+   },
+   {
+    "name": "org_id",
+    "type": "text",
+    "note": "数据范围下推用（缺省字段名 org_id）"
+   }
+  ],
+  "note": "资产台账：借还/盘点/报废共用一条状态机，状态列只能由流转写入。"
+ },
+ {
+  "version": 1,
+  "id": "asset_borrow",
+  "table": "asset_borrows",
+  "title": "借还记录",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true
+   },
+   {
+    "name": "asset_code",
+    "type": "string",
+    "required": true
+   },
+   {
+    "name": "borrower_id",
+    "type": "text",
+    "required": true
+   },
+   {
+    "name": "borrow_at",
+    "type": "datetime"
+   },
+   {
+    "name": "due_at",
+    "type": "datetime"
+   },
+   {
+    "name": "return_at",
+    "type": "datetime"
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "required": true,
+    "note": "借出/归还（归还由 asset.return 写）"
+   },
+   {
+    "name": "overdue",
+    "type": "boolean",
+    "note": "逾期标记：唯一写入口是 asset.overdue.scan（调度/页面同款纪律：标记只有一个答案）"
+   },
+   {
+    "name": "receipt",
+    "type": "file",
+    "note": "借用凭证（领用单扫描件）：存附件 id，经 /api/attachments 受控通道上传"
+   },
+   {
+    "name": "note",
+    "type": "text"
+   },
+   {
+    "name": "org_id",
+    "type": "text",
+    "note": "数据范围下推用（缺省字段名 org_id）"
+   }
+  ],
+  "note": "一次借出/归还一条记录；asset.return 同时写 return_at 与 state。"
+ },
+ {
+  "version": 1,
+  "id": "asset_stocktake",
+  "table": "asset_stocktakes",
+  "title": "盘点记录",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true
+   },
+   {
+    "name": "asset_code",
+    "type": "string",
+    "required": true
+   },
+   {
+    "name": "expected_status",
+    "type": "string"
+   },
+   {
+    "name": "actual_status",
+    "type": "string"
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "required": true,
+    "note": "待盘/盘点完成"
+   },
+   {
+    "name": "checked_by",
+    "type": "text"
+   },
+   {
+    "name": "checked_at",
+    "type": "datetime"
+   },
+   {
+    "name": "note",
+    "type": "text"
+   },
+   {
+    "name": "org_id",
+    "type": "text",
+    "note": "数据范围下推用（缺省字段名 org_id）"
+   }
+  ],
+  "note": "扫描生成待盘记录（batch），确认时写实盘状态。"
+ }
+]

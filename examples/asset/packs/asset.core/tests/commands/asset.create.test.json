@@ -1,0 +1,101 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.create"
+ },
+ "tier": "③",
+ "note": "建档：insert 初值 在库 + 编码查重；可选字段 compute 兜底（留空是 null 不是 DANGLING）。权限拒绝单独成文件（setup.permission 桩）。",
+ "setup": {
+  "store": {
+   "modu_app.assets": [
+    {
+     "id": "a-1",
+     "code": "A-1001",
+     "name": "冲击电钻",
+     "category": "工具",
+     "status": "在库",
+     "owner_id": "u-ops"
+    },
+    {
+     "id": "a-2",
+     "code": "A-1002",
+     "name": "备用笔记本",
+     "category": "IT",
+     "status": "领用",
+     "owner_id": "u-it"
+    }
+   ],
+   "modu_app.asset_borrows": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "建档成功（初值 在库，可选字段 null）",
+   "input": {
+    "code": "A-1003",
+    "name": "抽水泵",
+    "category": "设备"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-1001"
+      },
+      {
+       "code": "A-1002"
+      },
+      {
+       "code": "A-1003",
+       "name": "抽水泵",
+       "category": "设备",
+       "status": "在库",
+       "location": null,
+       "purchase_date": null,
+       "owner_id": "u-ops"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "编码重复被拒（库不变）",
+   "input": {
+    "code": "A-1001",
+    "name": "重复资产",
+    "category": "工具"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-1001"
+      },
+      {
+       "code": "A-1002"
+      },
+      {
+       "code": "A-1003"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

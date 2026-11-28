@@ -1,0 +1,154 @@
+[
+ {
+  "order_no": "SP-20261105-01",
+  "bottle_no": "YP-20261105-001-01",
+  "items": [
+   "YZ-001"
+  ],
+  "container": "玻璃瓶 G 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261105-01",
+  "bottle_no": "YP-20261105-001-02",
+  "items": [
+   "YZ-011",
+   "YZ-012",
+   "YZ-013"
+  ],
+  "container": "聚乙烯瓶 P 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261105-02",
+  "bottle_no": "YP-20261105-002-01",
+  "items": [
+   "YZ-001",
+   "YZ-003"
+  ],
+  "container": "玻璃瓶 G 500 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 500,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261105-02",
+  "bottle_no": "YP-20261105-002-02",
+  "items": [
+   "YZ-011"
+  ],
+  "container": "聚乙烯瓶 P 500 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 500,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261108-01",
+  "bottle_no": "YP-20261108-001-01",
+  "items": [
+   "YZ-001"
+  ],
+  "container": "玻璃瓶 G 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261108-01",
+  "bottle_no": "YP-20261108-001-02",
+  "items": [
+   "YZ-011"
+  ],
+  "container": "聚乙烯瓶 P 500 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 500,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261108-02",
+  "bottle_no": "YP-20261108-002-01",
+  "items": [
+   "YZ-037",
+   "YZ-038",
+   "YZ-039"
+  ],
+  "container": "聚乙烯瓶 P 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261108-02",
+  "bottle_no": "YP-20261108-002-02",
+  "items": [
+   "YZ-037",
+   "YZ-038",
+   "YZ-039"
+  ],
+  "container": "聚乙烯瓶 P 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": false,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261115-01",
+  "bottle_no": "YP-20261115-001-01",
+  "items": [
+   "YZ-001",
+   "YZ-011"
+  ],
+  "container": "玻璃瓶 G 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261115-01",
+  "bottle_no": "YP-20261115-001-02",
+  "items": [
+   "YZ-012",
+   "YZ-013"
+  ],
+  "container": "聚乙烯瓶 P 1000 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 1000,
+  "unit": "mL",
+  "sealed": false,
+  "org_id": "o-lab-2"
+ },
+ {
+  "order_no": "SP-20261103-01",
+  "bottle_no": "YP-20261103-001-01",
+  "items": [
+   "YZ-001"
+  ],
+  "container": "玻璃瓶 G 500 mL",
+  "keep_req": "冷藏 ≤4℃ 避光",
+  "qty": 500,
+  "unit": "mL",
+  "sealed": true,
+  "org_id": "o-lab-2"
+ }
+]

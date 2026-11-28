@@ -1,0 +1,62 @@
+{
+  "target": { "kind": "command", "id": "lab.permit.register" },
+  "tier": "④",
+  "note": "首次登记同一事务写两行：现行证 + 「颁发」版本快照。★ 正本扫描件 attachmentId 与监测要求 monitorItems 是两条硬闸门；快照按列平铺，monitor_items 是 json 数组列。",
+  "setup": {
+    "store": { "modu_app.lab_permit": [], "modu_app.lab_permit_history": [] },
+    "params": { "today": "2026-11-11" },
+    "clock": "2026-11-11T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常首次登记 → 现行证 + 颁发快照各一行，附件 id 与监测要求都落库",
+      "input": { "siteCode": "PLANT-01", "licNo": "91320000MA1XXXXX1X001P", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "issueDate": "2025-12-26", "validFrom": "2025-12-26", "validUntil": "2026-12-26", "status": "normal", "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"], "note": "现行", "operator": "张三", "happenedAt": "2026-11-11T09:00:00", "attachmentId": "att-permit-1", "attachmentName": "正本.pdf", "attachmentMime": "application/pdf", "attachmentSize": 2202009 },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.lab_permit": [{ "site_code": "PLANT-01", "lic_no": "91320000MA1XXXXX1X001P", "version_no": 1, "attachment_id": "att-permit-1", "monitor_items": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"] }],
+          "modu_app.lab_permit_history": [{ "site_code": "PLANT-01", "action": "颁发", "version_no": 1, "permit_no": "91320000MA1XXXXX1X001P", "attachment_id": "att-permit-1" }]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "缺正本扫描件被拒 → 两张表都不新增行",
+      "input": { "siteCode": "PLANT-02", "licNo": "X2", "manageCategory": "简化管理", "scale": "1 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "monitorItems": ["x"] },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_permit": [{ "site_code": "PLANT-01" }], "modu_app.lab_permit_history": [{ "action": "颁发" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "监测要求为空被拒",
+      "input": { "siteCode": "PLANT-03", "licNo": "X3", "manageCategory": "简化管理", "scale": "1 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "monitorItems": [], "attachmentId": "att-3" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_permit": [{ "site_code": "PLANT-01" }], "modu_app.lab_permit_history": [{ "action": "颁发" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "同场所重复首次登记 → 幂等重放（不再写第二张证）",
+      "input": { "siteCode": "PLANT-01", "licNo": "91320000MA1XXXXX1X001P", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2025-12-26", "validUntil": "2026-12-26", "status": "normal", "monitorItems": ["x"], "attachmentId": "att-permit-1" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "store": { "modu_app.lab_permit": [{ "site_code": "PLANT-01", "version_no": 1 }], "modu_app.lab_permit_history": [{ "action": "颁发" }] },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

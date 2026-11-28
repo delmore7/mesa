@@ -1,0 +1,36 @@
+[
+  {
+    "id": "lab.method-check",
+    "resource": "modu_app.lab_method",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺方法编号（FF-###）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "方法编号已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺方法全名"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "方法建档闸门。"
+  }
+]

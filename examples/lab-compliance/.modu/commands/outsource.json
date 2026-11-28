@@ -1,0 +1,525 @@
+[
+  {
+    "id": "lab.outsource.create",
+    "permission": "lab.outsource.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "发起委外（任务-bound）：任务转 委外中（状态机 to-outsource，from 待检测/检测中）+ exec_mode/outsource_no 回写任务 + 委外单建档（WW 发号）。委外机构/联系人/资质登记。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.taskNo"
+          },
+          "into": "task"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "WW"
+          },
+          "into": "wwRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.contact",
+          "expr": "input.contact == nil ? nil : input.contact"
+        },
+        {
+          "into": "derived.qualification",
+          "expr": "input.qualification == nil ? nil : input.qualification"
+        },
+        {
+          "into": "derived.sample_no",
+          "expr": "task == nil ? nil : task.sample_no"
+        },
+        {
+          "into": "derived.order_no",
+          "expr": "task == nil ? nil : task.order_no"
+        },
+        {
+          "into": "derived.point_code",
+          "expr": "input.pointCode == nil ? nil : input.pointCode"
+        },
+        {
+          "into": "derived.sample_date",
+          "expr": "input.sampleDate == nil ? nil : input.sampleDate"
+        },
+        {
+          "into": "derived.fee",
+          "expr": "input.fee == nil ? nil : input.fee"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.ww_format",
+          "expr": "wwRule == nil ? nil : wwRule.format"
+        },
+        {
+          "into": "derived.ww_start",
+          "expr": "wwRule == nil ? nil : wwRule.start_value"
+        },
+        {
+          "into": "derived.task_id",
+          "expr": "task == nil ? nil : task.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "WW",
+        "format": "$derived.ww_format",
+        "at": "$today",
+        "into": "derived.osNo",
+        "start": "$derived.ww_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_outsource",
+        "values": {
+          "no": "$derived.osNo.no",
+          "org_name": "$input.orgName",
+          "contact": "$derived.contact",
+          "qualification": "$derived.qualification",
+          "task_no": "$input.taskNo",
+          "sample_no": "$derived.sample_no",
+          "order_no": "$derived.order_no",
+          "point_code": "$derived.point_code",
+          "sample_date": "$derived.sample_date",
+          "due_at": "$input.dueAt",
+          "fee": "$derived.fee",
+          "status": "待送样",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "id": "$derived.task_id",
+        "values": {
+          "exec_mode": "委外",
+          "outsource_no": "$derived.osNo.no"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-task-flow",
+      "event": "to-outsource",
+      "id": "$derived.task_id"
+    }
+  },
+  {
+    "id": "lab.outsource.create-loose",
+    "permission": "lab.outsource.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "发起委外（散样）：无采样单/无任务的送检（task_no 空）。委外单建档（WW 发号），状态机初始 待送样；厂内复核通过后直接计入有效结果（统计口径按已复核判定）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "WW"
+          },
+          "into": "wwRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.contact",
+          "expr": "input.contact == nil ? nil : input.contact"
+        },
+        {
+          "into": "derived.qualification",
+          "expr": "input.qualification == nil ? nil : input.qualification"
+        },
+        {
+          "into": "derived.point_code",
+          "expr": "input.pointCode == nil ? nil : input.pointCode"
+        },
+        {
+          "into": "derived.sample_date",
+          "expr": "input.sampleDate == nil ? nil : input.sampleDate"
+        },
+        {
+          "into": "derived.sample_no",
+          "expr": "input.sampleNo == nil ? nil : input.sampleNo"
+        },
+        {
+          "into": "derived.fee",
+          "expr": "input.fee == nil ? nil : input.fee"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.ww_format",
+          "expr": "wwRule == nil ? nil : wwRule.format"
+        },
+        {
+          "into": "derived.ww_start",
+          "expr": "wwRule == nil ? nil : wwRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-create-loose-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "WW",
+        "format": "$derived.ww_format",
+        "at": "$today",
+        "into": "derived.osNo",
+        "start": "$derived.ww_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_outsource",
+        "values": {
+          "no": "$derived.osNo.no",
+          "org_name": "$input.orgName",
+          "contact": "$derived.contact",
+          "qualification": "$derived.qualification",
+          "sample_no": "$derived.sample_no",
+          "point_code": "$derived.point_code",
+          "sample_date": "$derived.sample_date",
+          "due_at": "$input.dueAt",
+          "fee": "$derived.fee",
+          "status": "待送样",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.outsource.send",
+    "permission": "lab.outsource.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "登记送样：待送样→已送样（状态机 send）。送样人 = $actor；due_at 已在建单时必填（剩 ≤3 天提醒走参数）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_outsource",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-send-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_outsource",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "send_at": "$input.sendAt",
+          "send_by_no": "$actor"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-outsource-flow",
+      "event": "send",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.outsource.record",
+    "permission": "lab.outsource.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "回录外部结果：已送样→待复核（状态机 record）+ items json 落列（judge 在回录时持久化）+ 外部报告号。任务-bound 时任务 委外中→待复核 直写（updateMany rows 空 = 散样跳过；同一命令不能流转两台状态机，machine note 记录例外）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_outsource",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$entity.task_no"
+          },
+          "into": "task",
+          "when": "entity != nil && entity.task_no != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.report_no",
+          "expr": "input.reportNo == nil ? nil : input.reportNo"
+        },
+        {
+          "into": "derived.item_rows",
+          "expr": "type(input.items) == \"string\" ? fromJSON(input.items) : input.items"
+        },
+        {
+          "into": "item0",
+          "expr": "len(derived.item_rows) > 0 ? first(derived.item_rows) : nil"
+        },
+        {
+          "into": "derived.ext_value",
+          "expr": "item0 == nil ? nil : item0.value"
+        },
+        {
+          "into": "derived.task_rows",
+          "expr": "entity == nil ? nil : (entity.task_no == nil ? [] : (task == nil ? [] : [task]))"
+        },
+        {
+          "into": "derived.task_rows",
+          "expr": "entity == nil ? nil : (entity.task_no == nil ? [] : (task == nil ? [] : [task]))"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-record-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_outsource",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "items": "$derived.item_rows",
+          "report_no": "$derived.report_no",
+          "report_at": "$input.reportAt"
+        }
+      },
+      {
+        "kind": "updateMany",
+        "resource": "modu_app.lab_task",
+        "rows": "$derived.task_rows",
+        "key": "id",
+        "values": {
+          "status": "待复核",
+          "result_value": "$derived.ext_value"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-outsource-flow",
+      "event": "record",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.outsource.approve",
+    "permission": "lab.outsource.review",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "委外复核通过：OSCHK 四项全勾（机构资质有效/报告与录入一致/质控页齐全/限值口径正确）→ 已完成（状态机 approve）；任务-bound 时任务 待复核→已完成 直写。外部数据此后才计入有效结果。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_outsource",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$entity.task_no"
+          },
+          "into": "task",
+          "when": "entity != nil && entity.task_no != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.review_note",
+          "expr": "input.reviewNote == nil ? nil : input.reviewNote"
+        },
+        {
+          "into": "derived.task_rows",
+          "expr": "entity == nil ? nil : (entity.task_no == nil ? [] : (task == nil ? [] : [task]))"
+        },
+        {
+          "into": "derived.review_checks",
+          "expr": "{ qual: input.chkQual ?? nil, report: input.chkReport ?? nil, qc: input.chkQc ?? nil, limit: input.chkLimit ?? nil }"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-approve-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_outsource",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.reviewerNo",
+          "review_at": "$input.reviewAt",
+          "review_note": "$derived.review_note",
+          "review_checks": "$derived.review_checks"
+        }
+      },
+      {
+        "kind": "updateMany",
+        "resource": "modu_app.lab_task",
+        "rows": "$derived.task_rows",
+        "key": "id",
+        "values": {
+          "status": "已完成",
+          "reviewer_no": "$input.reviewerNo",
+          "review_at": "$input.reviewAt"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-outsource-flow",
+      "event": "approve",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.outsource.back",
+    "permission": "lab.outsource.review",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "委外退回重报：原因必填 → 已送样（状态机 back）+ back_count 留痕；任务-bound 时任务回 委外中 直写（外部报告要重报）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_outsource",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$entity.task_no"
+          },
+          "into": "task",
+          "when": "entity != nil && entity.task_no != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.back_count",
+          "expr": "entity == nil ? nil : (entity.back_count == nil ? 1 : entity.back_count + 1)"
+        },
+        {
+          "into": "derived.task_rows",
+          "expr": "entity == nil ? nil : (entity.task_no == nil ? [] : (task == nil ? [] : [task]))"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.outsource-back-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_outsource",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.reviewerNo",
+          "review_at": "$input.reviewAt",
+          "review_note": "$input.reason",
+          "back_reason": "$input.reason",
+          "back_count": "$derived.back_count"
+        }
+      },
+      {
+        "kind": "updateMany",
+        "resource": "modu_app.lab_task",
+        "rows": "$derived.task_rows",
+        "key": "id",
+        "values": {
+          "status": "委外中"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-outsource-flow",
+      "event": "back",
+      "id": "$entity.id"
+    }
+  }
+]

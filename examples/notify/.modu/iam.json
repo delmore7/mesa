@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "orgs": [],
+  "roles": [
+    {
+      "id": "r-super",
+      "code": "super_admin",
+      "name": "超级管理员",
+      "description": "案例里的兜底超管：不可删除、不可自我降权（403 LAST_SUPER_ADMIN）",
+      "isBuiltin": true,
+      "isProtected": true,
+      "sort": 1
+    },
+    {
+      "id": "r-viewer",
+      "code": "viewer",
+      "name": "通知查看者",
+      "description": "看自己的通知（self），确认自己收到的",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 10
+    }
+  ],
+  "users": [
+    {
+      "id": "u-admin",
+      "username": "admin",
+      "nickname": "管理员",
+      "email": "admin@example.invalid",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-alice",
+      "username": "alice",
+      "nickname": "张小爱（收件人）",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    }
+  ],
+  "userRoles": [
+    {
+      "userId": "u-admin",
+      "roleId": "r-super"
+    },
+    {
+      "userId": "u-alice",
+      "roleId": "r-viewer"
+    }
+  ],
+  "rolePermissions": [
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.write",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.role.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.menu.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.dict.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.audit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.notify-list.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.notifications.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.notifications.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "notify.notification.ack",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-viewer",
+      "permissionCode": "modu.page.notify-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-viewer",
+      "permissionCode": "modu.resource.modu_app.notifications.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-viewer",
+      "permissionCode": "notify.notification.ack",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "notify.send",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.notify-channels.read",
+      "dataScope": "tenant"
+    }
+  ]
+}

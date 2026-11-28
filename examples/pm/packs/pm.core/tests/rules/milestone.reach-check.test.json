@@ -1,0 +1,22 @@
+{
+  "target": { "kind": "rule", "id": "milestone.reach-check" },
+  "tier": "①",
+  "note": "标记达成守卫：单向推进，重复标记拒绝而不是静默成功。",
+  "cases": [
+    {
+      "name": "pending 可标记",
+      "env": { "input": { "milestoneId": "ms-02" }, "entity": { "id": "ms-02", "status": "pending" } },
+      "expect": "auto"
+    },
+    {
+      "name": "里程碑不存在",
+      "env": { "input": { "milestoneId": "ms-99" }, "entity": null },
+      "expect": { "allow": false, "reason": "里程碑不存在" }
+    },
+    {
+      "name": "已达成不重复标记",
+      "env": { "input": { "milestoneId": "ms-01" }, "entity": { "id": "ms-01", "status": "reached" } },
+      "expect": { "allow": false, "reason": "里程碑已达成，不用重复标记" }
+    }
+  ]
+}

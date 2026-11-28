@@ -1,0 +1,334 @@
+{
+ "version": 1,
+ "orgs": [
+  {
+   "id": "o-root",
+   "parentId": null,
+   "code": "ROOT",
+   "name": "总部",
+   "orgType": "company",
+   "path": "/o-root/",
+   "sort": 1,
+   "status": "active"
+  },
+  {
+   "id": "o-ops",
+   "parentId": "o-root",
+   "code": "OPS",
+   "name": "运维部",
+   "orgType": "dept",
+   "path": "/o-root/o-ops/",
+   "sort": 2,
+   "status": "active"
+  },
+  {
+   "id": "o-it",
+   "parentId": "o-root",
+   "code": "IT",
+   "name": "IT 部",
+   "orgType": "dept",
+   "path": "/o-root/o-it/",
+   "sort": 3,
+   "status": "active"
+  }
+ ],
+ "roles": [
+  {
+   "id": "r-super",
+   "code": "super_admin",
+   "name": "超级管理员",
+   "description": "案例兜底超管：不可删除/降权",
+   "isBuiltin": true,
+   "isProtected": true,
+   "sort": 1
+  },
+  {
+   "id": "r-manager",
+   "code": "asset_manager",
+   "name": "资产管理员",
+   "description": "本部门子树内建/借/还/报废/盘点（own_org_subtree）",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 10
+  },
+  {
+   "id": "r-staff",
+   "code": "staff",
+   "name": "员工",
+   "description": "本部门子树内看台账、借出/归还（own_org_subtree）",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 20
+  },
+  {
+   "id": "r-sched",
+   "code": "scheduler",
+   "name": "调度身份",
+   "description": "schedules.json 的 actor 专用：只有 asset.scan 一个命令码，跑不了任何业务写（pm r-sched 同款纪律）",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 30
+  }
+ ],
+ "users": [
+  {
+   "id": "u-admin",
+   "username": "admin",
+   "nickname": "总部管理员",
+   "email": "admin@example.invalid",
+   "status": "active",
+   "orgId": "o-root",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-ops",
+   "username": "ops",
+   "nickname": "运维管理员",
+   "status": "active",
+   "orgId": "o-ops",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-it",
+   "username": "it",
+   "nickname": "IT 管理员",
+   "status": "active",
+   "orgId": "o-it",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-staff",
+   "username": "staff",
+   "nickname": "员工小王",
+   "status": "active",
+   "orgId": "o-ops",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-scheduler",
+   "username": "scheduler",
+   "nickname": "调度专用身份",
+   "status": "active",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  }
+ ],
+ "userRoles": [
+  {
+   "userId": "u-admin",
+   "roleId": "r-super"
+  },
+  {
+   "userId": "u-ops",
+   "roleId": "r-manager"
+  },
+  {
+   "userId": "u-it",
+   "roleId": "r-manager"
+  },
+  {
+   "userId": "u-staff",
+   "roleId": "r-staff"
+  },
+  {
+   "userId": "u-scheduler",
+   "roleId": "r-sched"
+  }
+ ],
+ "rolePermissions": [
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.user.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.user.write",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.role.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.menu.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.dict.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.audit.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.asset-overview.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.asset-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.borrow-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.stocktake-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.assets.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.assets.update",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.update",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.asset_stocktakes.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.asset_stocktakes.update",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "asset.manage",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "asset.borrow",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "asset.scan",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.page.asset-overview.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.page.asset-list.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.page.borrow-list.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.page.stocktake-list.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.assets.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.assets.update",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.update",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.asset_stocktakes.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "modu.resource.modu_app.asset_stocktakes.update",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "asset.manage",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-manager",
+   "permissionCode": "asset.borrow",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.page.asset-overview.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.page.asset-list.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.page.borrow-list.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.resource.modu_app.assets.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "modu.resource.modu_app.asset_borrows.update",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-staff",
+   "permissionCode": "asset.borrow",
+   "dataScope": "own_org_subtree"
+  }
+ ]
+}

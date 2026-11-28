@@ -1,0 +1,170 @@
+{
+  "version": 2,
+  "id": "notify-list",
+  "title": "我的通知",
+  "group": "通知中心",
+  "description": "入向 webhook 是唯一的数据来源（本页没有「新建通知」）：resource.list 的 into/totalInto 双通道落状态，确认走命令管道（notify.ack）。行级可见范围由角色的 dataScope 决定（viewer=self 只看 owner_id 是自己的）。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/ackResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "loader",
+        "statRow",
+        "table",
+        "ackForm"
+      ]
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.notifications",
+          "pageSize": 100,
+          "into": "/rows",
+          "totalInto": "/total"
+        }
+      ]
+    },
+    "statRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 12
+      },
+      "children": [
+        "statCount",
+        "statUnread",
+        "statQueued"
+      ]
+    },
+    "statCount": {
+      "type": "DataStat",
+      "props": {
+        "title": "通知总数",
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.notifications"
+        },
+        "aggregate": "count"
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "resource": "modu_app.notifications",
+        "columns": [
+          "ref",
+          "event",
+          "source_app",
+          "title",
+          "level",
+          "status",
+          "received_at",
+          "ack_by"
+        ],
+        "pageSize": 100,
+        "total": {
+          "$state": "/total"
+        },
+        "sortable": [
+          "received_at"
+        ]
+      }
+    },
+    "ackForm": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          {
+            "name": "id",
+            "label": "通知 id（从审计/接口取）",
+            "required": true
+          },
+          {
+            "name": "ackBy",
+            "label": "确认人 userId",
+            "required": true
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "notify.ack",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/ackResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/ackResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已确认（status → read）"
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "确认被拒：${/ackResult/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "statUnread": {
+      "type": "DataStat",
+      "props": {
+        "title": "未读",
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.notifications",
+          "filter": {
+            "status": "unread"
+          }
+        },
+        "aggregate": "count",
+        "suffix": "条"
+      }
+    },
+    "statQueued": {
+      "type": "DataStat",
+      "props": {
+        "title": "已入队（投递态见 outbox）",
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.notifications",
+          "filter": {
+            "send_status": "queued"
+          }
+        },
+        "aggregate": "count"
+      }
+    }
+  }
+}

@@ -1,0 +1,163 @@
+[
+  {
+    "id": "lab.sub-register-check",
+    "resource": "modu_app.lab_sample_sub",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "fzRule",
+      "lyRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.parentNo == nil || input.parentNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已接收\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已接收的样品可分装/留样（先验收）"
+        }
+      },
+      {
+        "when": "input.kind != \"分装\" && input.kind != \"留样\"",
+        "then": {
+          "allow": false,
+          "reason": "类型必须是 分装 / 留样"
+        }
+      },
+      {
+        "when": "input.qty == nil || float(input.qty) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "数量必须大于 0"
+        }
+      },
+      {
+        "when": "input.unit == nil || input.unit == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺单位"
+        }
+      },
+      {
+        "when": "input.regDate == nil || input.regDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺登记日期"
+        }
+      },
+      {
+        "when": "input.kind == \"留样\" && (input.loc == nil || input.loc == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "留样必填库位（没有库位的留样等于没留）"
+        }
+      },
+      {
+        "when": "input.kind == \"留样\" && (input.keepUntil == nil || input.keepUntil == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "留样必填保存到期日（临期提醒与过期禁复测都靠它）"
+        }
+      },
+      {
+        "when": "input.kind == \"分装\" && input.spot != true && (input.loc == nil || input.loc == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "非现采现测的分装必填库位（现采现测免填）"
+        }
+      },
+      {
+        "when": "input.kind == \"留样\" && lyRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 LY 不存在（留样发号依赖）"
+        }
+      },
+      {
+        "when": "input.kind == \"分装\" && fzRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 FZ 不存在（分装发号依赖）"
+        }
+      },
+      {
+        "when": "input.spot != true && input.spot != false",
+        "then": {
+          "allow": false,
+          "reason": "spot 必须是布尔值"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "分装/留样闸门：仅已接收可登记；留样库位+到期日硬要求；子单号按 kind 走 FZ/LY 两条编号规则。"
+  },
+  {
+    "id": "lab.sub-dispose-check",
+    "resource": "modu_app.lab_sample_sub",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺子单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "子单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.kind != \"留样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有留样需要处置登记"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"在库\"",
+        "then": {
+          "allow": false,
+          "reason": "只有在库的留样能处置登记"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "处置必填原因（留痕）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "留样处置闸门：在库→已处置；处置后不可再发起复测。"
+  }
+]

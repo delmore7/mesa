@@ -1,0 +1,551 @@
+[
+  {
+    "version": 1,
+    "id": "product",
+    "table": "products",
+    "title": "商品主数据",
+    "columns": [
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "业务主键：单号规则由外部系统给，案例里手写"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "default": "件"
+      },
+      {
+        "name": "sale_price",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2
+      },
+      {
+        "name": "cost_price",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2
+      },
+      {
+        "name": "reorder_point",
+        "type": "integer",
+        "default": 10,
+        "note": "补货点：库存 ≤ 此值即进补货建议"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enumValues": [
+          "on",
+          "off"
+        ],
+        "default": "on"
+      },
+      {
+        "name": "org_id",
+        "type": "text",
+        "note": "数据范围下推用（缺省字段名 org_id，见 iam/scopeConditions.ts）"
+      },
+      {
+        "name": "owner_id",
+        "type": "text",
+        "note": "self 档的属主列（缺省字段名 owner_id）"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_products_org",
+        "columns": [
+          "org_id"
+        ]
+      }
+    ],
+    "note": "钱用 decimal(precision/scale)，不用 number——浮点累加会漂（模型 DSL 唯一为此留的类型）"
+  },
+  {
+    "version": 1,
+    "id": "supplier",
+    "table": "suppliers",
+    "title": "供应商",
+    "columns": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true,
+        "unique": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "contact",
+        "type": "string"
+      },
+      {
+        "name": "level",
+        "type": "string",
+        "enumValues": [
+          "A",
+          "B",
+          "C"
+        ],
+        "default": "B"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "note": "custom 档的靶子：采购的供应商白名单不含上海一店，那一行就看不到"
+  },
+  {
+    "version": 1,
+    "id": "stock_move",
+    "table": "stock_moves",
+    "title": "进出库流水",
+    "columns": [
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "direction",
+        "type": "string",
+        "required": true,
+        "enumValues": [
+          "in",
+          "out"
+        ]
+      },
+      {
+        "name": "qty",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2
+      },
+      {
+        "name": "amount",
+        "type": "decimal",
+        "precision": 14,
+        "scale": 2,
+        "note": "derived 落库：qty × unit_price，不由前端拼"
+      },
+      {
+        "name": "ref",
+        "type": "string",
+        "required": true,
+        "note": "外部单号：命令幂等键的一部分"
+      },
+      {
+        "name": "period",
+        "type": "string",
+        "note": "账期 YYYY-MM，关账后拒绝写入"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": true,
+        "enumValues": [
+          "ok",
+          "rejected"
+        ]
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "relations": [
+      {
+        "column": "sku",
+        "references": {
+          "model": "product",
+          "column": "sku"
+        }
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_moves_sku_period",
+        "columns": [
+          "sku",
+          "period"
+        ]
+      },
+      {
+        "columns": [
+          "org_id"
+        ]
+      }
+    ],
+    "note": "外键指向 products.sku（业务主键，已声明 unique），不指向隐式 id——种子与用例都能按 sku 书写"
+  },
+  {
+    "version": 1,
+    "id": "stock_reject",
+    "table": "stock_rejects",
+    "title": "出库拒绝留痕",
+    "columns": [
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "qty",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "reason",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "ref",
+        "type": "string"
+      },
+      {
+        "name": "period",
+        "type": "string"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "note": "onReject 的落点：主事务已回滚，这张表用独立事务补一行——否则「今天为什么没出成库」事后查不到（铁律 2 末句）"
+  },
+  {
+    "version": 1,
+    "id": "inventory",
+    "table": "inventories",
+    "title": "库存台账",
+    "columns": [
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "warehouse_id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "qty",
+        "type": "integer",
+        "required": true,
+        "default": 0
+      },
+      {
+        "name": "avg_cost",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2
+      },
+      {
+        "name": "reorder_point",
+        "type": "integer",
+        "note": "按仓覆盖的补货点；留空回落到商品补货点"
+      },
+      {
+        "name": "suggest_qty",
+        "type": "integer",
+        "note": "replenish.scan 写回的建议补货量（0 = 不缺货）"
+      },
+      {
+        "name": "needs_replenish",
+        "type": "boolean",
+        "note": "scan 写回的缺货标记；页面按它等值过滤"
+      },
+      {
+        "name": "scanned_at",
+        "type": "text",
+        "note": "最近一次扫描的调用时间戳（调度给不了「今天」——见 README 缺口段）"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "uq_inventory",
+        "columns": [
+          "sku",
+          "warehouse_id"
+        ],
+        "unique": true
+      }
+    ],
+    "optimisticLock": true,
+    "note": "optimisticLock: true → 迁移自动加 version 列（integer not null default 1），spec 里不得自声明 id/version；页面级写通道由 dataProxy 做 409 VERSION_CONFLICT（v2.11 ⑤）。\n⚠️ 这里**没有** relations 外键：种子导入按表名字母序（seedImport.ts 的 loadSeedFiles 用 table.localeCompare），inventories 排在 products 之前，加上外键会在首次铺底时撞未创建的父行。跨表 join 与种子拓扑排序都是已登记的平台缺口（见案例 README「平台缺口」段）。",
+    "relations": [
+      {
+        "column": "sku",
+        "references": {
+          "model": "product",
+          "column": "sku"
+        }
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "id": "replenish_task",
+    "table": "replenish_tasks",
+    "title": "补货建议单",
+    "columns": [
+      {
+        "name": "period",
+        "type": "string",
+        "required": true,
+        "note": "YYYY-MM-DD：调度按天生成，幂等键即它"
+      },
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "warehouse_id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "qty_now",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "suggested_qty",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "reason",
+        "type": "text"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": true,
+        "enumValues": [
+          "open",
+          "confirmed",
+          "ignored"
+        ],
+        "default": "open"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "uq_replenish",
+        "columns": [
+          "period",
+          "sku",
+          "warehouse_id"
+        ],
+        "unique": true
+      }
+    ],
+    "note": "self 档的靶子：只算自己提的（owner_id = 当前用户）",
+    "relations": [
+      {
+        "column": "sku",
+        "references": {
+          "model": "product",
+          "column": "sku"
+        }
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "id": "sales_order",
+    "table": "sales_orders",
+    "title": "销售订单",
+    "columns": [
+      {
+        "name": "order_no",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "业务主键：单号由页面录入（打印模板与明细 FK 都用它；发号 sequence 步骤是平台既有能力，本案例不启用）"
+      },
+      {
+        "name": "customer",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "order_date",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enumValues": [
+          "draft",
+          "confirmed",
+          "shipped",
+          "cancelled"
+        ],
+        "default": "draft"
+      },
+      {
+        "name": "total_amount",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2,
+        "default": 0,
+        "note": "订单合计：命令 compute 槽服务端算（sum 明细），打印模板直接取——客户端传多少都不算数"
+      },
+      {
+        "name": "remark",
+        "type": "text"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_sales_orders_org",
+        "columns": [
+          "org_id"
+        ]
+      }
+    ],
+    "note": "打印链路的靶子单据（examples/shop 打印案例）：头表本身无外键，明细表反指它"
+  },
+  {
+    "version": 1,
+    "id": "sales_order_item",
+    "table": "sales_order_items",
+    "title": "销售订单明细",
+    "columns": [
+      {
+        "name": "order_no",
+        "type": "string",
+        "required": true,
+        "note": "所属订单：业务键 FK 指头表 order_no（沿 stock_move→products.sku 的先例）"
+      },
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "product_name",
+        "type": "string",
+        "note": "下单时的商品名快照：商品改名不影响历史单据的打印件"
+      },
+      {
+        "name": "qty",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2,
+        "required": true
+      },
+      {
+        "name": "amount",
+        "type": "decimal",
+        "precision": 12,
+        "scale": 2,
+        "default": 0,
+        "note": "行小计 = qty × unit_price：命令 compute 槽逐行算（insertMany 的 values 只能取 $item 原始字段）"
+      },
+      {
+        "name": "line_no",
+        "type": "integer",
+        "note": "行号：打印件按它排序，模板 {{#each}} 才有稳定的行序"
+      },
+      {
+        "name": "org_id",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_order_items_no",
+        "columns": [
+          "order_no",
+          "line_no"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "column": "order_no",
+        "references": {
+          "model": "sales_order",
+          "column": "order_no"
+        }
+      },
+      {
+        "column": "sku",
+        "references": {
+          "model": "product",
+          "column": "sku"
+        }
+      }
+    ]
+  }
+]

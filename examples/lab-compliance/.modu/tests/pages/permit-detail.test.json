@@ -1,0 +1,283 @@
+{
+  "target": { "kind": "page", "id": "permit-detail" },
+  "tier": "④",
+  "note": "排污许可证页：mount 同时取现行证与版本快照；首次登记与变更/换版都走 command.invoke。命令内存库里预置 PLANT-01 现行证，所以首次登记用例用 PLANT-02（避开「一个场所一张证」的 entity != nil 闸门），换版用例用 PLANT-01。正本扫描件与证照页同链路：Upload change 给 id，命令只接 id。$computed now 由页面注入 happenedAt，快照形成时间不靠人手填。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.lab_permit": [
+          {
+            "id": "pm-1",
+            "site_code": "PLANT-01",
+            "lic_no": "91320000MA1XXXXX1X001P",
+            "manage_category": "重点管理",
+            "scale": "12 万 m³/d",
+            "issuing_org": "市生态环境局",
+            "valid_from": "2025-12-26",
+            "valid_until": "2026-12-26",
+            "status": "normal",
+            "version_no": 2,
+            "attachment_id": "att-permit-1",
+            "monitor_items": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"],
+            "note": "现行"
+          }
+        ],
+        "modu_app.lab_permit_history": [
+          {
+            "id": "h-1",
+            "permit_no": "91320000MA1XXXXX1X001P",
+            "site_code": "PLANT-01",
+            "version_no": 1,
+            "action": "颁发",
+            "reason": "首次申领",
+            "operator": "张三",
+            "attachment_id": "att-permit-0",
+            "monitor_items": ["总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"]
+          }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.lab_permit": [
+          {
+            "id": "pm-1",
+            "site_code": "PLANT-01",
+            "lic_no": "OLD-LIC",
+            "manage_category": "重点管理",
+            "scale": "12 万 m³/d",
+            "issuing_org": "市生态环境局",
+            "valid_from": "2025-01-01",
+            "valid_until": "2026-12-26",
+            "status": "normal",
+            "monitor_items": ["总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"],
+            "attachment_id": "att-old",
+            "attachment_name": "旧正本.pdf",
+            "note": "旧版",
+            "version_no": 1
+          }
+        ],
+        "modu_app.lab_permit_history": []
+      },
+      "params": {},
+      "clock": "2026-11-11T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 现行证 / 监测要求 / 版本快照三条数据各自落状态",
+      "steps": [{ "mount": true }],
+      "expect": {
+        "state": {
+          "/permits/0/site_code": "PLANT-01",
+          "/permits/0/monitor_items/0": "总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L",
+          "/history/0/action": "颁发",
+          "/history/0/attachment_id": "att-permit-0"
+        },
+        "requests": [
+          { "op": "list", "resource": "modu_app.lab_permit" },
+          { "op": "list", "resource": "modu_app.lab_permit_history" }
+        ]
+      }
+    },
+    {
+      "name": "上传正本 → change 把附件 id 落到 /upload（页面只持有 id，不持有文件字节）",
+      "steps": [
+        {
+          "event": {
+            "element": "upload",
+            "name": "change",
+            "payload": {
+              "files": [
+                { "id": "att-permit-new", "filename": "排污许可证正本扫描件.pdf", "mime": "application/pdf", "size": 2202009 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/upload/files/0/id": "att-permit-new",
+          "/upload/files/0/filename": "排污许可证正本扫描件.pdf"
+        },
+        "notified": [{ "type": "success", "message": "正本扫描件已上传，可以预览了" }]
+      }
+    },
+    {
+      "name": "首次登记（PLANT-02，已上传正本 + 监测要求）→ 现行证与「颁发」快照同事务落库",
+      "steps": [
+        {
+          "event": {
+            "element": "upload",
+            "name": "change",
+            "payload": {
+              "files": [
+                { "id": "att-permit-new", "filename": "排污许可证正本扫描件.pdf", "mime": "application/pdf", "size": 2202009 }
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "registerForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "siteCode": "PLANT-02",
+                "licNo": "91320000MA1XXXXX1X002P",
+                "manageCategory": "简化管理",
+                "scale": "3 万 m³/d",
+                "issuingOrg": "市生态环境局",
+                "issueDate": "2026-11-01",
+                "validFrom": "2026-11-01",
+                "validUntil": "2031-10-31",
+                "status": "normal",
+                "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"],
+                "note": "二期厂区首次申领",
+                "operator": "张三"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/form/siteCode": "PLANT-02", "/result/ok": true, "/saving": false },
+        "notified": [{ "type": "success", "message": "许可证已登记，并留存「颁发」版本快照" }],
+        "requests": [
+          { "op": "list", "resource": "modu_app.lab_permit" },
+          { "op": "list", "resource": "modu_app.lab_permit_history" }
+        ]
+      }
+    },
+    {
+      "name": "没传正本就登记 → 对象存储硬闸门拒绝，理由指明必须先上传",
+      "steps": [
+        {
+          "event": {
+            "element": "registerForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "siteCode": "PLANT-02",
+                "licNo": "91320000MA1XXXXX1X002P",
+                "manageCategory": "简化管理",
+                "scale": "3 万 m³/d",
+                "issuingOrg": "市生态环境局",
+                "validFrom": "2026-11-01",
+                "validUntil": "2031-10-31",
+                "status": "normal",
+                "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/result/ok": false },
+        "notified": [{ "type": "error", "message": "缺许可证正本扫描件：请先上传正本扫描件再提交" }]
+      }
+    },
+    {
+      "name": "监测要求留空 → 规则拒绝（采样计划与执行核对的地基不能空）",
+      "steps": [
+        {
+          "event": {
+            "element": "upload",
+            "name": "change",
+            "payload": { "files": [{ "id": "att-permit-new", "filename": "正本.pdf", "mime": "application/pdf", "size": 1000 }] }
+          }
+        },
+        {
+          "event": {
+            "element": "registerForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "siteCode": "PLANT-02",
+                "licNo": "91320000MA1XXXXX1X002P",
+                "manageCategory": "简化管理",
+                "scale": "3 万 m³/d",
+                "issuingOrg": "市生态环境局",
+                "validFrom": "2026-11-01",
+                "validUntil": "2031-10-31",
+                "status": "normal",
+                "monitorItems": []
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/result/ok": false },
+        "notified": [{ "type": "error", "message": "自行监测要求至少一条（采样计划与执行核对的地基）" }]
+      }
+    },
+    {
+      "name": "变更换版（PLANT-01）→ 旧证整行归档快照 + version_no 由 compute +1",
+      "steps": [
+        {
+          "event": {
+            "element": "reviseForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "siteCode": "PLANT-01",
+                "action": "变更",
+                "reason": "自行监测要求调整 / 标准变化",
+                "licNo": "NEW-LIC",
+                "manageCategory": "重点管理",
+                "scale": "15 万 m³/d",
+                "issuingOrg": "市生态环境局",
+                "issueDate": "2026-11-01",
+                "validFrom": "2026-11-01",
+                "validUntil": "2031-10-31",
+                "status": "normal",
+                "monitorItems": ["总排口 | COD | 每日 1 次 | 在线 | HJ 828-2017 | ≤ 4 mg/L"],
+                "note": "新版证面",
+                "operator": "李四"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/reviseForm/action": "变更", "/reviseResult/ok": true },
+        "notified": [{ "type": "success", "message": "换版完成：旧证已归档为快照，版本号 +1" }],
+        "requests": [
+          { "op": "list", "resource": "modu_app.lab_permit" },
+          { "op": "list", "resource": "modu_app.lab_permit_history" }
+        ]
+      }
+    },
+    {
+      "name": "场所没有现行证就想换版 → 规则拒绝，提示先首次登记（避免空快照）",
+      "steps": [
+        {
+          "event": {
+            "element": "reviseForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "siteCode": "PLANT-99",
+                "action": "延续",
+                "reason": "到期延续",
+                "licNo": "NEW-LIC",
+                "manageCategory": "重点管理",
+                "scale": "15 万 m³/d",
+                "issuingOrg": "市生态环境局",
+                "validFrom": "2026-11-01",
+                "validUntil": "2031-10-31",
+                "status": "normal",
+                "monitorItems": ["总排口 | COD | 每日 1 次 | 在线 | HJ 828-2017 | ≤ 4 mg/L"]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/reviseResult/ok": false },
+        "notified": [{ "type": "error", "message": "没有现行许可证：请先走 lab.permit.register 首次登记" }]
+      }
+    }
+  ]
+}

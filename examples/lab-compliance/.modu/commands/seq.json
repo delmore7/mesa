@@ -1,0 +1,147 @@
+[
+  {
+    "id": "lab.seq.update",
+    "permission": "lab.seq.manage",
+    "idempotentBy": [
+      "code",
+      "format",
+      "enabled"
+    ],
+    "note": "保存编号规则：业务前缀 + 编号类型 + 时间粒度 + 位数 + 起始值由页面结构化录入，format 由 seqFormat 拼出；numbering 从模板推导 period/sample 落表。改规则不影响已发出的号。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "$input.code"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.seq-rule-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "numbering",
+        "format": "$input.format",
+        "into": "derived.fmt"
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_seq_rule",
+        "where": {
+          "code": "$input.code"
+        },
+        "values": {
+          "doc": "$input.doc",
+          "format": "$input.format",
+          "period": "$derived.fmt.period",
+          "sample": "$derived.fmt.sample",
+          "enabled": "$input.enabled",
+          "remark": "$input.remark",
+          "prefix": "$input.prefix",
+          "kind": "$input.kind",
+          "time_part": "$input.timePart",
+          "digits": "$input.digits",
+          "start_value": "$input.startValue"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.seq.issue",
+    "permission": "lab.seq.manage",
+    "idempotentBy": [
+      "ruleCode",
+      "ticket"
+    ],
+    "note": "★ 发号：并发下不重号的落点。sequence 步骤在一条 SQL 里完成「无则建、有则加一、回读新值」，号在业务事务之前就确定了（所以命令失败会跳号，不会重号）。幂等键是 ruleCode + ticket：同一次「打开发号抽屉」内重复提交合并成一次，关掉再打开才是新意图。起始值按规则配置：每个新周期（日/月/年/小时）的首号 = 起始值。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "$input.ruleCode"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.seq-issue-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "$entity.code",
+        "format": "$entity.format",
+        "at": "$input.bizDate",
+        "into": "derived.no",
+        "start": "$entity.start_value"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_seq_issue",
+        "values": {
+          "no": "$derived.no.no",
+          "rule_code": "$derived.no.rule",
+          "doc": "$entity.doc",
+          "period_key": "$derived.no.period",
+          "seq": "$derived.no.seq",
+          "biz_date": "$derived.no.bizDate",
+          "status": "issued",
+          "operator": "$actor.id",
+          "note": "$input.note"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.seq.void",
+    "permission": "lab.seq.manage",
+    "idempotentBy": [
+      "no",
+      "reason"
+    ],
+    "note": "作废号码：只把台账行标成 void，不碰计数器、不释放号——作废的号仍被占用，下一张单据拿更大的号。这是原型「含作废单据占用的号码」的落点。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_seq_issue",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.seq-void-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_seq_issue",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "void",
+          "note": "$input.reason"
+        }
+      }
+    ]
+  }
+]

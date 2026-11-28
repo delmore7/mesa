@@ -1,0 +1,541 @@
+{
+  "version": 2,
+  "id": "milestone-list",
+  "title": "里程碑",
+  "group": "项目管理",
+  "description": "里程碑台账：右上角「挂里程碑」（项目从下拉选），点行打开编辑抽屉，行操作可标记达成。未达成（pending）的里程碑会挡住项目结项。",
+  "state": {
+    "/rows": [],
+    "/actRow": null,
+    "/actKey": null,
+    "/newOpen": false,
+    "/newResult": null,
+    "/editOpen": false,
+    "/editVals": null,
+    "/editResult": null,
+    "/reachResult": null,
+    "/saving": false,
+    "/newPick": null,
+    "/newExtra": {},
+    "/newVals": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "board",
+        "newDrawer",
+        "editDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "里程碑",
+        "subTitle": "点行编辑；行操作「标记达成」推进 pending → reached"
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "addMilestone"
+      ]
+    },
+    "addMilestone": {
+      "type": "Button",
+      "props": {
+        "label": "挂里程碑",
+        "type": "primary"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.milestones",
+          "pageSize": 50,
+          "into": "/rows",
+          "refresh": true,
+          "sort": [
+            {
+              "field": "project_code",
+              "order": "asc"
+            },
+            {
+              "field": "plan_date",
+              "order": "asc"
+            }
+          ]
+        }
+      ]
+    },
+    "board": {
+      "type": "Card",
+      "children": [
+        "table"
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "project_code",
+          "name",
+          "plan_date",
+          "status",
+          "deliverable"
+        ],
+        "columnStyle": {
+          "project_code": {
+            "title": "项目",
+            "width": 110
+          },
+          "name": {
+            "title": "里程碑"
+          },
+          "plan_date": {
+            "title": "计划日期",
+            "render": "date",
+            "width": 120
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "valueMap": {
+              "pending": "未达成",
+              "reached": "已达成"
+            },
+            "colorMap": {
+              "pending": "warning",
+              "reached": "success"
+            }
+          },
+          "deliverable": {
+            "title": "交付物说明"
+          }
+        },
+        "rowActions": [
+          {
+            "key": "reach",
+            "label": "标记达成"
+          }
+        ],
+        "emptyText": "还没有里程碑：点右上角「挂里程碑」"
+      },
+      "events": {
+        "rowClick": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": true
+          }
+        ],
+        "rowAction": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/actKey",
+            "value": {
+              "$event": "key"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "milestone.reach",
+            "input": {
+              "milestoneId": {
+                "$state": "/actRow/id"
+              }
+            },
+            "into": "/reachResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/reachResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已达成"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.milestones",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "project_code",
+                    "order": "asc"
+                  },
+                  {
+                    "field": "plan_date",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "newDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/newOpen"
+        },
+        "title": "挂里程碑",
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "newProjectPicker",
+        "newProjectHint",
+        "newProjectPicked",
+        "newForm"
+      ]
+    },
+    "newForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "挂里程碑",
+        "fields": [
+          {
+            "name": "name",
+            "label": "里程碑名称",
+            "required": true,
+            "placeholder": "如 原型评审"
+          },
+          {
+            "name": "planDate",
+            "label": "计划日期",
+            "type": "date"
+          },
+          {
+            "name": "deliverable",
+            "label": "交付物说明",
+            "type": "textarea",
+            "placeholder": "这一步交什么"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/newVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "milestone.create",
+            "input": {
+              "projectCode": {
+                "$state": "/newExtra/projectCode"
+              },
+              "name": {
+                "$state": "/newVals/name"
+              },
+              "planDate": {
+                "$state": "/newVals/planDate"
+              },
+              "deliverable": {
+                "$state": "/newVals/deliverable"
+              }
+            },
+            "into": "/newResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/newResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已挂上"
+              },
+              {
+                "kind": "state.set",
+                "path": "/newOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.milestones",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": {
+          "$template": "编辑里程碑：${/actRow/name}"
+        },
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editForm"
+      ]
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存修改",
+        "initialValues": {
+          "name": {
+            "$state": "/actRow/name"
+          },
+          "planDate": {
+            "$state": "/actRow/plan_date"
+          },
+          "deliverable": {
+            "$state": "/actRow/deliverable"
+          }
+        },
+        "fields": [
+          {
+            "name": "name",
+            "label": "里程碑名称",
+            "required": true
+          },
+          {
+            "name": "planDate",
+            "label": "计划日期",
+            "type": "date"
+          },
+          {
+            "name": "deliverable",
+            "label": "交付物说明",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/editVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "milestone.update",
+            "input": {
+              "milestoneId": {
+                "$state": "/actRow/id"
+              },
+              "name": {
+                "$state": "/editVals/name"
+              },
+              "planDate": {
+                "$state": "/editVals/planDate"
+              },
+              "deliverable": {
+                "$state": "/editVals/deliverable"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/editResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已保存"
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.milestones",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "project_code",
+                    "order": "asc"
+                  },
+                  {
+                    "field": "plan_date",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "newProjectPicker": {
+      "type": "DataSelect",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "labelField": "name",
+          "valueField": "code",
+          "pageSize": 50
+        },
+        "labelField": "name",
+        "valueField": "code",
+        "allowClear": true,
+        "placeholder": "选择所属项目（必选）"
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/newPick",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/newExtra/projectCode",
+            "value": {
+              "$event": "value"
+            }
+          }
+        ]
+      }
+    },
+    "newProjectHint": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": "请选择所属项目（必选）"
+      },
+      "when": {
+        "$expr": "p == nil",
+        "env": {
+          "p": {
+            "$state": "/newPick"
+          }
+        }
+      }
+    },
+    "newProjectPicked": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": {
+          "$template": "所属项目：${/newPick/name}（${/newPick/code}）"
+        }
+      },
+      "when": {
+        "$expr": "p != nil",
+        "env": {
+          "p": {
+            "$state": "/newPick"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "project_code": "P-2601",
+    "name": "原型评审",
+    "plan_date": "2026-10-20",
+    "status": "reached",
+    "deliverable": "原型包 + 范围说明书",
+    "owner_id": "u-chen"
+  },
+  {
+    "project_code": "P-2601",
+    "name": "开发完成",
+    "plan_date": "2026-12-05",
+    "status": "pending",
+    "deliverable": "全模块通过内部验收",
+    "owner_id": "u-chen"
+  },
+  {
+    "project_code": "P-2601",
+    "name": "验收上线",
+    "plan_date": "2026-12-18",
+    "status": "pending",
+    "deliverable": "客户签收单",
+    "owner_id": "u-chen"
+  },
+  {
+    "project_code": "P-2602",
+    "name": "一期切换",
+    "plan_date": "2026-10-15",
+    "status": "reached",
+    "deliverable": "灰度切换报告",
+    "owner_id": "u-chen"
+  },
+  {
+    "project_code": "P-2602",
+    "name": "二期收尾",
+    "plan_date": "2026-11-05",
+    "status": "pending",
+    "deliverable": "全量切换 + 回滚预案归档",
+    "owner_id": "u-chen"
+  },
+  {
+    "project_code": "P-2603",
+    "name": "里程碑评审",
+    "plan_date": "2026-11-28",
+    "status": "pending",
+    "deliverable": "指标口径文档",
+    "owner_id": "u-liu"
+  },
+  {
+    "project_code": "P-2509",
+    "name": "验收",
+    "plan_date": "2026-09-28",
+    "status": "reached",
+    "deliverable": "验收报告",
+    "owner_id": "u-chen"
+  }
+]

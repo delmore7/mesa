@@ -1,0 +1,10 @@
+[
+  { "sku": "P-1001", "warehouse_id": "w-sh1", "qty": 240, "avg_cost": 1.1, "reorder_point": 120, "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1002", "warehouse_id": "w-sh1", "qty": 58, "avg_cost": 2.2, "reorder_point": 80, "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1003", "warehouse_id": "w-sh1", "qty": 12, "avg_cost": 5.4, "reorder_point": 40, "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1004", "warehouse_id": "w-sh1", "qty": 96, "avg_cost": 4.0, "reorder_point": 60, "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1001", "warehouse_id": "w-hz2", "qty": 130, "avg_cost": 1.15, "reorder_point": 100, "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "sku": "P-1002", "warehouse_id": "w-hz2", "qty": 20, "avg_cost": 2.25, "reorder_point": 60, "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "sku": "P-2001", "warehouse_id": "w-hz2", "qty": 8, "avg_cost": 33.0, "reorder_point": 25, "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "sku": "P-2001", "warehouse_id": "w-east", "qty": 40, "avg_cost": 32.5, "reorder_point": 30, "org_id": "o-east", "owner_id": "u-east-manager" }
+]

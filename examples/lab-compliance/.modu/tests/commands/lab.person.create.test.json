@@ -1,0 +1,59 @@
+{
+  "target": { "kind": "command", "id": "lab.person.create" },
+  "tier": "④",
+  "note": "人员建档写 modu_app.lab_person 真表：posts 是 json 数组列、dept 由命令写固定值。用例共享内存库与幂等表，故拒绝用例刻意换工号，避免被上一条的幂等重放接管。",
+  "setup": {
+    "store": { "modu_app.lab_person": [] },
+    "params": { "today": "2026-11-11" },
+    "clock": "2026-11-11T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常建档：一行落真表，posts 数组、资格状态一并写入",
+      "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人", "复核人"], "title": "工程师", "hireDate": "2026-11-11", "qualUntil": "2027-11-11", "qualStatus": "normal", "remark": "" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": { "modu_app.lab_person": [{ "no": "0188", "name": "新同事", "dept": "化验室", "team": "一组", "posts": ["检测人", "复核人"], "qual_status": "normal" }] },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "岗位空数组被规则拒绝 → 零新行、拒绝留痕",
+      "input": { "no": "0189", "name": "缺岗位", "team": "一组", "posts": [], "hireDate": "2026-11-11", "qualStatus": "normal" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_person": [{ "no": "0188" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "长期有效却标过期被拒",
+      "input": { "no": "0190", "name": "长期有效", "team": "二组", "posts": ["采样员"], "hireDate": "2026-11-11", "qualStatus": "expired" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_person": [{ "no": "0188" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "同工号重复建档 → 幂等重放（审计 replay，不新增行）",
+      "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人", "复核人"], "hireDate": "2026-11-11", "qualUntil": "2027-11-11", "qualStatus": "normal" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "store": { "modu_app.lab_person": [{ "no": "0188", "qual_status": "normal" }] },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

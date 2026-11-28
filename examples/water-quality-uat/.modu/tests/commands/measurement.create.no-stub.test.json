@@ -1,0 +1,21 @@
+{
+  "target": { "kind": "command", "id": "measurement.create" },
+  "tier": "④",
+  "note": "零网络默认：setup 不声明任何集成桩 → 集成执行器缺失 → 快速失败且桩调用为零（断言 4 的实施者形态）",
+  "setup": {
+    "store": { "contract_item": [{ "id": "c1", "name": "混凝土", "unitPrice": 100, "totalQty": 10 }] },
+    "params": { "taxRate": 0.06, "allowOverPct": 0, "closedPeriod": "2026-09" }
+  },
+  "cases": [
+    {
+      "name": "无桩：INTEGRATION_RUNNER_MISSING 快速失败，零桩调用",
+      "input": { "itemId": "c1", "qty": 6, "period": "2026-10" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "INTEGRATION_RUNNER_MISSING" },
+        "newCalls": 0,
+        "storeUnchanged": true
+      }
+    }
+  ]
+}

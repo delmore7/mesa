@@ -1,0 +1,311 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "task.progress"
+  },
+  "tier": "④",
+  "note": "进度/状态更新（进度表单、看板拖拽、行操作「标记完成」三条路径共用）。要点：① ≥100 折成 done；② status-only 拖拽不会把 progress 覆成 null（persist 只写 derived）；③ late 当场重算（逾期任务拖回 doing 会立刻翻 true，不用等扫描）；④ 幂等键 reqId 由调用方现算，同 reqId 重放返回首次结果。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        {
+          "id": "p-2",
+          "code": "P-2602",
+          "name": "门店中台改造",
+          "status": "active",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.tasks": [
+        {
+          "id": "t-002",
+          "project_code": "P-2602",
+          "title": "会员体系迁移",
+          "assignee": "dev.liu",
+          "priority": "high",
+          "status": "doing",
+          "progress": 60,
+          "start_date": "2026-09-05",
+          "due_date": "2026-11-30",
+          "late": false,
+          "owner_id": "u-liu"
+        },
+        {
+          "id": "t-008",
+          "project_code": "P-2602",
+          "title": "门店灰度切换",
+          "assignee": "dev.liu",
+          "priority": "normal",
+          "status": "todo",
+          "progress": 0,
+          "start_date": "2026-10-20",
+          "due_date": "2026-11-05",
+          "late": false,
+          "owner_id": "u-liu"
+        }
+      ],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "进度 60→80：状态保持 doing，未过期 late 保持 false",
+      "input": {
+        "taskId": "t-002",
+        "progress": 80,
+        "today": "2026-11-17",
+        "reqId": "req-001"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "new_progress": 80,
+          "new_status": "doing",
+          "new_late": false
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "progress": 80,
+              "status": "doing",
+              "late": false
+            },
+            {
+              "id": "t-008",
+              "progress": 0,
+              "status": "todo",
+              "late": false
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "进度到 100：状态自动折成 done（不用再传 status）",
+      "input": {
+        "taskId": "t-002",
+        "progress": 100,
+        "today": "2026-11-17",
+        "reqId": "req-002"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "new_progress": 100,
+          "new_status": "done",
+          "new_late": false
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "progress": 100,
+              "status": "done",
+              "late": false,
+              "completed_at": "2026-11-17"
+            },
+            {
+              "id": "t-008",
+              "progress": 0,
+              "status": "todo",
+              "late": false
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "看板拖拽（只带 status）：progress 原值保留；逾期任务拖进 doing 立刻翻 late=true",
+      "input": {
+        "taskId": "t-008",
+        "status": "doing",
+        "today": "2026-11-17",
+        "reqId": "req-003"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "new_progress": 0,
+          "new_status": "doing",
+          "new_late": true
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "progress": 100,
+              "status": "done",
+              "completed_at": "2026-11-17"
+            },
+            {
+              "id": "t-008",
+              "progress": 0,
+              "status": "doing",
+              "late": true
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "任务不存在被拒",
+      "input": {
+        "taskId": "t-99",
+        "progress": 10,
+        "today": "2026-11-17",
+        "reqId": "req-004"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "进度越界被拒",
+      "input": {
+        "taskId": "t-008",
+        "progress": 120,
+        "today": "2026-11-17",
+        "reqId": "req-005"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "版本不符被拒（并发保护在规则，不在 persist 的 ifVersion）",
+      "input": {
+        "taskId": "t-008",
+        "progress": 50,
+        "expectedVersion": 99,
+        "today": "2026-11-17",
+        "reqId": "req-006"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "progress": 100,
+              "status": "done"
+            },
+            {
+              "id": "t-008",
+              "progress": 0,
+              "status": "doing",
+              "late": true
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同 reqId 重放幂等：零新写（进度反复改必须靠 reqId，业务字段当幂等键会把「设回 50」吞掉）",
+      "input": {
+        "taskId": "t-008",
+        "status": "doing",
+        "today": "2026-11-17",
+        "reqId": "req-003"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "progress": 100,
+              "status": "done",
+              "late": false
+            },
+            {
+              "id": "t-008",
+              "progress": 0,
+              "status": "doing",
+              "late": true
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    },
+    {
+      "name": "重开任务（done → todo）：completed_at 清空，燃尽图回到「未完成」",
+      "input": {
+        "taskId": "t-002",
+        "progress": 50,
+        "status": "todo",
+        "today": "2026-11-17",
+        "reqId": "req-007"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "new_status": "todo",
+          "new_late": false
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-002",
+              "status": "todo",
+              "progress": 50,
+              "completed_at": null
+            },
+            {
+              "id": "t-008",
+              "status": "doing",
+              "late": true
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

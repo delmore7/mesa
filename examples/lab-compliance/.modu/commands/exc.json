@@ -1,0 +1,193 @@
+[
+  {
+    "id": "lab.exc.resample",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "excNo"
+    ],
+    "note": "发起重新采样（异常单入口）：同一事务 ① 新采样单建档（SP+YP 发号，retest_of_no 指回原单）；② 原采样单置 已重采（resample 分支不走状态机 transition——同一命令不允许既流转又写状态列初值，这里降为规则闸门直写、machine 留 states 枚举；machine note 同步）；③ 异常单 handle → 已发起重新采样 + 落新单号。重采必须经异常单留痕。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_exc",
+          "by": {
+            "no": "$input.excNo"
+          },
+          "into": "exc"
+        },
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$exc.order_no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.samplerNo"
+          },
+          "into": "sampler"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "SP"
+          },
+          "into": "spRule"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "YP"
+          },
+          "into": "ypRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.sampler_name",
+          "expr": "sampler == nil ? nil : sampler.name"
+        },
+        {
+          "into": "derived.retest_reason",
+          "expr": "exc == nil ? nil : (exc.exc_type + \" · \" + input.reason)"
+        },
+        {
+          "into": "derived.sp_format",
+          "expr": "spRule == nil ? nil : spRule.format"
+        },
+        {
+          "into": "derived.sp_start",
+          "expr": "spRule == nil ? nil : spRule.start_value"
+        },
+        {
+          "into": "derived.yp_format",
+          "expr": "ypRule == nil ? nil : ypRule.format"
+        },
+        {
+          "into": "derived.yp_start",
+          "expr": "ypRule == nil ? nil : ypRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.exc-resample-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "SP",
+        "format": "$derived.sp_format",
+        "at": "$input.sampleDate",
+        "into": "derived.orderNo",
+        "start": "$derived.sp_start"
+      },
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "YP",
+        "format": "$derived.yp_format",
+        "at": "$input.sampleDate",
+        "into": "derived.sampleNo",
+        "start": "$derived.yp_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_order",
+        "values": {
+          "no": "$derived.orderNo.no",
+          "sample_no": "$derived.sampleNo.no",
+          "plan_no": "$entity.plan_no",
+          "stype": "$entity.stype",
+          "point_code": "$input.pointCode",
+          "way": "$input.way",
+          "sampler_no": "$input.samplerNo",
+          "sampler_name": "$derived.sampler_name",
+          "sample_date": "$input.sampleDate",
+          "items": "$input.items",
+          "spot_test": "$entity.spot_test",
+          "retest_of_no": "$entity.no",
+          "retest_reason": "$derived.retest_reason",
+          "status": "待采样",
+          "owner_id": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_exc",
+        "where": {
+          "no": "$input.excNo"
+        },
+        "values": {
+          "handle": "已发起重新采样",
+          "new_order_no": "$derived.orderNo.no"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_order",
+        "where": {
+          "no": "$entity.no"
+        },
+        "values": {
+          "status": "已重采"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.exc.close",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "excNo"
+    ],
+    "note": "关闭异常：待处理→已关闭（不走重采的收尾动作，如让步接收后关闭）。关闭时间落列。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_exc",
+          "by": {
+            "no": "$input.excNo"
+          },
+          "into": "exc"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.exc-close-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_exc",
+        "where": {
+          "no": "$input.excNo"
+        },
+        "values": {
+          "handle": "已关闭",
+          "close_at": "$input.closeAt",
+          "note": "$input.note"
+        }
+      }
+    ]
+  }
+]

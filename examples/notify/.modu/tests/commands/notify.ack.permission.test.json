@@ -1,0 +1,30 @@
+{
+  "target": { "kind": "command", "id": "notify.ack" },
+  "tier": "④",
+  "note": "无权确认（harness 用 setup.permission=deny 桩）：权限判定先于任何读写，状态一行不动，审计照记 rejected。",
+  "setup": {
+    "permission": "deny",
+    "store": {
+      "modu_app.notifications": [
+        { "id": "n-1", "ref": "LV-2026-11-0100", "event": "leave.approved", "status": "unread", "owner_id": "u-alice" }
+      ]
+    },
+    "params": {},
+    "clock": "2026-11-06T02:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "无 notify.notification.ack 权限码 → PERMISSION_DENIED，零副作用",
+      "input": { "id": "n-1", "ackBy": "u-bob" },
+      "actor": "u-bob",
+      "expect": {
+        "ok": false,
+        "error": { "code": "PERMISSION_DENIED" },
+        "storeUnchanged": true,
+        "events": [],
+        "newCalls": 0,
+        "audit": { "rejected": 1 }
+      }
+    }
+  ]
+}

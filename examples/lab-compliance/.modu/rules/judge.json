@@ -1,0 +1,13 @@
+[
+  {
+    "id": "lab.judge-verdict",
+    "resource": "modu_app.lab_task",
+    "kind": "compute",
+    "inputs": [
+      "value",
+      "limitRow"
+    ],
+    "expr": "value == nil ? \"未录入\" : ( limitRow == nil ? \"未绑限值\" : ( limitRow.bound_type == \"max\" ? (float(value) <= float(limitRow.bound_max) ? \"达标\" : \"超标\") : ( limitRow.bound_type == \"min\" ? (float(value) >= float(limitRow.bound_min) ? \"达标\" : \"超标\") : ( limitRow.bound_type == \"range\" ? (float(value) >= float(limitRow.bound_min) && float(value) <= float(limitRow.bound_max) ? \"达标\" : \"超标\") : (float(value) == 0 ? \"达标\" : \"超标\") ) ) ) )",
+    "note": "结果判定（judgeOf 语义）：按绑定限值的 bound_type 结构化比较——max ≤ 上限 / min ≥ 下限 / range 区间内 / nd（不得检出）= 0 才达标。按原始值判（GB/T 8170 修约 MBEL 无五成双，展示层修约，登记缺口）；nd 判定口径：低于检出限报 0（原型修约值=0 才达标的落点）。"
+  }
+]

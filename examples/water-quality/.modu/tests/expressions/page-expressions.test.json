@@ -1,0 +1,62 @@
+{
+  "target": { "kind": "expression", "id": "page-expressions" },
+  "tier": "①",
+  "note": "页面层值表达式：管道（$state/$signal/$event/$template/$cond）与计算（$expr/MBEL）各自单测。注意：state 键用嵌套明文（readPath 语义），指针风格的键只用于页面 spec 的初始状态声明",
+  "cases": [
+    {
+      "name": "$template 插值",
+      "expr": { "$template": "共 ${/total} 条" },
+      "state": { "total": 7 },
+      "expect": "共 7 条"
+    },
+    {
+      "name": "$cond 条件取值（存量兼容；$then/$else 修饰键曾被运行期误杀——DSL 测试首跑抓到的真 bug）",
+      "expr": { "$cond": { "$state": "/n" }, "$then": "有", "$else": "无" },
+      "state": { "n": 1 },
+      "expect": "有"
+    },
+    {
+      "name": "$state + $default（修饰键同上）",
+      "expr": { "$state": "/missing", "$default": "兜底" },
+      "state": {},
+      "expect": "兜底"
+    },
+    {
+      "name": "$computed 纯函数",
+      "expr": { "$computed": "countWhere", "args": { "rows": { "$state": "/rows" }, "field": "dept", "value": "水厂" } },
+      "state": { "rows": [ { "dept": "水厂" }, { "dept": "污水厂" }, { "dept": "水厂" } ] },
+      "expect": 2
+    },
+    {
+      "name": "$expr MBEL 三元（管道先跑、计算后跑）",
+      "expr": {
+        "$expr": "row.cod > params.cod ? 'warn' : 'ok'",
+        "env": { "row": { "$state": "/row" }, "params": { "$state": "/params" } }
+      },
+      "state": { "row": { "cod": 35 }, "params": { "cod": 30 } },
+      "expect": "warn"
+    },
+    {
+      "name": "$expr 缺 env 必须报错（管道/计算分界）",
+      "expr": { "$expr": "1 > 0" },
+      "expectError": "env"
+    },
+    {
+      "name": "未知算子必须报错（曾经的恒真事故）",
+      "expr": { "$stat": "/x" },
+      "expectError": "未知的表达式算子"
+    },
+    {
+      "name": "$signal 读命名信号",
+      "expr": { "$signal": "orgId" },
+      "signals": { "orgId": "o1" },
+      "expect": "o1"
+    },
+    {
+      "name": "$event 读事件载荷字段",
+      "expr": { "$event": "org" },
+      "event": { "org": "o9" },
+      "expect": "o9"
+    }
+  ]
+}

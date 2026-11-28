@@ -1,0 +1,166 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "leave.approve"
+  },
+  "tier": "④",
+  "note": "审批全链路（L12 状态机接线的首个案例用户）：status 由 transition 写入（persist 不写状态列）、emit leave.approved 与业务写同一条提交落 outbox。重复审批被流转拒绝（TRANSITION_ILLEGAL）且业务字段一个都没写（fail-fast 在 persist 之前）。",
+  "setup": {
+    "store": {
+      "modu_app.leave_requests": [
+        {
+          "id": "lr-1",
+          "ref": "LV-2026-11-0100",
+          "applicant_id": "u-alice",
+          "owner_id": "u-alice",
+          "type": "annual",
+          "start_date": "2026-11-10",
+          "end_date": "2026-11-12",
+          "days": 3,
+          "reason": "家里有事",
+          "status": "pending"
+        },
+        {
+          "id": "lr-2",
+          "ref": "LV-2026-10-0099",
+          "applicant_id": "u-bob",
+          "owner_id": "u-bob",
+          "type": "personal",
+          "start_date": "2026-10-20",
+          "end_date": "2026-10-20",
+          "days": 1,
+          "reason": "办证件",
+          "status": "approved",
+          "approver_id": "u-boss"
+        },
+        {
+          "id": "lr-3",
+          "ref": "LV-2026-11-0102",
+          "applicant_id": "u-alice",
+          "owner_id": "u-alice",
+          "type": "sick",
+          "start_date": "2026-11-20",
+          "end_date": "2026-11-20",
+          "days": 1,
+          "reason": "复诊",
+          "status": "pending"
+        }
+      ]
+    },
+    "params": {
+      "annual_left_total": 5,
+      "max_single_days": 15
+    },
+    "clock": "2026-11-06T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "重复审批已通过的单 → TRANSITION_ILLEGAL（流转权威判定），库一行未动（fail-fast 在 persist 之前）",
+      "input": {
+        "id": "lr-2",
+        "approverId": "u-boss",
+        "comment": "再准一次"
+      },
+      "actor": "u-boss",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "TRANSITION_ILLEGAL"
+        },
+        "storeUnchanged": true,
+        "events": [],
+        "audit": {
+          "failed": 1
+        }
+      }
+    },
+    {
+      "name": "自审被规则拒绝（DECISION_REJECTED，流转还没轮到），库零写入",
+      "input": {
+        "id": "lr-3",
+        "approverId": "u-alice"
+      },
+      "actor": "u-alice",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "storeUnchanged": true,
+        "events": [],
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "审批不存在的单 → 规则先拒（请假单不存在）",
+      "input": {
+        "id": "nope",
+        "approverId": "u-boss"
+      },
+      "actor": "u-boss",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "storeUnchanged": true,
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "审批通过：状态由流转写 approved、审批字段 persist 写、事件落 outbox（与业务写同一条提交）",
+      "input": {
+        "id": "lr-1",
+        "approverId": "u-boss",
+        "comment": "准了"
+      },
+      "actor": "u-boss",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.leave_requests": [
+            {
+              "id": "lr-1",
+              "ref": "LV-2026-11-0100",
+              "status": "approved",
+              "approver_id": "u-boss",
+              "comment": "准了"
+            },
+            {
+              "id": "lr-2",
+              "ref": "LV-2026-10-0099",
+              "status": "approved"
+            },
+            {
+              "id": "lr-3",
+              "ref": "LV-2026-11-0102",
+              "status": "pending"
+            }
+          ]
+        },
+        "events": [
+          {
+            "name": "leave.approved",
+            "payload": {
+              "ref": "LV-2026-11-0100",
+              "applicantId": "u-alice",
+              "approverId": "u-boss",
+              "days": 3
+            }
+          }
+        ],
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

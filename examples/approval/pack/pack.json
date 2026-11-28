@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "id": "purchase-approval-starter",
+ "title": "采购审批起步包（models/commands/rules/menus + specs/seeds/tests）",
+ "packVersion": "0.1.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "description": "第二业务域对照（审批）的最小闭环起步包：模型/命令/规则/菜单 + 两个业务页 spec + 种子 + DSL 测试。apply 是模板铺底——目标空配置直接铺，已有不同内容默认拒绝（--force 先备份）。**刻意不含 iam.json**：组织/账号是目标项目自己的（目标特定）。approvals.json 已可进包（G6 已修：contributions 支持 approvals 键）。",
+ "contributions": {
+  "models": "models.json",
+  "commands": "commands.json",
+  "rules": "rules.json",
+  "approvals": "approvals.json",
+  "menus": "menus.json",
+  "specs": [
+   "specs/purchase-list.json",
+   "specs/purchase-records.json"
+  ],
+  "seeds": [
+   "seeds/purchase_requests.json",
+   "seeds/purchase_records.json"
+  ],
+  "tests": [
+   "tests/rules/purchase.create-check.test.json",
+   "tests/rules/purchase.update-check.test.json",
+   "tests/rules/purchase.submit-check.test.json",
+   "tests/rules/purchase.approve-callback-check.test.json",
+   "tests/rules/purchase.reject-callback-check.test.json",
+   "tests/rules/purchase.register-check.test.json",
+   "tests/rules/purchase.cancel-check.test.json",
+   "tests/commands/purchase.create.test.json",
+   "tests/commands/purchase.update.test.json",
+   "tests/commands/purchase.submit.test.json",
+   "tests/commands/purchase.approve-callback.test.json",
+   "tests/commands/purchase.reject-callback.test.json",
+   "tests/commands/purchase.register.test.json",
+   "tests/commands/purchase.cancel.test.json",
+   "tests/pages/purchase-list.test.json",
+   "tests/pages/purchase-records.test.json",
+   "tests/scenarios/approval-loop.test.json"
+  ]
+ }
+}

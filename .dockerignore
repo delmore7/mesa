@@ -1,0 +1,26 @@
+# 基础镜像的构建上下文（`docker build -f Dockerfile .`）。
+#
+# 两条纪律：
+#  ① 压掉「本机残留」：node_modules / dist / 运行期数据 / 密钥一律不进上下文——
+#     它们要么在镜像里现编，要么属于宿主（数据是卷、凭据是 env）。
+#  ② **不要**排除 packages/native/rust（原生绑定要在第一阶段现编）与 docker/（入口脚本要 COPY）。
+
+**/node_modules
+**/dist
+**/target
+**/.data
+**/.secrets
+**/*.node
+**/*.map
+
+.git
+.DS_Store
+.modu/verify-logs
+.modu/apps.state.json
+.screenshots
+design
+docs
+formal
+platform
+examples
+**/*.log

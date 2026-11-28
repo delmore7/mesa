@@ -1,0 +1,45 @@
+{
+  "target": { "kind": "rule", "id": "lab.person-check" },
+  "tier": "①",
+  "note": "人员建档闸门：岗位数组判空用 len（MBEL 对 nil 短路）、长期有效 / 过期间的一致性拿 params.today 判。状态只标识不阻断业务，expired 允许建档。",
+  "cases": [
+    {
+      "name": "正常建档走 default（放行）",
+      "env": {
+        "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人"], "hireDate": "2026-11-11", "qualUntil": "2027-11-11", "qualStatus": "normal" },
+        "params": { "today": "2026-11-11" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "缺工号被拒",
+      "env": { "input": { "name": "新同事", "team": "一组", "posts": ["检测人"], "hireDate": "2026-11-11", "qualStatus": "normal" } },
+      "expect": { "allow": false, "reason": "缺工号（人员台账业务主键）" }
+    },
+    {
+      "name": "岗位空数组被拒（一人至少一岗）",
+      "env": { "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": [], "hireDate": "2026-11-11", "qualStatus": "normal" } },
+      "expect": { "allow": false, "reason": "岗位至少一项（一人可兼任多岗）" }
+    },
+    {
+      "name": "长期有效（qualUntil 空）却标 expired 被拒",
+      "env": { "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["采样员"], "hireDate": "2026-11-11", "qualStatus": "expired" }, "params": { "today": "2026-11-11" } },
+      "expect": { "allow": false, "reason": "资格长期有效时状态只能是 normal" }
+    },
+    {
+      "name": "有效期已过却标 normal 被拒（today 参数生效）",
+      "env": { "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人"], "hireDate": "2026-11-11", "qualUntil": "2026-01-01", "qualStatus": "normal" }, "params": { "today": "2026-11-11" } },
+      "expect": { "allow": false, "reason": "资格有效期已过却标 normal（按 today 参数判定，参数未配则不拦）" }
+    },
+    {
+      "name": "参数表没配 today 时不误拦（比较为假即放行）",
+      "env": { "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人"], "hireDate": "2026-11-11", "qualUntil": "2026-01-01", "qualStatus": "normal" } },
+      "expect": "auto"
+    },
+    {
+      "name": "资格过期仍允许建档（只标识与提醒，不阻断业务）",
+      "env": { "input": { "no": "0188", "name": "新同事", "team": "一组", "posts": ["检测人"], "hireDate": "2026-11-11", "qualUntil": "2026-01-01", "qualStatus": "expired" }, "params": { "today": "2026-11-11" } },
+      "expect": "auto"
+    }
+  ]
+}

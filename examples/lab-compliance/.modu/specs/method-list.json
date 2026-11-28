@@ -1,0 +1,448 @@
+{
+ "version": 2,
+ "id": "method-list",
+ "title": "检验方法",
+ "group": "检测管理",
+ "description": "检验方法档案（FF-###）：因子上的方法快照在建档/编辑因子时带出；方法文档经附件通道上传。",
+ "state": {
+  "/rows": [],
+  "/total": null,
+  "/drawerOpen": false,
+  "/form": {},
+  "/result": null,
+  "/saving": false,
+  "/detailOpen": false,
+  "/detailRow": null,
+  "/files": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "callout",
+    "board",
+    "formDrawer",
+    "detailDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "检验方法",
+    "subTitle": "方法全名 + 标准号 + 注意事项 + 方法文档 · 因子建档时引用这里的编号",
+    "divider": true
+   },
+   "slots": {
+    "extra": [
+     "addMethod"
+    ]
+   }
+  },
+  "addMethod": {
+   "type": "Button",
+   "props": {
+    "label": "+ 新增方法",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/result",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/files",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_method",
+     "pageSize": 100,
+     "into": "/rows",
+     "totalInto": "/total",
+     "sort": [
+      {
+       "field": "no",
+       "order": "asc"
+      }
+     ]
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "方法编号 FF-### 手工给号（台账类低频）；方法文档上传走 modu 自有附件通道，业务表只存 id。",
+    "showIcon": true
+   }
+  },
+  "board": {
+   "type": "Card",
+   "props": {
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "no",
+     "name",
+     "std_no",
+     "note"
+    ],
+    "resource": "modu_app.lab_method",
+    "columnStyle": {
+     "no": {
+      "title": "编号",
+      "width": 90
+     },
+     "name": {
+      "title": "方法全名",
+      "width": 420
+     },
+     "std_no": {
+      "title": "标准号",
+      "width": 150
+     },
+     "note": {
+      "title": "注意事项",
+      "width": 420
+     }
+    },
+    "rowActions": [
+     {
+      "key": "detail",
+      "label": "详情"
+     }
+    ],
+    "total": {
+     "$state": "/total"
+    },
+    "pageSize": 100,
+    "size": "small",
+    "emptyText": "暂无检验方法",
+    "scrollX": 700
+   },
+   "events": {
+    "rowClick": [
+     {
+      "kind": "state.set",
+      "path": "/detailRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": true
+     }
+    ],
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"detail\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/detailRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/detailOpen",
+        "value": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "formDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/drawerOpen"
+    },
+    "title": "新增检验方法",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "upload",
+    "form"
+   ]
+  },
+  "form": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建档",
+    "fields": [
+     {
+      "name": "no",
+      "label": "方法编号",
+      "required": true,
+      "placeholder": "如 FF-006"
+     },
+     {
+      "name": "name",
+      "label": "方法全名",
+      "required": true,
+      "placeholder": "如 HJ xxx-xxxx 水质 …的测定 …法"
+     },
+     {
+      "name": "stdNo",
+      "label": "标准号",
+      "placeholder": "如 HJ 828-2017"
+     },
+     {
+      "name": "note",
+      "label": "注意事项",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "n == \"methodDoc\"",
+       "env": {
+        "n": {
+         "$event": "name"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/files",
+        "value": {
+         "$event": "value"
+        }
+       }
+      ]
+     }
+    ],
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.method.create",
+      "input": {
+       "no": {
+        "$state": "/form/no"
+       },
+       "name": {
+        "$state": "/form/name"
+       },
+       "stdNo": {
+        "$state": "/form/stdNo",
+        "$default": null
+       },
+       "note": {
+        "$state": "/form/note",
+        "$default": ""
+       },
+       "attachmentId": {
+        "$state": "/files/files/0/id",
+        "$default": null
+       }
+      },
+      "into": "/result",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/result/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": {
+         "$template": "方法已建档：（号码见命令响应 / 台账首行）"
+        }
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_method",
+        "pageSize": 100,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/drawerOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "建档被拒：${/result/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": "方法详情",
+    "width": 680,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detail"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "resource": "modu_app.lab_method",
+    "columns": [
+     "no",
+     "name",
+     "std_no",
+     "note",
+     "attachment_id"
+    ],
+    "columnStyle": {
+     "no": {
+      "title": "编号"
+     },
+     "name": {
+      "title": "方法全名"
+     },
+     "std_no": {
+      "title": "标准号"
+     },
+     "note": {
+      "title": "注意事项"
+     },
+     "attachment_id": {
+      "title": "方法文档附件 id",
+      "emptyText": "未上传"
+     }
+    },
+    "column": 1,
+    "bordered": true
+   },
+   "when": {
+    "$state": "/detailRow"
+   }
+  },
+  "upload": {
+   "type": "Upload",
+   "props": {
+    "label": "方法文档（pdf/图片，可选）",
+    "mode": "server",
+    "accept": ".pdf,.png,.jpg,.jpeg",
+    "multiple": false,
+    "maxCount": 1,
+    "dragger": true
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/files",
+      "value": {
+       "$event": "."
+      }
+     }
+    ]
+   }
+  }
+ }
+}

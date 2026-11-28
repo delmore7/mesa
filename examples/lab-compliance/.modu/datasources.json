@@ -1,0 +1,11 @@
+[
+  {
+    "id": "pglite",
+    "kind": "pglite",
+    "label": "项目自有库（PGlite）",
+    "readOnly": false,
+    "enabled": true,
+    "isDefault": true,
+    "description": "modu 自有存储：人员 / 证照 / 排污许可证 / 版本快照四张真表由 .modu/models.json 声明并迁移到 modu_app schema。附件扫描件不进数据源，走服务端附件通道落 .modu/attachments/（自有对象存储，铁律 2 v2.11 ②）。"
+  }
+]

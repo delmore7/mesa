@@ -1,0 +1,7 @@
+[
+  { "code": "P-2601", "name": "MES 二期实施", "customer_code": "C-1001", "type": "delivery", "status": "active", "manager": "pm.chen", "start_date": "2026-10-12", "due_date": "2026-12-20", "late": false, "note": "演示锚点：健康进行中（里程碑 1/3 达成）", "owner_id": "u-chen" },
+  { "code": "P-2602", "name": "门店中台改造", "customer_code": "C-1002", "type": "delivery", "status": "active", "manager": "pm.chen", "start_date": "2026-09-01", "due_date": "2026-11-10", "late": false, "note": "演示锚点：计划完成日已过但状态仍 active——扫描后 late 翻 true（种子是扫描前的初始态）", "owner_id": "u-chen" },
+  { "code": "P-2603", "name": "数据平台搭建", "customer_code": "C-1003", "type": "rnd", "status": "active", "manager": "dev.liu", "start_date": "2026-11-03", "due_date": "2027-01-30", "late": false, "note": "演示锚点：刚启动的研发项目", "owner_id": "u-liu" },
+  { "code": "P-2604", "name": "内网权限治理", "customer_code": "C-1004", "type": "internal", "status": "active", "manager": "dev.liu", "start_date": "2026-10-20", "due_date": "2026-11-25", "late": false, "note": "演示锚点：临期项目——补完任务/里程碑后可走结项闭环", "owner_id": "u-liu" },
+  { "code": "P-2509", "name": "ERP 接口一期", "customer_code": "C-1001", "type": "delivery", "status": "closed", "manager": "pm.chen", "start_date": "2026-06-01", "due_date": "2026-09-30", "late": false, "note": "演示锚点：已结项（结项记录见 closures 种子）；已结项不算延期", "owner_id": "u-chen" }
+]

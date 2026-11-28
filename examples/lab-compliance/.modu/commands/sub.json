@@ -1,0 +1,210 @@
+[
+  {
+    "id": "lab.sub.register",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "分装/留样登记：只有已接收的样品可分装/留样（规则闸门）。子单号 FZ-/LY- 按 kind 选编号规则（两条规则的 format/start 从受控读带出，compute 按 kind 拾取）。留样必填库位与保存到期日；现采现测的分装免库位。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.parentNo"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$actor"
+          },
+          "into": "op"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "FZ"
+          },
+          "into": "fzRule"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "LY"
+          },
+          "into": "lyRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.is_keep",
+          "expr": "input.kind == \"留样\""
+        },
+        {
+          "into": "derived.rule_code",
+          "expr": "input.kind == \"留样\" ? \"LY\" : \"FZ\""
+        },
+        {
+          "into": "derived.rule_format",
+          "expr": "input.kind == \"留样\" ? lyRule.format : fzRule.format"
+        },
+        {
+          "into": "derived.rule_start",
+          "expr": "input.kind == \"留样\" ? lyRule.start_value : fzRule.start_value"
+        },
+        {
+          "into": "derived.loc",
+          "expr": "input.loc == nil ? nil : input.loc"
+        },
+        {
+          "into": "derived.keep_until",
+          "expr": "input.keepUntil == nil ? nil : input.keepUntil"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.op_name",
+          "expr": "op == nil ? nil : op.name"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.sub-register-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "$derived.rule_code",
+        "format": "$derived.rule_format",
+        "at": "$input.regDate",
+        "into": "derived.subNo",
+        "start": "$derived.rule_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_sub",
+        "values": {
+          "no": "$derived.subNo.no",
+          "parent_no": "$input.parentNo",
+          "kind": "$input.kind",
+          "qty": "$input.qty",
+          "unit": "$input.unit",
+          "loc": "$derived.loc",
+          "keep_until": "$derived.keep_until",
+          "spot": "$input.spot",
+          "status": "在库",
+          "by_no": "$actor",
+          "by_name": "$derived.op_name",
+          "reg_date": "$input.regDate",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.sub.dispose",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "留样处置登记：在库→已处置，原因必填（留痕）。处置后不可再发起复测（状态前置在规则里）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_sub",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.sub-dispose-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_sub",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "已处置",
+          "note": "$input.reason"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.sub-status.scan",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "slots": {},
+    "persist": [],
+    "note": "留样到期扫描（batch，L154 补口）：只扫留样行（batch.filter kind=留样）；过期 = keep_until 已过（date < today_ns）；临期 = 阈值 params.lab_sub_keep_warn_days（缺省 7 天，UDF add_days_ns 做日期加法）内。两个标记的唯一写入口是本命令；页面提醒中心读，过期留样禁复测的闸门在复测入口规则里读 keep_expired。today 显式传参可复现；调度回退 now() 墙钟。",
+    "batch": {
+      "model": "lab_sample_sub",
+      "filter": {
+        "kind": "留样"
+      },
+      "orderBy": "no",
+      "limit": 5000,
+      "shape": {
+        "row": {
+          "keep_until": "$item.keep_until",
+          "keep_soon": "$item.keep_soon",
+          "keep_expired": "$item.keep_expired"
+        }
+      },
+      "steps": [
+        {
+          "expr": "input.today != nil ? date(input.today) : now()",
+          "into": "derived.today_ns"
+        },
+        {
+          "expr": "row.keep_until == nil ? false : date(row.keep_until) < derived.today_ns",
+          "into": "derived.expired"
+        },
+        {
+          "expr": "row.keep_until == nil ? false : (derived.expired ? false : (params.lab_sub_keep_warn_days != nil && date(row.keep_until) < add_days_ns(derived.today_ns, params.lab_sub_keep_warn_days)))",
+          "into": "derived.soon"
+        }
+      ],
+      "persist": [
+        {
+          "kind": "update",
+          "resource": "modu_app.lab_sample_sub",
+          "id": "$item.id",
+          "values": {
+            "keep_expired": "$derived.expired",
+            "keep_soon": "$derived.soon"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  }
+]

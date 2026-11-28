@@ -1,0 +1,255 @@
+[
+  {
+    "id": "lab.equip-create-check",
+    "resource": "modu_app.lab_equip",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "owner"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺器具编号（EQ-##）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "器具编号已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺名称"
+        }
+      },
+      {
+        "when": "input.ownerNo == nil || input.ownerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺责任人工号"
+        }
+      },
+      {
+        "when": "owner == nil",
+        "then": {
+          "allow": false,
+          "reason": "责任人不在人员台账"
+        }
+      },
+      {
+        "when": "input.mode != \"外部检验\" && input.mode != \"内部调较\"",
+        "then": {
+          "allow": false,
+          "reason": "校验方式必须是 外部检验 / 内部调较"
+        }
+      },
+      {
+        "when": "input.cycleMonths == nil || input.cycleMonths < 1 || input.cycleMonths > 120",
+        "then": {
+          "allow": false,
+          "reason": "校验周期必须在 1-120 月之间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "器具建档闸门。预警期限走参数 lab_equip_warn_ext_days / lab_equip_warn_int_days（缺省 60/30，展示层与提醒中心用）。"
+  },
+  {
+    "id": "lab.equip-toggle-check",
+    "resource": "modu_app.lab_equip",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "器具不存在"
+        }
+      },
+      {
+        "when": "input.status != \"在用\" && input.status != \"停用\"",
+        "then": {
+          "allow": false,
+          "reason": "状态必须是 在用 / 停用"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "器具启停闸门。"
+  },
+  {
+    "id": "lab.equip-rec-pass-check",
+    "resource": "modu_app.lab_equip_rec",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "dupRec",
+      "equip",
+      "jlRule"
+    ],
+    "rules": [
+      {
+        "when": "input.equipNo == nil || input.equipNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺器具编号"
+        }
+      },
+      {
+        "when": "equip == nil",
+        "then": {
+          "allow": false,
+          "reason": "器具不存在"
+        }
+      },
+      {
+        "when": "input.recType != \"外部检验\" && input.recType != \"内部调较\"",
+        "then": {
+          "allow": false,
+          "reason": "记录类型必须是 外部检验 / 内部调较"
+        }
+      },
+      {
+        "when": "input.recDate == nil || input.recDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺实施日期"
+        }
+      },
+      {
+        "when": "input.orgOrPerson == nil || input.orgOrPerson == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺实施机构/人员"
+        }
+      },
+      {
+        "when": "input.certNo == nil || input.certNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证书/报告号（唯一键）"
+        }
+      },
+      {
+        "when": "dupRec != nil",
+        "then": {
+          "allow": false,
+          "reason": "证书/报告号已存在（重复登记）"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "合格记录必填有效期（台账回写依据）"
+        }
+      },
+      {
+        "when": "input.recDate != nil && input.validUntil != nil && input.validUntil <= input.recDate",
+        "then": {
+          "allow": false,
+          "reason": "有效期必须晚于实施日期"
+        }
+      },
+      {
+        "when": "jlRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 JL 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "合格记录闸门：有效期必填且晚于实施日；证书号唯一。"
+  },
+  {
+    "id": "lab.equip-rec-fail-check",
+    "resource": "modu_app.lab_equip_rec",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "dupRec",
+      "equip",
+      "jlRule"
+    ],
+    "rules": [
+      {
+        "when": "input.equipNo == nil || input.equipNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺器具编号"
+        }
+      },
+      {
+        "when": "equip == nil",
+        "then": {
+          "allow": false,
+          "reason": "器具不存在"
+        }
+      },
+      {
+        "when": "input.recType != \"外部检验\" && input.recType != \"内部调较\"",
+        "then": {
+          "allow": false,
+          "reason": "记录类型必须是 外部检验 / 内部调较"
+        }
+      },
+      {
+        "when": "input.recDate == nil || input.recDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺实施日期"
+        }
+      },
+      {
+        "when": "input.orgOrPerson == nil || input.orgOrPerson == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺实施机构/人员"
+        }
+      },
+      {
+        "when": "input.certNo == nil || input.certNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证书/报告号（唯一键）"
+        }
+      },
+      {
+        "when": "dupRec != nil",
+        "then": {
+          "allow": false,
+          "reason": "证书/报告号已存在"
+        }
+      },
+      {
+        "when": "input.validUntil != nil && input.validUntil != \"\"",
+        "then": {
+          "allow": false,
+          "reason": "不合格记录不填有效期（恢复使用须再登记合格）"
+        }
+      },
+      {
+        "when": "jlRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 JL 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "不合格记录闸门：有效期禁填；台账自动停用。"
+  }
+]

@@ -1,0 +1,213 @@
+{
+  "version": 2,
+  "id": "order-list",
+  "title": "销售订单",
+  "group": "订单",
+  "description": "打印链路的页面出口：明细用 Drawer（零路由参数），打印用 Modal——press 调 order.print（服务端受控读头+many 读明细 → 渲染服务出 PDF → 落附件），产物 attachmentId 绑给 AttachmentPreview（内嵌预览）与 AttachmentButton（下载）。两者都带 token 取 blob：下载端点只认 Authorization 头，裸链接打不开。",
+  "state": {
+    "/rows": [],
+    "/count": "0",
+    "/detailRow": null,
+    "/detailOpen": false,
+    "/items": [],
+    "/printRow": null,
+    "/printOpen": false,
+    "/printResult": null,
+    "/pdfId": "",
+    "/printing": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loader", "summary", "table", "detailDrawer", "printModal"]
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.sales_orders",
+          "pageSize": 100,
+          "into": "/rows"
+        }
+      ]
+    },
+    "summary": {
+      "type": "Text",
+      "props": { "text": { "$template": "可见订单 ${/count} 张（行集由服务端按角色的 data_scope 下推）。「打印」走命令 order.print：PDF 由渲染服务生成、落附件表，预览与下载都按附件 id 走鉴权通道。" } },
+      "watch": {
+        "/rows": {
+          "kind": "state.set",
+          "path": "/count",
+          "value": { "$expr": "len(rows)", "env": { "rows": { "$state": "/rows" } } }
+        }
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/rows" },
+        "columns": ["order_no", "customer", "order_date", "status", "total_amount", "remark"],
+        "rowActions": [
+          { "key": "detail", "label": "明细" },
+          { "key": "print", "label": "打印" }
+        ]
+      },
+      "events": {
+        "rowAction": [
+          {
+            "kind": "if",
+            "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.sales_order_items",
+                "filter": { "order_no": { "$state": "/detailRow/order_no" } },
+                "pageSize": 200,
+                "into": "/items",
+                "refresh": true
+              }
+            ]
+          },
+          {
+            "kind": "if",
+            "when": { "$expr": "k == \"print\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/printRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/printResult", "value": null },
+              { "kind": "state.set", "path": "/pdfId", "value": "" },
+              { "kind": "state.set", "path": "/printOpen", "value": true }
+            ]
+          }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": { "$state": "/detailOpen" },
+        "title": { "$template": "订单明细 · ${/detailRow/order_no}" },
+        "width": 720,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [{ "kind": "state.set", "path": "/detailOpen", "value": false }]
+      },
+      "children": ["detailInfo", "itemsTable"]
+    },
+    "detailInfo": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "columns": ["order_no", "customer", "order_date", "status", "total_amount", "remark"],
+        "showPrimaryKey": false
+      }
+    },
+    "itemsTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/items" },
+        "columns": ["line_no", "sku", "product_name", "qty", "unit_price", "amount"]
+      }
+    },
+    "printModal": {
+      "type": "Modal",
+      "props": {
+        "open": { "$state": "/printOpen" },
+        "title": { "$template": "打印预览 · ${/printRow/order_no}" },
+        "width": 920,
+        "showFooter": false
+      },
+      "events": {
+        "close": [{ "kind": "state.set", "path": "/printOpen", "value": false }]
+      },
+      "children": ["printToolbar", "pdfPreview"]
+    },
+    "printToolbar": {
+      "type": "Stack",
+      "props": { "direction": "horizontal", "gap": 8, "align": "center" },
+      "children": ["printButton", "downloadButton", "printHint"]
+    },
+    "printButton": {
+      "type": "Button",
+      "props": { "label": "生成 PDF 并预览", "type": "primary" },
+      "events": {
+        "press": [
+          {
+            "kind": "command.invoke",
+            "command": "order.print",
+            "input": { "orderNo": { "$state": "/printRow/order_no" } },
+            "into": "/printResult",
+            "loadingInto": "/printing"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "r != nil && r.ok == true && r.data.printed != nil && len(r.data.printed) > 0",
+              "env": { "r": { "$state": "/printResult" } }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/pdfId",
+                "value": {
+                  "$expr": "first(r.data.printed).attachmentId",
+                  "env": { "r": { "$state": "/printResult" } }
+                }
+              },
+              { "kind": "notify", "type": "success", "message": "PDF 已生成，可在下方预览或下载" }
+            ],
+            "else": [
+              {
+                "kind": "if",
+                "when": {
+                  "$expr": "r != nil && r.ok == true && r.data.printed == nil",
+                  "env": { "r": { "$state": "/printResult" } }
+                },
+                "then": [
+                  { "kind": "notify", "type": "warning", "message": "命令已执行但未产出 PDF：渲染服务未配置（MODU_PRINT_URL）或打印失败——明细看服务端审计" }
+                ],
+                "else": [
+                  { "kind": "notify", "type": "error", "message": { "$template": "打印命令失败：${/printResult/error/message}" } }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "downloadButton": {
+      "type": "AttachmentButton",
+      "props": {
+        "attachmentId": { "$state": "/pdfId" },
+        "filename": { "$template": "销售订单-${/printRow/order_no}.pdf" },
+        "label": "下载 PDF",
+        "type": "default"
+      }
+    },
+    "printHint": {
+      "type": "Text",
+      "props": { "text": { "$template": "同一单重复打印走幂等重放（返回同一份附件）；打印不产生业务写入。" } }
+    },
+    "pdfPreview": {
+      "type": "AttachmentPreview",
+      "props": {
+        "attachmentId": { "$state": "/pdfId" },
+        "height": 460,
+        "emptyText": "尚未生成——点「生成 PDF 并预览」"
+      },
+      "events": {
+        "error": [{ "kind": "notify", "type": "error", "message": { "$template": "预览失败：${/event/message}" } }]
+      }
+    }
+  }
+}

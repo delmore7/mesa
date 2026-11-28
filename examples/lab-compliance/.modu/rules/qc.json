@@ -1,0 +1,217 @@
+[
+  {
+    "id": "lab.qc-batch-check",
+    "resource": "modu_app.lab_qc_batch",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "factor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺质控样编号"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "质控样编号已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺名称"
+        }
+      },
+      {
+        "when": "input.factorCode == nil || input.factorCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子代码（质控样必须挂在检测因子上）"
+        }
+      },
+      {
+        "when": "factor == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在（质控样必须挂在检测因子上）"
+        }
+      },
+      {
+        "when": "input.certValue == nil || float(input.certValue) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "证书值必须大于 0（质控样偏差判定的基准）"
+        }
+      },
+      {
+        "when": "input.uPercent == nil || float(input.uPercent) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "不确定度 ±% 必须大于 0"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期至（过期质控样禁被任务引用）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "质控样闸门：证书值/不确定度为正、效期必填。"
+  },
+  {
+    "id": "lab.qc-plan-check",
+    "resource": "modu_app.lab_qc_plan",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划编号（KP-##）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "计划编号已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划名称"
+        }
+      },
+      {
+        "when": "input.parallelMaxPct == nil || float(input.parallelMaxPct) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "平行样 RPD 上限必须大于 0"
+        }
+      },
+      {
+        "when": "(input.spikeMinPct == nil) != (input.spikeMaxPct == nil)",
+        "then": {
+          "allow": false,
+          "reason": "加标回收区间要么都不填（不判加标），要么成对给出"
+        }
+      },
+      {
+        "when": "input.spikeMinPct != nil && input.spikeMaxPct != nil && float(input.spikeMinPct) >= float(input.spikeMaxPct)",
+        "then": {
+          "allow": false,
+          "reason": "加标回收下限必须小于上限"
+        }
+      },
+      {
+        "when": "input.freqText == nil || input.freqText == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺频次说明"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "质控计划闸门：阈值语义在规则里说清楚——RPD 上限必填为正；加标区间成对或全空。适用因子存在性不在登记时校验（可选受控读的引擎语义缺口），闸门在任务绑定（lab.task-create-check）。"
+  },
+  {
+    "id": "lab.qc-chart-check",
+    "resource": "modu_app.lab_qc_chart",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "factor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺质控图编号（QT-YYYY-###）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "质控图编号已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺名称"
+        }
+      },
+      {
+        "when": "input.factorCode == nil || input.factorCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子代码"
+        }
+      },
+      {
+        "when": "factor == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在"
+        }
+      },
+      {
+        "when": "input.cl == nil",
+        "then": {
+          "allow": false,
+          "reason": "缺中心线 CL"
+        }
+      },
+      {
+        "when": "input.sigma == nil || float(input.sigma) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "标准差 σ 必须大于 0（警告线/控制线按 ±2σ/±3σ 派生）"
+        }
+      },
+      {
+        "when": "input.reviewDue == nil || input.reviewDue == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核到期日（软提醒，不阻断业务）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "质控图闸门：σ 为正是 ±2σ/±3σ 有意义的前提。"
+  },
+  {
+    "id": "lab.qc-verdict",
+    "resource": "modu_app.lab_task",
+    "kind": "compute",
+    "inputs": [
+      "res",
+      "factor",
+      "plan",
+      "batch"
+    ],
+    "expr": "res.sample == nil ? \"未录入\" : ( batch == nil || plan == nil ? \"不完整\" : ( (res.blank != nil && factor.detection_limit != nil && float(res.blank) > float(factor.detection_limit)) || (res.p1 != nil && res.p2 != nil && (float(res.p1) + float(res.p2)) / 2 != 0 && abs(float(res.p1) - float(res.p2)) / ((float(res.p1) + float(res.p2)) / 2) * 100 > float(plan.parallel_max_pct)) || (res.qc != nil && abs(float(res.qc) - float(batch.cert_value)) / float(batch.cert_value) * 100 > float(batch.u_percent)) || (res.delta != nil && res.add != nil && float(res.add) != 0 && plan.spike_min_pct != nil && plan.spike_max_pct != nil && (float(res.delta) / float(res.add) * 100 < float(plan.spike_min_pct) || float(res.delta) / float(res.add) * 100 > float(plan.spike_max_pct))) ? \"不合格\" : \"合格\" ) )",
+    "note": "四类质控判定（qcCalc 语义）：① 实验室空白 > 检出限 → 不合格（dl 空 = 不适用跳过）；② 平行 RPD = |p1-p2|/均值×100 > 计划上限 → 不合格（均值 0 跳过）；③ 质控样偏差 |qc-证书值|/证书值×100 > ±u% → 不合格；④ 加标回收率 delta/add×100 出计划区间 → 不合格（区间没配或 add=0 跳过）。判定阈值全部来自数据行（factor/plan/batch 受控读），不接受请求体自报。已录值但缺质控样/计划绑定 → 不完整。"
+  }
+]

@@ -1,0 +1,353 @@
+{
+ "version": 2,
+ "id": "stocktake-list",
+ "title": "资产盘点",
+ "group": "资产管理",
+ "description": "盘点：先按批次扫描生成待盘记录（batch），再逐条确认实盘状态；差异不改资产状态。",
+ "state": {
+  "/rows": [],
+  "/scanResult": null,
+  "/confirmOpen": false,
+  "/confirmRow": null,
+  "/confirmResult": null,
+  "/saving": false
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "scanCard",
+    "board",
+    "confirmDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "资产盘点",
+    "subTitle": "扫描生成待盘记录 → 行内「盘点」填实盘状态"
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.asset_stocktakes",
+     "pageSize": 50,
+     "into": "/rows",
+     "refresh": true,
+     "sort": [
+      {
+       "field": "code",
+       "order": "asc"
+      }
+     ]
+    }
+   ]
+  },
+  "scanCard": {
+   "type": "Card",
+   "children": [
+    "scanForm"
+   ]
+  },
+  "scanForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "生成待盘记录",
+    "fields": [
+     {
+      "name": "round",
+      "label": "盘点批次",
+      "required": true,
+      "placeholder": "如 2026-11"
+     },
+     {
+      "name": "checkedBy",
+      "label": "盘点人账号",
+      "required": true,
+      "placeholder": "如 u-ops"
+     },
+     {
+      "name": "today",
+      "label": "盘点日期",
+      "type": "date"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "command.invoke",
+      "command": "asset.stocktake.scan",
+      "input": {
+       "$event": "values"
+      },
+      "into": "/scanResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/scanResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已生成待盘记录"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.asset_stocktakes",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "asc"
+         }
+        ]
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$state": "/scanResult/error/message"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "board": {
+   "type": "Card",
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "code",
+     "asset_code",
+     "expected_status",
+     "actual_status",
+     "state",
+     "checked_at"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "盘点单号",
+      "width": 160
+     },
+     "asset_code": {
+      "title": "资产编码",
+      "width": 110
+     },
+     "expected_status": {
+      "title": "账面状态",
+      "width": 110
+     },
+     "actual_status": {
+      "title": "实盘状态",
+      "width": 110
+     },
+     "state": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "待盘": "待盘",
+       "盘点完成": "盘点完成"
+      },
+      "colorMap": {
+       "待盘": "warning",
+       "盘点完成": "success"
+      }
+     },
+     "checked_at": {
+      "title": "盘点时间",
+      "render": "date",
+      "width": 140
+     }
+    },
+    "rowActions": [
+     {
+      "key": "confirm",
+      "label": "盘点"
+     }
+    ],
+    "emptyText": "还没有盘点记录：先按批次生成"
+   },
+   "events": {
+    "rowAction": [
+     {
+      "kind": "state.set",
+      "path": "/confirmRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/confirmOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "confirmDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/confirmOpen"
+    },
+    "title": {
+     "$template": "盘点确认：${/confirmRow/code}"
+    },
+    "width": 520,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/confirmOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "confirmForm"
+   ]
+  },
+  "confirmForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "确认盘点",
+    "fields": [
+     {
+      "name": "code",
+      "label": "盘点单号",
+      "readonly": true
+     },
+     {
+      "name": "actualStatus",
+      "label": "实盘状态",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "在库",
+        "value": "在库"
+       },
+       {
+        "label": "领用",
+        "value": "领用"
+       },
+       {
+        "label": "维修",
+        "value": "维修"
+       },
+       {
+        "label": "报废",
+        "value": "报废"
+       }
+      ]
+     },
+     {
+      "name": "note",
+      "label": "差异说明",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "command.invoke",
+      "command": "asset.stocktake.confirm",
+      "input": {
+       "code": {
+        "$state": "/confirmRow/code"
+       },
+       "actualStatus": {
+        "$event": "values/actualStatus"
+       },
+       "note": {
+        "$event": "values/note"
+       }
+      },
+      "into": "/confirmResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/confirmResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "盘点已确认"
+       },
+       {
+        "kind": "state.set",
+        "path": "/confirmOpen",
+        "value": false
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.asset_stocktakes",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "asc"
+         }
+        ]
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$state": "/confirmResult/error/message"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

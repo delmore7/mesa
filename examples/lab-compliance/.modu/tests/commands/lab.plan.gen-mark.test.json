@@ -1,0 +1,80 @@
+{
+ "target": { "kind": "command", "id": "lab.plan.gen-mark" },
+ "tier": "③",
+ "note": "计划自动建单·mark：batch over 启用计划；行级判定（停用/过截止/无项目/当日已生成 → 空数组跳过）；insertMany keyColumns=[gen_key] 落台账。业务日 = input.today（测试/手动覆盖）或 params.today。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_plan": [
+    { "id": "pl-1", "no": "CY-01", "name": "总排口日采", "stype": "液体", "point_code": "P-06", "way": "瞬时样", "freq": "每日 1 次", "items": ["YZ-001", "YZ-011"], "plan_from": "2026-11-01", "plan_to": "2026-12-31", "owner_no": "0117", "owner_name": "李四", "enabled": true, "org_id": "o-lab-1" },
+    { "id": "pl-2", "no": "CY-02", "name": "停用计划", "stype": "液体", "point_code": "P-01", "way": "瞬时样", "freq": "每日 1 次", "items": ["YZ-001"], "plan_from": "2026-11-01", "plan_to": "2026-12-31", "owner_no": "0117", "enabled": false, "org_id": "o-lab-1" },
+    { "id": "pl-3", "no": "CY-03", "name": "过期计划", "stype": "液体", "point_code": "P-01", "way": "瞬时样", "freq": "每日 1 次", "items": ["YZ-001"], "plan_from": "2026-10-01", "plan_to": "2026-11-15", "owner_no": "0117", "enabled": true, "org_id": "o-lab-1" },
+    { "id": "pl-4", "no": "CY-04", "name": "无项目计划", "stype": "液体", "point_code": "P-01", "way": "瞬时样", "freq": "每日 1 次", "items": [], "plan_from": "2026-11-01", "plan_to": "2026-12-31", "owner_no": "0117", "enabled": true, "org_id": "o-lab-1" }
+   ],
+   "modu_app.lab_seq_rule": [
+    { "id": "r-sp", "code": "SP", "doc": "采样单", "format": "SP-YYYYMMDD-###", "prefix": "SP", "kind": "datetime", "time_part": "YYYYMMDD", "digits": 3, "start_value": 1, "period": "day", "enabled": true, "org_id": "o-lab" },
+    { "id": "r-yp", "code": "YP", "doc": "样品", "format": "YP-YYYYMMDD-###", "prefix": "YP", "kind": "datetime", "time_part": "YYYYMMDD", "digits": 3, "start_value": 1, "period": "day", "enabled": true, "org_id": "o-lab" }
+   ],
+   "modu_app.lab_plan_gen": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "mark：4 计划里只落 1 行（启用+未过期+有项目+当日未生成）",
+   "input": { "today": "2026-11-20" },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_plan_gen": [
+      { "gen_key": "CY-01|2026-11-20", "plan_no": "CY-01", "gen_date": "2026-11-20", "stype": "液体", "owner_no": "0117", "status": "待生成", "sp_format": "SP-YYYYMMDD-###" }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "重跑同日：groupBy 去重，不重复落台账",
+   "input": { "today": "2026-11-20" },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_plan_gen": [
+      { "gen_key": "CY-01|2026-11-20", "status": "待生成" }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "业务日换天（input.today 覆盖）：新桶新行，旧日行不动",
+   "input": { "today": "2026-11-21" },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_plan_gen": [
+      { "gen_key": "CY-01|2026-11-20", "status": "待生成" },
+      { "gen_key": "CY-01|2026-11-21", "plan_no": "CY-01", "gen_date": "2026-11-21", "status": "待生成" }
+     ]
+    }
+   }
+  },
+  {
+   "name": "today 缺位（params 也未配）：整批空转",
+   "input": {},
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_plan_gen": [
+      { "gen_key": "CY-01|2026-11-20" },
+      { "gen_key": "CY-01|2026-11-21" }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,287 @@
+{
+  "target": {
+    "kind": "scenario",
+    "id": "pm-delivery-loop"
+  },
+  "tier": "④",
+  "note": "项目交付闭环对账：建档 → 立项 → 拆任务 → 推进种子任务到完成 → 达成里程碑 → 双扫描刷新延期标记 → 结项（探针放行）→ 页面表单给新项目挂里程碑。最终库态与审计逐行核对：项目 closed、结项记录 closed_by 是 actor 而不是前端自报、任务的 priority 是 compute 兜底的 normal 而不是 nil。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [
+        {
+          "id": "c-4",
+          "code": "C-1004",
+          "name": "绿源能源",
+          "industry": "能源",
+          "owner_id": "u-liu"
+        }
+      ],
+      "modu_app.projects": [
+        {
+          "id": "p-4",
+          "code": "P-2604",
+          "name": "内网权限治理",
+          "customer_code": "C-1004",
+          "type": "internal",
+          "status": "active",
+          "manager": "dev.liu",
+          "start_date": "2026-10-20",
+          "due_date": "2026-11-25",
+          "late": false,
+          "owner_id": "u-liu"
+        }
+      ],
+      "modu_app.tasks": [
+        {
+          "id": "t-014",
+          "project_code": "P-2604",
+          "title": "权限收敛",
+          "assignee": "dev.liu",
+          "priority": "high",
+          "status": "doing",
+          "progress": 45,
+          "start_date": "2026-11-06",
+          "due_date": "2026-11-22",
+          "late": false,
+          "owner_id": "u-liu"
+        }
+      ],
+      "modu_app.milestones": [
+        {
+          "id": "ms-08",
+          "project_code": "P-2604",
+          "name": "验收评审",
+          "plan_date": "2026-11-20",
+          "status": "pending",
+          "owner_id": "u-liu"
+        }
+      ],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "customer.create",
+      "input": {
+        "code": "C-2001",
+        "name": "演示新建客户",
+        "industry": "会展",
+        "contact": "周经理",
+        "phone": "138-0000-2001",
+        "note": ""
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "project.create",
+      "input": {
+        "code": "P-2606",
+        "name": "展会管理系统",
+        "customerCode": "C-2001",
+        "type": "delivery",
+        "manager": "pm.chen",
+        "startDate": "2026-11-18",
+        "dueDate": "2027-02-28",
+        "note": "闭环演示新建"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "task.create",
+      "input": {
+        "projectCode": "P-2606",
+        "title": "环境搭建",
+        "assignee": "dev.liu",
+        "dueDate": "2026-12-10",
+        "note": ""
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "task.progress",
+      "input": {
+        "taskId": "t-014",
+        "progress": 100,
+        "today": "2026-11-17",
+        "reqId": "req-loop-001"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "milestone.reach",
+      "input": {
+        "milestoneId": "ms-08"
+      },
+      "actor": "u-liu",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "task.scan",
+      "input": {
+        "today": "2026-11-17"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "project.scan",
+      "input": {
+        "today": "2026-11-17"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "project.close",
+      "input": {
+        "code": "P-2604",
+        "closedOn": "2026-11-17",
+        "summary": "权限收敛上线，账号清点归档"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "event": {
+        "page": "milestone-list",
+        "element": "addMilestone",
+        "name": "press",
+        "payload": {}
+      }
+    },
+    {
+      "event": {
+        "page": "milestone-list",
+        "element": "newProjectPicker",
+        "name": "change",
+        "payload": {
+          "value": "P-2606",
+          "row": {
+            "code": "P-2606",
+            "name": "展会管理系统"
+          }
+        }
+      }
+    },
+    {
+      "event": {
+        "page": "milestone-list",
+        "element": "newForm",
+        "name": "submit",
+        "payload": {
+          "values": {
+            "name": "里程碑评审",
+            "planDate": "2026-11-30",
+            "deliverable": "评审纪要"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.customers": [
+        {
+          "id": "c-4",
+          "code": "C-1004",
+          "name": "绿源能源",
+          "industry": "能源",
+          "owner_id": "u-liu"
+        },
+        {
+          "code": "C-2001",
+          "name": "演示新建客户",
+          "industry": "会展",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.projects": [
+        {
+          "id": "p-4",
+          "code": "P-2604",
+          "status": "closed",
+          "late": false
+        },
+        {
+          "code": "P-2606",
+          "name": "展会管理系统",
+          "customer_code": "C-2001",
+          "status": "active",
+          "start_date": "2026-11-18",
+          "due_date": "2027-02-28",
+          "late": false,
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.tasks": [
+        {
+          "id": "t-014",
+          "status": "done",
+          "progress": 100,
+          "late": false,
+          "completed_at": "2026-11-17"
+        },
+        {
+          "project_code": "P-2606",
+          "title": "环境搭建",
+          "assignee": "dev.liu",
+          "priority": "normal",
+          "status": "todo",
+          "progress": 0,
+          "start_date": "2026-11-18",
+          "due_date": "2026-12-10",
+          "late": false,
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.milestones": [
+        {
+          "id": "ms-08",
+          "status": "reached"
+        },
+        {
+          "project_code": "P-2606",
+          "name": "里程碑评审",
+          "plan_date": "2026-11-30",
+          "status": "pending",
+          "deliverable": "评审纪要",
+          "owner_id": "tester"
+        }
+      ],
+      "modu_app.closures": [
+        {
+          "project_code": "P-2604",
+          "summary": "权限收敛上线，账号清点归档",
+          "closed_on": "2026-11-17",
+          "closed_by": "u-chen",
+          "owner_id": "u-chen"
+        }
+      ]
+    },
+    "audit": {
+      "ok": 9
+    }
+  }
+}

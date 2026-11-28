@@ -1,0 +1,707 @@
+[
+  {
+    "id": "lab.task.create",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "建检测任务：绑定七件套全部受控读校验——采样单已接收、因子在单内且启用、曲线可用未替代、质控样未过期且与曲线不同源、质控计划启用且适用（通用或因子一致）、限值现行；样品×因子防重复建任务。任务号 RW-YYYY-#### sequence 发号。owner_id = $actor（self 档属主）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.orderNo"
+          },
+          "into": "order"
+        },
+        {
+          "from": "modu_app.lab_sample_sub",
+          "by": {
+            "no": "$input.subNo"
+          },
+          "into": "sub",
+          "when": "input.subNo != nil && input.subNo != \"\""
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.factorCode"
+          },
+          "into": "factor"
+        },
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$input.curveNo"
+          },
+          "into": "curve"
+        },
+        {
+          "from": "modu_app.lab_qc_batch",
+          "by": {
+            "no": "$input.qcBatchNo"
+          },
+          "into": "batch"
+        },
+        {
+          "from": "modu_app.lab_qc_plan",
+          "by": {
+            "no": "$input.qcPlanNo"
+          },
+          "into": "plan"
+        },
+        {
+          "from": "modu_app.lab_limit",
+          "by": {
+            "no": "$input.limitNo"
+          },
+          "into": "limitRow"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.testerNo"
+          },
+          "into": "tester"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "RW"
+          },
+          "into": "rwRule"
+        },
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.retestFromNo"
+          },
+          "into": "retestFrom",
+          "when": "input.retestFromNo != nil && input.retestFromNo != \"\""
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.tester_name",
+          "expr": "tester == nil ? nil : tester.name"
+        },
+        {
+          "into": "derived.sub_no",
+          "expr": "input.subNo == nil ? nil : input.subNo"
+        },
+        {
+          "into": "derived.task_type",
+          "expr": "input.taskType == nil ? \"正常检测\" : input.taskType"
+        },
+        {
+          "into": "derived.retest_from_no",
+          "expr": "input.retestFromNo == nil ? nil : input.retestFromNo"
+        },
+        {
+          "into": "derived.retest_reason",
+          "expr": "input.retestReason == nil ? nil : input.retestReason"
+        },
+        {
+          "into": "derived.equips",
+          "expr": "input.equips == nil ? nil : input.equips"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.rw_format",
+          "expr": "rwRule == nil ? nil : rwRule.format"
+        },
+        {
+          "into": "derived.rw_start",
+          "expr": "rwRule == nil ? nil : rwRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "RW",
+        "format": "$derived.rw_format",
+        "at": "$today",
+        "into": "derived.taskNo",
+        "start": "$derived.rw_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_task",
+        "values": {
+          "no": "$derived.taskNo.no",
+          "sample_no": "$input.sampleNo",
+          "order_no": "$input.orderNo",
+          "sub_no": "$derived.sub_no",
+          "task_type": "$derived.task_type",
+          "factor_code": "$input.factorCode",
+          "tester_no": "$input.testerNo",
+          "tester_name": "$derived.tester_name",
+          "curve_no": "$input.curveNo",
+          "qc_batch_no": "$input.qcBatchNo",
+          "qc_plan_no": "$input.qcPlanNo",
+          "limit_no": "$input.limitNo",
+          "equips": "$derived.equips",
+          "retest_from_no": "$derived.retest_from_no",
+          "retest_reason": "$derived.retest_reason",
+          "qc_verdict": "未录入",
+          "judge": "未录入",
+          "status": "待检测",
+          "note": "$derived.note",
+          "owner_id": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.task.start",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "开始检测：待检测→检测中（状态机 start）。开测前再拦一道曲线可用性（按任务已绑定的曲线受控读，有效期按 params.today 判，参数未配不拦——守卫式）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$entity.curve_no"
+          },
+          "into": "curve",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-start-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [],
+    "transition": {
+      "machine": "lab-task-flow",
+      "event": "start",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.task.record",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "录入检验结果：测定值 + 四类质控读数一次落列（result_* 平铺列，不是 json——表达式成员链 ≤2 级的平台纪律）；qc_verdict 与 judge 由计算规则 lab.qc-verdict / lab.judge-verdict 在 compute 插槽算出落列（同一实现被 DSL 测试与页面复用）。修改测定值走 lab.task.value-revise（版本链留痕）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$entity.factor_code"
+          },
+          "into": "factor",
+          "when": "entity != nil"
+        },
+        {
+          "from": "modu_app.lab_qc_plan",
+          "by": {
+            "no": "$entity.qc_plan_no"
+          },
+          "into": "plan",
+          "when": "entity != nil"
+        },
+        {
+          "from": "modu_app.lab_qc_batch",
+          "by": {
+            "no": "$entity.qc_batch_no"
+          },
+          "into": "batch",
+          "when": "entity != nil"
+        },
+        {
+          "from": "modu_app.lab_limit",
+          "by": {
+            "no": "$entity.limit_no"
+          },
+          "into": "limitRow",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.res",
+          "expr": "{ sample: input.value ?? nil, blank: input.blank ?? nil, p1: input.p1 ?? nil, p2: input.p2 ?? nil, qc: input.qc ?? nil, add: input.add ?? nil, delta: input.delta ?? nil }"
+        },
+        {
+          "rule": "lab.qc-verdict",
+          "with": {
+            "res": "$derived.res",
+            "factor": "$factor",
+            "plan": "$plan",
+            "batch": "$batch"
+          },
+          "into": "derived.qc_verdict"
+        },
+        {
+          "rule": "lab.judge-verdict",
+          "with": {
+            "value": "$input.value",
+            "limitRow": "$limitRow"
+          },
+          "into": "derived.judge"
+        },
+        {
+          "into": "derived.result_value",
+          "expr": "input.value ?? nil"
+        },
+        {
+          "into": "derived.result_blank",
+          "expr": "input.blank ?? nil"
+        },
+        {
+          "into": "derived.result_p1",
+          "expr": "input.p1 ?? nil"
+        },
+        {
+          "into": "derived.result_p2",
+          "expr": "input.p2 ?? nil"
+        },
+        {
+          "into": "derived.result_qc",
+          "expr": "input.qc ?? nil"
+        },
+        {
+          "into": "derived.result_add",
+          "expr": "input.add ?? nil"
+        },
+        {
+          "into": "derived.result_delta",
+          "expr": "input.delta ?? nil"
+        },
+        {
+          "into": "derived.result_at",
+          "expr": "input.recordedAt ?? nil"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-record-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "result_value": "$derived.result_value",
+          "result_blank": "$derived.result_blank",
+          "result_p1": "$derived.result_p1",
+          "result_p2": "$derived.result_p2",
+          "result_qc": "$derived.result_qc",
+          "result_add": "$derived.result_add",
+          "result_delta": "$derived.result_delta",
+          "result_at": "$derived.result_at",
+          "qc_verdict": "$derived.qc_verdict",
+          "judge": "$derived.judge"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.task.value-revise",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no",
+      "newValue"
+    ],
+    "note": "修改测定值：ver_history 用 concat 追加版本项（对象字面量构造，只增不改）；judge 重算（质控结论不变——质控读数没动）。只允许 检测中/待复核 状态修改；复核通过后改数走复测。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_limit",
+          "by": {
+            "no": "$entity.limit_no"
+          },
+          "into": "limitRow",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.old_value",
+          "expr": "entity == nil ? nil : entity.result_value"
+        },
+        {
+          "into": "derived.entry",
+          "expr": "{ at: input.reviseAt ?? nil, by: actor.id, field: \"result_value\", old: entity == nil ? nil : entity.result_value, new: input.newValue ?? nil, reason: input.reason ?? nil }"
+        },
+        {
+          "into": "derived.ver_history",
+          "expr": "entity == nil ? nil : (entity.ver_history == nil ? [derived.entry] : concat(entity.ver_history, [derived.entry]))"
+        },
+        {
+          "rule": "lab.judge-verdict",
+          "with": {
+            "value": "$input.newValue",
+            "limitRow": "$limitRow"
+          },
+          "into": "derived.judge"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-revise-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "result_value": "$input.newValue",
+          "result_at": "$input.reviseAt",
+          "judge": "$derived.judge",
+          "ver_history": "$derived.ver_history"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.task.consume",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "登记药剂消耗：consume json 整体落列（[{reagentNo, qty, note}]）。逐行超领校验由页面预检 + 盘点/冲销兜底（MBEL 无跨行循环，登记缺口）；任务页展示 领用量/消耗量/差异。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-consume-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "consume": "$input.consume"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.task.submit",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "提交复核：三前置硬拦截——质控合格 + 已录测定值 + 曲线可用（有效期按 params.today 判）。状态机 submit 检测中→待复核。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$entity.curve_no"
+          },
+          "into": "curve",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-submit-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [],
+    "transition": {
+      "machine": "lab-task-flow",
+      "event": "submit",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.task.approve",
+    "permission": "lab.task.review",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "复核通过：复核人 ≠ 检测人（硬拦截）+ RCHK 五项核对全勾（原始记录一致/质控齐全合格/曲线可用/器具在检定有效期/药剂可追溯）。状态机 approve 待复核→已完成。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.reviewerNo"
+          },
+          "into": "reviewer"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.reviewer_name",
+          "expr": "reviewer == nil ? nil : reviewer.name"
+        },
+        {
+          "into": "derived.review_note",
+          "expr": "input.reviewNote == nil ? nil : input.reviewNote"
+        },
+        {
+          "into": "derived.review_checks",
+          "expr": "{ data: input.chkData ?? nil, qc: input.chkQc ?? nil, curve: input.chkCurve ?? nil, equip: input.chkEquip ?? nil, reagent: input.chkReagent ?? nil }"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-approve-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.reviewerNo",
+          "reviewer_name": "$derived.reviewer_name",
+          "review_at": "$input.reviewAt",
+          "review_note": "$derived.review_note",
+          "review_checks": "$derived.review_checks"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-task-flow",
+      "event": "approve",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.task.back",
+    "permission": "lab.task.review",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "退回整改：原因必填 + back_count 留痕（compute +1）。状态机 back 待复核→检测中；退回后检测人改数再提交。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.reviewerNo"
+          },
+          "into": "reviewer"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.reviewer_name",
+          "expr": "reviewer == nil ? nil : reviewer.name"
+        },
+        {
+          "into": "derived.back_count",
+          "expr": "entity == nil ? nil : (entity.back_count == nil ? 1 : entity.back_count + 1)"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-back-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.reviewerNo",
+          "reviewer_name": "$derived.reviewer_name",
+          "review_at": "$input.reviewAt",
+          "review_note": "$input.reason",
+          "back_reason": "$input.reason",
+          "back_at": "$input.reviewAt",
+          "back_by_no": "$input.reviewerNo",
+          "back_count": "$derived.back_count"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-task-flow",
+      "event": "back",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.task.exc-disp",
+    "permission": "lab.task.test",
+    "idempotentBy": [
+      "no",
+      "done"
+    ],
+    "note": "超标处置登记（三步：复测确认→原因说明→通报班组）：只有 judge=超标 的任务可登记；done=2 起原因必填；处置不阻断提交复核（原型口径），但报告汇集时超标行会带处置状态。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.exc_disp",
+          "expr": "{ done: input.done ?? nil, recheck: input.recheck ?? nil, recheckNote: input.recheckNote ?? nil, reason: input.reason ?? nil, notify: input.notify ?? nil, by: actor, at: input.dispAt ?? nil }"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.task-exc-disp-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_task",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "exc_disp": "$derived.exc_disp"
+        }
+      }
+    ]
+  }
+]

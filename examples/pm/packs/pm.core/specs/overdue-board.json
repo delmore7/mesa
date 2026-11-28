@@ -1,0 +1,280 @@
+{
+  "version": 2,
+  "id": "overdue-board",
+  "title": "延期预警",
+  "group": "项目管理",
+  "description": "延期标记由扫描命令维护（每天 08:30 自动跑，也可在这里手动补跑）；下面两张表只读 late=true 的行。",
+  "state": {
+    "/scanVals": null,
+    "/scanResult": null,
+    "/scanResult2": null,
+    "/scanning": false,
+    "/lateTasks": [],
+    "/lateProjects": []
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "loaderTasks",
+        "loaderProjects",
+        "scanCard",
+        "tasksCard",
+        "projectsCard"
+      ]
+    },
+    "loaderTasks": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "filter": {
+            "late": true
+          },
+          "pageSize": 100,
+          "into": "/lateTasks",
+          "refresh": true
+        }
+      ],
+      "note": "watch 挂在常驻隐形 loader 上：扫描完成后 /scanResult 变化 → 重取两张延期表",
+      "watch": {
+        "/scanResult": [
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.tasks",
+            "filter": {
+              "late": true
+            },
+            "pageSize": 100,
+            "into": "/lateTasks",
+            "refresh": true
+          }
+        ],
+        "/scanResult2": [
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.projects",
+            "filter": {
+              "late": true
+            },
+            "pageSize": 50,
+            "into": "/lateProjects",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "loaderProjects": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "filter": {
+            "late": true
+          },
+          "pageSize": 50,
+          "into": "/lateProjects",
+          "refresh": true
+        }
+      ]
+    },
+    "scanCard": {
+      "type": "Card",
+      "props": {
+        "title": "手动扫描（调度每天 08:30 自动跑，这里可随时补跑）"
+      },
+      "children": [
+        "scanForm"
+      ]
+    },
+    "scanForm": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          {
+            "name": "today",
+            "label": "扫描基准日（留空 = 现在时点）",
+            "type": "date",
+            "placeholder": "YYYY-MM-DD"
+          }
+        ],
+        "submitLabel": "扫描任务与项目"
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/scanVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "task.scan",
+            "input": {
+              "today": {
+                "$state": "/scanVals/today"
+              }
+            },
+            "into": "/scanResult",
+            "loadingInto": "/scanning"
+          },
+          {
+            "kind": "command.invoke",
+            "command": "project.scan",
+            "input": {
+              "today": {
+                "$state": "/scanVals/today"
+              }
+            },
+            "into": "/scanResult2"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/scanResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "扫描完成：两张延期表已按最新标记刷新"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tasksCard": {
+      "type": "Card",
+      "props": {
+        "title": "延期任务"
+      },
+      "children": [
+        "lateTasks"
+      ]
+    },
+    "lateTasks": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/lateTasks"
+        },
+        "columns": [
+          "project_code",
+          "title",
+          "assignee",
+          "status",
+          "progress",
+          "due_date"
+        ],
+        "columnStyle": {
+          "project_code": {
+            "title": "项目",
+            "width": 110
+          },
+          "title": {
+            "title": "任务"
+          },
+          "assignee": {
+            "title": "负责人",
+            "width": 100
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "valueMap": {
+              "todo": "未开始",
+              "doing": "进行中",
+              "done": "已完成"
+            },
+            "colorMap": {
+              "todo": "default",
+              "doing": "blue",
+              "done": "green"
+            }
+          },
+          "progress": {
+            "title": "进度",
+            "render": "progress",
+            "width": 140
+          },
+          "due_date": {
+            "title": "已逾期截止",
+            "render": "date",
+            "width": 120
+          }
+        },
+        "emptyText": "没有延期任务（先点上方「扫描」刷新标记——种子数据里的 late 都是初始值 false）"
+      }
+    },
+    "projectsCard": {
+      "type": "Card",
+      "props": {
+        "title": "延期项目"
+      },
+      "children": [
+        "lateProjects"
+      ]
+    },
+    "lateProjects": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/lateProjects"
+        },
+        "columns": [
+          "code",
+          "name",
+          "customer_code",
+          "manager",
+          "due_date"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码",
+            "width": 110
+          },
+          "name": {
+            "title": "项目名称"
+          },
+          "customer_code": {
+            "title": "客户",
+            "width": 90
+          },
+          "manager": {
+            "title": "项目经理",
+            "width": 100
+          },
+          "due_date": {
+            "title": "已逾期计划完成",
+            "render": "date",
+            "width": 130
+          }
+        },
+        "emptyText": "没有延期项目（已结项的项目不算延期，哪怕结得晚）"
+      }
+    }
+  }
+}

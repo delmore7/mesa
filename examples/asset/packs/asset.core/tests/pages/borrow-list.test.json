@@ -1,0 +1,74 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "borrow-list"
+ },
+ "tier": "③",
+ "note": "借还记录：mount 取数；归还动作由命令用例守，这里守装配。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.asset_borrows": [
+     {
+      "id": "B-1001",
+      "code": "B-1001",
+      "asset_code": "A-1002",
+      "borrower_id": "u-staff",
+      "borrow_at": "2026-11-10T09:00:00Z",
+      "due_at": "2026-11-24T18:00:00Z",
+      "state": "借出"
+     },
+     {
+      "id": "B-1000",
+      "code": "B-1000",
+      "asset_code": "A-1003",
+      "borrower_id": "u-ops",
+      "borrow_at": "2026-10-01T09:00:00Z",
+      "return_at": "2026-10-10T10:00:00Z",
+      "state": "归还"
+     }
+    ]
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 行集进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.asset_borrows"
+     }
+    ],
+    "state": {
+     "/rows": [
+      {
+       "id": "B-1001",
+       "code": "B-1001",
+       "asset_code": "A-1002",
+       "borrower_id": "u-staff",
+       "borrow_at": "2026-11-10T09:00:00Z",
+       "due_at": "2026-11-24T18:00:00Z",
+       "state": "借出"
+      },
+      {
+       "id": "B-1000",
+       "code": "B-1000",
+       "asset_code": "A-1003",
+       "borrower_id": "u-ops",
+       "borrow_at": "2026-10-01T09:00:00Z",
+       "return_at": "2026-10-10T10:00:00Z",
+       "state": "归还"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+  "target": { "kind": "command", "id": "project.scan" },
+  "tier": "④",
+  "note": "项目延期扫描（batch）：active 且过了计划完成日 → late=true；已结项不算延期。与 task.scan 拆成两条命令，调度各挂一条 cron。pB 的截止日写成 2099：用例 2 不传 today、走 now() 墙钟回退，所有断言必须对任意未来时刻成立（只依赖「pA 已过期 / pB 远未过期」这类单调事实），否则用例随日历漂移变红。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        { "id": "pA", "code": "P-2602", "name": "门店中台改造", "status": "active", "due_date": "2026-11-10", "late": false, "owner_id": "u-chen" },
+        { "id": "pB", "code": "P-2601", "name": "MES 二期实施", "status": "active", "due_date": "2099-01-01", "late": false, "owner_id": "u-chen" },
+        { "id": "pC", "code": "P-2509", "name": "ERP 接口一期", "status": "closed", "due_date": "2026-09-30", "late": false, "owner_id": "u-chen" },
+        { "id": "pD", "code": "P-2603", "name": "数据平台搭建", "status": "active", "due_date": null, "late": false, "owner_id": "u-liu" }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "扫描一次：只有 active 且过期的 pA 翻 true",
+      "input": { "today": "2026-11-17" },
+      "actor": "u-scheduler",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            { "id": "pA", "late": true },
+            { "id": "pB", "late": false },
+            { "id": "pC", "late": false },
+            { "id": "pD", "late": false }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "再扫一遍（无 today，走 now() 墙钟回退）：结论与显式传参一致——调度路径的正确性在这条用例里成立",
+      "input": {},
+      "actor": "u-scheduler",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            { "id": "pA", "late": true },
+            { "id": "pB", "late": false },
+            { "id": "pC", "late": false },
+            { "id": "pD", "late": false }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    }
+  ]
+}

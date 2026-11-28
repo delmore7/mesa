@@ -1,0 +1,4185 @@
+{
+  "version": 1,
+  "source": {
+    "dataSource": "pg",
+    "schemas": [
+      "ia_csc",
+      "public"
+    ],
+    "fingerprint": "4c898297",
+    "grownAt": "2026-10-13T13:01:30.957Z"
+  },
+  "menus": [
+    {
+      "group": "系统管理",
+      "pages": [
+        "page.public.app_api",
+        "page.public.app_menu",
+        "page.public.app_menu_action",
+        "page.public.app_role",
+        "page.public.app_role_action",
+        "page.public.app_role_permission",
+        "page.public.app_user",
+        "page.public.app_user_profile",
+        "page.public.app_user_role",
+        "page.public.app_user_token",
+        "page.public.casbin_rule",
+        "page.public.user_profile"
+      ]
+    },
+    {
+      "group": "ia_csc",
+      "pages": [
+        "page.ia_csc.alert_configuration",
+        "page.ia_csc.chemical_tank_node_map",
+        "page.ia_csc.chemical_tank_value",
+        "page.ia_csc.constant_value_warning_config",
+        "page.ia_csc.daily_water_quality_metrics",
+        "page.ia_csc.email_send_log",
+        "page.ia_csc.ia_abnormal_mark_config",
+        "page.ia_csc.ia_abnormal_mark_config_audit_log",
+        "page.ia_csc.ia_cn_plant",
+        "page.ia_csc.ia_cn_water_data",
+        "page.ia_csc.ia_daily_maintenance_config",
+        "page.ia_csc.ia_file_attachment",
+        "page.ia_csc.ia_indicator_threshold_config",
+        "page.ia_csc.ia_indicator_warning_config",
+        "page.ia_csc.ia_indicator_warning_config_v",
+        "page.ia_csc.ia_indicator_warning_config_v_2",
+        "page.ia_csc.ia_inlet_abnormal_mark_config",
+        "page.ia_csc.ia_inlet_abnormal_mark_config_audit_log",
+        "page.ia_csc.ia_inlet_threshold_config",
+        "page.ia_csc.ia_inlet_warning_config_v",
+        "page.ia_csc.ia_node_value",
+        "page.ia_csc.ia_token",
+        "page.ia_csc.ia_weekly_calibration_config",
+        "page.ia_csc.inlet_enterprise_org",
+        "page.ia_csc.inlet_exceed_record",
+        "page.ia_csc.inlet_node_map",
+        "page.ia_csc.inlet_node_value",
+        "page.ia_csc.inlet_standard_config",
+        "page.ia_csc.membrane_node_map",
+        "page.ia_csc.membrane_unit_value",
+        "page.ia_csc.monitoring_interval_config",
+        "page.ia_csc.monitoring_interval_config_audit_log",
+        "page.ia_csc.notify_suppression_audit_log",
+        "page.ia_csc.notify_suppression_config",
+        "page.ia_csc.outlet_exceed_record",
+        "page.ia_csc.outlet_node_map",
+        "page.ia_csc.outwater_log",
+        "page.ia_csc.person_capture",
+        "page.ia_csc.region_org",
+        "page.ia_csc.region_user",
+        "page.ia_csc.sys_dict",
+        "page.ia_csc.v_alert_receivers",
+        "page.ia_csc.v_inlet_org_tree_structure",
+        "page.ia_csc.v_inlet_plant_hierarchy_simple",
+        "page.ia_csc.v_inlet_plant_org_tree",
+        "page.ia_csc.v_inlet_plant_org_tree_non_chaonan",
+        "page.ia_csc.v_membrane_plant_hierarchy",
+        "page.ia_csc.v_plant_company_watername",
+        "page.ia_csc.v_threshold_limits",
+        "page.ia_csc.v_threshold_limits_v2",
+        "page.ia_csc.vehicle_capture",
+        "page.ia_csc.vehicle_notify_config",
+        "page.ia_csc.vehicle_warning_config",
+        "page.ia_csc.vehicle_warning_history",
+        "page.ia_csc.vehicle_whitelist",
+        "page.ia_csc.view_daily_plant_alert_stats",
+        "page.ia_csc.view_daily_plant_data_status",
+        "page.ia_csc.vw_cn_plant",
+        "page.ia_csc.wecom_group_config",
+        "page.ia_csc.wecom_notify_config",
+        "page.ia_csc.wecom_push_dedup_log"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "version": 1,
+      "id": "page.ia_csc.alert_configuration",
+      "kind": "resource",
+      "title": "alert_configuration",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.alert_configuration",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "name",
+        "email_interval_minutes",
+        "constant_monitoring_minutes",
+        "created_at",
+        "updated_at",
+        "lvl_2_minutes",
+        "lvl_1_minutes",
+        "lvl_3_minutes",
+        "lvl_4_minutes"
+      ],
+      "filters": [
+        {
+          "field": "name",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "281c254b"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.chemical_tank_node_map",
+      "kind": "resource",
+      "title": "药剂储罐液位点位映射表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.chemical_tank_node_map",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "chemical",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "chemical"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "d3946c75"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.chemical_tank_value",
+      "kind": "resource",
+      "title": "chemical_tank_value",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.chemical_tank_value",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "node_name",
+        "var_value",
+        "ts",
+        "var_quality",
+        "error",
+        "origin_ts",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "ts",
+          "operator": "between"
+        },
+        {
+          "field": "origin_ts",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "无主键：不支持按 id 定位详情"
+      ],
+      "fingerprint": "df6fe84e"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.constant_value_warning_config",
+      "kind": "resource",
+      "title": "恒值检测预警配置表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.constant_value_warning_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "station_name",
+        "water_type",
+        "entity_type",
+        "discharge_port_name",
+        "plant_type",
+        "is_default",
+        "is_enabled",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "is_default",
+          "operator": "eq"
+        },
+        {
+          "field": "is_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "station_name",
+        "water_type",
+        "entity_type",
+        "discharge_port_name",
+        "plant_type",
+        "config",
+        "is_default",
+        "is_enabled",
+        "created_by",
+        "updated_by",
+        "remarks"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "f9cd29b0"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.daily_water_quality_metrics",
+      "kind": "resource",
+      "title": "daily_water_quality_metrics",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.daily_water_quality_metrics",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "company_name",
+        "watername",
+        "stat_date",
+        "water_type",
+        "entity_name",
+        "entity_type",
+        "region_center",
+        "metric_name",
+        "metric_value"
+      ],
+      "filters": [
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "stat_date",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "stat_date",
+        "water_type",
+        "entity_name",
+        "entity_type",
+        "watername",
+        "region_center",
+        "metric_name",
+        "metric_value",
+        "metric_desc",
+        "company_name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "e3c874f4"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.email_send_log",
+      "kind": "resource",
+      "title": "email_send_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.email_send_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "alert_type",
+        "alert_time",
+        "email_recipients",
+        "email_subject",
+        "email_content",
+        "send_status",
+        "send_time",
+        "alert_details"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "warning_level",
+          "operator": "in"
+        },
+        {
+          "field": "alert_time",
+          "operator": "between"
+        },
+        {
+          "field": "send_time",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "alert_type",
+        "email_recipients",
+        "email_subject",
+        "email_content",
+        "send_status",
+        "send_time",
+        "alert_details",
+        "warning_level"
+      ],
+      "hidden": [],
+      "notes": [
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "5fdb9222"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_abnormal_mark_config",
+      "kind": "resource",
+      "title": "异常标记配置表，用于标记特定时间段内特定指标的异常数据",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_abnormal_mark_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "enabled",
+        "date_start",
+        "date_end",
+        "remark",
+        "cod_enabled",
+        "tp_enabled",
+        "tn_enabled",
+        "nh3n_enabled"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "cod_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "tp_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "tn_enabled",
+          "operator": "eq"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "enabled",
+        "date_start",
+        "date_end",
+        "remark",
+        "cod_enabled",
+        "tp_enabled",
+        "tn_enabled",
+        "nh3n_enabled",
+        "ph_enabled",
+        "flow_enabled",
+        "biz_id"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "ac523673"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_abnormal_mark_config_audit_log",
+      "kind": "resource",
+      "title": "ia_abnormal_mark_config_audit_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_abnormal_mark_config_audit_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "modified_at",
+        "operation_type",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "modified_at",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "operation_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "operation_type",
+        "change_details"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "75912adc"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_cn_plant",
+      "kind": "resource",
+      "title": "ia_cn_plant",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_cn_plant",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "company_name",
+        "plant_name",
+        "watername",
+        "company_status",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "company_name",
+        "plant_name",
+        "watername"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "0a03f7d1"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_cn_water_data",
+      "kind": "resource",
+      "title": "ia_cn_water_data",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_cn_water_data",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "company_name",
+        "reading_time",
+        "company_id",
+        "cod",
+        "nh3n",
+        "tp",
+        "tn",
+        "ph",
+        "temp",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "reading_time",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "无主键：不支持按 id 定位详情"
+      ],
+      "fingerprint": "a17a5a4e"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_daily_maintenance_config",
+      "kind": "resource",
+      "title": "ia_daily_maintenance_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_daily_maintenance_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_type",
+        "start_time",
+        "end_time",
+        "enabled"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_type",
+        "start_time",
+        "end_time",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "470c9fe3"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_file_attachment",
+      "kind": "resource",
+      "title": "ia_file_attachment",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_file_attachment",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "biz_id",
+        "category",
+        "file_path",
+        "original_filename",
+        "file_size",
+        "file_type",
+        "status",
+        "upload_user",
+        "remark"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "biz_id",
+          "operator": "contains"
+        },
+        {
+          "field": "category",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "biz_id",
+        "category",
+        "file_path",
+        "original_filename",
+        "file_size",
+        "file_type",
+        "status",
+        "upload_user",
+        "remark"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "8eb5fe01"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_indicator_threshold_config",
+      "kind": "resource",
+      "title": "ia_indicator_threshold_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_indicator_threshold_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "cod_min",
+        "cod_max",
+        "cod_unit",
+        "tp_min",
+        "tp_max",
+        "tp_unit",
+        "tn_min",
+        "tn_max"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "cod_unit",
+          "operator": "contains"
+        },
+        {
+          "field": "tp_unit",
+          "operator": "contains"
+        },
+        {
+          "field": "tn_unit",
+          "operator": "contains"
+        },
+        {
+          "field": "nh3n_unit",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "cod_min",
+        "cod_max",
+        "cod_unit",
+        "tp_min",
+        "tp_max",
+        "tp_unit",
+        "tn_min",
+        "tn_max",
+        "tn_unit",
+        "nh3n_min",
+        "nh3n_max",
+        "nh3n_unit",
+        "flow_min",
+        "flow_max",
+        "flow_unit",
+        "ph_min",
+        "ph_max",
+        "ph_unit",
+        "xmgs_warning_percent",
+        "xmgs_receiver_ids",
+        "qyzx_warning_percent",
+        "qyzx_receiver_ids",
+        "hjjs_warning_percent",
+        "hjjs_receiver_ids",
+        "zxhj_warning_percent",
+        "zxhj_receiver_ids",
+        "xmgs_cod_warning_percent",
+        "xmgs_tp_warning_percent",
+        "xmgs_tn_warning_percent",
+        "xmgs_nh3n_warning_percent",
+        "xmgs_flow_warning_percent",
+        "xmgs_ph_warning_percent",
+        "qyzx_cod_warning_percent",
+        "qyzx_tp_warning_percent",
+        "qyzx_tn_warning_percent",
+        "qyzx_nh3n_warning_percent",
+        "qyzx_flow_warning_percent",
+        "qyzx_ph_warning_percent"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "fdc7e0d6"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_indicator_warning_config",
+      "kind": "resource",
+      "title": "限值表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_indicator_warning_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_type",
+        "limit_min",
+        "limit_max",
+        "unit",
+        "level_type",
+        "warning_percent",
+        "receiver_ids"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "level_type",
+          "operator": "in"
+        },
+        {
+          "field": "unit",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_type",
+        "limit_min",
+        "limit_max",
+        "unit",
+        "level_type",
+        "warning_percent",
+        "receiver_ids"
+      ],
+      "hidden": [],
+      "notes": [
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "6ec0125c"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_indicator_warning_config_v",
+      "kind": "resource",
+      "title": "ia_indicator_warning_config_v",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_indicator_warning_config_v",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "id",
+        "node_type",
+        "limit_min",
+        "limit_max",
+        "unit",
+        "level_type",
+        "warning_percent",
+        "receiver_ids"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "level_type",
+          "operator": "in"
+        },
+        {
+          "field": "unit",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "cf71a6b8"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_indicator_warning_config_v_2",
+      "kind": "resource",
+      "title": "ia_indicator_warning_config_v_2",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_indicator_warning_config_v_2",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "id",
+        "node_type",
+        "limit_min",
+        "limit_max",
+        "unit",
+        "level_type",
+        "warning_percent",
+        "receiver_ids"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "level_type",
+          "operator": "in"
+        },
+        {
+          "field": "unit",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "bd8f6915"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_inlet_abnormal_mark_config",
+      "kind": "resource",
+      "title": "ia_inlet_abnormal_mark_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_inlet_abnormal_mark_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "water_name",
+        "enabled",
+        "date_start",
+        "date_end",
+        "remark",
+        "cod_enabled",
+        "tp_enabled"
+      ],
+      "filters": [
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "cod_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "tp_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "tn_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "nh3n_enabled",
+          "operator": "eq"
+        }
+      ],
+      "form": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "water_name",
+        "enabled",
+        "date_start",
+        "date_end",
+        "remark",
+        "cod_enabled",
+        "tp_enabled",
+        "tn_enabled",
+        "nh3n_enabled",
+        "ph_enabled",
+        "flow_enabled",
+        "temp_enabled",
+        "change_log",
+        "biz_id"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "ffb53e19"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_inlet_abnormal_mark_config_audit_log",
+      "kind": "resource",
+      "title": "ia_inlet_abnormal_mark_config_audit_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_inlet_abnormal_mark_config_audit_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "biz_id",
+        "user_name",
+        "modified_at",
+        "user_id"
+      ],
+      "filters": [
+        {
+          "field": "modified_at",
+          "operator": "between"
+        },
+        {
+          "field": "biz_id",
+          "operator": "contains"
+        },
+        {
+          "field": "user_name",
+          "operator": "contains"
+        },
+        {
+          "field": "user_id",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "biz_id",
+        "user_name",
+        "user_id",
+        "change_log"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "06fc2d7e"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_inlet_threshold_config",
+      "kind": "resource",
+      "title": "进水阈值",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_inlet_threshold_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "water_name",
+        "cod_contract_min",
+        "cod_contract_max",
+        "cod_xmgs_min",
+        "cod_xmgs_max",
+        "cod_qyzx_min",
+        "cod_qyzx_max"
+      ],
+      "filters": [
+        {
+          "field": "entity_name",
+          "operator": "contains"
+        },
+        {
+          "field": "entity_type",
+          "operator": "contains"
+        },
+        {
+          "field": "water_name",
+          "operator": "contains"
+        },
+        {
+          "field": "cod_unit",
+          "operator": "contains"
+        },
+        {
+          "field": "tp_unit",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "water_name",
+        "cod_contract_min",
+        "cod_contract_max",
+        "cod_xmgs_min",
+        "cod_xmgs_max",
+        "cod_qyzx_min",
+        "cod_qyzx_max",
+        "cod_hjjs_min",
+        "cod_hjjs_max",
+        "cod_zxhj_min",
+        "cod_zxhj_max",
+        "cod_unit",
+        "tp_contract_min",
+        "tp_contract_max",
+        "tp_xmgs_min",
+        "tp_xmgs_max",
+        "tp_qyzx_min",
+        "tp_qyzx_max",
+        "tp_hjjs_min",
+        "tp_hjjs_max",
+        "tp_zxhj_min",
+        "tp_zxhj_max",
+        "tp_unit",
+        "tn_contract_min",
+        "tn_contract_max",
+        "tn_xmgs_min",
+        "tn_xmgs_max",
+        "tn_qyzx_min",
+        "tn_qyzx_max",
+        "tn_hjjs_min",
+        "tn_hjjs_max",
+        "tn_zxhj_min",
+        "tn_zxhj_max",
+        "tn_unit",
+        "nh3n_contract_min",
+        "nh3n_contract_max",
+        "nh3n_xmgs_min"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "dd85f0a7"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_inlet_warning_config_v",
+      "kind": "resource",
+      "title": "ia_inlet_warning_config_v",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_inlet_warning_config_v",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "water_name",
+        "node_type",
+        "contract_min",
+        "contract_max",
+        "limit_min",
+        "limit_max",
+        "unit"
+      ],
+      "filters": [
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "level_type",
+          "operator": "in"
+        },
+        {
+          "field": "entity_name",
+          "operator": "contains"
+        },
+        {
+          "field": "entity_type",
+          "operator": "contains"
+        },
+        {
+          "field": "water_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "3706546b"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_node_value",
+      "kind": "resource",
+      "title": "出水数据采集",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_node_value",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "name",
+        "var_value",
+        "ts",
+        "var_quality",
+        "error",
+        "origin_ts",
+        "data_status"
+      ],
+      "filters": [
+        {
+          "field": "name",
+          "operator": "contains"
+        },
+        {
+          "field": "data_status",
+          "operator": "in"
+        },
+        {
+          "field": "ts",
+          "operator": "between"
+        },
+        {
+          "field": "origin_ts",
+          "operator": "between"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "无主键：不支持按 id 定位详情",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "99d19f77"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_token",
+      "kind": "resource",
+      "title": "ia_token",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_token",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "token",
+        "expires_at",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "expires_at",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "token",
+        "expires_at"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "36eb1177"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.ia_weekly_calibration_config",
+      "kind": "resource",
+      "title": "ia_weekly_calibration_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.ia_weekly_calibration_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_type",
+        "weekday",
+        "start_time",
+        "end_time",
+        "enabled"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "in"
+        },
+        {
+          "field": "weekday",
+          "operator": "in"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_type",
+        "weekday",
+        "start_time",
+        "end_time",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "846a9c9b"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.inlet_enterprise_org",
+      "kind": "resource",
+      "title": "进水企业组织结构表，用于存储区域中心、项目公司、进水企业等组织层级关系",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.inlet_enterprise_org",
+      "layout": "crud",
+      "primaryKey": [
+        "org_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "org_id",
+        "parent_id",
+        "org_name",
+        "org_type",
+        "inlet_enterprise_count",
+        "ancestors",
+        "order_num",
+        "status",
+        "create_time",
+        "alias_name"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "contains"
+        },
+        {
+          "field": "create_time",
+          "operator": "between"
+        },
+        {
+          "field": "org_name",
+          "operator": "contains"
+        },
+        {
+          "field": "org_type",
+          "operator": "contains"
+        },
+        {
+          "field": "ancestors",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "org_id",
+        "org_name",
+        "org_type",
+        "inlet_enterprise_count",
+        "ancestors",
+        "status",
+        "alias_name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "26e5da0f"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.inlet_exceed_record",
+      "kind": "resource",
+      "title": "inlet_exceed_record",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.inlet_exceed_record",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "watername",
+        "entity_name",
+        "entity_type",
+        "stat_date",
+        "stat_hour",
+        "node_type",
+        "avg_value",
+        "min_value",
+        "max_value"
+      ],
+      "filters": [
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "stat_date",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "bucket_start",
+          "operator": "between"
+        },
+        {
+          "field": "bucket_end",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "entity_name",
+        "entity_type",
+        "stat_date",
+        "stat_hour",
+        "node_type",
+        "avg_value",
+        "min_value",
+        "max_value",
+        "threshold_min",
+        "threshold_max",
+        "threshold_type",
+        "exceed_type",
+        "watername",
+        "bucket_minutes",
+        "bucket_start",
+        "bucket_end",
+        "warning_level"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "5b6fbf3b"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.inlet_node_map",
+      "kind": "resource",
+      "title": "进水点位映射表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.inlet_node_map",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "watername",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "created_at",
+        "updated_at",
+        "node_alias"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "node_alias",
+        "watername"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "745fcf4e"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.inlet_node_value",
+      "kind": "resource",
+      "title": "进水数据采集表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.inlet_node_value",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "node_name",
+        "var_value",
+        "ts",
+        "var_quality",
+        "error",
+        "origin_ts",
+        "data_status",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "data_status",
+          "operator": "in"
+        },
+        {
+          "field": "ts",
+          "operator": "between"
+        },
+        {
+          "field": "origin_ts",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "无主键：不支持按 id 定位详情",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "4ae155e5"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.inlet_standard_config",
+      "kind": "resource",
+      "title": "进水标准配置表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.inlet_standard_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "watername",
+        "node_type",
+        "contract_min",
+        "contract_max",
+        "actual_min",
+        "actual_max",
+        "unit",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "watername",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "watername",
+        "node_type",
+        "contract_min",
+        "contract_max",
+        "actual_min",
+        "actual_max",
+        "unit"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "0cd6cb2a"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.membrane_node_map",
+      "kind": "resource",
+      "title": "membrane_node_map",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.membrane_node_map",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "remark",
+        "created_at",
+        "updated_at",
+        "module_name"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "remark",
+        "module_name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "3dccda3d"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.membrane_unit_value",
+      "kind": "resource",
+      "title": "膜单元实时数据表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.membrane_unit_value",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "name",
+        "var_value",
+        "ts",
+        "var_quality",
+        "error",
+        "origin_ts",
+        "data_status"
+      ],
+      "filters": [
+        {
+          "field": "name",
+          "operator": "contains"
+        },
+        {
+          "field": "data_status",
+          "operator": "in"
+        },
+        {
+          "field": "ts",
+          "operator": "between"
+        },
+        {
+          "field": "origin_ts",
+          "operator": "between"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "无主键：不支持按 id 定位详情",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "0aef1808"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.monitoring_interval_config",
+      "kind": "resource",
+      "title": "进出水超限/预警监测间隔一厂一策配置",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.monitoring_interval_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "exceed_interval_minutes",
+        "xmgs_warning_interval_minutes",
+        "qyzx_warning_interval_minutes",
+        "hjjs_warning_interval_minutes",
+        "zxhj_warning_interval_minutes",
+        "is_enabled",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "is_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "is_enabled",
+        "water_type",
+        "entity_type",
+        "water_name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "215e9d96"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.monitoring_interval_config_audit_log",
+      "kind": "resource",
+      "title": "monitoring_interval_config_audit_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.monitoring_interval_config_audit_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "modified_at"
+      ],
+      "filters": [
+        {
+          "field": "modified_at",
+          "operator": "between"
+        },
+        {
+          "field": "biz_id",
+          "operator": "contains"
+        },
+        {
+          "field": "user_id",
+          "operator": "contains"
+        },
+        {
+          "field": "user_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "change_log"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "047271b2"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.notify_suppression_audit_log",
+      "kind": "resource",
+      "title": "notify_suppression_audit_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.notify_suppression_audit_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "operation_type",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "user_id",
+          "operator": "contains"
+        },
+        {
+          "field": "user_name",
+          "operator": "contains"
+        },
+        {
+          "field": "operation_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "biz_id",
+        "user_id",
+        "user_name",
+        "operation_type",
+        "change_details"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "69783275"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.notify_suppression_config",
+      "kind": "resource",
+      "title": "notify_suppression_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.notify_suppression_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "water_type",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "suppress_start",
+        "suppress_end",
+        "reason",
+        "enabled"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "suppress_start",
+          "operator": "between"
+        },
+        {
+          "field": "suppress_end",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "water_type",
+        "plant_name",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "suppress_start",
+        "suppress_end",
+        "reason",
+        "enabled",
+        "created_by"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "4efa3c42"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.outlet_exceed_record",
+      "kind": "resource",
+      "title": "outlet_exceed_record",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.outlet_exceed_record",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "stat_date",
+        "stat_hour",
+        "node_type",
+        "avg_value",
+        "threshold_min",
+        "threshold_max",
+        "exceed_type",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "stat_date",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "bucket_start",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "stat_date",
+        "stat_hour",
+        "node_type",
+        "avg_value",
+        "threshold_min",
+        "threshold_max",
+        "exceed_type",
+        "min_value",
+        "max_value",
+        "threshold_type",
+        "bucket_minutes",
+        "bucket_start",
+        "bucket_end",
+        "warning_level"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "b30e7cdb"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.outlet_node_map",
+      "kind": "resource",
+      "title": "出水点位",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.outlet_node_map",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "node_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "node_name",
+        "node_desc",
+        "node_type"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "7770f36f"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.outwater_log",
+      "kind": "resource",
+      "title": "outwater_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.outwater_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "monitor_date",
+        "generated_time",
+        "project_count",
+        "status",
+        "error_message"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "contains"
+        },
+        {
+          "field": "monitor_date",
+          "operator": "between"
+        },
+        {
+          "field": "generated_time",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "monitor_date",
+        "json_data",
+        "project_count",
+        "status",
+        "error_message"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "bd479900"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.person_capture",
+      "kind": "resource",
+      "title": "人员抓拍记录表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.person_capture",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "uuid",
+        "alarm_code",
+        "alarm_date",
+        "device_code",
+        "device_name",
+        "channel_seq",
+        "channel_name",
+        "org_code",
+        "org_name"
+      ],
+      "filters": [
+        {
+          "field": "node_type",
+          "operator": "gte"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "uuid",
+          "operator": "contains"
+        },
+        {
+          "field": "alarm_code",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "uuid",
+        "alarm_code",
+        "alarm_date",
+        "device_code",
+        "device_name",
+        "channel_seq",
+        "channel_name",
+        "org_code",
+        "org_name",
+        "node_code",
+        "node_type",
+        "alarm_stat",
+        "alarm_grade",
+        "alarm_picture",
+        "record_id",
+        "face_url",
+        "body_url",
+        "upper_clothes_color",
+        "upper_clothes_type",
+        "lower_clothes_color",
+        "lower_clothes_type",
+        "mask_status",
+        "eye_status",
+        "age",
+        "gender",
+        "capture_time",
+        "raw_data",
+        "hls_url"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "a808c05c"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.region_org",
+      "kind": "resource",
+      "title": "region_org",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.region_org",
+      "layout": "crud",
+      "primaryKey": [
+        "org_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "org_id",
+        "parent_id",
+        "org_name",
+        "org_type",
+        "outfall_count",
+        "ancestors",
+        "order_num",
+        "status",
+        "create_time",
+        "alias_name"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "contains"
+        },
+        {
+          "field": "create_time",
+          "operator": "between"
+        },
+        {
+          "field": "org_name",
+          "operator": "contains"
+        },
+        {
+          "field": "org_type",
+          "operator": "contains"
+        },
+        {
+          "field": "ancestors",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "org_id",
+        "org_name",
+        "org_type",
+        "outfall_count",
+        "ancestors",
+        "status",
+        "alias_name"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "fb17dda5"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.region_user",
+      "kind": "resource",
+      "title": "region_user",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.region_user",
+      "layout": "crud",
+      "primaryKey": [
+        "org_id",
+        "user_id",
+        "role_key"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "org_id",
+        "user_id",
+        "role_key"
+      ],
+      "filters": [
+        {
+          "field": "user_id",
+          "operator": "contains"
+        },
+        {
+          "field": "role_key",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "org_id",
+        "user_id",
+        "role_key"
+      ],
+      "hidden": [],
+      "notes": [
+        "联合主键（org_id+user_id+role_key）：详情走多列等值查询",
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "5c446e7a"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.sys_dict",
+      "kind": "resource",
+      "title": "sys_dict",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.sys_dict",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "type_code",
+        "type_name",
+        "enabled",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "type_code",
+          "operator": "contains"
+        },
+        {
+          "field": "type_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "type_code",
+        "type_name",
+        "enabled",
+        "items",
+        "extra_data"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "2cf88738"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_alert_receivers",
+      "kind": "resource",
+      "title": "v_alert_receivers",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_alert_receivers",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "warning_level",
+        "receiver_id",
+        "email",
+        "lastname"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "email",
+          "operator": "contains"
+        },
+        {
+          "field": "lastname",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "af8c7e5f"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_inlet_org_tree_structure",
+      "kind": "resource",
+      "title": "进水组织架构树形结构视图，适合前端展示，层级结构：区域中心→项目公司→水厂→进水",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_inlet_org_tree_structure",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "org_id",
+        "org_name",
+        "org_type",
+        "parent_id",
+        "level",
+        "level_code"
+      ],
+      "filters": [],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "2d55fd9c"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_inlet_plant_hierarchy_simple",
+      "kind": "resource",
+      "title": "进水水厂层级简化视图，展示水厂、进水口及其上级组织、关联企业的层级关系，leve",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_inlet_plant_hierarchy_simple",
+      "layout": "list",
+      "primaryKey": [
+        "parent_org_id",
+        "company_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "parent_org_id",
+        "company_id",
+        "company_name",
+        "plant_name",
+        "watername",
+        "level_code",
+        "org_path",
+        "plant_org_id",
+        "plant_parent_id",
+        "parent_org_name"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "parent_org_name",
+          "operator": "contains"
+        },
+        {
+          "field": "parent_org_type",
+          "operator": "contains"
+        },
+        {
+          "field": "grandparent_org_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单",
+        "联合主键（parent_org_id+company_id）：详情走多列等值查询"
+      ],
+      "fingerprint": "c6e50790"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_inlet_plant_org_tree",
+      "kind": "resource",
+      "title": "v_inlet_plant_org_tree",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_inlet_plant_org_tree",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "company_name",
+        "plant_name",
+        "watername",
+        "id",
+        "node_id",
+        "parent_id",
+        "node_name",
+        "node_type",
+        "hierarchy_level",
+        "level_code"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "5c32152d"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_inlet_plant_org_tree_non_chaonan",
+      "kind": "resource",
+      "title": "v_inlet_plant_org_tree_non_chaonan",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_inlet_plant_org_tree_non_chaonan",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "company_name",
+        "plant_name",
+        "watername",
+        "id",
+        "node_id",
+        "parent_id",
+        "node_name",
+        "node_type",
+        "hierarchy_level",
+        "level_code"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "63a1fb7a"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_membrane_plant_hierarchy",
+      "kind": "resource",
+      "title": "膜单元结构树",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_membrane_plant_hierarchy",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "org_id",
+        "parent_id",
+        "org_name",
+        "org_type",
+        "ancestors",
+        "order_num",
+        "status",
+        "alias_name",
+        "hierarchy_level"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "contains"
+        },
+        {
+          "field": "org_name",
+          "operator": "contains"
+        },
+        {
+          "field": "org_type",
+          "operator": "contains"
+        },
+        {
+          "field": "ancestors",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "7824a883"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_plant_company_watername",
+      "kind": "resource",
+      "title": "水厂、进水口、企业关系",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_plant_company_watername",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "watername",
+        "org_type"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "4f8d2647"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_threshold_limits",
+      "kind": "resource",
+      "title": "v_threshold_limits",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_threshold_limits",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "node_type",
+        "warning_level_name",
+        "threshold_type",
+        "warning_level_display",
+        "threshold_value"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "b824f9a9"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.v_threshold_limits_v2",
+      "kind": "resource",
+      "title": "v_threshold_limits_v2",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.v_threshold_limits_v2",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "plant_name",
+        "node_type",
+        "warning_level_name",
+        "threshold_type",
+        "warning_level_display",
+        "initial_threshold_value",
+        "warning_percent",
+        "calculated_threshold_value"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "5eb74ff3"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vehicle_capture",
+      "kind": "resource",
+      "title": "车辆抓拍记录表",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vehicle_capture",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "uuid",
+        "alarm_code",
+        "alarm_date",
+        "device_code",
+        "device_name",
+        "channel_seq",
+        "channel_name",
+        "org_code",
+        "org_name"
+      ],
+      "filters": [
+        {
+          "field": "node_type",
+          "operator": "gte"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "uuid",
+          "operator": "contains"
+        },
+        {
+          "field": "alarm_code",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "uuid",
+        "alarm_code",
+        "alarm_date",
+        "device_code",
+        "device_name",
+        "channel_seq",
+        "channel_name",
+        "org_code",
+        "org_name",
+        "node_code",
+        "node_type",
+        "alarm_stat",
+        "alarm_grade",
+        "alarm_picture",
+        "record_id",
+        "car_type",
+        "car_brand",
+        "car_color",
+        "plate",
+        "plate_color",
+        "vehicle_url",
+        "plate_image_url",
+        "capture_time",
+        "raw_data",
+        "hls_url"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "f9410416"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vehicle_notify_config",
+      "kind": "resource",
+      "title": "vehicle_notify_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vehicle_notify_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "group_id",
+        "weekdays",
+        "time_start",
+        "time_end",
+        "enabled",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "group_id",
+        "weekdays",
+        "time_start",
+        "time_end",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "e6e2051b"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vehicle_warning_config",
+      "kind": "resource",
+      "title": "vehicle_warning_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vehicle_warning_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "count_threshold",
+        "period_type",
+        "group_id",
+        "dedup_enabled",
+        "enabled",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "dedup_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "period_type",
+        "group_id",
+        "dedup_enabled",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "0f58cc25"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vehicle_warning_history",
+      "kind": "resource",
+      "title": "vehicle_warning_history",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vehicle_warning_history",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "plate",
+        "capture_count",
+        "threshold",
+        "period_type",
+        "warning_date",
+        "group_id",
+        "pushed"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "pushed",
+          "operator": "eq"
+        },
+        {
+          "field": "is_whitelist",
+          "operator": "eq"
+        },
+        {
+          "field": "warning_date",
+          "operator": "between"
+        },
+        {
+          "field": "pushed_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "vehicle_type",
+        "plate",
+        "capture_count",
+        "threshold",
+        "period_type",
+        "warning_date",
+        "group_id",
+        "pushed",
+        "pushed_at",
+        "is_whitelist",
+        "whitelist_remark"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "8151c57d"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vehicle_whitelist",
+      "kind": "resource",
+      "title": "vehicle_whitelist",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vehicle_whitelist",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "plate",
+        "vehicle_type",
+        "remark",
+        "enabled",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "plate",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "plant_name",
+        "plate",
+        "vehicle_type",
+        "remark",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "6d9d1379"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.view_daily_plant_alert_stats",
+      "kind": "resource",
+      "title": "view_daily_plant_alert_stats",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.view_daily_plant_alert_stats",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "日期",
+        "水厂名称",
+        "预警级别",
+        "报警总数",
+        "不同指标数",
+        "超限指标列表",
+        "各指标超限比例",
+        "最大超限比例 (%)",
+        "报警类型",
+        "排名"
+      ],
+      "filters": [
+        {
+          "field": "预警级别",
+          "operator": "in"
+        },
+        {
+          "field": "日期",
+          "operator": "between"
+        },
+        {
+          "field": "水厂名称",
+          "operator": "contains"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单",
+        "含 enum 列：表单/筛选自动生成下拉"
+      ],
+      "fingerprint": "4c02b5ca"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.view_daily_plant_data_status",
+      "kind": "resource",
+      "title": "view_daily_plant_data_status",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.view_daily_plant_data_status",
+      "layout": "list",
+      "primaryKey": [],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "日期",
+        "水厂总数",
+        "正常水厂数",
+        "异常水厂数",
+        "维护水厂数",
+        "校准水厂数",
+        "正常指标数",
+        "异常指标数",
+        "维护指标数",
+        "校准指标数"
+      ],
+      "filters": [
+        {
+          "field": "日期",
+          "operator": "between"
+        }
+      ],
+      "form": [],
+      "hidden": [],
+      "notes": [
+        "视图：只读列表，无详情/表单"
+      ],
+      "fingerprint": "2fe1f298"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.vw_cn_plant",
+      "kind": "resource",
+      "title": "vw_cn_plant",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.vw_cn_plant",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "company_name",
+        "company_status",
+        "created_at"
+      ],
+      "filters": [
+        {
+          "field": "company_name",
+          "operator": "contains"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "company_name",
+        "company_status",
+        "created_at"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "0b379650"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.wecom_group_config",
+      "kind": "resource",
+      "title": "wecom_group_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.wecom_group_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "group_name",
+        "description",
+        "webhook_url",
+        "enabled",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "group_name",
+          "operator": "contains"
+        },
+        {
+          "field": "description",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "group_name",
+        "description",
+        "webhook_url",
+        "enabled"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "81c404ea"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.wecom_notify_config",
+      "kind": "resource",
+      "title": "wecom_notify_config",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.wecom_notify_config",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "water_type",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "threshold_type",
+        "group_id",
+        "enabled",
+        "weekdays"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "dedup_enabled",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "water_type",
+        "plant_name",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "threshold_type",
+        "group_id",
+        "enabled",
+        "weekdays",
+        "time_start",
+        "time_end",
+        "dedup_enabled"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "db180f46"
+    },
+    {
+      "version": 1,
+      "id": "page.ia_csc.wecom_push_dedup_log",
+      "kind": "resource",
+      "title": "wecom_push_dedup_log",
+      "group": "ia_csc",
+      "dataSource": "pg",
+      "schema": "ia_csc",
+      "resource": "ia_csc.wecom_push_dedup_log",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "plant_name",
+        "water_type",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "node_type",
+        "push_date",
+        "group_id",
+        "pushed_at"
+      ],
+      "filters": [
+        {
+          "field": "plant_name",
+          "operator": "contains"
+        },
+        {
+          "field": "node_type",
+          "operator": "contains"
+        },
+        {
+          "field": "water_type",
+          "operator": "contains"
+        },
+        {
+          "field": "push_date",
+          "operator": "between"
+        },
+        {
+          "field": "pushed_at",
+          "operator": "between"
+        }
+      ],
+      "form": [
+        "id",
+        "water_type",
+        "plant_name",
+        "entity_type",
+        "water_name",
+        "alert_type",
+        "node_type",
+        "push_date",
+        "group_id"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "a0d26b7b"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_api",
+      "kind": "resource",
+      "title": "app_api",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_api",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "method",
+        "uri",
+        "description",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "method",
+          "operator": "contains"
+        },
+        {
+          "field": "uri",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "method",
+        "uri",
+        "description"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "e1c04923"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_menu",
+      "kind": "resource",
+      "title": "app_menu",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_menu",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "title",
+        "parent_id",
+        "path",
+        "icon",
+        "sort",
+        "hidden",
+        "created_at",
+        "updated_at",
+        "type"
+      ],
+      "filters": [
+        {
+          "field": "title",
+          "operator": "contains"
+        },
+        {
+          "field": "hidden",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "path",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "parent_id",
+        "title",
+        "path",
+        "icon",
+        "hidden"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "284bddea"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_menu_action",
+      "kind": "resource",
+      "title": "app_menu_action",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_menu_action",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "title",
+        "menu_id",
+        "code",
+        "sort",
+        "hidden",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "title",
+          "operator": "contains"
+        },
+        {
+          "field": "hidden",
+          "operator": "eq"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "code",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "menu_id",
+        "code",
+        "title",
+        "hidden"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "f41763a5"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_role",
+      "kind": "resource",
+      "title": "app_role",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_role",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "name",
+        "code",
+        "description",
+        "created_at",
+        "updated_at",
+        "status"
+      ],
+      "filters": [
+        {
+          "field": "name",
+          "operator": "contains"
+        },
+        {
+          "field": "status",
+          "operator": "gte"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "code",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "code",
+        "name",
+        "description"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "96f6f3f2"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_role_action",
+      "kind": "resource",
+      "title": "app_role_action",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_role_action",
+      "layout": "crud",
+      "primaryKey": [
+        "role_id",
+        "action_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "role_id",
+        "action_id"
+      ],
+      "filters": [],
+      "form": [
+        "role_id",
+        "action_id"
+      ],
+      "hidden": [],
+      "notes": [
+        "联合主键（role_id+action_id）：详情走多列等值查询",
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "967eec1a"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_role_permission",
+      "kind": "resource",
+      "title": "app_role_permission",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_role_permission",
+      "layout": "crud",
+      "primaryKey": [
+        "role_id",
+        "menu_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "role_id",
+        "menu_id"
+      ],
+      "filters": [],
+      "form": [
+        "role_id",
+        "menu_id"
+      ],
+      "hidden": [],
+      "notes": [
+        "联合主键（role_id+menu_id）：详情走多列等值查询",
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "61e827d4"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_user",
+      "kind": "resource",
+      "title": "app_user",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_user",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "username",
+        "password_hash",
+        "status",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "gte"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "username",
+          "operator": "contains"
+        },
+        {
+          "field": "password_hash",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "username",
+        "password_hash"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "cabbf843"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_user_profile",
+      "kind": "resource",
+      "title": "app_user_profile",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_user_profile",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "user_id",
+        "display_name",
+        "email",
+        "phone",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "display_name",
+          "operator": "contains"
+        },
+        {
+          "field": "email",
+          "operator": "contains"
+        },
+        {
+          "field": "phone",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "user_id",
+        "display_name",
+        "email",
+        "phone",
+        "attrs_json"
+      ],
+      "hidden": [],
+      "notes": [
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "a395bab3"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_user_role",
+      "kind": "resource",
+      "title": "app_user_role",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_user_role",
+      "layout": "crud",
+      "primaryKey": [
+        "user_id",
+        "role_id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "user_id",
+        "role_id"
+      ],
+      "filters": [],
+      "form": [
+        "user_id",
+        "role_id"
+      ],
+      "hidden": [],
+      "notes": [
+        "联合主键（user_id+role_id）：详情走多列等值查询",
+        "含外键：列表内可跳转到引用表"
+      ],
+      "fingerprint": "76ce1272"
+    },
+    {
+      "version": 1,
+      "id": "page.public.app_user_token",
+      "kind": "resource",
+      "title": "app_user_token",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.app_user_token",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "provider",
+        "external_token",
+        "user_id",
+        "expires_at",
+        "created_at",
+        "updated_at"
+      ],
+      "filters": [
+        {
+          "field": "expires_at",
+          "operator": "between"
+        },
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "provider",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "provider",
+        "external_token",
+        "user_id",
+        "expires_at",
+        "attrs_json"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "349c75f6"
+    },
+    {
+      "version": 1,
+      "id": "page.public.casbin_rule",
+      "kind": "resource",
+      "title": "接口权限",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.casbin_rule",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "ptype",
+        "v0",
+        "v1",
+        "v2",
+        "v3",
+        "v4",
+        "v5"
+      ],
+      "filters": [
+        {
+          "field": "ptype",
+          "operator": "contains"
+        },
+        {
+          "field": "v0",
+          "operator": "contains"
+        },
+        {
+          "field": "v1",
+          "operator": "contains"
+        },
+        {
+          "field": "v2",
+          "operator": "contains"
+        },
+        {
+          "field": "v3",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "ptype",
+        "v0",
+        "v1",
+        "v2",
+        "v3",
+        "v4",
+        "v5"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "92f10652"
+    },
+    {
+      "version": 1,
+      "id": "page.public.user_profile",
+      "kind": "resource",
+      "title": "user_profile",
+      "group": "系统管理",
+      "dataSource": "pg",
+      "schema": "public",
+      "resource": "public.user_profile",
+      "layout": "crud",
+      "primaryKey": [
+        "id"
+      ],
+      "readOnly": true,
+      "pageSize": 20,
+      "columns": [
+        "id",
+        "workcode",
+        "lastname",
+        "sex",
+        "mobile",
+        "email",
+        "departmentid",
+        "departmentname",
+        "subcompanyid1",
+        "subcompanyname"
+      ],
+      "filters": [
+        {
+          "field": "created_at",
+          "operator": "between"
+        },
+        {
+          "field": "updated_at",
+          "operator": "between"
+        },
+        {
+          "field": "id",
+          "operator": "contains"
+        },
+        {
+          "field": "workcode",
+          "operator": "contains"
+        },
+        {
+          "field": "lastname",
+          "operator": "contains"
+        }
+      ],
+      "form": [
+        "id",
+        "workcode",
+        "lastname",
+        "sex",
+        "mobile",
+        "email",
+        "departmentid",
+        "departmentname",
+        "subcompanyid1",
+        "subcompanyname",
+        "jobtitle",
+        "jobtitlename",
+        "loginid"
+      ],
+      "hidden": [],
+      "notes": [],
+      "fingerprint": "36a253c4"
+    }
+  ],
+  "notes": [
+    "19 个对象是只读列表（视图或无主键）",
+    "18 个对象无主键",
+    "5 个对象是联合主键"
+  ]
+}

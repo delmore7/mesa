@@ -1,0 +1,130 @@
+{
+ "version": 1,
+ "note": "per-requirement 层级声明（第三域 lab-compliance 第二期：采样/检测/报告/药剂/计量/字典六模块模型+API 全量）；由 verify:zcr 复算 ZCR/EIR。C0 = 配置层可交付（模型/命令/规则/状态机/种子/测试工件齐备）。",
+ "requirements": [
+  {
+   "id": "org-tier-iam-scope",
+   "layer": "C0"
+  },
+  {
+   "id": "dict-items",
+   "layer": "C0"
+  },
+  {
+   "id": "factor-single-source",
+   "layer": "C0"
+  },
+  {
+   "id": "method-archive",
+   "layer": "C0"
+  },
+  {
+   "id": "curve-gates",
+   "layer": "C0"
+  },
+  {
+   "id": "qc-batch-plan-chart",
+   "layer": "C0"
+  },
+  {
+   "id": "limit-structured-bound",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-plan-manage",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-order-machine",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-order-dual-sequence",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-register-bottles",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-sub-keep",
+   "layer": "C0"
+  },
+  {
+   "id": "sample-exc-resample",
+   "layer": "C0"
+  },
+  {
+   "id": "task-create-bindings",
+   "layer": "C0"
+  },
+  {
+   "id": "task-qc-verdict",
+   "layer": "C0"
+  },
+  {
+   "id": "task-judge-verdict",
+   "layer": "C0"
+  },
+  {
+   "id": "task-review-mutex",
+   "layer": "C0"
+  },
+  {
+   "id": "task-value-revise-history",
+   "layer": "C0"
+  },
+  {
+   "id": "task-exc-disp",
+   "layer": "C0"
+  },
+  {
+   "id": "outsource-loop",
+   "layer": "C0"
+  },
+  {
+   "id": "report-publish-gate",
+   "layer": "C0"
+  },
+  {
+   "id": "report-platform-upload",
+   "layer": "C0"
+  },
+  {
+   "id": "reagent-issue-gates",
+   "layer": "C0"
+  },
+  {
+   "id": "reagent-sign-reverse",
+   "layer": "C0"
+  },
+  {
+   "id": "check-close-two-person",
+   "layer": "C0"
+  },
+  {
+   "id": "equip-rec-rollback",
+   "layer": "C0"
+  },
+  {
+   "id": "status-scan-schedule",
+   "layer": "C0"
+  },
+  {
+   "id": "sequence-atomic-issue",
+   "layer": "C0"
+  },
+  {
+   "id": "sub-expiry-scan",
+   "layer": "C0"
+  },
+  {
+   "id": "task-qualification-gate",
+   "layer": "C0"
+  },
+  {
+   "id": "plan-auto-generate",
+   "layer": "C0"
+  }
+ ]
+}

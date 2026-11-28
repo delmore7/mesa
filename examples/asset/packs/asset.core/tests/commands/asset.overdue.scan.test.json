@@ -1,0 +1,122 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.overdue.scan"
+ },
+ "tier": "③",
+ "note": "逾期扫描（batch）：逐行算 overdue 写回同一行；标记唯一写入口是扫描命令。today 显式传参可复现；调度路径缺省回退 now() 墙钟（pm task.scan 同款）。",
+ "setup": {
+  "store": {
+   "modu_app.asset_borrows": [
+    {
+     "id": "B-1001",
+     "code": "B-1001",
+     "asset_code": "A-1001",
+     "borrower_id": "u-staff",
+     "state": "借出",
+     "due_at": "2026-11-10T18:00:00Z",
+     "overdue": false
+    },
+    {
+     "id": "B-1002",
+     "code": "B-1002",
+     "asset_code": "A-1002",
+     "borrower_id": "u-staff",
+     "state": "借出",
+     "due_at": "2026-12-01T18:00:00Z",
+     "overdue": false
+    },
+    {
+     "id": "B-1003",
+     "code": "B-1003",
+     "asset_code": "A-1003",
+     "borrower_id": "u-ops",
+     "state": "归还",
+     "due_at": "2026-11-01T18:00:00Z",
+     "return_at": "2026-10-28T10:00:00Z",
+     "overdue": true
+    },
+    {
+     "id": "B-1004",
+     "code": "B-1004",
+     "asset_code": "A-1004",
+     "borrower_id": "u-ops",
+     "state": "借出",
+     "overdue": false
+    }
+   ],
+   "modu_app.assets": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "扫描：过期未还 → true，未到期/已归还/无期限 → false",
+   "input": {
+    "today": "2026-11-18"
+   },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_borrows": [
+      {
+       "id": "B-1001",
+       "overdue": true
+      },
+      {
+       "id": "B-1002",
+       "overdue": false
+      },
+      {
+       "id": "B-1003",
+       "overdue": false
+      },
+      {
+       "id": "B-1004",
+       "overdue": false
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "重扫幂等：同一天再扫一遍结果不变",
+   "input": {
+    "today": "2026-11-18"
+   },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_borrows": [
+      {
+       "id": "B-1001",
+       "overdue": true
+      },
+      {
+       "id": "B-1002",
+       "overdue": false
+      },
+      {
+       "id": "B-1003",
+       "overdue": false
+      },
+      {
+       "id": "B-1004",
+       "overdue": false
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  }
+ ]
+}

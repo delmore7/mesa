@@ -1,0 +1,14 @@
+[
+  {
+    "id": "leave-machine",
+    "resource": "modu_app.leave_requests",
+    "stateField": "status",
+    "states": ["pending", "approved", "rejected"],
+    "initial": "pending",
+    "transitions": [
+      { "from": ["pending"], "event": "approve", "to": "approved", "permission": "leave.request.approve" },
+      { "from": ["pending"], "event": "reject", "to": "rejected", "permission": "leave.request.approve" }
+    ],
+    "note": "请假单生命周期（L12 接线后的首个使用者）：resource 带真表前缀 modu_app.（服务端 store.load 走真表读，DSL 测试的内存库同键）。状态列只由 leave.approve / leave.reject 的 transition 写入；approved/rejected 都是终态（无出边告警是预期的）。"
+  }
+]

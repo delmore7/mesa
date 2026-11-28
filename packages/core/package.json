@@ -1,0 +1,29 @@
+{
+  "name": "@modu/core",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "modu 内核：数据源契约、低码运行时、物料、权限模型、端归属契约、平台 IAM、项目系统管理骨架（PGlite）",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^5.6.1",
+    "@electric-sql/pglite": "^0.5.13",
+    "@noble/hashes": "^2.4.0",
+    "@refinedev/core": "^5.0.12",
+    "@refinedev/supabase": "^6.0.2",
+    "@supabase/supabase-js": "^2.118.0",
+    "@tanstack/react-query": "^5.104.2",
+    "antd": "^5.29.3",
+    "buffer": "^6.0.3",
+    "casbin": "^5.51.1",
+    "dayjs": "^1.11.23",
+    "echarts": "^6.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
+  }
+}

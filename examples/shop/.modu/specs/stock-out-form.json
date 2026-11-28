@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "id": "stock-out-form",
+  "title": "出库录入",
+  "group": "进销存",
+  "description": "出库走 stock.out.create：余额判定读事务内的台账行，不信前端数字；负库存、关账期、金额闸门都会拒。被拒的单据不会人间蒸发——命令的 onReject 用独立事务往 modu_app.stock_rejects 补一行，这一页把它读出来。",
+  "state": { "/result": null, "/rejects": [] },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loader", "form", "notice", "rejectTable"]
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.stock_rejects",
+          "pageSize": 20,
+          "into": "/rejects"
+        }
+      ]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          { "name": "sku", "label": "商品编码", "required": true },
+          {
+            "name": "warehouseId",
+            "label": "仓库",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店仓", "value": "w-sh1" },
+              { "label": "杭州二店仓", "value": "w-hz2" },
+              { "label": "华东中心仓", "value": "w-east" }
+            ]
+          },
+          { "name": "qty", "label": "出库数量", "type": "number", "required": true, "min": 1, "precision": 0 },
+          { "name": "unit_price", "label": "出库单价（留空取台账移动加权成本）", "type": "number", "min": 0, "precision": 2 },
+          { "name": "ref", "label": "外部单号（幂等键）", "required": true },
+          { "name": "period", "label": "账期", "required": true },
+          {
+            "name": "orgId",
+            "label": "归属组织",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店", "value": "o-sh1" },
+              { "label": "杭州二店", "value": "o-hz2" },
+              { "label": "华东区", "value": "o-east" }
+            ]
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "command.invoke", "command": "stock.out.create", "input": { "$event": "values" }, "into": "/result" },
+          {
+            "kind": "if",
+            "when": { "$state": "/result/ok" },
+            "then": [{ "kind": "notify", "type": "success", "message": "已出库" }],
+            "else": [{ "kind": "notify", "type": "error", "message": { "$template": "出库被拒：${/result/error/message}（已落拒绝留痕表）" } }]
+          }
+        ]
+      }
+    },
+    "notice": {
+      "type": "Callout",
+      "props": {
+        "type": "warning",
+        "message": {
+          "$expr": "\"最近有 \" + string(n) + \" 条出库被拒（下方留痕表最多显示 20 条；拒绝原因逐行可查）\"",
+          "env": { "n": { "$expr": "len(rejects)", "env": { "rejects": { "$state": "/rejects" } } } }
+        }
+      }
+    },
+    "rejectTable": {
+      "type": "DataTable",
+      "props": { "rows": { "$state": "/rejects" }, "columns": ["sku", "qty", "reason", "ref", "period", "org_id"] }
+    }
+  }
+}

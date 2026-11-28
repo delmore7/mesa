@@ -1,0 +1,71 @@
+[
+  {
+    "id": "lab.person-check",
+    "resource": "modu_app.lab_person",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺工号（人员台账业务主键）"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺姓名"
+        }
+      },
+      {
+        "when": "input.team != \"一组\" && input.team != \"二组\" && input.team != \"管理组\"",
+        "then": {
+          "allow": false,
+          "reason": "班组必须是一组 / 二组 / 管理组"
+        }
+      },
+      {
+        "when": "input.posts == nil || len(input.posts) == 0",
+        "then": {
+          "allow": false,
+          "reason": "岗位至少一项（一人可兼任多岗）"
+        }
+      },
+      {
+        "when": "input.hireDate == nil || input.hireDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "入职日期必填"
+        }
+      },
+      {
+        "when": "input.qualStatus != \"normal\" && input.qualStatus != \"soon\" && input.qualStatus != \"expired\"",
+        "then": {
+          "allow": false,
+          "reason": "资格状态必须是 normal / soon / expired"
+        }
+      },
+      {
+        "when": "(input.qualUntil == nil || input.qualUntil == \"\") && input.qualStatus != \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "资格长期有效时状态只能是 normal"
+        }
+      },
+      {
+        "when": "params.today != nil && input.qualUntil != nil && input.qualUntil != \"\" && input.qualUntil < params.today && input.qualStatus == \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "资格有效期已过却标 normal（按 today 参数判定，参数未配则不拦）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "人员建档闸门。状态只做一致性校验、不阻断业务：expired 允许建档，仅作提醒（原型「资格到期仅标识与提醒」）。临期阈值走参数表 today，改阈值不发版；params.today 为 nil 时比较为假自动放行，绝不因「没配」误拦。注意 input 是 camelCase 命令入参，行字段才是 snake_case。"
+  }
+]

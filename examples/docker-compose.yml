@@ -1,0 +1,400 @@
+# examples 的容器组合（hub + serve 成对）
+#
+# 一次性把某个示例跑起来：
+#
+#   npm run docker:examples -- build shop                      # 构建该示例的应用镜像
+#   docker compose -f examples/docker-compose.yml --profile shop up -d
+#   open http://127.0.0.1:3310                                 # hub：业务系统
+#
+#   docker compose -f examples/docker-compose.yml --profile shop down      # 停（保留数据卷）
+#   docker compose -f examples/docker-compose.yml --profile shop down -v   # 停并删数据卷
+#
+# 三条纪律（与 docs/deploy.md §10 同源）：
+#  ① **端口只发 127.0.0.1**：容器内绑 0.0.0.0 只是因为容器回环宿主连不上，宿主侧仍只回环发布；
+#  ② **配置在镜像里、数据在卷里**：`.modu/.data`（PGlite）/ `.modu/attachments` / `.modu/audit`
+#     各一个具名卷，换镜像升级不丢数据；
+#  ③ **宿主端口段的划分是刻意的**：hub 331x、serve 521x，同一台机器可同时起多个示例而不打架
+#     （容器内端口固定 3300 / 5190，只有宿主侧不同）。
+#
+# 首次构建慢：`build` 会先出基础镜像（npm ci + cargo 编原生绑定），之后每个示例只叠一层配置。
+# 需要凭据的示例（leave / notify 的入向 webhook token）从宿主 env 取，绝不写进文件：
+#   MODU_HOOK_LEAVE_TOKEN=xxx docker compose … --profile notify up -d
+
+x-healthcheck-serve: &healthcheck-serve
+  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5190/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 30s
+
+x-healthcheck-hub: &healthcheck-hub
+  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3300/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+services:
+  # ---------------------------------------------------------------- shop（:3310 / :5210）
+  shop-serve:
+    image: modu-app-shop:latest
+    profiles: ["shop"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3310
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:5210:5190"
+    volumes:
+      - shop-data:/opt/modu/app/.modu/.data
+      - shop-attachments:/opt/modu/app/.modu/attachments
+      - shop-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  shop-hub:
+    image: modu-app-shop:latest
+    profiles: ["shop"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5210
+    ports:
+      - "127.0.0.1:3310:3300"
+    depends_on:
+      shop-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- leave（:3311 / :5211）
+  leave-serve:
+    image: modu-app-leave:latest
+    profiles: ["leave"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3311
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+      # 出向 webhook 的凭据（引用名进配置，值只从 env 来）
+      MODU_HOOK_LEAVE_TOKEN: ${MODU_HOOK_LEAVE_TOKEN:-}
+    ports:
+      - "127.0.0.1:5211:5190"
+    volumes:
+      - leave-data:/opt/modu/app/.modu/.data
+      - leave-attachments:/opt/modu/app/.modu/attachments
+      - leave-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  leave-hub:
+    image: modu-app-leave:latest
+    profiles: ["leave"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5211
+    ports:
+      - "127.0.0.1:3311:3300"
+    depends_on:
+      leave-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- notify（:3312 / :5212）
+  notify-serve:
+    image: modu-app-notify:latest
+    profiles: ["notify"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3312
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+      # 入向 hook 校验 token：与 leave 侧同名同值（两边各配一份 env）
+      MODU_HOOK_LEAVE_TOKEN: ${MODU_HOOK_LEAVE_TOKEN:-}
+    ports:
+      - "127.0.0.1:5212:5190"
+    volumes:
+      - notify-data:/opt/modu/app/.modu/.data
+      - notify-attachments:/opt/modu/app/.modu/attachments
+      - notify-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  notify-hub:
+    image: modu-app-notify:latest
+    profiles: ["notify"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5212
+    ports:
+      - "127.0.0.1:3312:3300"
+    depends_on:
+      notify-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- water-quality（:3313 / :5213）
+  water-quality-serve:
+    image: modu-app-water-quality:latest
+    profiles: ["water-quality"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3313
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:5213:5190"
+    volumes:
+      - water-quality-data:/opt/modu/app/.modu/.data
+      - water-quality-attachments:/opt/modu/app/.modu/attachments
+      - water-quality-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  water-quality-hub:
+    image: modu-app-water-quality:latest
+    profiles: ["water-quality"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5213
+    ports:
+      - "127.0.0.1:3313:3300"
+    depends_on:
+      water-quality-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- water-quality-uat（:3314 / :5214）
+  water-quality-uat-serve:
+    image: modu-app-water-quality-uat:latest
+    profiles: ["water-quality-uat"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3314
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:5214:5190"
+    volumes:
+      - water-quality-uat-data:/opt/modu/app/.modu/.data
+      - water-quality-uat-attachments:/opt/modu/app/.modu/attachments
+      - water-quality-uat-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  water-quality-uat-hub:
+    image: modu-app-water-quality-uat:latest
+    profiles: ["water-quality-uat"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5214
+    ports:
+      - "127.0.0.1:3314:3300"
+    depends_on:
+      water-quality-uat-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- bi-readonly（:3315 / :5215）
+  # 外部 BI 源 baseUrl 是占位地址（bi.example.invalid）：页面壳能打开，数据面必然取不到——
+  # 这是案例本身的设计（readOnly + 三层拦截），不是容器问题。换真实网关改 .modu/datasources.json 后重建镜像。
+  bi-readonly-serve:
+    image: modu-app-bi-readonly:latest
+    profiles: ["bi-readonly"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3315
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+      MODU_BI_TOKEN: ${MODU_BI_TOKEN:-}
+    ports:
+      - "127.0.0.1:5215:5190"
+    volumes:
+      - bi-readonly-data:/opt/modu/app/.modu/.data
+      - bi-readonly-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  bi-readonly-hub:
+    image: modu-app-bi-readonly:latest
+    profiles: ["bi-readonly"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5215
+    ports:
+      - "127.0.0.1:3315:3300"
+    depends_on:
+      bi-readonly-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- lab-compliance（:3316 / :5216）
+  lab-compliance-serve:
+    image: modu-app-lab-compliance:latest
+    profiles: ["lab-compliance"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3316
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:5216:5190"
+    volumes:
+      - lab-compliance-data:/opt/modu/app/.modu/.data
+      - lab-compliance-attachments:/opt/modu/app/.modu/attachments
+      - lab-compliance-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  lab-compliance-hub:
+    image: modu-app-lab-compliance:latest
+    profiles: ["lab-compliance"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5216
+    ports:
+      - "127.0.0.1:3316:3300"
+    depends_on:
+      lab-compliance-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- pm（:3317 / :5217）
+  pm-serve:
+    image: modu-app-pm:latest
+    profiles: ["pm"]
+    command: ["serve"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      VITE_PORT_SERVER: "5190"
+      MODU_CORS_ORIGINS: http://127.0.0.1:3317
+      # 生产必须给（宿主 env 传入）：不给则每次重启换随机密钥，令牌全部失效
+      MODU_JWT_SECRET: ${MODU_JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:5217:5190"
+    volumes:
+      - pm-data:/opt/modu/app/.modu/.data
+      - pm-attachments:/opt/modu/app/.modu/attachments
+      - pm-audit:/opt/modu/app/.modu/audit
+    healthcheck: *healthcheck-serve
+    restart: unless-stopped
+
+  pm-hub:
+    image: modu-app-pm:latest
+    profiles: ["pm"]
+    command: ["hub"]
+    environment:
+      MODU_PROJECT_DIR: /opt/modu/app
+      MODU_BIND_HOST: 0.0.0.0
+      MODU_HUB_PORT: "3300"
+      MODU_HUB_SERVER: http://127.0.0.1:5217
+    ports:
+      - "127.0.0.1:3317:3300"
+    depends_on:
+      pm-serve:
+        condition: service_healthy
+    healthcheck: *healthcheck-hub
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ 对象存储（可选）
+  # 附件走 S3 协议时用（docs/requirements/attachment-storage.md）。
+  # Silo 是 MinIO 社区分支，协议/数据格式不变；modu 只认 S3 协议，换 OSS/COS 只改 env。
+  silo:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${SILO_ROOT_USER:-moduadmin}
+      MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?set SILO_ROOT_PASSWORD}
+    volumes:
+      - silo-data:/data
+    # 控制台与 API 都只绑回环：对象存储不直接对外暴露
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+
+  # 一次性建桶：docker compose run --rm silo-init
+  silo-init:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    depends_on: [silo]
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "until mcli alias set local http://silo:9000 $${SILO_ROOT_USER:-moduadmin} $$SILO_ROOT_PASSWORD; do sleep 1; done &&
+       mcli mb --ignore-existing local/${SILO_BUCKET:-modu-attachments}"
+    environment:
+      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?set SILO_ROOT_PASSWORD}
+      SILO_BUCKET: ${SILO_BUCKET:-modu-attachments}
+
+volumes:
+  shop-data:
+  shop-attachments:
+  shop-audit:
+  leave-data:
+  leave-attachments:
+  leave-audit:
+  notify-data:
+  notify-attachments:
+  notify-audit:
+  water-quality-data:
+  water-quality-attachments:
+  water-quality-audit:
+  water-quality-uat-data:
+  water-quality-uat-attachments:
+  water-quality-uat-audit:
+  bi-readonly-data:
+  bi-readonly-audit:
+  lab-compliance-data:
+  lab-compliance-attachments:
+  lab-compliance-audit:
+  pm-data:
+  pm-attachments:
+  pm-audit:
+  silo-data:

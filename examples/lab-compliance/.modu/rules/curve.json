@@ -1,0 +1,144 @@
+[
+  {
+    "id": "lab.curve-check",
+    "resource": "modu_app.lab_curve",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "factor",
+      "maker",
+      "actor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺曲线编号（QX-YYYY-###）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "曲线编号已存在"
+        }
+      },
+      {
+        "when": "input.factorCode == nil || input.factorCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子代码（曲线必须挂在检测因子上）"
+        }
+      },
+      {
+        "when": "input.madeByNo == nil || input.madeByNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺制作人工号"
+        }
+      },
+      {
+        "when": "factor == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在（曲线必须挂在检测因子上）"
+        }
+      },
+      {
+        "when": "factor != nil && factor.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "因子已停用，不能为其登记曲线"
+        }
+      },
+      {
+        "when": "maker == nil",
+        "then": {
+          "allow": false,
+          "reason": "制作人不在人员台账（按工号定位）"
+        }
+      },
+      {
+        "when": "input.madeDate == nil || input.madeDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺制作日期"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期至"
+        }
+      },
+      {
+        "when": "input.validUntil <= input.madeDate",
+        "then": {
+          "allow": false,
+          "reason": "有效期必须晚于制作日期"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "曲线登记闸门：输入先拦空（受控读 by 键为 undefined 会静默绑首行——引擎语义，规则必须先于绑定的使用拦住必填），再判 因子存在且启用、制作人真实、有效期晚于制作日。"
+  },
+  {
+    "id": "lab.curve-supersede-check",
+    "resource": "modu_app.lab_curve",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "newCurve"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "被替代的曲线不存在"
+        }
+      },
+      {
+        "when": "newCurve == nil",
+        "then": {
+          "allow": false,
+          "reason": "替代曲线不存在：先登记新曲线，再把旧曲线打标"
+        }
+      },
+      {
+        "when": "entity.no == input.replacedBy",
+        "then": {
+          "allow": false,
+          "reason": "不能拿曲线替代它自己"
+        }
+      },
+      {
+        "when": "entity.factor_code != newCurve.factor_code",
+        "then": {
+          "allow": false,
+          "reason": "替代曲线必须是同一因子（跨因子替代没有意义）"
+        }
+      },
+      {
+        "when": "entity.superseded == true",
+        "then": {
+          "allow": false,
+          "reason": "该曲线已被替代过，不能重复打标"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "替代必须填原因（留痕）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "替代闸门：同因子、新曲线真实存在、未重复替代。替代后旧曲线禁被新任务引用。"
+  }
+]

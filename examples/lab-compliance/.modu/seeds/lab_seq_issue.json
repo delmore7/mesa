@@ -1,0 +1,110 @@
+[
+ {
+  "no": "ZL-0001",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 1,
+  "biz_date": "2023-07-01",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0002",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 2,
+  "biz_date": "2015-07-01",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0003",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 3,
+  "biz_date": "2024-03-16",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0004",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 4,
+  "biz_date": "2016-09-01",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0005",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 5,
+  "biz_date": "2024-12-03",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0006",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 6,
+  "biz_date": "2024-10-15",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0007",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 7,
+  "biz_date": "2023-04-01",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0008",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 8,
+  "biz_date": "2024-11-25",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "ZL-0009",
+  "rule_code": "ZL",
+  "doc": "证照",
+  "period_key": "all",
+  "seq": 9,
+  "biz_date": "2022-05-10",
+  "status": "issued",
+  "operator": "u-lab",
+  "note": null,
+  "org_id": "o-lab"
+ }
+]

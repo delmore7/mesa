@@ -1,0 +1,1223 @@
+{
+ "version": 2,
+ "id": "plan-list",
+ "title": "采样计划",
+ "group": "采样管理",
+ "description": "采样计划台账：计划号 CY-## 由 sequence 发号；检测项目 = 因子代码数组；停用/启用走 lab.plan.toggle；按计划生成采样单在采样单页选择计划（联动带出点位/方式/项目）。",
+ "state": {
+  "/rows": [],
+  "/total": null,
+  "/filter": {},
+  "/drawerOpen": false,
+  "/form": {},
+  "/result": null,
+  "/saving": false,
+  "/detailOpen": false,
+  "/detailRow": null,
+  "/editOpen": false,
+  "/editRow": null,
+  "/editForm": {},
+  "/editResult": null,
+  "/ticket": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "callout",
+    "board",
+    "formDrawer",
+    "detailDrawer",
+    "editDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "采样计划",
+    "subTitle": "计划号按编号规则 CY-## 发号 · 计划截止早于起始被拒 · 停用不影响已生成单据",
+    "divider": true
+   },
+   "slots": {
+    "extra": [
+     "addPlan"
+    ]
+   }
+  },
+  "addPlan": {
+   "type": "Button",
+   "props": {
+    "label": "+ 新增计划",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/result",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/ticket",
+      "value": {
+       "$computed": "now"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_sample_plan",
+     "pageSize": 100,
+     "into": "/rows",
+     "totalInto": "/total",
+     "sort": [
+      {
+       "field": "no",
+       "order": "asc"
+      }
+     ]
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "检测项目为因子代码数组（因子字典统一口径）；点位/方式/频次取值与数据字典种子同源。计划存在性/启用/截止校验在建采样单时再拦一道。",
+    "showIcon": true
+   }
+  },
+  "board": {
+   "type": "Card",
+   "props": {
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "filter",
+    "table"
+   ]
+  },
+  "filter": {
+   "type": "FilterBar",
+   "props": {
+    "fields": [
+     {
+      "name": "point_code",
+      "label": "点位",
+      "type": "select",
+      "options": [
+       {
+        "label": "进水口",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "enabled",
+      "label": "状态",
+      "type": "select",
+      "options": [
+       {
+        "label": "执行中",
+        "value": "true"
+       },
+       {
+        "label": "已停用",
+        "value": "false"
+       }
+      ]
+     }
+    ],
+    "submitText": "查询",
+    "resetText": "重置",
+    "inline": true
+   },
+   "events": {
+    "query": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_plan",
+      "filter": {
+       "point_code": {
+        "$state": "/filter/point_code"
+       },
+       "enabled": {
+        "$state": "/filter/enabled",
+        "$default": null
+       }
+      },
+      "pageSize": 100,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ],
+    "reset": [
+     {
+      "kind": "state.set",
+      "path": "/filter",
+      "value": {}
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_plan",
+      "pageSize": 100,
+      "into": "/rows",
+      "totalInto": "/total",
+      "refresh": true
+     }
+    ]
+   }
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "no",
+     "name",
+     "point_code",
+     "way",
+     "freq",
+     "items",
+     "plan_from",
+     "plan_to",
+     "owner_name",
+     "enabled"
+    ],
+    "resource": "modu_app.lab_sample_plan",
+    "columnStyle": {
+     "no": {
+      "title": "计划号",
+      "width": 80
+     },
+     "name": {
+      "title": "计划名称",
+      "width": 150
+     },
+     "point_code": {
+      "title": "点位",
+      "width": 90,
+      "valueMap": {
+       "P-01": "进水口",
+       "P-02": "调节池",
+       "P-03": "生化池",
+       "P-04": "生化池出水口",
+       "P-05": "二沉池出水口",
+       "P-06": "总排口",
+       "P-07": "污泥回流",
+       "P-08": "污泥脱水间"
+      }
+     },
+     "way": {
+      "title": "方式",
+      "width": 110
+     },
+     "freq": {
+      "title": "频次",
+      "width": 90
+     },
+     "items": {
+      "title": "检测项目",
+      "render": "tags",
+      "width": 170
+     },
+     "plan_from": {
+      "title": "起始",
+      "render": "date",
+      "width": 100
+     },
+     "plan_to": {
+      "title": "截止",
+      "render": "date",
+      "width": 100
+     },
+     "owner_name": {
+      "title": "负责人",
+      "width": 90
+     },
+     "enabled": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80,
+      "valueMap": {
+       "true": "执行中",
+       "false": "已停用"
+      },
+      "colorMap": {
+       "true": "success",
+       "false": "default"
+      }
+     }
+    },
+    "rowActions": [
+     {
+      "key": "detail",
+      "label": "详情"
+     },
+     {
+      "key": "edit",
+      "label": "编辑"
+     },
+     {
+      "key": "toggle",
+      "label": "停用",
+      "when": "row.enabled == true"
+     },
+     {
+      "key": "toggle",
+      "label": "启用",
+      "when": "row.enabled == false"
+     }
+    ],
+    "total": {
+     "$state": "/total"
+    },
+    "pageSize": 100,
+    "size": "small",
+    "emptyText": "暂无采样计划",
+    "scrollX": 1060
+   },
+   "events": {
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"detail\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/detailRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/detailOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"edit\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/editRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/editForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "name": {
+          "$expr": "r.name",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "pointCode": {
+          "$expr": "r.point_code",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "way": {
+          "$expr": "r.way",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "freq": {
+          "$expr": "r.freq",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "items": {
+          "$expr": "r.items",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "planFrom": {
+          "$expr": "r.plan_from",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "planTo": {
+          "$expr": "r.plan_to",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "ownerNo": {
+          "$expr": "r.owner_no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "note": {
+          "$expr": "r.note ?? \"\"",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/editResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"toggle\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "command.invoke",
+        "command": "lab.plan.toggle",
+        "input": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         },
+         "enabled": {
+          "$expr": "!(r.enabled)",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        },
+        "into": "/result",
+        "loadingInto": "/saving"
+       },
+       {
+        "kind": "if",
+        "when": {
+         "$state": "/result/ok"
+        },
+        "then": [
+         {
+          "kind": "notify",
+          "type": "success",
+          "message": "计划状态已切换（停用不影响已生成单据）"
+         },
+         {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_sample_plan",
+          "pageSize": 100,
+          "into": "/rows",
+          "totalInto": "/total",
+          "refresh": true
+         }
+        ],
+        "else": [
+         {
+          "kind": "notify",
+          "type": "error",
+          "message": {
+           "$template": "切换被拒：${/result/error/message}"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "formDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/drawerOpen"
+    },
+    "title": "新增采样计划",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "form"
+   ]
+  },
+  "form": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建档（CY 发号）",
+    "fields": [
+     {
+      "name": "name",
+      "label": "计划名称",
+      "required": true,
+      "placeholder": "如 总排口日采"
+     },
+     {
+      "name": "pointCode",
+      "label": "采样点位",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "进水口 (P-01)",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池 (P-02)",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池 (P-03)",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口 (P-04)",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口 (P-05)",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口 (P-06)",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流 (P-07)",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间 (P-08)",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "way",
+      "label": "采样方式",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "瞬时样",
+        "value": "瞬时样"
+       },
+       {
+        "label": "等时混合样",
+        "value": "等时混合样"
+       },
+       {
+        "label": "等比例混合样",
+        "value": "等比例混合样"
+       },
+       {
+        "label": "多点混合（梅花）",
+        "value": "多点混合（梅花）"
+       },
+       {
+        "label": "多点混合（对角线）",
+        "value": "多点混合（对角线）"
+       },
+       {
+        "label": "柱状样（泥饼）",
+        "value": "柱状样（泥饼）"
+       },
+       {
+        "label": "池内多点混合",
+        "value": "池内多点混合"
+       },
+       {
+        "label": "单点样",
+        "value": "单点样"
+       }
+      ]
+     },
+     {
+      "name": "freq",
+      "label": "频次",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "每日 1 次",
+        "value": "每日 1 次"
+       },
+       {
+        "label": "每日 2 次",
+        "value": "每日 2 次"
+       },
+       {
+        "label": "每周 2 次",
+        "value": "每周 2 次"
+       },
+       {
+        "label": "每周 1 次",
+        "value": "每周 1 次"
+       },
+       {
+        "label": "每月 1 次",
+        "value": "每月 1 次"
+       },
+       {
+        "label": "每季 1 次",
+        "value": "每季 1 次"
+       }
+      ]
+     },
+     {
+      "name": "items",
+      "label": "检测项目（因子代码，回车多选）",
+      "type": "tags",
+      "required": true,
+      "placeholder": "如 YZ-001 / YZ-011"
+     },
+     {
+      "name": "planFrom",
+      "label": "计划起始",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "planTo",
+      "label": "计划截止",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "ownerNo",
+      "label": "负责人",
+      "required": true,
+      "placeholder": "如 0117（采样员）",
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "enabled",
+      "label": "启用",
+      "type": "switch",
+      "required": true
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.plan.create",
+      "input": {
+       "ticket": {
+        "$state": "/ticket"
+       },
+       "name": {
+        "$state": "/form/name"
+       },
+       "pointCode": {
+        "$state": "/form/pointCode"
+       },
+       "way": {
+        "$state": "/form/way"
+       },
+       "freq": {
+        "$state": "/form/freq"
+       },
+       "items": {
+        "$state": "/form/items"
+       },
+       "planFrom": {
+        "$state": "/form/planFrom"
+       },
+       "planTo": {
+        "$state": "/form/planTo"
+       },
+       "ownerNo": {
+        "$state": "/form/ownerNo"
+       },
+       "enabled": {
+        "$state": "/form/enabled",
+        "$default": true
+       },
+       "note": {
+        "$state": "/form/note",
+        "$default": ""
+       }
+      },
+      "into": "/result",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/result/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": {
+         "$template": "计划已建档：（号码见命令响应 / 台账首行）"
+        }
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_plan",
+        "pageSize": 100,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/drawerOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "建档被拒：${/result/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": "计划详情",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detail"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "resource": "modu_app.lab_sample_plan",
+    "columns": [
+     "no",
+     "name",
+     "point_code",
+     "way",
+     "freq",
+     "items",
+     "plan_from",
+     "plan_to",
+     "owner_no",
+     "owner_name",
+     "enabled",
+     "note"
+    ],
+    "columnStyle": {
+     "no": {
+      "title": "计划号"
+     },
+     "name": {
+      "title": "计划名称"
+     },
+     "point_code": {
+      "title": "点位"
+     },
+     "way": {
+      "title": "方式"
+     },
+     "freq": {
+      "title": "频次"
+     },
+     "items": {
+      "title": "检测项目"
+     },
+     "plan_from": {
+      "title": "起始",
+      "render": "date"
+     },
+     "plan_to": {
+      "title": "截止",
+      "render": "date"
+     },
+     "owner_no": {
+      "title": "负责人工号"
+     },
+     "owner_name": {
+      "title": "负责人"
+     },
+     "enabled": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "true": "执行中",
+       "false": "已停用"
+      }
+     },
+     "note": {
+      "title": "备注"
+     }
+    },
+    "column": 2,
+    "bordered": true
+   },
+   "when": {
+    "$state": "/detailRow"
+   }
+  },
+  "editDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/editOpen"
+    },
+    "title": "编辑采样计划",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/editOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "editForm"
+   ]
+  },
+  "editForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "保存（计划号不可改）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "计划号（不可改）"
+     },
+     {
+      "name": "name",
+      "label": "计划名称",
+      "required": true
+     },
+     {
+      "name": "pointCode",
+      "label": "采样点位",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "进水口 (P-01)",
+        "value": "P-01"
+       },
+       {
+        "label": "调节池 (P-02)",
+        "value": "P-02"
+       },
+       {
+        "label": "生化池 (P-03)",
+        "value": "P-03"
+       },
+       {
+        "label": "生化池出水口 (P-04)",
+        "value": "P-04"
+       },
+       {
+        "label": "二沉池出水口 (P-05)",
+        "value": "P-05"
+       },
+       {
+        "label": "总排口 (P-06)",
+        "value": "P-06"
+       },
+       {
+        "label": "污泥回流 (P-07)",
+        "value": "P-07"
+       },
+       {
+        "label": "污泥脱水间 (P-08)",
+        "value": "P-08"
+       }
+      ]
+     },
+     {
+      "name": "way",
+      "label": "采样方式",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "瞬时样",
+        "value": "瞬时样"
+       },
+       {
+        "label": "等时混合样",
+        "value": "等时混合样"
+       },
+       {
+        "label": "等比例混合样",
+        "value": "等比例混合样"
+       },
+       {
+        "label": "多点混合（梅花）",
+        "value": "多点混合（梅花）"
+       },
+       {
+        "label": "多点混合（对角线）",
+        "value": "多点混合（对角线）"
+       },
+       {
+        "label": "柱状样（泥饼）",
+        "value": "柱状样（泥饼）"
+       },
+       {
+        "label": "池内多点混合",
+        "value": "池内多点混合"
+       },
+       {
+        "label": "单点样",
+        "value": "单点样"
+       }
+      ]
+     },
+     {
+      "name": "freq",
+      "label": "频次",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "每日 1 次",
+        "value": "每日 1 次"
+       },
+       {
+        "label": "每日 2 次",
+        "value": "每日 2 次"
+       },
+       {
+        "label": "每周 2 次",
+        "value": "每周 2 次"
+       },
+       {
+        "label": "每周 1 次",
+        "value": "每周 1 次"
+       },
+       {
+        "label": "每月 1 次",
+        "value": "每月 1 次"
+       },
+       {
+        "label": "每季 1 次",
+        "value": "每季 1 次"
+       }
+      ]
+     },
+     {
+      "name": "items",
+      "label": "检测项目（因子代码）",
+      "type": "tags",
+      "required": true
+     },
+     {
+      "name": "planFrom",
+      "label": "计划起始",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "planTo",
+      "label": "计划截止",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "ownerNo",
+      "label": "负责人",
+      "required": true,
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_person",
+       "labelField": "name",
+       "valueField": "no",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/editForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.plan.update",
+      "input": {
+       "no": {
+        "$state": "/editForm/no"
+       },
+       "name": {
+        "$state": "/editForm/name"
+       },
+       "pointCode": {
+        "$state": "/editForm/pointCode"
+       },
+       "way": {
+        "$state": "/editForm/way"
+       },
+       "freq": {
+        "$state": "/editForm/freq"
+       },
+       "items": {
+        "$state": "/editForm/items"
+       },
+       "planFrom": {
+        "$state": "/editForm/planFrom"
+       },
+       "planTo": {
+        "$state": "/editForm/planTo"
+       },
+       "ownerNo": {
+        "$state": "/editForm/ownerNo"
+       },
+       "note": {
+        "$state": "/editForm/note",
+        "$default": ""
+       }
+      },
+      "into": "/editResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/editResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "计划已更新"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_sample_plan",
+        "pageSize": 100,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "更新被拒：${/editResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

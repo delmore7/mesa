@@ -1,0 +1,34 @@
+{
+  "name": "modu-server",
+  "version": "0.1.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "modu 服务端：认证 · 权限 · 数据源代理 · 配置 · 生成 · 审计 · 集成",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --no-warnings src/main.ts",
+    "start": "node --no-warnings src/main.ts",
+    "build": "node build.mjs",
+    "build:binary": "node build.mjs && node build.mcp.mjs && bun build.binary.mjs",
+    "start:dist": "node dist/modu.mjs",
+    "hub": "node --no-warnings src/cli.ts hub",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.13",
+    "@modu/core": "*",
+    "@modu/persistence": "*",
+    "@modu/providers": "*",
+    "fastify": "^5.5.1",
+    "kysely": "^0.28.5",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

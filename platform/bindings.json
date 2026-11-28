@@ -1,0 +1,636 @@
+{
+  "version": 1,
+  "schemaVersion": 1,
+  "descriptorSchema": {
+    "type": "object",
+    "required": [
+      "slot",
+      "id",
+      "title",
+      "source"
+    ],
+    "properties": {
+      "slot": {
+        "enum": [
+          "material",
+          "action",
+          "datasource-kind"
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "source": {
+        "type": "string"
+      },
+      "since": {
+        "type": "string"
+      },
+      "deprecated": {
+        "type": "string"
+      },
+      "schema": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "descriptors": [
+    {
+      "slot": "action",
+      "id": "approval.submit",
+      "title": "approval.submit",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "command.invoke",
+      "title": "command.invoke",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "if",
+      "title": "if",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "navigate",
+      "title": "navigate",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "notify",
+      "title": "notify",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "pref.load",
+      "title": "pref.load",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "pref.save",
+      "title": "pref.save",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.assign",
+      "title": "resource.assign",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.create",
+      "title": "resource.create",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.delete",
+      "title": "resource.delete",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.export",
+      "title": "resource.export",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.get",
+      "title": "resource.get",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.invalidate",
+      "title": "resource.invalidate",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.list",
+      "title": "resource.list",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.share",
+      "title": "resource.share",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "resource.update",
+      "title": "resource.update",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "sequence",
+      "title": "sequence",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.merge",
+      "title": "state.merge",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.reset",
+      "title": "state.reset",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.set",
+      "title": "state.set",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "datasource-kind",
+      "id": "jsondir",
+      "title": "本地 JSON 文件（只读）",
+      "source": "datasources.PROVIDER_KINDS"
+    },
+    {
+      "slot": "datasource-kind",
+      "id": "mock",
+      "title": "内置 Mock",
+      "source": "datasources.PROVIDER_KINDS"
+    },
+    {
+      "slot": "datasource-kind",
+      "id": "pglite",
+      "title": "项目自有库（PGlite）",
+      "source": "datasources.PROVIDER_KINDS"
+    },
+    {
+      "slot": "datasource-kind",
+      "id": "postgrest",
+      "title": "PostgREST",
+      "source": "datasources.PROVIDER_KINDS"
+    },
+    {
+      "slot": "datasource-kind",
+      "id": "rest",
+      "title": "REST API",
+      "source": "datasources.PROVIDER_KINDS"
+    },
+    {
+      "slot": "material",
+      "id": "Affix",
+      "title": "图钉",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Anchor",
+      "title": "锚点",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "AttachmentButton",
+      "title": "下载附件",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "AttachmentPreview",
+      "title": "附件预览",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Avatar",
+      "title": "头像",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Badge",
+      "title": "徽标",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Breadcrumb",
+      "title": "面包屑",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "BulkBar",
+      "title": "批量操作条",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Burndown",
+      "title": "燃尽图",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Button",
+      "title": "按钮",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Buttons",
+      "title": "按钮组",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Calendar",
+      "title": "日历",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Callout",
+      "title": "提示条",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Can",
+      "title": "权限守卫",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Card",
+      "title": "卡片",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Carousel",
+      "title": "轮播",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Chart",
+      "title": "图表",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Col",
+      "title": "栅格列",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Collapse",
+      "title": "折叠面板",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataDetail",
+      "title": "数据详情",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataForm",
+      "title": "数据表单",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataList",
+      "title": "数据列表",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataSelect",
+      "title": "数据选择器",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataStat",
+      "title": "数据指标卡",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DataTable",
+      "title": "数据表格",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "DateRangePicker",
+      "title": "日期范围",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Descriptions",
+      "title": "详情字段",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Divider",
+      "title": "分隔线",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Drawer",
+      "title": "侧边抽屉",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Dropdown",
+      "title": "下拉菜单",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "EditableTable",
+      "title": "可编辑表格",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Embed",
+      "title": "嵌入外部系统",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Empty",
+      "title": "空状态",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "ExportButton",
+      "title": "导出 CSV",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "FilterBar",
+      "title": "筛选条",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "FloatButton",
+      "title": "悬浮按钮",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Gantt",
+      "title": "甘特图",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Image",
+      "title": "图片",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "ImportButton",
+      "title": "导入 CSV",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Input",
+      "title": "输入框",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "JsonViewer",
+      "title": "JSON 查看器",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Kanban",
+      "title": "看板",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Markdown",
+      "title": "Markdown",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Menu",
+      "title": "菜单",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Modal",
+      "title": "弹窗",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "OrgTree",
+      "title": "组织结构树",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "PageHeader",
+      "title": "页头",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Pagination",
+      "title": "分页",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Popconfirm",
+      "title": "确认气泡",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Popover",
+      "title": "气泡卡片",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Progress",
+      "title": "进度",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "QRCode",
+      "title": "二维码",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Result",
+      "title": "结果页",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Row",
+      "title": "栅格行",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Section",
+      "title": "分区",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Segmented",
+      "title": "分段切换",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Select",
+      "title": "下拉选择",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Skeleton",
+      "title": "骨架屏",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Splitter",
+      "title": "分栏",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Stack",
+      "title": "堆叠容器",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Stat",
+      "title": "指标卡",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Steps",
+      "title": "步骤条",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Tabs",
+      "title": "标签页",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Tags",
+      "title": "标签组",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Text",
+      "title": "文本",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Timeline",
+      "title": "时间线",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Tooltip",
+      "title": "悬浮提示",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Transfer",
+      "title": "穿梭框",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Tree",
+      "title": "树",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "TreeSelect",
+      "title": "树选择",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "TrendStat",
+      "title": "趋势指标",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Upload",
+      "title": "上传文件",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "Watermark",
+      "title": "水印",
+      "source": "catalog.listMaterials"
+    }
+  ]
+}

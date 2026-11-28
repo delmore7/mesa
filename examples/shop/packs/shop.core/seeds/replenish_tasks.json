@@ -1,0 +1,6 @@
+[
+  { "period": "2026-11", "sku": "P-1003", "warehouse_id": "w-sh1", "qty_now": 12, "suggested_qty": 28, "reason": "库存 12 低于补货点 40", "status": "open", "org_id": "o-sh1", "owner_id": "u-buyer" },
+  { "period": "2026-11", "sku": "P-1002", "warehouse_id": "w-hz2", "qty_now": 20, "suggested_qty": 40, "reason": "库存 20 低于补货点 60", "status": "open", "org_id": "o-hz2", "owner_id": "u-buyer" },
+  { "period": "2026-11", "sku": "P-2001", "warehouse_id": "w-hz2", "qty_now": 8, "suggested_qty": 17, "reason": "库存 8 低于补货点 25", "status": "confirmed", "org_id": "o-hz2", "owner_id": "u-buyer" },
+  { "period": "2026-11", "sku": "P-1004", "warehouse_id": "w-sh1", "qty_now": 96, "suggested_qty": 0, "reason": "总部代提：促销备货", "status": "open", "org_id": "o-sh1", "owner_id": "u-admin" }
+]

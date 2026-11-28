@@ -1,0 +1,11 @@
+[
+ {
+  "code": "B-1001",
+  "asset_code": "A-1002",
+  "borrower_id": "u-staff",
+  "borrow_at": "2026-11-10T09:00:00Z",
+  "due_at": "2026-11-24T18:00:00Z",
+  "state": "借出",
+  "org_id": "o-ops"
+ }
+]

@@ -1,0 +1,189 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.task.submit"
+ },
+ "tier": "④",
+ "note": "提交复核三前置：质控合格（读任务真列，请求体伪造无效）+ 已录测定值 + 曲线可用。状态机 submit 检测中→待复核。",
+ "setup": {
+  "store": {
+   "modu_app.lab_task": [
+    {
+     "id": "t-1",
+     "no": "RW-2026-0101",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": 30,
+     "qc_verdict": "合格",
+     "judge": "达标",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-2",
+     "no": "RW-2026-0102",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": 30,
+     "qc_verdict": "不合格",
+     "judge": "达标",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-3",
+     "no": "RW-2026-0103",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-4",
+     "no": "RW-2026-0104",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-002",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": 30,
+     "qc_verdict": "合格",
+     "judge": "达标",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_curve": [
+    {
+     "id": "cv-1",
+     "no": "QX-2026-001",
+     "factor_code": "YZ-001",
+     "made_date": "2026-10-01",
+     "valid_until": "2027-10-01",
+     "made_by_no": "0103",
+     "superseded": false,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "cv-2",
+     "no": "QX-2026-002",
+     "factor_code": "YZ-001",
+     "made_date": "2026-10-01",
+     "valid_until": "2027-10-01",
+     "made_by_no": "0103",
+     "superseded": true,
+     "org_id": "o-lab"
+    }
+   ]
+  },
+  "params": {
+   "today": "2026-11-20"
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "三前置全过 → 待复核（状态机）",
+   "input": {
+    "no": "RW-2026-0101"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0101",
+       "status": "待复核"
+      },
+      {
+       "no": "RW-2026-0102",
+       "status": "检测中"
+      },
+      {
+       "no": "RW-2026-0103",
+       "status": "检测中"
+      },
+      {
+       "no": "RW-2026-0104",
+       "status": "检测中"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "质控不合格不能提交（即使值已录）",
+   "input": {
+    "no": "RW-2026-0102"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "未录测定值不能提交",
+   "input": {
+    "no": "RW-2026-0103"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "曲线已被替代不能提交",
+   "input": {
+    "no": "RW-2026-0104"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ]
+}

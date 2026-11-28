@@ -1,0 +1,97 @@
+[
+  {
+    "id": "m-shop",
+    "parentId": null,
+    "label": "进销存",
+    "icon": "🛒",
+    "order": 20,
+    "enabled": true,
+    "kind": "group",
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-products",
+    "parentId": "m-shop",
+    "label": "商品档案",
+    "kind": "link",
+    "path": "/pages/product-list",
+    "order": 21,
+    "enabled": true,
+    "permission": { "obj": "modu.page.product-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-stock-in",
+    "parentId": "m-shop",
+    "label": "入库录入",
+    "kind": "link",
+    "path": "/pages/stock-in-form",
+    "order": 22,
+    "enabled": true,
+    "permission": { "obj": "modu.page.stock-in-form.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-stock-out",
+    "parentId": "m-shop",
+    "label": "出库录入",
+    "kind": "link",
+    "path": "/pages/stock-out-form",
+    "order": 23,
+    "enabled": true,
+    "permission": { "obj": "modu.page.stock-out-form.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-inventory",
+    "parentId": "m-shop",
+    "label": "库存与调账",
+    "kind": "link",
+    "path": "/pages/inventory-board",
+    "order": 24,
+    "enabled": true,
+    "permission": { "obj": "modu.page.inventory-board.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-replenish",
+    "parentId": "m-shop",
+    "label": "补货建议",
+    "kind": "link",
+    "path": "/pages/replenish-list",
+    "order": 25,
+    "enabled": true,
+    "permission": { "obj": "modu.page.replenish-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-orders",
+    "parentId": "m-shop",
+    "label": "销售订单",
+    "kind": "link",
+    "path": "/pages/order-list",
+    "order": 26,
+    "enabled": true,
+    "permission": { "obj": "modu.page.order-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-order-create",
+    "parentId": "m-shop",
+    "label": "新建订单",
+    "kind": "link",
+    "path": "/pages/order-create",
+    "order": 27,
+    "enabled": true,
+    "permission": { "obj": "modu.page.order-create.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

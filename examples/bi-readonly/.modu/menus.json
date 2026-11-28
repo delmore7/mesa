@@ -1,0 +1,24 @@
+[
+  {
+    "id": "m-bi-board",
+    "parentId": null,
+    "label": "销售看板",
+    "kind": "link",
+    "path": "/pages/bi-board",
+    "order": 10,
+    "enabled": true,
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-bi-detail",
+    "parentId": null,
+    "label": "明细查询",
+    "kind": "link",
+    "path": "/pages/bi-detail",
+    "order": 11,
+    "enabled": true,
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

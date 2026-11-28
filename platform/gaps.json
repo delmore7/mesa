@@ -1,0 +1,1030 @@
+{
+ "version": 1,
+ "updatedAt": "2026-11-18",
+ "why": "零代码 P0 缺口台账：每条应用/平台缺口的结构化记录，供 roadmap 排序、MCP 报告、产品化验收共用。status=open/accepted/delivered/rejected；layer 是本方案 C0–C5。",
+ "gaps": [
+  {
+   "id": "gap-20261117-pm-g1-date-format",
+   "title": "动态时间进不了配置：MBEL 无 epoch-ns→YYYY-MM-DD 反向格式化",
+   "app": "pm",
+   "requirement": "结算/扫描需要「今天/指定日」的日期串，只能显式传参",
+   "capability": "logic.date-format",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "trend",
+    "shop"
+   ],
+   "workaround": "调度/页面可显式传日期；命令内 $today 已是 YYYY-MM-DD，可直接比较；任意 epoch→日期串仍缺",
+   "source": "examples/pm/README.md#G1",
+   "deliveredBy": "packages/core/src/logic/dateFormat.ts",
+   "note": "2026-11-17：formatDate 步骤 + $computed formatDate/dateAdd/dateDiff；MBEL 表达式内部仍不能直接调用。"
+  },
+  {
+   "id": "gap-20261117-pm-g2-gantt-persist",
+   "title": "甘特改期没有落库通道",
+   "app": "pm",
+   "requirement": "拖拽改期要写回 start/end 日期，缺反向格式化 + 写回",
+   "capability": "view.gantt",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm"
+   ],
+   "workaround": "甘特 readonly；只做只读视图",
+   "source": "examples/pm/README.md#G2",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileGantt",
+   "note": "2026-11-17：gantt 配方 reschedule → resource.update start/end；组件事件带 end。"
+  },
+  {
+   "id": "gap-20261117-pm-g3-dynamic-select",
+   "title": "表单字段的动态选项",
+   "app": "pm",
+   "requirement": "客户/项目下拉要动态取数，DataForm options 是静态清单",
+   "capability": "view.form.dynamic-options",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm",
+    "shop"
+   ],
+   "workaround": "写死下拉；或用表单外的 DataSelect",
+   "source": "examples/pm/README.md#G3",
+   "deliveredBy": "packages/core/src/spec/materials/data.tsx",
+   "note": "2026-11-17：DataForm type:\"relation\" 从数据表/IAM 资源动态取选项。"
+  },
+  {
+   "id": "gap-20261117-pm-g4-board-refresh",
+   "title": "看板拖拽后卡片不回流",
+   "app": "pm",
+   "requirement": "move 命令成功后组件不重新取数",
+   "capability": "view.board",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm"
+   ],
+   "workaround": "提示用户重进页面",
+   "source": "examples/pm/README.md#G4",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileKanban",
+   "note": "2026-11-17：kanban 配方 move → resource.update；G8 写后失效缓存。"
+  },
+  {
+   "id": "gap-20261117-pm-g5-batch-header",
+   "title": "batch 缺批头计算（全批共享）",
+   "app": "pm",
+   "requirement": "每行都重算 today; 需要「先算一次」的批头",
+   "capability": "logic.batch-header",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm"
+   ],
+   "workaround": "逐行重算，接受浪费",
+   "source": "examples/pm/README.md#G5",
+   "deliveredBy": "packages/core/src/logic/command.ts",
+   "note": "2026-11-17：batch.header 全批执行一次，结果进 derived；与 $today 配合可做「全批共享的基准日」。"
+  },
+  {
+   "id": "gap-20261117-pm-g6-optional-persist",
+   "title": "persist 可选列：undefined 整条命令拒绝",
+   "app": "pm",
+   "requirement": "表单留空的非必填字段不应让命令失败",
+   "capability": "logic.optional-persist",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "shop"
+   ],
+   "workaround": "compute 槽先兜底成 nil",
+   "source": "examples/pm/README.md#G6",
+   "deliveredBy": "packages/core/src/logic/command.ts#readPersistValue",
+   "note": "2026-11-17：persist 值支持 { $input, default } / { $ref, default }；缺位用 default，悬空仍错。"
+  },
+  {
+   "id": "gap-20261117-pm-g7-empty-signal",
+   "title": "自取数组件对空信号不跳取",
+   "app": "pm",
+   "requirement": "未选项目时看板/甘特拉全表，与 v1 语义不一致",
+   "capability": "view.datafetch",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm"
+   ],
+   "workaround": "用 when 整块不渲染",
+   "source": "examples/pm/README.md#G7",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#resource.list",
+   "note": "2026-11-17：空数组/空串 filter 跳过整次查询。"
+  },
+  {
+   "id": "gap-20261117-pm-g8-write-refetch",
+   "title": "写后重取命中 30s 缓存",
+   "app": "pm",
+   "requirement": "命令成功后表格看不到新数据",
+   "capability": "view.cache",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "shop"
+   ],
+   "workaround": "所有写后重取手写 refresh:true",
+   "source": "examples/pm/README.md#G8",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#command.invoke",
+   "note": "2026-11-17：命令成功后默认 queryClient.invalidateQueries；全量失效。"
+  },
+  {
+   "id": "gap-20261117-pm-g9-completion-timestamp",
+   "title": "燃尽图依赖 completed_at 但没有自动写入",
+   "app": "pm",
+   "requirement": "绕过命令改库的 done 任务没有完成时间",
+   "capability": "field.history",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm"
+   ],
+   "workaround": "种子补列；导入数据自行补",
+   "source": "examples/pm/README.md#G9",
+   "deliveredBy": "packages/core/src/logic/command.ts#transitionWrite",
+   "note": "2026-11-17：machine.completedAt { field, states[] }，流转进入完成态自动写 ISO 串。"
+  },
+  {
+   "id": "gap-20261117-data-relation-many",
+   "title": "多对多关系（多人指派/标签/参与者）",
+   "app": "platform",
+   "requirement": "一个任务可以有多个负责人",
+   "capability": "field.relation-many",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "crm",
+    "approval"
+   ],
+   "workaround": "无（按 IF-7 配方配置）",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.3",
+   "deliveredBy": "docs/requirements/authoring-recipes.md#IF-7",
+   "note": "2026-11-17：manyToMany 迁移 + 连接表可写 + select=关系(列) + DataForm type:relation / DataSelect multiple + delete.where/insertMany 替换配方（IF-7）。"
+  },
+  {
+   "id": "gap-20261117-data-computed",
+   "title": "计算列/汇总列（进度、金额、计数）",
+   "app": "platform",
+   "requirement": "父级进度/任务计数/金额汇总需要字段级计算",
+   "capability": "field.computed",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "crm",
+    "shop"
+   ],
+   "workaround": "页面 derive($row) 可做行级计算/展平；rollup/模型虚拟列/页面多选批量入口仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.3",
+   "deliveredBy": "modu-server/src/dataProxy.ts#computed",
+   "note": "2026-11-17：模型列 computed.expr 读时求值（不建物理列、写入拒绝）；页面 derive/rollup 同批。存储列/依赖重算未做。"
+  },
+  {
+   "id": "gap-20261117-iam-user-resource",
+   "title": "IAM 用户/组织作为只读数据资源",
+   "app": "platform",
+   "requirement": "负责人/审批人下拉、作者标签需要用户目录",
+   "capability": "field.user-org",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "approval",
+    "crm"
+   ],
+   "workaround": "写死 username / 手填",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#3.3",
+   "deliveredBy": "modu-server/src/dataProxy.ts",
+   "note": "2026-11-17：dataSource:\"iam\" + modu_iam.user / modu_iam.org；只读、字段白名单、固定权限码 modu.iam.user.read / modu.iam.org.read；表单字段类型仍未做。"
+  },
+  {
+   "id": "gap-20261117-data-history",
+   "title": "记录级变更历史（字段 diff）",
+   "app": "platform",
+   "requirement": "「谁改了什么」需要 before/after",
+   "capability": "field.history",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm",
+    "approval",
+    "asset"
+   ],
+   "workaround": "只有命令审计，无字段 diff",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.4",
+   "deliveredBy": "modu-server/src/logicService.ts#recordHistory",
+   "note": "2026-11-17：命令写 + 项目库数据代理写快照、/api/history + 字段 diff、/history 页面、hidden 字段裁剪；命令 delete 写前快照未覆盖。"
+  },
+  {
+   "id": "gap-20261117-approval-multistep",
+   "title": "多步/并行/条件审批",
+   "app": "approval",
+   "requirement": "请假/报销/合同需要审批链",
+   "capability": "logic.approval",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "外部 workflow（未接）/ 单步状态机",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.4",
+   "deliveredBy": "modu-server/src/logicService.ts#submitApproval",
+   "note": "2026-11-17：顺序多步审批 + 通过/拒绝 + 通知 + 收件箱；并行/条件未做。"
+  },
+  {
+   "id": "gap-20261117-approval-delegation",
+   "title": "审批转交/加签/代理",
+   "app": "approval",
+   "requirement": "审批人不在时需要转交",
+   "capability": "action.assign",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "转交/加签 API + 页面转交 + SLA escalate 已支持；代理仍未做",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.4",
+   "deliveredBy": "modu-server/src/logicService.ts#addApprovalSigner",
+   "note": "2026-11-17：转交/加签/代理 + SLA escalate 均已落；加签/代理目前 API。"
+  },
+  {
+   "id": "gap-20261117-approval-sla",
+   "title": "审批超时升级/SLA",
+   "app": "approval",
+   "requirement": "超时自动提醒/升级",
+   "capability": "logic.automation",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval",
+    "work-order"
+   ],
+   "workaround": "cron 扫描 + 手写通知",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.4",
+   "deliveredBy": "modu-server/src/logicService.ts#runApprovalSla",
+   "note": "2026-11-17：timeoutHours + timeoutAction；leader 60s 扫描；单步通知/自动通过/自动驳回。"
+  },
+  {
+   "id": "gap-20261117-permission-relation-scope",
+   "title": "关系范围权限（成员制/分给我）",
+   "app": "platform",
+   "requirement": "只看自己参与的项目/分给我的步骤",
+   "capability": "permission.relation-scope",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "crm",
+    "approval"
+   ],
+   "workaround": "self + scopeField（assignee_id 等单列）；多对多成员表/任意谓词仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.7",
+   "deliveredBy": "modu-server/src/dataProxy.ts#resolveMemberConditions",
+   "note": "2026-11-17：self + scopeRelation 多对多成员制；代理解析成 id 白名单；任意谓词仍缺。"
+  },
+  {
+   "id": "gap-20261117-permission-field-mask",
+   "title": "字段部分掩码（手机号/金额）",
+   "app": "platform",
+   "requirement": "字段要脱敏而不是全隐",
+   "capability": "permission.field-policy",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "crm",
+    "approval"
+   ],
+   "workaround": "fieldPolicies hidden（全隐）",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.7",
+   "deliveredBy": "modu-server/src/dataProxy.ts#maskValue",
+   "note": "2026-11-17：fieldPolicies policy=mask + preset/keepPrefix/keepSuffix/char；出口按长度掩码。"
+  },
+  {
+   "id": "gap-20261117-logic-schedule-dependency",
+   "title": "调度跨条目依赖",
+   "app": "platform",
+   "requirement": "夜间派生链要按顺序跑，不能靠分钟间隔",
+   "capability": "logic.schedule",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "trend",
+    "pm"
+   ],
+   "workaround": "after 依赖 v1（依赖未成功则跳过）；自动触发链/组排序仍缺",
+   "source": "docs/requirements/pending-schedule-dependency.md",
+   "deliveredBy": "modu-server/src/runtime.ts#runDependents",
+   "note": "2026-11-17：after 成功后自动触发依赖链；深浅上限；group/order 未做。"
+  },
+  {
+   "id": "gap-20261117-logic-automation",
+   "title": "自动化触发器（record/schedule/webhook）",
+   "app": "platform",
+   "requirement": "记录变化/定时/外部事件要触发动作",
+   "capability": "logic.automation",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "approval",
+    "crm"
+   ],
+   "workaround": "manual/event/record(命令写)/webhook 已支持；schedule 用 schedules.json；数据代理写 record 仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.6",
+   "deliveredBy": "modu-server/src/logicService.ts#runRecordAutomations",
+   "note": "2026-11-17：manual/event/record（命令写+数据代理写）/webhook；schedule 仍用 schedules.json。"
+  },
+  {
+   "id": "gap-20261117-action-bulk",
+   "title": "批量写/批量流转",
+   "app": "platform",
+   "requirement": "选中多行批量改状态/导入",
+   "capability": "action.bulk",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm",
+    "crm",
+    "shop"
+   ],
+   "workaround": "命令 insertMany/updateMany 可批量写；页面多选批量入口仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#3.3",
+   "deliveredBy": "packages/core/src/logic/types.ts#updateMany",
+   "note": "2026-11-17：命令 updateMany + DataTable 勾选/BulkBar 已有；页面拼 input.rows 调命令。"
+  },
+  {
+   "id": "gap-20261117-ops-notify",
+   "title": "通知中心（渠道/模板/站内信/重试）",
+   "app": "platform",
+   "requirement": "提交/审批/提醒要发通知",
+   "capability": "ops.notify",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "pm",
+    "approval",
+    "crm"
+   ],
+   "workaround": "站内信 + 模板 + 偏好（kind 开关）；渠道/重试仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#5.2",
+   "deliveredBy": "modu-server/src/logicService.ts#notify",
+   "note": "2026-11-17：站内信 + 模板 + kind 偏好 + 3 次短退避重试；外部渠道按用户约束不做。"
+  },
+  {
+   "id": "gap-20261117-ops-print",
+   "title": "打印模板（注册/渲染/按钮）",
+   "app": "platform",
+   "requirement": "单据打印/导出 PDF",
+   "capability": "ops.print",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "shop",
+    "approval"
+   ],
+   "workaround": "命令 print 步骤 + 外部渲染",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#5.2",
+   "deliveredBy": "modu-server/src/printService.ts#listPrintTemplates",
+   "note": "2026-11-17：模板目录、列表/预览/渲染、/print-templates 页面、print 配方按钮；WYSIWYG 未做。"
+  },
+  {
+   "id": "gap-20261117-ops-i18n",
+   "title": "应用文案国际化",
+   "app": "platform",
+   "requirement": "页面/模型/列 label 多语言",
+   "capability": "ops.i18n",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 2,
+   "impact": [
+    "pm",
+    "crm"
+   ],
+   "workaround": "project.json#locale 只翻壳文案",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#3.3",
+   "deliveredBy": "packages/core/src/config/hubSource.ts#labels",
+   "note": "2026-11-17：PageSpec.labels + $t；.modu/i18n.json 在 hub/workspace 启动时并入每页 labels。"
+  },
+  {
+   "id": "gap-20261117-ops-search",
+   "title": "关键词/全文搜索",
+   "app": "platform",
+   "requirement": "列表搜索要 contains/ilike，不是等值",
+   "capability": "ops.search",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm",
+    "crm",
+    "asset"
+   ],
+   "workaround": "只能等值过滤；搜索框手写",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.4",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileSearch",
+   "note": "2026-11-17：list-detail search + search 配方（跨资源 contains）。"
+  },
+  {
+   "id": "gap-20261117-view-calendar",
+   "title": "日历视图（数据绑定）",
+   "app": "platform",
+   "requirement": "任务/工单按日期看",
+   "capability": "view.calendar",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "work-order"
+   ],
+   "workaround": "Calendar 只是月历控件",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#3.3",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileCalendar",
+   "note": "2026-11-17：Calendar 物料 + calendar 配方（选日→按 dateField 过滤）。"
+  },
+  {
+   "id": "gap-20261117-view-tree",
+   "title": "业务数据树视图",
+   "app": "platform",
+   "requirement": "层级任务/资产树",
+   "capability": "view.tree",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "asset"
+   ],
+   "workaround": "OrgTree 只服务 IAM",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#3.3",
+   "deliveredBy": "packages/core/src/spec/materials/nav.tsx#Tree",
+   "note": "2026-11-17：Tree 物料 + tree 配方（扁平行按 parentId 组树）。"
+  },
+  {
+   "id": "gap-20261117-view-wizard",
+   "title": "分步表单/向导",
+   "app": "platform",
+   "requirement": "立项/ onboarding 多步录入",
+   "capability": "view.wizard",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "crm"
+   ],
+   "workaround": "Steps + 多张 DataForm 手拼",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.5",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileWizard",
+   "note": "2026-11-17：wizard 配方（Steps + 每步 DataForm + 最终命令）。"
+  },
+  {
+   "id": "gap-20261117-pack-data",
+   "title": "数据包（配置物化 + lockfile）",
+   "app": "platform",
+   "requirement": "同一类应用复用模型/页面/命令/测试",
+   "capability": "pack.data",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "platform"
+   ],
+   "workaround": "validate/show/list/plan/apply/upgrade/rollback/disable/enable/remove + bindings/requires/sealed/merge/minPlatform",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#5.2",
+   "deliveredBy": "scripts/verify-pack.mjs#run",
+   "note": "2026-11-17：完整生命周期 + lock/审计 + bindings/requires/sealed/merge/minPlatform/启停。"
+  },
+  {
+   "id": "gap-20261117-pack-binding",
+   "title": "绑定包（新类型 descriptor + 实现）",
+   "app": "platform",
+   "requirement": "新字段/视图/动作类型可插拔",
+   "capability": "pack.binding",
+   "layer": "C4",
+   "status": "rejected",
+   "frequency": 4,
+   "impact": [
+    "platform"
+   ],
+   "workaround": "binding pack 安装/移除 + serve 启动校验已落；新类型 descriptor/运行时注册仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#5.3",
+   "note": "2026-11-17 边界裁定：绑定包可声明/校验/安装已有槽位，也能带 descriptor；但「新类型执行代码」不能从包加载——没有安全沙箱/签名/回滚边界，必须随二进制发版。descriptor/安装契约已交付，实现不在 C1，拒绝伪装成配置能力。",
+   "rejectedBy": "ADR: binding-pack boundary"
+  },
+  {
+   "id": "gap-20261117-product-clean-room",
+   "title": "clean-room 安装/升级/回滚验收",
+   "app": "platform",
+   "requirement": "产品化交付要能装包→起站→升级→回滚",
+   "capability": "product.clean-room",
+   "layer": "C5",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "platform"
+   ],
+   "workaround": "运行时门禁有；无端到端产品验收",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.5",
+   "deliveredBy": "scripts/verify-clean-room-server.mjs#run",
+   "note": "2026-11-17：new/apply/check/serve/登录/config/数据 + 升级回滚 + 离线 tar 二进制 new/serve。"
+  },
+  {
+   "id": "gap-20261117-product-versioning",
+   "title": "版本面（minPlatform/pack 版本/弃用）",
+   "app": "platform",
+   "requirement": "包与平台版本要能协商",
+   "capability": "product.versioning",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "platform"
+   ],
+   "workaround": "modu version + pack minPlatform/packVersion/lock 已落；弃用/迁移注册表仍缺",
+   "source": "docs/requirements/platform-stability.md",
+   "deliveredBy": "scripts/verify-deprecations.mjs#check",
+   "note": "2026-11-17：弃用登记 registry + 门禁；minPlatform/packVersion/lock 已有。"
+  },
+  {
+   "id": "gap-20261117-capability-catalog",
+   "title": "能力目录（机器可读）",
+   "app": "platform",
+   "requirement": "MCP/agent 需要发现可用能力与限制",
+   "capability": "product.catalog",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "platform"
+   ],
+   "workaround": "物料 catalog + 能力矩阵两套口径",
+   "source": "platform/catalog.json",
+   "deliveredBy": "platform/catalog.json"
+  },
+  {
+   "id": "gap-20261117-action-export",
+   "title": "导入/导出：列映射、全量筛选、错误文件",
+   "app": "platform",
+   "requirement": "按当前筛选导出全量、导入带列映射与错误报告",
+   "capability": "action.export-import",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "shop",
+    "crm"
+   ],
+   "workaround": "resource.export + columnMap/columns；导入 columnMap + 错误行号；全量筛选导出/错误文件仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.5",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#resource.export",
+   "note": "2026-11-17：fetchAll 分页全量 + filter/pageSize/maxRows；导入 columnMap + errorsCsv 错误文件。"
+  },
+  {
+   "id": "gap-20261117-data-rollup",
+   "title": "关系汇总列（count/sum/avg over relation）",
+   "app": "platform",
+   "requirement": "父级进度/任务计数/金额汇总要作为字段直接读写与排序",
+   "capability": "field.rollup",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "pm",
+    "crm",
+    "shop"
+   ],
+   "workaround": "页面 $computed rollup 可按当前行集分组汇总并回填；服务端全量/跨页 rollup 仍缺",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.3",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#mergeRollupRows",
+   "note": "2026-11-17：resource.list.rollup 服务端 group-by 汇总并按组回填；继承主列表筛选，跨页。模型汇总列仍未做。"
+  },
+  {
+   "id": "gap-20261117-view-saved-views",
+   "title": "保存视图只到浏览器本地，缺服务端用户偏好",
+   "layer": "C0",
+   "source": "packages/core/src/spec/prefs.ts",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "换设备/清缓存后筛选与列集丢失",
+    "团队无法共享视图"
+   ],
+   "workaround": "pref.load/pref.save 浏览器本地记忆；跨设备待服务端 modu_pref",
+   "capability": "view.saved-views",
+   "app": "platform",
+   "requirement": "个人筛选/列集/排序需要记忆，换设备与清缓存后不丢",
+   "deliveredBy": "modu-server/src/store.ts#loadPref",
+   "note": "2026-11-17：modu_pref 按 actor 存服务端；页面 pref.load/save 经 /api/prefs 读写，失败回退 localStorage。团队共享仍缺。"
+  },
+  {
+   "id": "gap-20261117-field-ui-metadata",
+   "title": "模型 label/ui 已存储但页面物料未自动消费",
+   "layer": "C1",
+   "source": "packages/core/src/models/types.ts",
+   "status": "delivered",
+   "frequency": 2,
+   "impact": [
+    "页面仍需逐字段手写 label/options",
+    "模型元数据不能一处改处处生效"
+   ],
+   "workaround": "模型声明 label/ui；页面显式配置或由 AI 读取后写入 spec",
+   "capability": "field.ui-metadata",
+   "app": "platform",
+   "requirement": "字段标签/控件/格式希望一处声明、页面自动消费",
+   "deliveredBy": "scripts/modu.mjs#cmdScaffold",
+   "note": "2026-11-17：scaffold 消费模型 label/ui 生成页面；既有页面不自动回填。"
+  },
+  {
+   "id": "gap-20261117-query-flat-join",
+   "title": "关系投影仍是 embed 后客户端展平，不是 SQL left join",
+   "layer": "C0",
+   "source": "packages/core/src/spec/runtime.ts",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "大结果集多一次嵌套结构/客户端开销",
+    "不能按平铺列直接排序/分页"
+   ],
+   "workaround": "select 关系(列) + derive 展平；过滤/排序走 relation filter/sort",
+   "capability": "query.relation-project",
+   "app": "platform",
+   "requirement": "关联字段需要平铺到行形状并可直接排序/分页",
+   "deliveredBy": "modu-server/src/pgliteQuery.ts#FlatJoin",
+   "note": "2026-11-17：FK 单值关系 left join 平铺（目标子查询别名防撞名）；N:M 明确拒绝，平铺列不可过滤/排序。"
+  },
+  {
+   "id": "gap-20261117-view-recipes",
+   "title": "页面配方只到 list-detail",
+   "app": "platform",
+   "requirement": "PM 多页希望用配方重建，减少手写 spec",
+   "capability": "view.recipes",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "master-detail/dashboard/wizard 仍需手写",
+    "PM 6 页复用率有限"
+   ],
+   "workaround": "modu recipe 支持 list-detail / master-detail；dashboard/wizard 仍用 PageSpec 手写",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#4.5",
+   "deliveredBy": "packages/core/src/spec/recipes.ts#compileRecipe",
+   "note": "2026-11-17：list-detail/master-detail/dashboard/settings/wizard 配方编译成 PageSpec。"
+  },
+  {
+   "id": "gap-20261117-action-assign",
+   "title": "通用指派/转交动作",
+   "app": "platform",
+   "requirement": "页面/命令里通用地把一条记录转给某人",
+   "capability": "action.assign",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "pm",
+    "approval"
+   ],
+   "workaround": "审批有 transfer/add-sign API；通用 assign 动作未做",
+   "source": "docs/requirements/zero-code-capability-roadmap.md#9.4",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#resource.assign",
+   "note": "2026-11-17：PageSpec resource.assign（resource/id/field/value，受控写 + 失效）。命令 DSL 未加 assign 步骤。"
+  },
+  {
+   "id": "gap-20261118-approval-g1-callback-identity",
+   "title": "审批回调以提交人身份执行，结论可被提交人伪造",
+   "app": "approval",
+   "requirement": "审批通过/拒绝后的业务落账需要可信的「审批系统身份」；现状 onApprove/onReject 经 outbox 以**提交人**身份执行命令，回调命令的 permission 必须是提交人也持有的码 → 提交人理论上可直呼回调命令伪造「已批」状态（payload 同样自报）",
+   "capability": "logic.approval",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "approval",
+    "pm",
+    "shop"
+   ],
+   "workaround": "回调命令只落 status + approved_ref + 意见，真章在实例 steps（approver 快照）；本案例规则闸门限制重复落账，但拦不住「提交人对自己的在审单直呼 approve-callback」",
+   "source": "examples/approval/README.md#G1",
+   "note": "回调命令集合护栏：被 approvals 引用的命令在非引擎入口（/api/cmd、automation 等）一律 422 APPROVAL_CALLBACK_SYSTEM_ONLY，只有 outbox approval.callback（source=approval-callback）能执行；提交人不再能伪造「已批」。验收：verify:runtime G1 两断言 + 真机直呼 422。",
+   "deliveredBy": "modu-server/src/logicService.ts#invoke"
+  },
+  {
+   "id": "gap-20261118-approval-g2-submit-guard",
+   "title": "审批发起缺业务前置闸门与进行中去重",
+   "app": "approval",
+   "requirement": "submitApproval 不读资源状态（无法声明「仅 draft 可提交」）、不查同 resourceId 的进行中实例 → 草稿单可发起、同单可重复发起（走查实证：重复发起创建第二个实例）",
+   "capability": "logic.approval",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "业务状态纪律由命令规则承担（approve-callback-check 的 in_review 闸门拒第二次落账，回调节流进 outbox 重试/死信）；发起侧无法配置闸门",
+   "source": "examples/approval/README.md#G2",
+   "note": "同 approval×resourceId 进行中实例去重（APPROVAL_DUPLICATE_ACTIVE，去重不要求 def.resource）+ ApprovalDef.resourceStateWhen 对受控读资源行求值（APPROVAL_RESOURCE_STATE）；端点状态码按错误族分（404/403/422）。验收：verify:runtime G2 三断言 + 真机重复发起 422。",
+   "deliveredBy": "modu-server/src/logicService.ts#submitApproval"
+  },
+  {
+   "id": "gap-20261118-approval-g3-payload-trust",
+   "title": "审批链条件分支吃提交人自报 payload，不读资源行",
+   "app": "approval",
+   "requirement": "step.when 的 MBEL env 只有 {payload}（提交人手填/页面拼的 JSON），金额条件分支（≥1000 走财务、≥5000 走总经理）可被伪造 payload 绕行——大额链躲成小额链",
+   "capability": "logic.approval",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "走查按真值演示；正确的形态是 when 能读 resource 行（resourceId 已在 submit 里，引擎却不加载行数据）",
+   "source": "examples/approval/README.md#G3",
+   "note": "step.when 的 env 增加 resource（受控读行快照），条件分支改读真行；案例 approvals.json 的金额条件已切到 resource.amount。验收：verify:runtime G3 两断言（小额行 NO_STEPS、大额行可用）。",
+   "deliveredBy": "modu-server/src/logicService.ts#submitApproval"
+  },
+  {
+   "id": "gap-20261118-approval-g4-decidedby-missing",
+   "title": "审批结论回调不带审批人身份（decidedBy/decidedAt）",
+   "app": "approval",
+   "requirement": "业务表想落「谁批的、什么时候批的」：回调 input 只有 {instanceId, resourceId, payload, decision, comment}，没有 decidedBy → 只能落 approved_ref 反查实例 steps 的 decidedBy 快照",
+   "capability": "logic.approval",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "approved_ref 列 + 审批中心/实例详情看真章；业务表自身不盖章",
+   "source": "examples/approval/README.md#G4",
+   "note": "回调 input 增加 decidedBy/decidedAt（决策时刻盖章）；案例模型加 approved_by/decided_at 列并随回调落账。验收：verify:runtime G4 断言 + 真机小额链 approved_by=u-li/decided_at 落表。",
+   "deliveredBy": "modu-server/src/logicService.ts#enqueueApprovalCallback"
+  },
+  {
+   "id": "gap-20261118-approval-g5-spec-submit-action",
+   "title": "业务页没有声明式「提交审批」动作",
+   "app": "approval",
+   "requirement": "spec 词表没有 approval.submit 动作：业务页按钮只能发命令（推业务状态），审批实例的发起要去审批收件箱手填「业务对象 id」（行 id，不是单号）+ payload JSON——两步不同源，漏一步就是「卡住」状态",
+   "capability": "view.form",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval",
+    "pm"
+   ],
+   "workaround": "页面详情抽屉展示行 id 提示复制；README 写明两步口令；收件箱发起表单可用",
+   "source": "examples/approval/README.md#G5",
+   "note": "ACTION_KINDS 新增 approval.submit（definition/resourceId/payload）：runtime 分发 + renderer 透传 + createServerApprovalSubmitter（POST /api/approvals/:id/submit）+ spec 校验（缺 definition/resourceId 报错）。案例页「提交审批」已改一键链（命令+发起）。验收：verify:authoring G5 断言 + 真机点击 PR-2601 → in_review + 实例已建。",
+   "deliveredBy": "packages/core/src/spec/runtime.ts#approval.submit"
+  },
+  {
+   "id": "gap-20261118-approval-g6-pack-missing-approvals",
+   "title": "数据包 contributions 不含 approvals.json",
+   "app": "approval",
+   "requirement": "pack.data 能带 models/commands/rules/menus/specs/seeds/tests，唯独没有 approvals 键——审批定义进不了包，起步包 apply 后必须手工补 .modu/approvals.json 才能闭环",
+   "capability": "pack.data",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "本案例 pack 刻意只带可贡献的 25 个文件，README 写明 apply 后手工补审批定义；validate 对缺 approvals 不感知（包合法、闭环缺一环）",
+   "source": "examples/approval/README.md#G6",
+   "note": "contributions 增加 approvals 键（TARGET_FILE approvals.json）；案例包 26 文件含审批定义，干净目标 apply 后 check+test 全绿。验收：pack validate 26 文件 + verify:pack 46 项。",
+   "deliveredBy": "scripts/modu-pack.mjs#ROOT_CONTRIBUTIONS"
+  },
+  {
+   "id": "gap-20261118-approval-g7-orgin-silent-empty",
+   "title": "orgIn 数据范围对无 org_id 列的表静默匹配空集",
+   "app": "approval",
+   "requirement": "own_org/own_org_subtree 的行级条件是 org_id IN (组织白名单)：业务表没建 org_id 列时条件匹配 0 行——主管角色打开列表是**空页**，无校验、无告警（初版踩中：lead.li 0 行）",
+   "capability": "permission.scope5",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 5,
+   "impact": [
+    "approval",
+    "shop"
+   ],
+   "workaround": "模型补 org_id 列 + 命令 compute 从 $org 兜底盖章（org == nil ? nil : org.id，DSL 测试无 org 根时为 nil）；补齐后 own_org_subtree 4 行全对",
+   "source": "examples/approval/README.md#G7",
+   "note": "modu check 新增「数据范围（org 档 × org_id 列）」块：own_org/own_org_subtree 授权 × 模型无 org_id 列 → 报错点名表名。验收：verify:check G7 正负例（31 通过）+ 案例补列后 7 块全绿。",
+   "deliveredBy": "modu-server/src/check.ts#scopeOrgColumnSection"
+  },
+  {
+   "id": "gap-20261118-approval-g8-idempotent-key-dangling",
+   "title": "幂等键引用缺位不报错，跨调用共享 undefined 缓存键",
+   "app": "approval",
+   "requirement": "idempotentBy 写了 input 里不存在的键（初版 purchase.register 误写 requestCode，input 只有 code）→ 所有调用共享同一个 undefined 缓存键：**不同的单返回第一次登记的结果**（DSL 走查抓到）。check 只查「有没有 idempotentBy」，不查键是否可解析。同族：幂等键跨单撞值（两单同 reqId）重放前单结果",
+   "capability": "logic.command",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval",
+    "shop",
+    "pm"
+   ],
+   "workaround": "键名对齐 input.code 后修复；reqId 由页面 string(now()) 按次现算避免撞值",
+   "source": "examples/approval/README.md#G8",
+   "note": "幂等键引用缺位 → 运行时拒绝执行（IDEMPOTENT_KEY_UNDEFINED，早于管道、不进幂等索引、不落业务拒绝审计）；不再静默共享 undefined 缓存键。验收：verify:logic G8 两断言（249 通过）+ leave/shop 旧测试按新语义更新（shop 页测还揭出 undefined 过滤退化全表读的潜在 bug，已改为显式 /printRow）。",
+   "deliveredBy": "packages/core/src/logic/command.ts"
+  },
+  {
+   "id": "gap-20261118-approval-g9-rule-params-forgeable",
+   "title": "命令规则的 params 阈值可被请求体整体替换",
+   "app": "approval",
+   "requirement": "cmdPost：`params = body.params ?? resolve(actor)`——调用方自报 params 时**参数表被整体忽略**（不是合并）→ 实证：自报 invoice_min_amount=999999 让 2600 元无附件单越过 1000 门槛过闸。运行时口径与「参数从库读、防伪造」的铁律口径分叉（fetch 闸门两键是服务端覆盖，其余 params 键不是）",
+   "capability": "logic.command",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval",
+    "shop",
+    "trend"
+   ],
+   "workaround": "本案例演示按参数表真值（不伪造）；正确的形态：规则可见 params 一律服务端解析（表值优先、caller 不可覆盖，或明确白名单）",
+   "source": "examples/approval/README.md#G9",
+   "note": "规则 params 表值优先合并：{...body.params, ...resolvedValues}——请求体只能填表外键，配置过的阈值不可伪造（replay 端点同口径）。验收：AGENTS 铁律 2 v2.12① + verify:binding/peers 回归 + 真机自报 999999 仍被表值 1000 拒（DECISION_REJECTED）。",
+   "deliveredBy": "modu-server/src/main.ts#cmdPost"
+  },
+  {
+   "id": "gap-20261118-approval-g10-menu-permission-fail-open",
+   "title": "menus.json 的菜单 permission 默认不生效（rbacStore fail-open）",
+   "app": "approval",
+   "requirement": "菜单可见性过滤走 rbacStore.can（casbin），而 rbacStore 默认关闭（VITE_PG_RBAC）→ fail-open：无 modu.page.purchase-records.read 的申请人**照常看到并打开**采购登记菜单；页面级仍被服务端拦截（资源读 403 toast 实证）——是 UX 级缺口不是越权",
+   "capability": "permission.rbac",
+   "layer": "C1",
+   "status": "delivered",
+   "frequency": 4,
+   "impact": [
+    "approval",
+    "pm",
+    "shop"
+   ],
+   "workaround": "服务端三层（数据/命令/资源）拦截都在；菜单照常渲染，点进去是人话 403。iam 权限码（iamStore.can）与菜单过滤的接线缺失",
+   "source": "examples/approval/README.md#G10",
+   "note": "项目模式菜单过滤改接 iamStore.can（canCode）：menus.json 的 permission.obj 按 iam 权限码过滤，rbacStore fail-open 不再兜底菜单可见性；移动端 Tab 同口径（AppLayout）。验收：verify:shell 43 通过 + 真机 zhang 菜单不再出现「采购登记」。",
+   "deliveredBy": "packages/core/src/app/shell/menu.ts"
+  },
+  {
+   "id": "gap-20261118-approval-g11-data-filter-noop",
+   "title": "HTTP /api/data 的 filter= 是保留不用的键，静默返回全表",
+   "app": "approval",
+   "requirement": "README/示例文档写 `?filter=late=true`：实际 `filter` 在 RESERVED 名单里被静默忽略（返回全表），正确的过滤语法是 `列=eq.值`（query 键名即列名）——静默全表既是文档漂移也违反「读的克制」",
+   "capability": "query.filter-operators",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval",
+    "pm"
+   ],
+   "workaround": "走查改用 ?code=eq.PR-2800 取单行；建议：filter= 要么实现要么报错，pm README 示例同修",
+   "source": "examples/approval/README.md#G11",
+   "note": "filter= 保留键从静默忽略改为 400 报错（说出口正确语法 ?列=eq.值）；scripts 零使用确认 + pm README 示例已修。验收：verify:provider 40 通过 + 真机 400 文案。",
+   "deliveredBy": "modu-server/src/dataProxy.ts"
+  },
+  {
+   "id": "gap-20261118-approval-g12-rowaction-no-state-guard",
+   "title": "行操作不按行状态过滤（按钮全量渲染）",
+   "app": "approval",
+   "requirement": "已登记/已通过的单仍渲染「提交审批/撤回」按钮，点击被服务端人话拒绝——spec 的 rowActions 没有「按行数据声明可见性」的词表",
+   "capability": "view.table",
+   "layer": "C4",
+   "status": "delivered",
+   "frequency": 2,
+   "impact": [
+    "approval",
+    "pm"
+   ],
+   "workaround": "服务端闸门兜底（人话拒绝）；行数少的台账可接受",
+   "source": "examples/approval/README.md#G12",
+   "note": "DataTable rowAction 支持 when（MBEL env {row}，内核懒加载、求值失败折平不显示）；契约 zod 同步。案例页编辑/提交限定草稿、撤回限定草稿+审批中。验收：verify:authoring G12 断言 + 真机已通过行操作列为空。",
+   "deliveredBy": "packages/core/src/spec/materials/data.tsx"
+  },
+  {
+   "id": "gap-20261118-approval-g13-dsltest-decimal-not-string",
+   "title": "DSL 内存库不模拟 decimal 字符串化",
+   "app": "approval",
+   "requirement": "命令写 number 600，DSL 测试库读回 600（number）；真 PGlite/PG 读回 \"600.00\"（string）——规则里的类型路径测试与生产不完全同构：float() 两侧都过，但任何字符串比较法会「测试绿、生产炸」",
+   "capability": "logic.command",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 3,
+   "impact": [
+    "approval",
+    "shop"
+   ],
+   "workaround": "本案例规则全部 float() 显式换边（两侧兼容），测试与生产同绿；模板纪律写进 README",
+   "source": "examples/approval/README.md#G13",
+   "note": "静态护栏 LINT_DECIMAL_ORDERING（error 级）：decimal 列直接参与排序比较 → check 非零，强制 float()/int() 显式换边（store 字符串化方案因 shop 测试数字断言面过大而选 lint 路线）。验收：verify:logic G13 五断言（249 通过）+ 全部案例 check 全绿。",
+   "deliveredBy": "packages/core/src/logic/lint.ts"
+  },
+  {
+   "id": "gap-20261118-approval-g14-pageheader-props-lax",
+   "title": "PageHeader title/subTitle 写在元素顶层静默渲染默认值",
+   "app": "approval",
+   "requirement": "初版把 title/subTitle 写在元素顶层（不在 props 里）→ 渲染成默认「标题」，validateSpec 0 错误——物料契约对未知顶层键宽容，作者拿不到反馈",
+   "capability": "view.field-render",
+   "layer": "C0",
+   "status": "delivered",
+   "frequency": 2,
+   "impact": [
+    "approval"
+   ],
+   "workaround": "截图走查发现后改到 props；建议物料契约对「看起来像 props 的顶层键」给提示",
+   "source": "examples/approval/README.md#G14",
+   "note": "元素顶层出现「物料 props 形状里的键」→ 警告『写在元素顶层不会生效（渲染只读 props）——疑似应写在 props 里』。验收：verify:authoring G14 正反例（188 通过）+ 案例归位后 0 提示。",
+   "deliveredBy": "packages/core/src/spec/catalog.ts#validateSpec"
+  },
+  {
+   "id": "gap-20261119-asset-harness-uuid-pk",
+   "title": "DSL 内存库不模拟业务表隐式 uuid 主键",
+   "app": "asset",
+   "requirement": "命令 insert 写 id: 业务单号、update 按业务单号定位——DSL 内存库照单全收（43 用例全绿），真 PGlite 主键是 uuid（gen_random_uuid）→ 运行态 22P02 string_to_uuid。approval 先例是纪律级（insert 不写 id、update 用 $entity.id 或 update.where 业务键），但没有机器护栏拦住新作者",
+   "capability": "logic.command",
+   "layer": "C0",
+   "status": "open",
+   "frequency": 3,
+   "impact": [
+    "asset",
+    "任何新案例"
+   ],
+   "workaround": "案例侧修复：insert 删 id（uuid 默认）、update 改 where 业务键定位（2026-11-11 已有，fail-closed STEP_UPDATE_NO_MATCH）",
+   "source": "examples/asset/README.md#第二波运行态发现",
+   "note": "C4 候选：LINT（persist 对 modu_app.* 资源写 id 字段或 update 以非 where 方式用字符串业务键定位 → check error）；与 G13（decimal 字符串化）同族——DSL harness 与真库类型语义不对齐的第三块"
+  },
+  {
+   "id": "gap-20261119-asset-harness-datetime-timestamptz",
+   "title": "DSL 内存库不模拟 timestamptz 参数化（now() ns 写 datetime 列）",
+   "app": "asset",
+   "requirement": "命令 compute 用 now()（MBEL epoch-ns）兜底写 datetime 列——内存库照单全收，真库 timestamptz 参数序列化 → Invalid time value（RangeError）。datetime/date 列的既证口径是收字符串（approval decided_at/purchased_at、pm completed_at 全部如此），但同样没有机器护栏",
+   "capability": "logic.command",
+   "layer": "C0",
+   "status": "open",
+   "frequency": 2,
+   "impact": [
+    "asset",
+    "任何新案例"
+   ],
+   "workaround": "案例侧修复：datetime 列只收 input 字符串（页面 $computed now 返回本地 ISO 串；调度路径缺省 nil，时间在审计里）",
+   "source": "examples/asset/README.md#第二波运行态发现",
+   "note": "C4 候选：LINT（datetime 列的值表达式引用 now()/date() → check error，提示改收字符串）；或 UoW 层 ns→ISO 转换。与 G13/gap-20261119-asset-harness-uuid-pk 同族"
+  },
+  {
+   "id": "gap-20261119-asset-menu-not-refreshed-after-login",
+   "title": "登录成功后侧栏项目菜单不重算（要整页刷新才出现）",
+   "app": "asset",
+   "requirement": "登录前 bootstrap 的菜单装配 canCode 全 false，登录成功（SPA 内导航、无整页刷新）后侧栏不重算——新用户首登看到空业务菜单，刷新才出现。系统管理组与项目菜单组同样受影响",
+   "capability": "permission.rbac",
+   "layer": "C0",
+   "status": "open",
+   "frequency": 2,
+   "impact": [
+    "asset",
+    "所有 org/password 档项目"
+   ],
+   "workaround": "浏览器刷新（登录态持久化，刷新后菜单齐全）",
+   "source": "examples/asset/README.md#第二波运行态发现",
+   "note": "auth:none 档不受影响（canCode 全放行）；approval G10（菜单接 iamStore.can）的余问：can 的依赖没有跟 session 变化重算。C0/C1 修复候选：AppLayout 菜单 useMemo 订阅 session store。capability 归 permission.rbac（G10 菜单接 can 同族——can 的依赖未随 session 变化重算）"
+  }
+ ]
+}

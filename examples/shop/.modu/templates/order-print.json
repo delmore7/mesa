@@ -1,0 +1,9 @@
+{
+  "id": "order-print",
+  "title": "销售订单打印",
+  "kind": "pdf",
+  "page": { "size": "A4", "margin": "16mm" },
+  "data": { "from": "command", "command": "order.print" },
+  "fields": ["order.order_no", "order.customer", "order.order_date", "order.status", "order.remark", "order.owner_id", "items", "total"],
+  "note": "清单只被 printService 读 page（纸张/边距）——其余键是给人看与 AI 生成用的说明。模板正文在同级 order-print.html。"
+}

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "packs": {
+    "asset.core": {
+      "packVersion": "0.2.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T22:35:44.128Z",
+      "files": {
+        "models.json": "186c90f7e4a43116183d9aa41de7b6258b99b1c65ae22156195a29406a3e9fe2",
+        "rules.json": "e06a51c6c2e6b53799de880e5e4a2d28e5368002562808eea17aa957d1969373",
+        "commands.json": "a18a32931208da7da93c5ea3e72f3a7c96abff718d1053c8c12ceca55acd3635",
+        "machines.json": "cec8a277e6b1137541866cd0c79eaa8bc99f519fc813479dc1fe3a9935edefa1",
+        "schedules.json": "c4d84571f00741ad8349d463166e89785a7ad1125d653a969370ebe84b480fd0",
+        "integrations.json": "4334dbfa62b0ec82b30abc3dc04ca8da92e32d25308de596f932c0c023fd42f5",
+        "menus.json": "72871f7a218f2d7f1e7e41a7fb4f07b0919ae0239448e10ae971184f0af87a37",
+        "specs/asset-list.json": "530ce8b9852e48b77dddd3e31bfa2c7930da8e1ba6ea82196d05827bb2286fd9",
+        "specs/borrow-list.json": "d6b7aa7238c042dc025f9e54eaf6b5556194a1b9849fc0b70c45be593a42b551",
+        "specs/stocktake-list.json": "6eeb27c79b61f4be1d54f012d50aaa832289ad8b503247df01888c010b2b39ee",
+        "specs/asset-overview.json": "119b104cabf4333ce3a403dad963fff51490bd9895109c828336bb6ea351fb1b",
+        "seeds/asset_borrows.json": "dccca85928c1fd9d2c70baaf6cb8af8774cdb971256f661cad85aafd93aa0005",
+        "seeds/asset_stocktakes.json": "06bed1f7365cdd6829b168c92d6929e3afffd7e21997356385a1fcdae6867a8f",
+        "seeds/assets.json": "f9a82ae57e0298c4be152bcb890881baca80232ba093348caae45bd04947201d",
+        "tests/commands/asset.borrow.test.json": "fe04b3e77482171434ebb5bd2a14e8526db6d35a22901c37d578faa1a2a16166",
+        "tests/commands/asset.create.permission.test.json": "1cb4a8c24e43f4912d1db5ffc1ac6d87b2aa678b23b44139262c13c784246592",
+        "tests/commands/asset.create.test.json": "3109e6b5032fbefacf8377d0886eeb2148cb1d39bd9bad29271b511c3baeefc4",
+        "tests/commands/asset.overdue.scan.test.json": "7bf47feb56238eb28037cd256b0196a9038472b54d2e50dc5c23340d0dd8dd8c",
+        "tests/commands/asset.receipt.set.test.json": "7e12db620624fb0b349c3d8570140ac787f67fe5be8ad6567932b96b6bb5b0ea",
+        "tests/commands/asset.retire.test.json": "f401a275d60fab4f3239496215fc125f81f27769a641a6cc7389ef0be6d7d5fc",
+        "tests/commands/asset.return.test.json": "1f0e0d4a6abe61f1336826871622995e1f5dfcc716f57d5ffd24220f962e5949",
+        "tests/commands/asset.stocktake.confirm.test.json": "4c2cd567eb6840ac1159a8ab4d1e2364edbab14e6a0c56867cd80821a005abd3",
+        "tests/commands/asset.stocktake.scan.test.json": "4ef33bb3c6f36cf32865e33f753977ab5624966df1788985e7dc52f8d6a7e7cd",
+        "tests/pages/asset-list.test.json": "776d44e66b251ffed2fef22e35095e9af817b5339d729876ffabe63bff1bb153",
+        "tests/pages/asset-overview.test.json": "9e1f7b801bbb9956e354eabfbc06df8d9fc543157bc9ddd10a0c33e28a04b517",
+        "tests/pages/borrow-list.test.json": "259075ad1d9ec8c28dd46a3e93243aa2d703e243fe50f84c43add395841054be",
+        "tests/pages/stocktake-list.test.json": "95380a2a4410c648722325e1c748042f8fd36c95a25786c8bcdf94253f49e5b5",
+        "tests/rules/asset.borrow-check.test.json": "3f50a59acb4d4545c571c443806ab033f1007f31383c17c15953ae68b263c74b",
+        "tests/rules/asset.create-check.test.json": "d6e865c90f0a92ba045167c49a6fbffd42deacc64fc601000167035e6d54c452",
+        "tests/rules/asset.retire-check.test.json": "f25a62212a043402440f96c4c28a3cff7daa188b1574d6351cd1b7efdc7ec42b",
+        "tests/rules/asset.return-check.test.json": "14dd05541433946b834711fdbf6227c301148dae8ee6e96373ce72de140207b7",
+        "tests/scenarios/asset-loop.test.json": "c2d626a5d61ae8cd3ae45399af2ac424431d25c53450e92967165b515af42700"
+      }
+    }
+  }
+}

@@ -1,0 +1,152 @@
+[
+  {
+    "id": "lab.seq-rule-check",
+    "resource": "modu_app.lab_seq_rule",
+    "kind": "judge",
+    "inputs": [
+      "input"
+    ],
+    "rules": [
+      {
+        "when": "input.code == nil || input.code == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺规则标识（发号按它分桶，改模板不重置序列）"
+        }
+      },
+      {
+        "when": "len(input.code) < 2",
+        "then": {
+          "allow": false,
+          "reason": "规则标识至少 2 个字符（如 SP / CY / BG）"
+        }
+      },
+      {
+        "when": "input.doc == nil || input.doc == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺单据名称"
+        }
+      },
+      {
+        "when": "input.format == nil || input.format == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺号码模板（如 SP-YYYYMMDD-###）"
+        }
+      },
+      {
+        "when": "input.prefix == nil || input.prefix == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "业务号前缀必填（如 SP / ZL，号码开头的字母段）"
+        }
+      },
+      {
+        "when": "input.kind != \"seq\" && input.kind != \"datetime\"",
+        "then": {
+          "allow": false,
+          "reason": "编号类型只能是「序号」或「时间 + 序号」"
+        }
+      },
+      {
+        "when": "input.kind == \"datetime\" && (input.timePart == nil || input.timePart == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "时间 + 序号 必须选时间粒度（年 / 年月 / 年月日 / 年月日时）"
+        }
+      },
+      {
+        "when": "input.digits == nil || input.digits < 1 || input.digits > 12",
+        "then": {
+          "allow": false,
+          "reason": "序号位数必须是 1 到 12 之间"
+        }
+      },
+      {
+        "when": "input.startValue == nil || input.startValue < 1",
+        "then": {
+          "allow": false,
+          "reason": "起始值必须 ≥ 1（默认从 1 开始）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "编号规则闸门：前缀必填、类型与时间粒度成对、位数与起始值在范围内。模板合法性仍由 numbering 步骤判，周期与示例号由模板推导后自动落表。"
+  },
+  {
+    "id": "lab.seq-issue-check",
+    "resource": "modu_app.lab_seq_issue",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则不存在：先到「编号规则」页配好模板再发号（beforeLoad 按 ruleCode 读 lab_seq_rule）"
+        }
+      },
+      {
+        "when": "entity.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "该编号规则已停用：停用规则不参与发号，历史号仍有效"
+        }
+      },
+      {
+        "when": "entity.format == nil || entity.format == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "规则缺号码模板，无法格式化"
+        }
+      },
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据：同一次发号意图重复提交必须合并，不能一次点击扣两个号"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "发号闸门。ticket 是幂等键：同一次「点开发号抽屉」生成的票据在整次交互内不变，双击或网络重试都只消耗一个号；关掉再打开是新票据，才会拿新号。"
+  },
+  {
+    "id": "lab.seq-void-check",
+    "resource": "modu_app.lab_seq_issue",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "号码不存在（按 no 定位）"
+        }
+      },
+      {
+        "when": "entity.status == \"void\"",
+        "then": {
+          "allow": false,
+          "reason": "该号码已作废，不能重复作废"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "作废必须填原因（留痕要求）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "作废只打标（status=void），号不释放——「已占用号码永不复用」的落点。作废后该号仍占着计数器，下一张单据拿到的是更大号。"
+  }
+]

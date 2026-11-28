@@ -1,0 +1,43 @@
+{
+  "target": { "kind": "rule", "id": "milestone.create-check" },
+  "tier": "①",
+  "note": "挂里程碑闸门：同名查重（DB 侧 uq_milestone 双保险）+ 项目存在且进行中。",
+  "cases": [
+    {
+      "name": "正常挂里程碑走 default",
+      "env": {
+        "input": { "projectCode": "P-2603", "name": "里程碑评审" },
+        "entity": null,
+        "project": { "id": "p-3", "code": "P-2603", "status": "active" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "同项目下同名重复",
+      "env": {
+        "input": { "projectCode": "P-2601", "name": "原型评审" },
+        "entity": { "id": "ms-01", "project_code": "P-2601", "name": "原型评审" },
+        "project": { "id": "p-1", "code": "P-2601", "status": "active" }
+      },
+      "expect": { "allow": false, "reason": "同项目下已有同名里程碑" }
+    },
+    {
+      "name": "项目不存在",
+      "env": {
+        "input": { "projectCode": "P-9999", "name": "里程碑" },
+        "entity": null,
+        "project": null
+      },
+      "expect": { "allow": false, "reason": "项目不存在" }
+    },
+    {
+      "name": "项目已结项",
+      "env": {
+        "input": { "projectCode": "P-2509", "name": "复盘里程碑" },
+        "entity": null,
+        "project": { "id": "p-5", "code": "P-2509", "status": "closed" }
+      },
+      "expect": { "allow": false, "reason": "项目已结项，不能再挂里程碑" }
+    }
+  ]
+}

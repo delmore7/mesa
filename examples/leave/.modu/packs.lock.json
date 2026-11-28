@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "packs": {
+    "leave.core": {
+      "packVersion": "0.1.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T06:07:11.209Z",
+      "files": {
+        "models.json": "54abf162053be7a3ecafe9de3e365892a8a8a4e697ee4d954676e51f42d14ff7",
+        "rules.json": "937877b642bdd48c6b1f5c1d2d46ae46f096fc7257883cdcf2fe94e80321acfd",
+        "commands.json": "cdb5468486f6dae7009ee903b0ec897821c573499c546fdb9e265e4afcf8bc97",
+        "machines.json": "acca7462e9f720c5e8a7ef74d49cef7073b1eadd08e2318d5b6dfcc524261b67",
+        "integrations.json": "7faa319c44af4f68acac71949f8ef108d5d38be95de6906d26a75bff003e19f2",
+        "menus.json": "91f45f4dedd6e16ba907fcda9b40f198e5ba09e24c1d4ee9e9b31cca1c96d4e4",
+        "specs/leave-approve.json": "fea3f51d757c8220882b479ee75d2839eb5cccd95bde0d61b4478421fd46fea7",
+        "specs/leave-form.json": "b1339a4a1e16e66531f71eb612f4e10f8a0fbcc6e8c9b9f48c18eed025cbce41",
+        "specs/leave-list.json": "ba6126add50bbea24a9fe88045e3c09fe03196ef4bdd50eebca0b42d886458ff",
+        "seeds/leave_requests.json": "031f9e70d6ab8fd9db891668f1a6512ce2c45b576faedfa3712ee17449c814b9",
+        "tests/commands/leave.approve.permission.test.json": "b22390c5eab39c4406ea6596b84c09fa66f8a794ca2b1b2df5e0b2b7d59faa5b",
+        "tests/commands/leave.approve.test.json": "dd223cee65efeee522e65a9f1440736622a420962ffd5cc8aa603bb8a4080c58",
+        "tests/commands/leave.reject.test.json": "29c011986395f9a80673aa3f5df1ea8fd07901ac4db22e810d7249d28b3e1ab8",
+        "tests/commands/leave.submit.test.json": "630a5594e3fe166c3935464b00ffdadd52c065144fe64f1612e3196e5fe0aafb",
+        "tests/pages/leave-approve.test.json": "dcec74a750acde661f3d84753859e73347167b7c5f0717f364c94f302bc32bdb",
+        "tests/pages/leave-form.test.json": "815e47d9b96be657dd2017f995342f8409e52435fb0749266cabaa7c6dc19aad",
+        "tests/rules/leave.approve-check.test.json": "62d01ffb8b7afb674a0dadc6c62160c70e7688795b11efb1a9363146c7d3ae8a",
+        "tests/rules/leave.submit-check.test.json": "623a6737bd91b692fef3444eea475260ec0f70bfb6907a6fdab397ad320f9a47",
+        "tests/scenarios/leave-loop.test.json": "d6fd94e22d93c49e3c36db7882cfca3e59c7b70cc7b94e9d22cc7249f4437ab1"
+      }
+    }
+  }
+}

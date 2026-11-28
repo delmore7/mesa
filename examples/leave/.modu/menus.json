@@ -1,0 +1,49 @@
+[
+  {
+    "id": "m-leave",
+    "parentId": null,
+    "label": "请假审批",
+    "icon": "🏖️",
+    "order": 30,
+    "enabled": true,
+    "kind": "group",
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-leave-form",
+    "parentId": "m-leave",
+    "label": "发起请假",
+    "kind": "link",
+    "path": "/pages/leave-form",
+    "order": 31,
+    "enabled": true,
+    "permission": { "obj": "modu.page.leave-form.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-leave-list",
+    "parentId": "m-leave",
+    "label": "我的请假",
+    "kind": "link",
+    "path": "/pages/leave-list",
+    "order": 32,
+    "enabled": true,
+    "permission": { "obj": "modu.page.leave-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-leave-approve",
+    "parentId": "m-leave",
+    "label": "审批台",
+    "kind": "link",
+    "path": "/pages/leave-approve",
+    "order": 33,
+    "enabled": true,
+    "permission": { "obj": "modu.page.leave-approve.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

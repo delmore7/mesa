@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "id": "leave-form",
+  "title": "发起请假",
+  "group": "请假审批",
+  "description": "写入只走命令管道（command.invoke → leave.submit）：页面不拼 resource.create。幂等键是申请单号 ref——同号重复提交返回首次结果，不产生第二行。天数由申请人填、规则闸门限上限；applicantId 由请求携带是已知缺口（README）。",
+  "state": {
+    "/result": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "form",
+        "echo"
+      ]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          {
+            "name": "ref",
+            "label": "申请单号",
+            "required": true,
+            "placeholder": "如 LV-2026-11-0001"
+          },
+          {
+            "name": "applicantId",
+            "label": "申请人 userId",
+            "required": true,
+            "placeholder": "如 u-alice（$actor 缺口：由请求携带）"
+          },
+          {
+            "name": "type",
+            "label": "请假类型",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "年假",
+                "value": "annual"
+              },
+              {
+                "label": "病假",
+                "value": "sick"
+              },
+              {
+                "label": "事假",
+                "value": "personal"
+              }
+            ]
+          },
+          {
+            "name": "startDate",
+            "label": "开始日期",
+            "required": true,
+            "placeholder": "YYYY-MM-DD"
+          },
+          {
+            "name": "endDate",
+            "label": "结束日期",
+            "required": true,
+            "placeholder": "YYYY-MM-DD"
+          },
+          {
+            "name": "days",
+            "label": "请假天数",
+            "type": "number",
+            "required": true,
+            "min": 1,
+            "precision": 0
+          },
+          {
+            "name": "reason",
+            "label": "请假事由",
+            "required": true,
+            "placeholder": "一句话说清事由"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "leave.submit",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已提交，等待审批"
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "提交被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": {
+        "value": {
+          "$state": "/result"
+        },
+        "label": "命令返回（含 runId / traceId，可拿去审计页对账）"
+      }
+    }
+  }
+}

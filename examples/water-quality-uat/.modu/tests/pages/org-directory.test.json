@@ -1,0 +1,56 @@
+{
+  "target": { "kind": "page", "id": "org-directory" },
+  "tier": "①",
+  "note": "页面动作流：mount 装载 + 事件联动 + watch 重查；请求断言验证 filter 只带一个 eq 条件",
+  "setup": {
+    "providers": {
+      "mock": {
+        "demo_users": [
+          { "id": "u1", "name": "张三", "dept": "水厂", "role": "运行工" },
+          { "id": "u2", "name": "李四", "dept": "水厂", "role": "化验员" },
+          { "id": "u3", "name": "王五", "dept": "污水厂", "role": "运行工" }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载装载全量到 /all",
+      "steps": [{ "mount": true }],
+      "expect": {
+        "state": {
+          "/all": [
+            { "id": "u1", "name": "张三", "dept": "水厂", "role": "运行工" },
+            { "id": "u2", "name": "李四", "dept": "水厂", "role": "化验员" },
+            { "id": "u3", "name": "王五", "dept": "污水厂", "role": "运行工" }
+          ]
+        },
+        "requests": [{ "op": "list", "resource": "demo_users" }]
+      }
+    },
+    {
+      "name": "输入部门 → watch 联动只查该部门",
+      "steps": [{ "event": { "element": "deptInput", "name": "change", "payload": { "value": "水厂" } } }],
+      "expect": {
+        "state": {
+          "/dept": "水厂",
+          "/rows": [
+            { "id": "u1", "name": "张三", "dept": "水厂", "role": "运行工" },
+            { "id": "u2", "name": "李四", "dept": "水厂", "role": "化验员" }
+          ]
+        },
+        "requests": [
+          { "op": "list", "resource": "demo_users", "filter": [{ "field": "dept", "operator": "eq", "value": "水厂" }] }
+        ]
+      }
+    },
+    {
+      "name": "筛选为空串 → filter 未就绪跳过整查，零请求（铁律 2 读克制）",
+      "steps": [{ "event": { "element": "deptInput", "name": "change", "payload": { "value": "" } } }],
+      "expect": {
+        "state": { "/dept": "" },
+        "requests": []
+      }
+    }
+  ]
+}

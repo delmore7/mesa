@@ -1,0 +1,180 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.cert.renew"
+ },
+ "tier": "④",
+ "note": "续期按业务键 no 走 update.where（不碰隐式 uuid 主键、也不覆盖附件引用）。规则拦 expired 与「新有效期不晚于原有效期」。",
+ "setup": {
+  "store": {
+   "modu_app.lab_cert": [
+    {
+     "id": "c1",
+     "no": "ZL-0001",
+     "person_no": "0103",
+     "valid_until": "2026-10-16",
+     "status": "expired",
+     "attachment_id": "att-old",
+     "attachments": [
+      {
+       "id": "att-old",
+       "filename": "扫描件.pdf",
+       "mime": "application/pdf",
+       "size": 0
+      }
+     ],
+     "cert_type": "上岗证",
+     "cert_no": "SG-TEST",
+     "issuing_org": "本厂化验室",
+     "issue_date": "2026-01-01"
+    },
+    {
+     "id": "c2",
+     "no": "ZL-0002",
+     "person_no": "0103",
+     "valid_until": null,
+     "status": "normal",
+     "attachments": [],
+     "cert_type": "上岗证",
+     "cert_no": "SG-TEST",
+     "issuing_org": "本厂化验室",
+     "issue_date": "2026-01-01"
+    }
+   ],
+   "modu_app.lab_cert_history": []
+  },
+  "clock": "2026-11-11T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "过期证照续期 → 有效期与状态即时恢复，附件引用不变",
+   "input": {
+    "no": "ZL-0001",
+    "newValidUntil": "2028-07-01",
+    "newStatus": "normal",
+    "remark": "复训合格换发",
+    "roundNo": 1,
+    "happenedAt": "2026-11-11T00:00:00Z",
+    "operator": "系统管理员"
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0001",
+       "valid_until": "2028-07-01",
+       "status": "normal",
+       "attachment_id": "att-old"
+      },
+      {
+       "no": "ZL-0002"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "续期后仍是 expired 被拒（状态必须恢复）",
+   "input": {
+    "no": "ZL-0001",
+    "newValidUntil": "2029-07-01",
+    "newStatus": "expired",
+    "roundNo": 2,
+    "happenedAt": "2026-11-11T00:00:00Z",
+    "operator": "系统管理员"
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0001",
+       "status": "normal"
+      },
+      {
+       "no": "ZL-0002"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "证照不存在被拒",
+   "input": {
+    "no": "ZL-9999",
+    "newValidUntil": "2030-01-01",
+    "newStatus": "normal",
+    "roundNo": 3,
+    "happenedAt": "2026-11-11T00:00:00Z",
+    "operator": "系统管理员"
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0001"
+      },
+      {
+       "no": "ZL-0002"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "长期有效证照续期（原 valid_until 为空，跳过先后比较）",
+   "input": {
+    "no": "ZL-0002",
+    "newValidUntil": "2028-01-01",
+    "newStatus": "normal",
+    "remark": "",
+    "roundNo": 4,
+    "happenedAt": "2026-11-11T00:00:00Z",
+    "operator": "系统管理员"
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0001",
+       "status": "normal"
+      },
+      {
+       "no": "ZL-0002",
+       "valid_until": "2028-01-01"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "water-quality",
+  "title": "水质监测（示例）",
+  "logo": "💧",
+  "accentColor": "#1677ff",
+  "defaultRoute": "/",
+  "features": [
+    "dashboard",
+    "pages",
+    "datasources"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^.*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "none",
+  "description": "modu 示例项目：水质监测的页面 / 规则 / 命令 / 集成（免登录演示）",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

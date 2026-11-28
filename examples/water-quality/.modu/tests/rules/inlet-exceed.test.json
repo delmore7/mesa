@@ -1,0 +1,32 @@
+{
+  "target": { "kind": "rule", "id": "inlet-exceed" },
+  "tier": "①",
+  "note": "进水水质超标判定：阈值在 params，改参数表不改这份用例",
+  "cases": [
+    {
+      "name": "COD 超标",
+      "env": { "row": { "cod": 35, "nh3n": 1, "ph": 7 }, "params": { "cod": 30, "nh3n": 5, "phMin": 6, "phMax": 9 } },
+      "expect": { "conclusion": "COD 超标", "level": "warn" }
+    },
+    {
+      "name": "氨氮超标",
+      "env": { "row": { "cod": 10, "nh3n": 8, "ph": 7 }, "params": { "cod": 30, "nh3n": 5, "phMin": 6, "phMax": 9 } },
+      "expect": { "conclusion": "氨氮超标", "level": "warn" }
+    },
+    {
+      "name": "pH 异常（error 级）",
+      "env": { "row": { "cod": 10, "nh3n": 1, "ph": 10 }, "params": { "cod": 30, "nh3n": 5, "phMin": 6, "phMax": 9 } },
+      "expect": { "conclusion": "pH 异常", "level": "error" }
+    },
+    {
+      "name": "全部达标走 default",
+      "env": { "row": { "cod": 10, "nh3n": 1, "ph": 7 }, "params": { "cod": 30, "nh3n": 5, "phMin": 6, "phMax": 9 } },
+      "expect": { "conclusion": "达标", "level": "ok" }
+    },
+    {
+      "name": "改参数表阈值后结论随之改变（断言 7 的数据形态）",
+      "env": { "row": { "cod": 35, "nh3n": 1, "ph": 7 }, "params": { "cod": 50, "nh3n": 5, "phMin": 6, "phMax": 9 } },
+      "expect": { "conclusion": "达标", "level": "ok" }
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "version": 2,
+  "id": "issue-list",
+  "title": "领用出库",
+  "group": "药剂管理",
+  "description": "领用单：建单（四硬拦截 + 暂扣）→ 第二人签核（≠领用人/发放人）扣账落流水 → 作废释放暂扣；冲销在库存流水页对已签核领用做等额反向。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/signOpen": false,
+    "/signRow": null,
+    "/signForm": {},
+    "/signResult": null,
+    "/voidOpen": false,
+    "/voidRow": null,
+    "/voidForm": {},
+    "/voidResult": null,
+    "/ticket": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "signDrawer", "voidDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "领用出库", "subTitle": "建单即暂扣（可用 = 账面 − 暂扣）· 双签才扣账 · 领多少用多少（无余量回库）", "divider": true },
+      "slots": { "extra": ["addIssue"] }
+    },
+    "addIssue": {
+      "type": "Button",
+      "props": { "label": "+ 领用建单", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_issue", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "desc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "批次先到期先出由批次选择器排序；管制品（易制毒/易制爆）第二签核人 ≠ 领用人/发放人；已签核的错单走「库存流水 → 冲销」，不要作废。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "待双人签核", "label": "待双人签核" },
+        { "key": "已签核", "label": "已签核" },
+        { "key": "已作废", "label": "已作废" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "status", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "issue_date", "reagent_no", "batch_no", "qty", "task_no", "requester_no", "issuer_no", "second_no", "place", "status"],
+        "resource": "modu_app.lab_reagent_issue",
+        "columnStyle": {
+          "no": { "title": "领用单号", "width": 130 },
+          "issue_date": { "title": "领用日期", "render": "date", "width": 100 },
+          "reagent_no": { "title": "药剂", "width": 90 },
+          "batch_no": { "title": "批次", "width": 140 },
+          "qty": { "title": "领用量", "width": 80 },
+          "task_no": { "title": "关联任务", "width": 120 },
+          "requester_no": { "title": "领用人", "width": 80 },
+          "issuer_no": { "title": "发放人", "width": 80 },
+          "second_no": { "title": "第二签核", "width": 80, "emptyText": "待签核" },
+          "place": { "title": "使用地点", "width": 90 },
+          "status": { "title": "状态", "render": "tag", "width": 100, "colorMap": { "待双人签核": "warning", "已签核": "success", "已作废": "default" } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "sign", "label": "第二人签核", "when": "row.status == \"待双人签核\"" },
+          { "key": "void", "label": "作废", "when": "row.status == \"待双人签核\"", "danger": true }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无领用单",
+        "scrollX": 1060
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"sign\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/signRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/signForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "signedAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/signResult", "value": null },
+              { "kind": "state.set", "path": "/signOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"void\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/voidRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/voidForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "voidAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/voidResult", "value": null },
+              { "kind": "state.set", "path": "/voidOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "领用建单（CK 发号 + 暂扣）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建单（待双人签核）",
+        "fields": [
+          { "name": "reagentNo", "label": "药剂", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_reagent", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "batchNo", "label": "批次（先到期先出）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_reagent_batch", "labelField": "no", "valueField": "no", "pageSize": 200 } },
+          { "name": "qty", "label": "领用量（= 实耗量）", "type": "number", "required": true },
+          { "name": "taskNo", "label": "关联检测任务（未完成且因子适用）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_task", "labelField": "no", "valueField": "no", "pageSize": 200 } },
+          { "name": "requesterNo", "label": "领用人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "issuerNo", "label": "发放人（≠ 领用人）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "issueDate", "label": "领用日期", "type": "date", "required": true },
+          { "name": "place", "label": "使用地点", "type": "select", "options": [
+            { "label": "理化室", "value": "理化室" },
+            { "label": "天平室", "value": "天平室" },
+            { "label": "仪器室", "value": "仪器室" },
+            { "label": "无菌室", "value": "无菌室" },
+            { "label": "消解间", "value": "消解间" }
+          ] },
+          { "name": "usePurpose", "label": "用途", "type": "textarea" },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.issue",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "reagentNo": { "$state": "/form/reagentNo" },
+              "batchNo": { "$state": "/form/batchNo" },
+              "qty": { "$state": "/form/qty" },
+              "taskNo": { "$state": "/form/taskNo" },
+              "requesterNo": { "$state": "/form/requesterNo" },
+              "issuerNo": { "$state": "/form/issuerNo" },
+              "issueDate": { "$state": "/form/issueDate" },
+              "place": { "$state": "/form/place", "$default": null },
+              "usePurpose": { "$state": "/form/usePurpose", "$default": null },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "领用单已建档（暂扣已记，待第二人签核）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_issue", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "建单被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "signDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/signOpen" }, "title": "第二人签核（扣账 + 落流水）", "width": 520, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/signOpen", "value": false } ] },
+      "children": ["signForm"]
+    },
+    "signForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "签核（待双人签核 → 已签核）",
+        "fields": [
+          { "name": "no", "label": "领用单号（不可改）" },
+          { "name": "signedAt", "label": "签核时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/signForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.sign",
+            "input": { "no": { "$state": "/signForm/no" }, "signedAt": { "$state": "/signForm/signedAt" } },
+            "into": "/signResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/signResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已签核（账面 −= 领用量、暂扣释放、落领用流水）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_issue", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/signOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "签核被拒：${/signResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "voidDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/voidOpen" }, "title": "作废（释放暂扣，不碰账面）", "width": 520, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/voidOpen", "value": false } ] },
+      "children": ["voidForm"]
+    },
+    "voidForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "作废（待双人签核 → 已作废）",
+        "fields": [
+          { "name": "no", "label": "领用单号（不可改）" },
+          { "name": "reason", "label": "作废原因（必填）", "type": "textarea", "required": true },
+          { "name": "voidAt", "label": "作废时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/voidForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.void",
+            "input": { "no": { "$state": "/voidForm/no" }, "reason": { "$state": "/voidForm/reason" }, "voidAt": { "$state": "/voidForm/voidAt" } },
+            "into": "/voidResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/voidResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已作废（暂扣释放）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_issue", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/voidOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "作废被拒：${/voidResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "领用单详情", "width": 720, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_reagent_issue",
+        "columns": ["no", "issue_date", "reagent_no", "batch_no", "qty", "task_no", "requester_no", "issuer_no", "second_no", "place", "use_purpose", "signed_at", "void_reason", "status", "note"],
+        "columnStyle": {
+          "no": { "title": "领用单号" },
+          "issue_date": { "title": "领用日期", "render": "date" },
+          "reagent_no": { "title": "药剂" },
+          "batch_no": { "title": "批次" },
+          "qty": { "title": "领用量" },
+          "task_no": { "title": "关联任务" },
+          "requester_no": { "title": "领用人" },
+          "issuer_no": { "title": "发放人" },
+          "second_no": { "title": "第二签核", "emptyText": "待签核" },
+          "place": { "title": "使用地点" },
+          "use_purpose": { "title": "用途" },
+          "signed_at": { "title": "签核时间", "emptyText": "—" },
+          "void_reason": { "title": "作废原因", "emptyText": "—" },
+          "status": { "title": "状态", "render": "tag" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    }
+  }
+}

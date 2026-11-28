@@ -1,0 +1,236 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.exc.resample"
+ },
+ "tier": "④",
+ "note": "发起重新采样（异常单入口）：同一事务 新单建档（SP+YP 发号 + retest_of_no 指回原单）+ 原单置已重采 + 异常单 handle 落新单号。原单由异常单受控读定位，不收前端自报。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_exc": [
+    {
+     "id": "e-1",
+     "no": "YC-20261120-01",
+     "exc_type": "采样拒收",
+     "order_no": "SP-20261120-009",
+     "reason": "样品瓶破损渗漏",
+     "handle": "待处理",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "e-2",
+     "no": "YC-20261120-02",
+     "exc_type": "采样超期",
+     "order_no": "SP-20261120-009",
+     "reason": "未按时采样",
+     "handle": "待处理",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "e-3",
+     "no": "YC-20261119-05",
+     "exc_type": "采样拒收",
+     "order_no": "SP-20261119-005",
+     "reason": "旧异常",
+     "handle": "已关闭",
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_sample_order": [
+    {
+     "id": "o-9",
+     "no": "SP-20261120-009",
+     "sample_no": "YP-20261120-009",
+     "plan_no": "CY-01",
+     "stype": "液体",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "sampler_no": "0117",
+     "sample_date": "2026-11-20",
+     "items": [
+      "YZ-001"
+     ],
+     "spot_test": false,
+     "status": "已拒收",
+     "owner_id": "0121",
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_person": [
+    {
+     "id": "p-1",
+     "no": "0117",
+     "name": "李四",
+     "dept": "化验室",
+     "team": "一组",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-sp",
+     "code": "SP",
+     "doc": "采样单",
+     "format": "SP-YYYYMMDD-###",
+     "prefix": "SP",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 3,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-yp",
+     "code": "YP",
+     "doc": "样品",
+     "format": "YP-YYYYMMDD-###",
+     "prefix": "YP",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 3,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "重采成功：新单 SP-20261121-001（retest_of_no 指回）+ 原单已重采 + 异常单落新单号",
+   "input": {
+    "excNo": "YC-20261120-01",
+    "reason": "瓶破损，需重新采样",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-21",
+    "items": [
+     "YZ-001"
+    ]
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-009",
+       "status": "已重采"
+      },
+      {
+       "no": "SP-20261121-001",
+       "sample_no": "YP-20261121-001",
+       "retest_of_no": "SP-20261120-009",
+       "status": "待采样",
+       "sampler_no": "0117"
+      }
+     ],
+     "modu_app.lab_sample_exc": [
+      {
+       "no": "YC-20261120-01",
+       "handle": "已发起重新采样",
+       "new_order_no": "SP-20261121-001"
+      },
+      {
+       "no": "YC-20261120-02",
+       "handle": "待处理"
+      },
+      {
+       "no": "YC-20261119-05",
+       "handle": "已关闭"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "同异常单重放：幂等合并（newCalls=0，不再发号）",
+   "input": {
+    "excNo": "YC-20261120-01",
+    "reason": "双击重试",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-21",
+    "items": [
+     "YZ-001"
+    ]
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "audit": {
+     "replay": 1
+    }
+   }
+  },
+  {
+   "name": "缺检测项目被拒（另一张待处理异常，新单未建档）",
+   "input": {
+    "excNo": "YC-20261120-02",
+    "reason": "补一次",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-22",
+    "items": []
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_sample_exc": [
+      {
+       "no": "YC-20261120-01",
+       "handle": "已发起重新采样"
+      },
+      {
+       "no": "YC-20261120-02",
+       "handle": "待处理"
+      },
+      {
+       "no": "YC-20261119-05",
+       "handle": "已关闭"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "已关闭异常不能再发起重采",
+   "input": {
+    "excNo": "YC-20261119-05",
+    "reason": "翻旧账",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-22",
+    "items": [
+     "YZ-001"
+    ]
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ]
+}

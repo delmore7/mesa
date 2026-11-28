@@ -1,0 +1,44 @@
+{
+  "target": { "kind": "rule", "id": "lab.permit-revise-check" },
+  "tier": "①",
+  "note": "换版闸门：先确认现行证存在（否则会写出空快照），再校验动作 / 变更说明 / 有效期 / 换版后的监测要求。",
+  "cases": [
+    {
+      "name": "正常变更走 default（放行）",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "action": "变更", "reason": "自行监测频次调整", "licNo": "91320000MA1XXXXX1X001P", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"] },
+        "entity": { "site_code": "PLANT-01", "version_no": 1 }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "没有现行许可证被拒",
+      "env": { "input": { "siteCode": "PLANT-02", "action": "延续", "reason": "到期延续", "licNo": "X", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "monitorItems": ["x"] } },
+      "expect": { "allow": false, "reason": "没有现行许可证：请先走 lab.permit.register 首次登记" }
+    },
+    {
+      "name": "动作不在枚举内被拒",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "action": "作废", "reason": "x", "licNo": "X", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "monitorItems": ["x"] },
+        "entity": { "site_code": "PLANT-01", "version_no": 1 }
+      },
+      "expect": { "allow": false, "reason": "本次动作必须是变更 / 延续 / 换版" }
+    },
+    {
+      "name": "缺变更说明被拒（留痕要求）",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "action": "换版", "reason": "", "licNo": "X", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "monitorItems": ["x"] },
+        "entity": { "site_code": "PLANT-01", "version_no": 1 }
+      },
+      "expect": { "allow": false, "reason": "变更 / 换版必须填说明（留痕要求）" }
+    },
+    {
+      "name": "换版后监测要求为空被拒",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "action": "延续", "reason": "到期延续", "licNo": "X", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "monitorItems": [] },
+        "entity": { "site_code": "PLANT-01", "version_no": 1 }
+      },
+      "expect": { "allow": false, "reason": "换版后自行监测要求至少一条" }
+    }
+  ]
+}

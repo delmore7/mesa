@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "id": "leave-list",
+  "title": "请假记录",
+  "group": "请假审批",
+  "description": "只读列表：数据经服务端数据代理读项目自有库（modu_app.leave_requests），行级可见范围由角色的 dataScope 决定（employee=self 只看自己的，approver=tenant 全量）——页面零权限逻辑。",
+  "state": {
+    "/rows": []
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "loader",
+        "table"
+      ]
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.leave_requests",
+          "pageSize": 100,
+          "into": "/rows"
+        }
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "ref",
+          "applicant_id",
+          "type",
+          "start_date",
+          "end_date",
+          "days",
+          "status",
+          "approver_id",
+          "comment"
+        ]
+      }
+    }
+  }
+}

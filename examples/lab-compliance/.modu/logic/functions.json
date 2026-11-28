@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "functions": [
+    {
+      "name": "add_days_ns",
+      "params": ["ns", "n"],
+      "body": "ns + n * 86400000000000",
+      "description": "epoch ns 加 N 天（临期判定原语）：MBEL 无日期算术内建（duration 报错），date()/now() 返回 ns 整数、整数加法在 ns 级大数下无损（实测 date+30d-date == 86400000000000），本函数把「今天 + N 天」封装成一个可复用的调用。n 为 nil 时返回 nil（守卫式：阈值参数未配置就不拦）。"
+    }
+  ]
+}

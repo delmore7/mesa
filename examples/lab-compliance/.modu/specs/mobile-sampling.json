@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "id": "mobile-sampling",
+  "title": "现场采样（移动端）",
+  "group": "采样管理",
+  "description": "移动端样机页：窄卡片承载「待采样单选择 → 现场测定 → 瓶清单 → 现场质控 → 完成采样」，与 PC 登记采样同一命令（lab.order.register）同一校验；采样人 = 当前登录者。",
+  "state": {
+    "/waitRows": [],
+    "/waitNo": null,
+    "/regForm": {},
+    "/regResult": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loaders", "callout", "phone"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "现场采样（移动端）", "subTitle": "与 PC 登记采样同口径同命令 · 采样人自动读取（岗位授权）· 完成后单据转已采样", "divider": true }
+    },
+    "loaders": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_sample_order",
+          "filter": { "status": "待采样" }, "pageSize": 50, "into": "/waitRows", "refresh": true }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "选择一张待采样单 → 补采样时间/分装方式/现场测定/瓶清单 → 完成采样。照片水印与离线暂存为原型演示能力，本版不做（登记缺口）。", "showIcon": true }
+    },
+    "phone": {
+      "type": "Card",
+      "props": { "title": "现场采样记录", "bordered": true, "bodyPadding": 16 },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "完成采样（待采样 → 已采样）",
+        "fields": [
+          { "name": "no", "label": "待采样单", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_sample_order", "labelField": "no", "valueField": "no", "pageSize": 50 } },
+          { "name": "sampleTime", "label": "采样时间", "type": "time", "required": true },
+          { "name": "splitWay", "label": "分装方式", "type": "select", "required": true, "options": [
+            { "label": "现场按项目分装（一项目一瓶）", "value": "现场按项目分装（一项目一瓶）" },
+            { "label": "现场粗分 + 实验室细分（推荐）", "value": "现场粗分 + 实验室细分（推荐）" },
+            { "label": "整批回实验室分装", "value": "整批回实验室分装" }
+          ] },
+          { "name": "waterTemp", "label": "水温 ℃", "placeholder": "如 19.6" },
+          { "name": "ph", "label": "pH", "placeholder": "如 7.3" },
+          { "name": "dissolvedOxygen", "label": "溶解氧 mg/L", "placeholder": "如 4.6" },
+          { "name": "bottles", "label": "样品瓶清单（JSON；瓶号默认 样品号-01）", "type": "textarea", "required": true },
+          { "name": "qcBlank", "label": "现场空白", "type": "switch" },
+          { "name": "qcParallel", "label": "现场平行 ×1", "type": "switch" },
+          { "name": "qcTransport", "label": "运输空白", "type": "switch" }
+        ],
+        "initialValues": {
+          "bottles": "[{ \"bottleNo\": \"样品号-01\", \"items\": [\"YZ-001\"], \"container\": \"玻璃瓶 G 1000 mL\", \"keepReq\": \"冷藏 ≤4℃ 避光\", \"qty\": 1000, \"unit\": \"mL\", \"sealed\": true }]"
+        }
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/regForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.order.register",
+            "input": {
+              "no": { "$state": "/regForm/no" },
+              "sampleTime": { "$state": "/regForm/sampleTime" },
+              "splitWay": { "$state": "/regForm/splitWay" },
+              "fieldReadings": { "水温": { "$state": "/regForm/waterTemp", "$default": "" }, "pH": { "$state": "/regForm/ph", "$default": "" }, "溶解氧": { "$state": "/regForm/dissolvedOxygen", "$default": "" } },
+              "bottles": { "$state": "/regForm/bottles" },
+              "qcFlags": { "blank": { "$state": "/regForm/qcBlank", "$default": false }, "parallel": { "$state": "/regForm/qcParallel", "$default": false }, "transport": { "$state": "/regForm/qcTransport", "$default": false } }
+            },
+            "into": "/regResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/regResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "采样完成（单据转已采样）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_sample_order",
+                "filter": { "status": "待采样" }, "pageSize": 50, "into": "/waitRows", "refresh": true }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "完成被拒：${/regResult/error/message}" } } ] }
+        ]
+      }
+    }
+  }
+}

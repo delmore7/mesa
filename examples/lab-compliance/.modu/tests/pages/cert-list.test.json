@@ -1,0 +1,334 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "cert-list"
+ },
+ "tier": "④",
+ "note": "★ 对象存储主链路的页面级对账：Upload change 把服务端 /api/attachments 返回的附件 id 落到 /upload，表单 submit 用 $state 把它拼进 lab.cert.create 的入参；规则 lab.cert-check 把 attachmentId 做硬闸门。DSL 测试不发真网络，用与生产同形的 change 事件载荷模拟 Upload mode:server 的返回（id/filename/mime/size），命令执行器仍是生产实现 + 内存库。续期表单单独验状态即时恢复与附件引用不动。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.lab_cert": [
+     {
+      "id": "c-1",
+      "no": "ZL-0001",
+      "person_no": "0103",
+      "cert_type": "授权签字人资格证",
+      "cert_no": "CMA-QZ-2023-0103",
+      "issuing_org": "省市场监管局",
+      "issue_date": "2023-07-01",
+      "valid_until": "2027-07-01",
+      "status": "normal",
+      "attachment_id": "att-cert-1",
+      "attachment_name": "ZL-0001_授权签字人资格证.pdf",
+      "attachments": [
+       {
+        "id": "att-cert-1",
+        "filename": "ZL-0001_授权签字人资格证.pdf",
+        "mime": "application/pdf",
+        "size": 0
+       }
+      ]
+     },
+     {
+      "id": "c-2",
+      "no": "ZL-0002",
+      "person_no": "0103",
+      "cert_type": "上岗证",
+      "issue_date": "2024-01-01",
+      "status": "expired",
+      "attachment_id": null,
+      "attachments": [],
+      "cert_no": "SG-TEST",
+      "issuing_org": "本厂化验室"
+     }
+    ],
+    "modu_app.lab_cert_history": []
+   }
+  },
+  "commands": {
+   "store": {
+    "modu_app.lab_person": [
+     {
+      "id": "p-1",
+      "no": "0103",
+      "name": "张三",
+      "team": "一组"
+     }
+    ],
+    "modu_app.lab_cert": [
+     {
+      "id": "c-1",
+      "no": "ZL-0001",
+      "person_no": "0103",
+      "valid_until": "2026-10-16",
+      "status": "expired",
+      "attachment_id": "att-old",
+      "remark": "已到期",
+      "cert_type": "上岗证",
+      "cert_no": "SG-TEST",
+      "issuing_org": "本厂化验室",
+      "issue_date": "2026-01-01",
+      "attachments": []
+     }
+    ],
+    "modu_app.lab_cert_history": []
+   },
+   "params": {},
+   "clock": "2026-11-11T00:00:00Z"
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 证照列表与总数就位（种子里有的扫描件只以 attachment_id 出现，不是文件字节）",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "state": {
+     "/total": 2,
+     "/rows/0/attachment_id": "att-cert-1",
+     "/rows/1/attachment_id": null
+    },
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_cert"
+     }
+    ]
+   }
+  },
+  {
+   "name": "上传扫描件 → change 把对象存储返回的附件 id 落进 /upload 并提示已就绪",
+   "steps": [
+    {
+     "event": {
+      "element": "upload",
+      "name": "change",
+      "payload": {
+       "files": [
+        {
+         "id": "att-cert-new",
+         "filename": "ZL-0010_上岗证.pdf",
+         "mime": "application/pdf",
+         "size": 430080,
+         "name": "ZL-0010_上岗证.pdf",
+         "type": "application/pdf"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/upload/files/0/id": "att-cert-new",
+     "/upload/files/0/filename": "ZL-0010_上岗证.pdf",
+     "/upload/files/0/size": 430080
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "扫描件已上传，可以预览了"
+     }
+    ]
+   }
+  },
+  {
+   "name": "先上传再登记 → 命令拿到 attachment id，/result.ok=true，成功分支刷新列表",
+   "steps": [
+    {
+     "event": {
+      "element": "upload",
+      "name": "change",
+      "payload": {
+       "files": [
+        {
+         "id": "att-cert-new",
+         "filename": "ZL-0010_上岗证.pdf",
+         "mime": "application/pdf",
+         "size": 430080
+        }
+       ]
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "form",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "no": "ZL-0010",
+        "personNo": "0103",
+        "certType": "上岗证",
+        "certNo": "SG-2026-0188",
+        "issuingOrg": "省市场监管局",
+        "issueDate": "2026-11-01",
+        "validUntil": "2028-10-31",
+        "status": "normal",
+        "remark": "新证",
+        "attachments": [
+         {
+          "id": "att-cert-new",
+          "filename": "扫描件.pdf",
+          "mime": "application/pdf",
+          "size": 430080
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/form/no": "ZL-0010",
+     "/result/ok": true,
+     "/saving": false
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "扫描件已上传，可以预览了"
+     },
+     {
+      "type": "success",
+      "message": "证照已登记，扫描件一并归档"
+     }
+    ],
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_cert"
+     }
+    ]
+   }
+  },
+  {
+   "name": "没上传就提交 → 对象存储硬闸门拒绝落库（不会出现有证照无扫描件的悬空台账）",
+   "steps": [
+    {
+     "event": {
+      "element": "form",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "no": "ZL-0011",
+        "personNo": "0103",
+        "certType": "采样上岗证",
+        "certNo": "SG-2026-0189",
+        "issuingOrg": "省市场监管局",
+        "issueDate": "2026-11-01",
+        "validUntil": "2028-10-31",
+        "status": "normal",
+        "attachments": []
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/result/ok": false
+    },
+    "notified": [
+     {
+      "type": "error",
+      "message": "缺证照扫描件：请先上传扫描件再提交"
+     }
+    ]
+   }
+  },
+  {
+   "name": "上传失败 → error 事件把服务端错误原样提示出来",
+   "steps": [
+    {
+     "event": {
+      "element": "upload",
+      "name": "error",
+      "payload": {
+       "message": "附件超过服务端大小上限"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "notified": [
+     {
+      "type": "error",
+      "message": "附件超过服务端大小上限"
+     }
+    ]
+   }
+  },
+  {
+   "name": "过期证照续期 → 有效期与状态即时恢复成功（persist 不碰 attachment_id）",
+   "steps": [
+    {
+     "event": {
+      "element": "renewForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "no": "ZL-0001",
+        "newValidUntil": "2028-10-16",
+        "newStatus": "normal",
+        "remark": "换发新证，扫描件沿用旧引用",
+        "roundNo": 1,
+        "happenedAt": "2026-11-11T00:00:00Z",
+        "operator": "系统管理员"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/renewForm/newStatus": "normal",
+     "/renewResult/ok": true
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "续期完成，状态已即时恢复"
+     }
+    ]
+   }
+  },
+  {
+   "name": "续期后仍标 expired → 规则拦下，理由说清「必须即时恢复」",
+   "steps": [
+    {
+     "event": {
+      "element": "renewForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "no": "ZL-0001",
+        "newValidUntil": "2028-10-16",
+        "newStatus": "expired",
+        "roundNo": 1,
+        "happenedAt": "2026-11-11T00:00:00Z",
+        "operator": "系统管理员"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/renewResult/ok": false
+    },
+    "notified": [
+     {
+      "type": "error",
+      "message": "续期后状态必须即时恢复为 normal / soon，不允许仍是 expired"
+     }
+    ]
+   }
+  }
+ ]
+}

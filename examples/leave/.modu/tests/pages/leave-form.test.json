@@ -1,0 +1,81 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "leave-form"
+  },
+  "tier": "④",
+  "note": "页面不拼写动作：submit → command.invoke（leave.submit）→ if 分支反馈。跑的是生产 runtime + 生产命令执行器（内存库），不是页面自己写的假 handler。",
+  "setup": {
+    "commands": {
+      "store": {
+        "modu_app.leave_requests": []
+      },
+      "params": { "annual_left_total": 5, "max_single_days": 15 },
+      "clock": "2026-11-06T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "提交成功 → success 通知、/result.ok = true、行落库",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "ref": "LV-UI-0001",
+                "applicantId": "u-alice",
+                "type": "annual",
+                "startDate": "2026-11-10",
+                "endDate": "2026-11-12",
+                "days": 3,
+                "reason": "家里有事"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true,
+          "/saving": false
+        },
+        "notified": [
+          { "type": "success", "message": "已提交，等待审批" }
+        ]
+      }
+    },
+    {
+      "name": "超上限被拒 → error 通知把规则的理由说出口（不是「提交失败」这种废话）",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "ref": "LV-UI-0002",
+                "applicantId": "u-alice",
+                "type": "annual",
+                "startDate": "2026-11-10",
+                "endDate": "2026-12-10",
+                "days": 22,
+                "reason": "长假"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": false,
+          "/saving": false
+        },
+        "notified": [
+          { "type": "error", "message": "提交被拒：年假天数超出台账上限（params.annual_left_total，改阈值不发版）" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "note": "per-requirement 层级声明（roadmap §9.6）；由 verify:zcr 复算 ZCR/EIR，改这里等于改指标",
+ "requirements": [
+  {
+   "id": "purchase-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "purchase-records-page",
+   "layer": "C0"
+  },
+  {
+   "id": "approval-inbox-page",
+   "layer": "C0"
+  },
+  {
+   "id": "approval-chain",
+   "layer": "C0"
+  },
+  {
+   "id": "approval-callback-writeback",
+   "layer": "C0"
+  },
+  {
+   "id": "invoice-upload-gate",
+   "layer": "C0"
+  },
+  {
+   "id": "data-scope-three-tiers",
+   "layer": "C0"
+  },
+  {
+   "id": "menus-and-permission-codes",
+   "layer": "C0"
+  },
+  {
+   "id": "notification",
+   "layer": "C0"
+  },
+  {
+   "id": "seeds",
+   "layer": "C0"
+  },
+  {
+   "id": "dsl-tests",
+   "layer": "C0"
+  },
+  {
+   "id": "starter-pack",
+   "layer": "C1"
+  },
+  {
+   "id": "runtime-login",
+   "layer": "C0"
+  },
+  {
+   "id": "param-table-threshold",
+   "layer": "C0"
+  }
+ ]
+}

@@ -1,0 +1,207 @@
+{
+  "target": {
+    "kind": "scenario",
+    "id": "shop-stock-loop"
+  },
+  "tier": "④",
+  "note": "业务闭环对账：入库 → 同单号重放 → 超额出库被拒（留痕）→ 盘点调账（版本随之 +1）→ 采购确认补货单 → 页面再提交一次入库。最终库态与审计逐行核对——流水两行、留痕一行、台账数量走的是「命令算出来的」而不是前端填的。",
+  "setup": {
+    "store": {
+      "modu_app.products": [
+        {
+          "id": "p-1",
+          "sku": "P-1001",
+          "name": "瓶装水 550ml",
+          "cost_price": 1.2,
+          "org_id": "o-sh1"
+        }
+      ],
+      "modu_app.inventories": [
+        {
+          "id": "inv-1",
+          "sku": "P-1001",
+          "warehouse_id": "w-sh1",
+          "qty": 100,
+          "avg_cost": 1.2,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        },
+        {
+          "id": "inv-2",
+          "sku": "P-2001",
+          "warehouse_id": "w-sh1",
+          "qty": 500,
+          "avg_cost": 10,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        }
+      ],
+      "modu_app.stock_moves": [],
+      "modu_app.stock_rejects": [],
+      "modu_app.replenish_tasks": [
+        {
+          "id": "rt-1",
+          "period": "2026-11-05",
+          "sku": "P-1001",
+          "warehouse_id": "w-sh1",
+          "qty_now": 5,
+          "suggested_qty": 55,
+          "status": "open",
+          "org_id": "o-east",
+          "owner_id": "u-buyer"
+        }
+      ]
+    },
+    "params": {
+      "closed_period": "2026-10",
+      "max_out_amount": 100,
+      "max_adjust": 200
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "stock.in.create",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 20,
+        "ref": "PO-SC-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1",
+        "ownerId": "u-sh1-manager"
+      },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "stock.in.create",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 20,
+        "ref": "PO-SC-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1",
+        "ownerId": "u-sh1-manager"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "stock.out.create",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 999,
+        "ref": "SO-SC-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1",
+        "ownerId": "u-sh1-manager"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        }
+      }
+    },
+    {
+      "command": "inventory.adjust",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 90,
+        "expectedVersion": 2,
+        "reqId": "ADJ-SC-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1",
+        "ownerId": "u-sh1-keeper"
+      },
+      "actor": "u-sh1-keeper",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "replenish.confirm",
+      "input": {
+        "taskId": "rt-1",
+        "status": "confirmed"
+      },
+      "actor": "u-buyer",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "event": {
+        "page": "stock-in-form",
+        "element": "form",
+        "name": "submit",
+        "payload": {
+          "values": {
+            "sku": "P-1001",
+            "warehouseId": "w-sh1",
+            "qty": 10,
+            "ref": "PO-SC-0002",
+            "period": "2026-11",
+            "orgId": "o-sh1"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.inventories": [
+        {
+          "id": "inv-1",
+          "qty": 100
+        },
+        {
+          "id": "inv-2",
+          "qty": 500
+        }
+      ],
+      "modu_app.stock_moves": [
+        {
+          "direction": "in",
+          "qty": 20,
+          "amount": 24,
+          "ref": "PO-SC-0001",
+          "status": "ok"
+        },
+        {
+          "direction": "in",
+          "qty": 10,
+          "amount": 12,
+          "ref": "PO-SC-0002",
+          "status": "ok"
+        }
+      ],
+      "modu_app.stock_rejects": [
+        {
+          "sku": "P-1001",
+          "qty": 999,
+          "reason": "库存不足，无法出库",
+          "ref": "SO-SC-0001"
+        }
+      ],
+      "modu_app.replenish_tasks": [
+        {
+          "id": "rt-1",
+          "status": "confirmed"
+        }
+      ]
+    },
+    "audit": {
+      "ok": 4,
+      "replay": 1,
+      "rejected": 1
+    }
+  }
+}

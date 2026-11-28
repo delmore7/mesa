@@ -1,0 +1,305 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "lab.seq.issue"
+  },
+  "tier": "④",
+  "note": "★ 发号主链路：连续两次发号必须拿到相邻且不同的号；同 ticket 重放不再消耗号；换业务日重新从 001 起（按日分桶，不靠「每天清计数器」的定时任务）。bizDate 显式传，保证结果不依赖运行时刻。",
+  "setup": {
+    "store": {
+      "modu_app.lab_seq_rule": [
+        {
+          "id": "r-sp",
+          "code": "SP",
+          "doc": "采样单",
+          "format": "SP-YYYYMMDD-###",
+          "period": "day",
+          "sample": "SP-20261112-001",
+          "enabled": true
+        },
+        {
+          "id": "r-eq",
+          "code": "EQ",
+          "doc": "计量器具",
+          "format": "EQ-##",
+          "period": "none",
+          "sample": "EQ-01",
+          "enabled": false
+        }
+      ],
+      "modu_app.lab_seq_counter": [],
+      "modu_app.lab_seq_issue": []
+    },
+    "clock": "2026-11-11T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "首次发号 → 001，计数器落表",
+      "input": {
+        "ruleCode": "SP",
+        "ticket": "t1",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "no": {
+            "no": "SP-20261111-001",
+            "seq": 1,
+            "period": "20261111",
+            "rule": "SP",
+            "bizDate": "2026-11-11"
+          }
+        },
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "SP|20261111",
+              "last_value": 1
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001",
+              "rule_code": "SP",
+              "doc": "采样单",
+              "period_key": "20261111",
+              "seq": 1,
+              "biz_date": "2026-11-11",
+              "status": "issued",
+              "operator": "u-lab"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "第二次发号（新票据）→ 002，不是又给 001",
+      "input": {
+        "ruleCode": "SP",
+        "ticket": "t2",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "no": {
+            "no": "SP-20261111-002",
+            "seq": 2
+          }
+        },
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "SP|20261111",
+              "last_value": 2
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001",
+              "seq": 1
+            },
+            {
+              "no": "SP-20261111-002",
+              "seq": 2
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "同一票据重放 → 返回首次结果，不再消耗号",
+      "input": {
+        "ruleCode": "SP",
+        "ticket": "t1",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "derived": {
+          "no": {
+            "no": "SP-20261111-001"
+          }
+        },
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "SP|20261111",
+              "last_value": 2
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001"
+            },
+            {
+              "no": "SP-20261111-002"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    },
+    {
+      "name": "换业务日 → 新分桶从 001 起（按日重置不靠定时任务）",
+      "input": {
+        "ruleCode": "SP",
+        "ticket": "t3",
+        "bizDate": "2026-11-12",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "no": {
+            "no": "SP-20261112-001",
+            "period": "20261112"
+          }
+        },
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "SP|20261111",
+              "last_value": 2
+            },
+            {
+              "counter_key": "SP|20261112",
+              "last_value": 1
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001"
+            },
+            {
+              "no": "SP-20261111-002"
+            },
+            {
+              "no": "SP-20261112-001"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "规则已停用 → 拒绝发号，台账零新增",
+      "input": {
+        "ruleCode": "EQ",
+        "ticket": "t4",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "SP|20261111",
+              "last_value": 2
+            },
+            {
+              "counter_key": "SP|20261112",
+              "last_value": 1
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001"
+            },
+            {
+              "no": "SP-20261111-002"
+            },
+            {
+              "no": "SP-20261112-001"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "规则不存在 → 拒绝，并指出先配规则",
+      "input": {
+        "ruleCode": "ZZ",
+        "ticket": "t5",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "SP-20261111-001"
+            },
+            {
+              "no": "SP-20261111-002"
+            },
+            {
+              "no": "SP-20261112-001"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "缺去重票据 → 拒绝（防一次点击扣两个号）",
+      "input": {
+        "ruleCode": "SP",
+        "ticket": "",
+        "bizDate": "2026-11-11",
+        "note": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@modu/native",
+  "version": "0.1.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "modu 原生内核（napi-rs）：核心层下沉产物（docs/requirements/deployment.md）；TS 实现保留为浏览器路径与 parity 参考实现",
+  "exports": {
+    ".": "./index.js"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

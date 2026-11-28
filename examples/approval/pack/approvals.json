@@ -1,0 +1,35 @@
+[
+ {
+  "version": 1,
+  "id": "purchase-approval",
+  "title": "采购申请审批",
+  "resource": "modu_app.purchase_requests",
+  "submitPermission": "purchase.request.submit",
+  "steps": [
+   {
+    "title": "采购主管审批",
+    "role": "purchase_lead",
+    "timeoutHours": 24,
+    "timeoutAction": "escalate",
+    "escalateTo": "u-admin",
+    "note": "第一步永远走主管；24 小时未处理升级给超管（SLA 扫描每分钟一次，仅调度 leader 实例启用）"
+   },
+   {
+    "title": "财务复核",
+    "role": "finance_lead",
+    "when": "resource != nil && resource.amount != nil && float(resource.amount) >= 1000",
+    "note": "条件步：金额 ≥1000 才进财务复核。when 读引擎受控读的 resource 行（真行金额，G3 修复后不吃提交人自报 payload）"
+   },
+   {
+    "title": "总经理批准",
+    "approver": "u-admin",
+    "when": "resource != nil && resource.amount != nil && float(resource.amount) >= 5000",
+    "note": "大额终审：显式 userId 步（审批人字段三形态 role/orgId/approver 里本链用到 role + approver 两种）"
+   }
+  ],
+  "onApprove": "purchase.approve-callback",
+  "onReject": "purchase.reject-callback",
+  "note": "顺序条件链 v1 + 发起闸门（G2/G3 修复后口径）：resourceStateWhen 限定「仅审批中的单可发起」（引擎受控读资源行校验）+ 引擎自动去重同单进行中实例；条件分支 when 读 resource.amount（真行，不再吃提交人自报 payload）。onApprove/onReject 是回调命令：只认引擎路径（/api/cmd 直呼 422 APPROVAL_CALLBACK_SYSTEM_ONLY），回调带 decidedBy/decidedAt。",
+  "resourceStateWhen": "resource != nil && resource.status == \"in_review\""
+ }
+]

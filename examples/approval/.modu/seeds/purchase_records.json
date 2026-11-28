@@ -1,0 +1,11 @@
+[
+ {
+  "request_code": "PR-2590",
+  "registered_amount": "780.00",
+  "buyer": "钱会计",
+  "purchased_at": "2026-11-10",
+  "note": "按供应商报价单价成交，低于申请预算",
+  "owner_id": "u-cai",
+  "org_id": "o-fin"
+ }
+]

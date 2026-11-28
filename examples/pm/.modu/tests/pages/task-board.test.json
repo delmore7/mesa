@@ -1,0 +1,243 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "task-board"
+  },
+  "tier": "④",
+  "note": "任务跟踪：信号为空时任务列表跳过取数；选中项目后 watch 重取并按 project_code 过滤；点任务行打开编辑抽屉；行操作按 key 分流（进度/编辑/完成）；新建任务抽屉里项目走 DataSelect。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.projects": [
+          {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施"
+          }
+        ],
+        "modu_app.tasks": [
+          {
+            "id": "t-002",
+            "project_code": "P-2601",
+            "title": "采购模块配置",
+            "assignee": "dev.liu",
+            "status": "doing",
+            "progress": 60,
+            "due_date": "2026-11-30",
+            "late": false,
+            "description": ""
+          },
+          {
+            "id": "t-004",
+            "project_code": "P-2601",
+            "title": "权限矩阵映射",
+            "assignee": "qa.zhao",
+            "status": "todo",
+            "progress": 0,
+            "due_date": "2026-12-10",
+            "late": false,
+            "description": ""
+          },
+          {
+            "id": "t-006",
+            "project_code": "P-2602",
+            "title": "会员体系迁移",
+            "assignee": "dev.liu",
+            "status": "doing",
+            "progress": 70,
+            "due_date": "2026-10-15",
+            "late": false,
+            "description": ""
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载：只取项目清单，任务列表因信号未就绪而跳过（零误拉全表）",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          }
+        ]
+      }
+    },
+    {
+      "name": "选中项目（写信号路径）→ watch 重取 → 只回本项目的任务",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "run": [
+            {
+              "kind": "state.set",
+              "path": "/__signals/projectCode",
+              "value": "P-2601"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          }
+        ],
+        "state": {
+          "/rows": [
+            {
+              "id": "t-002",
+              "project_code": "P-2601",
+              "title": "采购模块配置",
+              "assignee": "dev.liu",
+              "status": "doing",
+              "progress": 60,
+              "due_date": "2026-11-30",
+              "late": false,
+              "description": ""
+            },
+            {
+              "id": "t-004",
+              "project_code": "P-2601",
+              "title": "权限矩阵映射",
+              "assignee": "qa.zhao",
+              "status": "todo",
+              "progress": 0,
+              "due_date": "2026-12-10",
+              "late": false,
+              "description": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "点任务行 → 编辑抽屉打开（任务行进 /actRow）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "taskTable",
+            "name": "rowClick",
+            "payload": {
+              "row": {
+                "id": "t-002",
+                "project_code": "P-2601",
+                "title": "采购模块配置",
+                "assignee": "dev.liu",
+                "status": "doing",
+                "progress": 60,
+                "due_date": "2026-11-30",
+                "late": false,
+                "description": ""
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/actRow": {
+            "id": "t-002",
+            "project_code": "P-2601",
+            "title": "采购模块配置",
+            "assignee": "dev.liu",
+            "status": "doing",
+            "progress": 60,
+            "due_date": "2026-11-30",
+            "late": false,
+            "description": ""
+          },
+          "/editOpen": true
+        }
+      }
+    },
+    {
+      "name": "行操作「更新进度」→ 进度抽屉（按 key 分流）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "taskTable",
+            "name": "rowAction",
+            "payload": {
+              "row": {
+                "id": "t-1",
+                "project_code": "P-2601",
+                "title": "需求确认会",
+                "description": "范围说明书",
+                "assignee": "dev.liu",
+                "priority": "normal",
+                "status": "doing",
+                "progress": 40,
+                "start_date": "2026-10-12",
+                "due_date": "2026-10-20",
+                "late": false,
+                "owner_id": "u-chen"
+              },
+              "key": "progress"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/progressOpen": true
+        }
+      }
+    },
+    {
+      "name": "新建任务按钮 → 新建抽屉；项目下拉 change → 项目编码进 state（表格提交用它）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "addTask",
+            "name": "press",
+            "payload": {}
+          }
+        },
+        {
+          "event": {
+            "element": "newProjectPicker",
+            "name": "change",
+            "payload": {
+              "value": "P-2601",
+              "row": {
+                "id": "p-1",
+                "code": "P-2601",
+                "name": "MES 二期实施"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/newOpen": true,
+          "/newExtra/projectCode": "P-2601"
+        }
+      }
+    }
+  ]
+}

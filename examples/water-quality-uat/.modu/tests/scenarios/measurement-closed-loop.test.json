@@ -1,0 +1,29 @@
+{
+  "target": { "kind": "scenario", "id": "measurement-closed-loop" },
+  "tier": "④",
+  "note": "业务闭环：命令 ×3（成功/幂等/拒绝）+ 页面提交一次 → 最终库态与审计对账",
+  "setup": {
+    "store": {
+      "contract_item": [{ "id": "c1", "name": "混凝土", "unitPrice": 100, "totalQty": 10 }],
+      "measurement": []
+    },
+    "params": { "taxRate": 0.06, "allowOverPct": 0, "closedPeriod": "2026-09" },
+    "integrations": { "erp.contract-price": { "response": { "data": { "price": 100 } } } },
+    "clock": "2026-10-30T00:00:00Z"
+  },
+  "steps": [
+    { "command": "measurement.create", "input": { "itemId": "c1", "qty": 6, "period": "2026-10" }, "actor": "op-1", "expect": { "ok": true } },
+    { "command": "measurement.create", "input": { "itemId": "c1", "qty": 6, "period": "2026-10" }, "expect": { "ok": true } },
+    { "command": "measurement.create", "input": { "itemId": "c1", "qty": 99, "period": "2026-11" }, "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } } },
+    { "event": { "page": "measurement-form", "element": "form", "name": "submit", "payload": { "values": { "itemId": "c1", "qty": 5, "period": "2026-12" } } } }
+  ],
+  "expect": {
+    "store": {
+      "measurement": [
+        { "itemId": "c1", "qty": 6, "amount": 636, "status": "auto" },
+        { "itemId": "c1", "qty": 5, "amount": 530, "status": "auto" }
+      ]
+    },
+    "audit": { "ok": 2, "replay": 1, "rejected": 1 }
+  }
+}

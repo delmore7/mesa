@@ -1,0 +1,6 @@
+[
+  { "code": "S-01", "name": "华东食品供应链", "contact": "021-00000001", "level": "A", "org_id": "o-group", "owner_id": "u-admin" },
+  { "code": "S-02", "name": "上海日化批发", "contact": "021-00000002", "level": "B", "org_id": "o-sh1", "owner_id": "u-sh1-manager" },
+  { "code": "S-03", "name": "杭州粮油直供", "contact": "0571-00000003", "level": "B", "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "code": "S-04", "name": "区域自有品牌工厂", "contact": "0574-00000004", "level": "C", "org_id": "o-east", "owner_id": "u-east-manager" }
+]

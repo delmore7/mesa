@@ -1,0 +1,11 @@
+[
+  {
+    "id": "pglite",
+    "kind": "pglite",
+    "label": "项目数据源（PGlite）",
+    "readOnly": false,
+    "enabled": true,
+    "isDefault": true,
+    "description": "项目自有 PGlite 数据源（内建，不可删除；铁律 2 v2.5 自有库可写，业务表经「项目模型」迁移生成）；外部数据源（PostgREST/REST）请在此页面显式添加。"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "leave-notify",
+    "tokenRef": "MODU_HOOK_LEAVE_TOKEN",
+    "into": "modu_app.notifications",
+    "fields": {
+      "ref": "ref",
+      "title": "title",
+      "sourceApp": "source_app"
+    },
+    "dedupeBy": "ref",
+    "note": "leave 案例审批事件的入向口：body = outbox 投递信封 { name, payload, createdAt }；event / received_at 由端点固定写；payload 经 fields 白名单映射（未声明键丢弃）；ref 幂等——重复推送 200 duplicate 零新写。凭据 MODU_HOOK_LEAVE_TOKEN 从 env 解析（值绝不进配置/日志）。"
+  }
+]

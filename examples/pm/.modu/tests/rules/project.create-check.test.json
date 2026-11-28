@@ -1,0 +1,52 @@
+{
+  "target": { "kind": "rule", "id": "project.create-check" },
+  "tier": "①",
+  "note": "立项闸门：编码查重 + 客户存在性 + 日期次序（YYYY-MM-DD 串字典序 = 日历序）。",
+  "cases": [
+    {
+      "name": "正常立项走 default",
+      "env": {
+        "input": { "code": "P-2605", "customerCode": "C-1001", "startDate": "2026-11-20", "dueDate": "2027-01-31" },
+        "entity": null,
+        "customer": { "id": "c-1", "code": "C-1001" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "项目编码已存在",
+      "env": {
+        "input": { "code": "P-2601", "customerCode": "C-1001", "startDate": "2026-11-20", "dueDate": "2027-01-31" },
+        "entity": { "id": "p-1", "code": "P-2601" },
+        "customer": { "id": "c-1", "code": "C-1001" }
+      },
+      "expect": { "allow": false, "reason": "项目编码已存在" }
+    },
+    {
+      "name": "客户不存在（先建档）",
+      "env": {
+        "input": { "code": "P-2605", "customerCode": "C-9999", "startDate": "2026-11-20", "dueDate": "2027-01-31" },
+        "entity": null,
+        "customer": null
+      },
+      "expect": { "allow": false, "reason": "客户不存在：先在客户档案里建这一行，再立项" }
+    },
+    {
+      "name": "计划完成早于启动",
+      "env": {
+        "input": { "code": "P-2605", "customerCode": "C-1001", "startDate": "2026-12-01", "dueDate": "2026-11-01" },
+        "entity": null,
+        "customer": { "id": "c-1", "code": "C-1001" }
+      },
+      "expect": { "allow": false, "reason": "计划完成日期不能早于启动日期" }
+    },
+    {
+      "name": "日期留空不误拦（!= nil 守卫）",
+      "env": {
+        "input": { "code": "P-2605", "customerCode": "C-1001" },
+        "entity": null,
+        "customer": { "id": "c-1", "code": "C-1001" }
+      },
+      "expect": "auto"
+    }
+  ]
+}

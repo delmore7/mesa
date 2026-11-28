@@ -1,0 +1,24 @@
+[
+  {
+    "version": 1,
+    "id": "leave_request",
+    "table": "leave_requests",
+    "title": "请假单",
+    "optimisticLock": true,
+    "columns": [
+      { "name": "ref", "type": "string", "required": true, "unique": true, "note": "申请单号：提交幂等键，同号重复提交返回首次结果" },
+      { "name": "applicant_id", "type": "string", "required": true, "note": "申请人（userId）。由请求携带是已知缺口（见案例 README）：DSL 绑定环境还没有 $actor" },
+      { "name": "owner_id", "type": "text", "note": "self 档数据范围的属主列（缺省字段名 owner_id）；提交时写 = applicant_id" },
+      { "name": "type", "type": "string", "required": true, "enumValues": ["annual", "sick", "personal"], "default": "annual" },
+      { "name": "start_date", "type": "string", "required": true, "note": "YYYY-MM-DD" },
+      { "name": "end_date", "type": "string", "required": true, "note": "YYYY-MM-DD" },
+      { "name": "days", "type": "integer", "required": true, "note": "天数由申请人填、规则限 1..annual_left；日期差换算是平台缺口（MBEL 无日期函数，见 README）" },
+      { "name": "reason", "type": "string", "required": true },
+      { "name": "status", "type": "string", "required": true, "enumValues": ["pending", "approved", "rejected"], "default": "pending", "note": "状态列由状态机唯一写入（leave.approve/reject 的 transition）；submit 的 persist 写 pending 是初始值（无 transition 的命令不受唯一写入口约束）" },
+      { "name": "approver_id", "type": "string" },
+      { "name": "comment", "type": "string", "note": "审批意见（通过备注 / 驳回理由同列）" }
+    ],
+    "indexes": [{ "name": "idx_leave_requests_applicant", "columns": ["applicant_id"] }],
+    "note": "项目自有库真表（modu_app.leave_requests）+ 乐观锁 version 列。审批改行与状态流转同一条提交。"
+  }
+]

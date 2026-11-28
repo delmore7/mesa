@@ -1,0 +1,106 @@
+{
+  "version": 2,
+  "id": "overview",
+  "title": "工作台总览",
+  "group": "化验合规台账",
+  "description": "提醒与待办：各域的待办计数（待采样 / 待验收 / 待复核任务 / 待签核领用 / 待处理异常 / 待复核委外 / 待签发报告 / 资格过期人员），明细与处理入口在各业务页的行操作。",
+  "state": {
+    "/persons": [],
+    "/orders": [],
+    "/tasks": [],
+    "/issues": [],
+    "/excs": [],
+    "/outsources": [],
+    "/reports": []
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loaders", "callout", "todoRow", "expiredRow"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "化验管理工作台", "subTitle": "仅展示提醒与待办，业务明细从左侧菜单进入 · 处理入口在各业务页的行操作", "divider": true }
+    },
+    "loaders": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_person", "pageSize": 200, "into": "/persons" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_sample_order", "pageSize": 200, "into": "/orders" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_task", "pageSize": 500, "into": "/tasks" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_issue", "pageSize": 200, "into": "/issues" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_sample_exc", "filter": { "handle": "待处理" }, "pageSize": 100, "into": "/excs" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_outsource", "pageSize": 200, "into": "/outsources" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/reports" }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "待办口径与命令闸门一一对应：待采样单（登记）→ 已交接（验收）→ 待复核任务（复核）→ 待双人签核领用（扣账）→ 待处理异常（重采/关闭）→ 待复核委外 / 报告（复核）；资格过期仅提醒不阻断。", "showIcon": true }
+    },
+    "todoRow": {
+      "type": "Row",
+      "props": { "gutter": 16 },
+      "children": ["colWaitSample", "colWaitAccept", "colWaitReview", "colWaitSign", "colExc", "colWaitOs", "colWaitReport"]
+    },
+    "colWaitSample": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitSample"] },
+    "colWaitAccept": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitAccept"] },
+    "colWaitReview": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitReview"] },
+    "colWaitSign": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitSign"] },
+    "colExc": { "type": "Col", "props": { "span": 3 }, "children": ["statExc"] },
+    "colWaitOs": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitOs"] },
+    "colWaitReport": { "type": "Col", "props": { "span": 3 }, "children": ["statWaitReport"] },
+    "statWaitSample": {
+      "type": "Stat",
+      "props": { "title": "待采样单", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/orders" }, "field": "status", "value": "待采样" } }, "suffix": "单" }
+    },
+    "statWaitAccept": {
+      "type": "Stat",
+      "props": { "title": "待验收（已交接）", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/orders" }, "field": "status", "value": "已交接" } }, "suffix": "单" }
+    },
+    "statWaitReview": {
+      "type": "Stat",
+      "props": { "title": "待复核任务", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/tasks" }, "field": "status", "value": "待复核" } }, "suffix": "条" }
+    },
+    "statWaitSign": {
+      "type": "Stat",
+      "props": { "title": "待双人签核领用", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/issues" }, "field": "status", "value": "待双人签核" } }, "suffix": "单" }
+    },
+    "statExc": {
+      "type": "Stat",
+      "props": { "title": "待处理采样异常", "value": { "$computed": "count", "args": { "value": { "$state": "/excs" } } }, "suffix": "单" }
+    },
+    "statWaitOs": {
+      "type": "Stat",
+      "props": { "title": "待复核委外", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/outsources" }, "field": "status", "value": "待复核" } }, "suffix": "单" }
+    },
+    "statWaitReport": {
+      "type": "Stat",
+      "props": { "title": "待签发报告", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/reports" }, "field": "status", "value": "待复核" } }, "suffix": "份" }
+    },
+    "expiredRow": {
+      "type": "Row",
+      "props": { "gutter": 16 },
+      "children": ["colExpiredPerson", "colOverTask", "colDoingTask"]
+    },
+    "colExpiredPerson": { "type": "Col", "props": { "span": 8 }, "children": ["statExpiredPerson"] },
+    "colOverTask": { "type": "Col", "props": { "span": 8 }, "children": ["statOverTask"] },
+    "colDoingTask": { "type": "Col", "props": { "span": 8 }, "children": ["statDoingTask"] },
+    "statExpiredPerson": {
+      "type": "Stat",
+      "props": { "title": "资格过期人员（仅提醒）", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/persons" }, "field": "qual_status", "value": "expired" } }, "suffix": "人" }
+    },
+    "statOverTask": {
+      "type": "Stat",
+      "props": { "title": "判定超标（待处置）", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/tasks" }, "field": "judge", "value": "超标" } }, "suffix": "条" }
+    },
+    "statDoingTask": {
+      "type": "Stat",
+      "props": { "title": "检测中任务", "value": { "$computed": "countWhere", "args": { "rows": { "$state": "/tasks" }, "field": "status", "value": "检测中" } }, "suffix": "条" }
+    }
+  }
+}

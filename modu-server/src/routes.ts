@@ -1,0 +1,732 @@
+/**
+ * 业务路由 handlers（**可注入 deps 的 factory**，main.ts 的装配层只负责把 seam 传进来）。
+ *
+ * 为什么单独一个 module（C1 残项，2026-11-23）：这批 handler 此前以 closure 形式住在
+ * main() 里——interface 是「无」，route 级 401/403 语义只能靠 spawn 真进程的门禁验证。
+ * systemRoutes.ts（L145）已示范过正确形状：**handlers 是注入 deps 的纯 factory**，
+ * 负例能在不起 Fastify/serve 的环境里逐条断言。本文件沿用同一模式：
+ *   - deps 只装「main 持有的 seam」（actor 解析、handles 反查、服务对端、计数器、管理面守卫）；
+ *   - handler 本体逐字搬入（不改一行逻辑——搬迁不是重写，门禁对拍行为不变）；
+ *   - APP_ROUTES 的 make 全部改为 `H.<name>`，注册机制（每请求解析 service）不变。
+ */
+import path from "node:path";
+import { writeFileSync } from "node:fs";
+
+import type { CommandAuditEntry } from "@modu/core/logic/types.ts";
+import { resourcePermission } from "@modu/core/iam/model.ts";
+import { validateDelegationSpec } from "@modu/core/logic/delegations.ts";
+import { listPrintTemplates, previewPrintTemplate, createPrintRunner } from "./printService.ts";
+import { handleHookInbound, loadHooks, projectHookRowOps, type HookOutcome } from "./hooks.ts";
+import { asSqlDatabase } from "./projectDb.ts";
+import { buildTableIndex } from "./businessTables.ts";
+import { readProjectAuthTier } from "./projectConfig.ts";
+import { loadProjectModels, type CommandService } from "./logicService.ts";
+import type { AppHandle } from "./apps.ts";
+
+export interface BusinessHandlerDeps {
+  /** actor 解析（JWT/AUTH_DISABLED 语义归 main 装配层） */
+  resolveActor: (request: { headers: Record<string, unknown>; body?: unknown }, service: CommandService) => Promise<string | undefined>;
+  /** service → 项目目录（handles 反查） */
+  projectDirOf: (service: CommandService) => string | undefined;
+  /** 服务对端匹配（应用间命令通道） */
+  matchServicePeer: (request: { headers: Record<string, unknown> }, service: CommandService) => { peer: string; allowCommands: string[] } | undefined;
+  /** MODU_AUTH_DISABLED 逃生口（读函数：热加载不改闭包） */
+  authDisabled: () => boolean;
+  /** 运行期计数（/metrics 的 commands 维度） */
+  counters: { commands: number; commandsFailed: number };
+  /** 管理面守卫与首应用（history export/prune 用） */
+  firstApp: () => AppHandle | undefined;
+  requireAdmin: (request: { headers: Record<string, unknown>; body?: unknown }, handle: AppHandle) => Promise<{ status: number; body?: unknown }>;
+}
+
+export function createBusinessHandlers(deps: BusinessHandlerDeps) {
+  const { resolveActor, projectDirOf, matchServicePeer, authDisabled, counters, firstApp, requireAdmin } = deps;
+
+  // ---- 审批（P3 v1）----
+  /**
+   * actor 解析的唯一 seam（含 auth:none 匿名主体回退）：
+   * resolveActor 出身份就用；未认证且项目档位是 none → "anonymous"
+   * （AGENTS v2.5② 的匿名主体方案——回退收敛在这里，不许每个 handler 家族各抄一份。
+   * 此前 approval/notification/pref 三个逐字节相同的 helper + automationRun 的一处内联
+   * 共四份手抄；cmdPost 有意不同（拒绝而不是替身，见其注释），不并入）。
+   */
+  const resolveActorOrAnonymous = async (request: { headers: Record<string, unknown>; body?: unknown }, service: CommandService): Promise<string | undefined> => {
+    const actor = await resolveActor(request, service);
+    if (actor) return actor;
+    const dir = projectDirOf(service);
+    return dir && readProjectAuthTier(path.join(dir, ".modu")) === "none" ? "anonymous" : undefined;
+  };
+  const approvalActor = resolveActorOrAnonymous;
+  const dataRead = (service: CommandService): any => (async (
+    request: { params: { ds: string; resource: string }; query: Record<string, string>; headers: Record<string, unknown>; body?: unknown },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => void },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    try {
+      const result = await service.proxy.read(actor, request.params.ds, request.params.resource, new URLSearchParams(request.query));
+      /*
+       * 总数经 `Content-Range` 出去（F2）：`proxy.read` 已经按 `?count=` 数过了，
+       * 只回 rows 就等于「问了、数了、然后把答案扔掉」——前端只能拿当前页行数冒充总数。
+       * 没问（无 count）时 `contentRange` 是 undefined，这里也**不**补一个头：
+       * 补了就等于替调用方宣布它没要过的口径。
+       */
+      if (result.contentRange) reply.header("content-range", result.contentRange);
+      /*
+       * 键集分页的下一页游标（深翻页不付 offset 的钱）。三种状态要能分开：
+       *  **没有这个头** = 这条通道不发游标（HTTP 上游）；
+       *  **空值** = 服务端发了游标机制、但这一批到底了（界面该把「下一页」置灰）；
+       *  **有值** = 下一页的游标。
+       * 把「到底」写成没有头，界面就分不清「到底」和「这页是 range 翻的」。
+       */
+      if (result.nextCursor !== undefined) reply.header("x-modu-next-cursor", result.nextCursor ?? "");
+      return reply.code(result.statusCode ?? 200).send(result.rows ?? {});
+    } catch (error) {
+      const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
+      return reply.code(statusCode).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+});
+
+  const dataWrite = (service: CommandService, method: "POST" | "PATCH" | "DELETE"): any => (async (
+    request: { params: { ds: string; resource: string }; query: Record<string, string>; headers: Record<string, unknown>; body?: unknown },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    try {
+      const result = await service.proxy.write(
+        actor,
+        request.params.ds,
+        request.params.resource,
+        method,
+        method === "DELETE" ? undefined : (request.body as Record<string, unknown>),
+        new URLSearchParams(request.query),
+      );
+      return reply.code(200).send(result.rows ?? { ok: true });
+    } catch (error) {
+      const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
+      return reply.code(statusCode).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+});
+
+  // ---- 参数表 ----
+  const paramsGet = (service: CommandService): any => (async (
+    request: { query: { actor?: string }; headers: Record<string, unknown>; body?: unknown },
+  ) => {
+    const actor = (await resolveActor(request, service)) ?? request.query.actor ?? "";
+    return service.resolveParams(actor);
+});
+
+  const paramsPut = (service: CommandService): any => (async (
+    request: { params: { scope: string; key: string }; query: { scopeKey?: string }; headers: Record<string, unknown>; body?: { value?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    if (!(await service.authorizer.allow("modu.param.write", actor))) {
+      return reply.code(403).send({ error: "缺少权限码：modu.param.write" });
+    }
+    try {
+      await service.params.upsert(request.params.scope, request.query.scopeKey ?? null, request.params.key, request.body?.value, actor);
+      return reply.send({ ok: true });
+    } catch (error) {
+      return reply.code(422).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+});
+
+  const approvalDefinitions = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "审批定义需要认证" } });
+    return reply.send({
+      ok: true,
+      definitions: service.approvals.map((item) => ({ id: item.id, title: item.title, resource: item.resource, submitPermission: item.submitPermission, steps: item.steps })),
+    });
+  });
+
+  const approvalsGet = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "审批列表需要认证" } });
+    return reply.send({ ok: true, approvals: await service.listApprovals(actor) });
+  });
+  const approvalSubmit = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { resourceId?: string; payload?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "提交审批需要认证" } });
+    const result = await service.submitApproval(actor, request.params.id, String(request.body?.resourceId ?? ""), request.body?.payload);
+    // 状态码按错误族分：未找到 404 / 权限 403 / 业务闸门（状态不满足、去重、条件求值失败）422——
+    // 折叠成一个 404 会让客户端分不清「定义不存在」和「我的单不满足条件」（approval G2 走查发现）
+    const submitStatus = result.ok
+      ? 200
+      : result.error?.code === "APPROVAL_NOT_FOUND"
+        ? 404
+        : result.error?.code === "APPROVAL_FORBIDDEN"
+          ? 403
+          : 422;
+    return reply.code(submitStatus).send(result);
+  });
+  const approvalDecide = (service: CommandService, decision: "approve" | "reject"): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { comment?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "审批需要认证" } });
+    const result = await service.decideApproval(actor, request.params.id, decision, request.body?.comment);
+    return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
+  });
+
+  const approvalDelegationsGet = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "代理列表需要认证" } });
+    return reply.send({ ok: true, delegations: service.delegations.filter((item) => item.from === actor || item.to === actor) });
+  });
+  const approvalDelegationsPost = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { to?: unknown; startsAt?: unknown; endsAt?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "设置代理需要认证" } });
+    const to = typeof request.body?.to === "string" ? request.body.to.trim() : "";
+    const startsAt = typeof request.body?.startsAt === "string" && request.body.startsAt !== "" ? request.body.startsAt : undefined;
+    const endsAt = typeof request.body?.endsAt === "string" && request.body.endsAt !== "" ? request.body.endsAt : undefined;
+    const spec = { version: 1 as const, id: `del-${actor}-${Date.now().toString(36)}`, from: actor, to, ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}) };
+    const errors = validateDelegationSpec(spec);
+    if (errors.length > 0) return reply.code(422).send({ ok: false, error: { code: "DELEGATION_INVALID", message: errors.join("；") } });
+    const dir = projectDirOf(service);
+    if (!dir) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "代理需要项目目录" } });
+    const next = [...service.delegations, spec];
+    writeFileSync(path.join(dir, ".modu", "delegations.json"), `${JSON.stringify(next, null, 2)}\n`);
+    service.delegations = next;
+    await service.store.writeAudit({ runId: `delegation-${spec.id}`, command: "approval.delegation.create", actor, source: "api", at: new Date().toISOString(), status: "ok", inputSummary: `to=${to}`, slotTimings: {}, calls: [] } as CommandAuditEntry);
+    return reply.send({ ok: true, delegation: spec });
+  });
+  const approvalDelegationsDelete = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "删除代理需要认证" } });
+    const target = service.delegations.find((item) => item.id === request.params.id);
+    if (!target) return reply.code(404).send({ ok: false, error: { code: "DELEGATION_NOT_FOUND", message: "代理不存在" } });
+    if (target.from !== actor) return reply.code(403).send({ ok: false, error: { code: "APPROVAL_FORBIDDEN", message: "只能删除自己的代理" } });
+    const dir = projectDirOf(service);
+    if (!dir) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "代理需要项目目录" } });
+    const next = service.delegations.filter((item) => item.id !== request.params.id);
+    writeFileSync(path.join(dir, ".modu", "delegations.json"), `${JSON.stringify(next, null, 2)}\n`);
+    service.delegations = next;
+    return reply.send({ ok: true });
+  });
+
+  const approvalAddSign = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { to?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "加签需要认证" } });
+    const result = await service.addApprovalSigner(actor, request.params.id, String(request.body?.to ?? ""));
+    return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
+  });
+
+  const approvalTransfer = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { to?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "转交审批需要认证" } });
+    const result = await service.transferApproval(actor, request.params.id, String(request.body?.to ?? ""));
+    return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
+  });
+
+  const approvalWithdraw = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await approvalActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "撤回审批需要认证" } });
+    const result = await service.withdrawApproval(actor, request.params.id);
+    return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
+  });
+
+  // ---- 打印模板中心（P3 v1）----
+  const printTemplatesGet = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "打印模板需要认证" } });
+    const dir = projectDirOf(service);
+    if (!dir) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "打印模板需要项目目录" } });
+    return reply.send({ ok: true, templates: listPrintTemplates(dir) });
+  });
+  const printPreview = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { data?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "打印预览需要认证" } });
+    const dir = projectDirOf(service);
+    if (!dir) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "打印模板需要项目目录" } });
+    try {
+      return reply.send({ ok: true, ...previewPrintTemplate(dir, request.params.id, request.body?.data ?? {}) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return reply.code(message.startsWith("TEMPLATE_NOT_FOUND") ? 404 : 422).send({ ok: false, error: { code: "PRINT_PREVIEW_FAILED", message } });
+    }
+  });
+  const printRender = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { data?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "打印需要认证" } });
+    const dir = projectDirOf(service);
+    if (!dir) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "打印模板需要项目目录" } });
+    try {
+      const result = await createPrintRunner({ projectDir: dir, db: service.db as never, actor })({
+        template: request.params.id,
+        data: request.body?.data ?? {},
+        command: "print.center",
+        at: "afterCommit",
+        actor,
+      });
+      return reply.send({ ok: true, printed: result });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const code = message.startsWith("TEMPLATE_NOT_FOUND") ? 404 : message.startsWith("PRINT_UNAVAILABLE") ? 503 : 502;
+      return reply.code(code).send({ ok: false, error: { code: "PRINT_FAILED", message } });
+    }
+  });
+
+  // ---- 变更历史（P3 v1）----
+  const historyGet = (service: CommandService): any => (async (
+    request: { query: { resource?: string; rowId?: string; limit?: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "变更历史需要认证" } });
+    const resource = String(request.query.resource ?? "");
+    const rowId = String(request.query.rowId ?? "");
+    if (!resource || !rowId) return reply.code(400).send({ ok: false, error: { code: "HISTORY_TARGET_REQUIRED", message: "需要 resource 与 rowId" } });
+    if (!(await service.authorizer.allow(resourcePermission(resource, "read"), actor))) {
+      return reply.code(403).send({ ok: false, error: { code: "FORBIDDEN", message: "缺少该资源读取权限" } });
+    }
+    const limit = Number.parseInt(request.query.limit ?? "100", 10);
+    const entries = await service.store.listHistory(resource, rowId, Number.isFinite(limit) ? limit : 100);
+    const diff = (before: Record<string, unknown> | null, after: Record<string, unknown> | null): Array<{ field: string; before: unknown; after: unknown }> => {
+      if (before === null && after === null) return [];
+      const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
+      return [...keys]
+        .filter((key) => JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]))
+        .map((key) => ({ field: key, before: before?.[key] ?? null, after: after?.[key] ?? null }));
+    };
+    const redact = (snapshot: Record<string, unknown> | null): Record<string, unknown> | null => {
+      if (!snapshot) return null;
+      const out = { ...snapshot };
+      for (const field of Object.keys(out)) {
+        if (service.authorizer.fieldPolicyFor(resource, actor, field) === "hidden") delete out[field];
+      }
+      return out;
+    };
+    let previous: Record<string, unknown> | null = null;
+    const result = entries.map((entry) => {
+      const raw = entry.snapshot;
+      const snapshot = redact(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null);
+      const changes = diff(previous, snapshot);
+      previous = snapshot;
+      return { ...entry, changes };
+    });
+    return reply.send({ ok: true, resource, rowId, entries: result });
+  });
+
+  const historyExport = (service: CommandService): any => (async (
+    request: { query: { before?: string; limit?: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; header: (name: string, value: string) => void; send: (body: unknown) => unknown },
+  ) => {
+    const handle = firstApp() ?? ({ service } as never);
+    if (!handle?.service) return reply.code(400).send({ error: "没有应用" });
+    const guard = await requireAdmin(request, handle);
+    if (guard.status !== 200) return reply.code(guard.status).send(guard.body);
+    const before = typeof request.query.before === "string" && request.query.before !== "" ? request.query.before : new Date().toISOString();
+    if (!Number.isFinite(Date.parse(before))) return reply.code(422).send({ ok: false, error: { code: "HISTORY_BEFORE_INVALID", message: "before 必须是可解析时间" } });
+    const limit = Number.parseInt(request.query.limit ?? "10000", 10);
+    const rows = await handle.service.store.exportHistory(before, Number.isFinite(limit) ? limit : 10_000);
+    reply.header("content-type", "application/x-ndjson; charset=utf-8");
+    reply.header("content-disposition", `attachment; filename="history-${before.slice(0, 10)}.jsonl"`);
+    reply.header("x-modu-count", String(rows.length));
+    return reply.send(rows.map((row) => JSON.stringify(row)).join("\n") + (rows.length > 0 ? "\n" : ""));
+  });
+
+  const historyPrune = (service: CommandService): any => (async (
+    request: { body?: { before?: unknown }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const handle = firstApp() ?? ({ service } as never);
+    if (!handle?.service) return reply.code(400).send({ ok: false, error: { code: "PROJECT_REQUIRED", message: "没有应用" } });
+    const guard = await requireAdmin(request, handle);
+    if (guard.status !== 200) return reply.code(guard.status).send(guard.body);
+    const before = typeof request.body?.before === "string" && request.body.before !== "" ? request.body.before : "";
+    if (!before || !Number.isFinite(Date.parse(before))) return reply.code(422).send({ ok: false, error: { code: "HISTORY_BEFORE_INVALID", message: "before 必须是可解析时间" } });
+    const deleted = await handle.service.store.pruneHistory(before);
+    await handle.service.store.writeAudit({ runId: `history-prune-${Date.now()}`, command: "history.prune", actor: "admin", source: "api", at: new Date().toISOString(), status: "ok", inputSummary: `before=${before} deleted=${deleted}`, slotTimings: {}, calls: [] } as CommandAuditEntry);
+    return reply.send({ ok: true, deleted, before });
+  });
+
+  // ---- 站内通知（P3 v1）----
+  const notificationActor = resolveActorOrAnonymous;
+  const notificationsGet = (service: CommandService): any => (async (
+    request: { query: { unread?: string; limit?: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "读取通知需要认证" } });
+    const limit = Number.parseInt(request.query.limit ?? "50", 10);
+    const [notifications, unread] = await Promise.all([
+      service.store.listNotifications(actor, { unreadOnly: request.query.unread === "1" || request.query.unread === "true", limit: Number.isFinite(limit) ? limit : 50 }),
+      service.store.unreadNotificationCount(actor),
+    ]);
+    return reply.send({ ok: true, notifications, unread });
+  });
+  /** 站内信发送（页面 notify(to) 的服务端入口）：需 modu.notification.send，目标 actor 必须显式 */
+  const notificationSend = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { to?: unknown; title?: unknown; kind?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "发送站内信需要认证" } });
+    if (!(await service.authorizer.allow("modu.notification.send", actor))) {
+      return reply.code(403).send({ ok: false, error: { code: "PERMISSION_DENIED", message: "缺少权限码：modu.notification.send" } });
+    }
+    const to = typeof request.body?.to === "string" ? request.body.to.trim() : "";
+    const title = typeof request.body?.title === "string" ? request.body.title.trim() : "";
+    if (!to || !title) return reply.code(422).send({ ok: false, error: { code: "NOTIFY_INVALID", message: "to/title 不能为空" } });
+    const kind = typeof request.body?.kind === "string" && request.body.kind.trim() !== "" ? request.body.kind.trim() : "page";
+    const created = await service.notify({ actor: to, title, kind });
+    return reply.send({ ok: true, id: created.id, skipped: created.skipped === true });
+  });
+
+  const notificationRead = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "标记已读需要认证" } });
+    await service.store.markNotificationRead(actor, request.params.id);
+    return reply.send({ ok: true, unread: await service.store.unreadNotificationCount(actor) });
+  });
+  const notificationReadAll = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "标记已读需要认证" } });
+    await service.store.markAllNotificationsRead(actor);
+    return reply.send({ ok: true, unread: 0 });
+  });
+
+  const notificationPrefsGet = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "读取通知偏好需要认证" } });
+    return reply.send({ ok: true, prefs: await service.store.notificationPrefs(actor) });
+  });
+  const notificationPrefsPut = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { kind?: unknown; enabled?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await notificationActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "写入通知偏好需要认证" } });
+    const kind = typeof request.body?.kind === "string" ? request.body.kind.trim() : "";
+    if (!kind) return reply.code(422).send({ ok: false, error: { code: "PREF_KIND_REQUIRED", message: "kind 不能为空" } });
+    if (typeof request.body?.enabled !== "boolean") return reply.code(422).send({ ok: false, error: { code: "PREF_ENABLED_REQUIRED", message: "enabled 必须是布尔值" } });
+    await service.store.setNotificationPref(actor, kind, request.body.enabled);
+    return reply.send({ ok: true, prefs: await service.store.notificationPrefs(actor) });
+  });
+
+  // ---- 手动自动化（P3 v1）----
+  const automationRun = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { input?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    // auth:none 匿名回退走唯一 seam（此前这里内联一份，连 helper 都没建）
+    const effective = await resolveActorOrAnonymous(request, service);
+    if (!effective) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "执行自动化需要认证" } });
+    const result = await service.runAutomation(request.params.id, request.body?.input ?? {}, effective);
+    if (!result.ok) return reply.code(result.error?.code === "AUTOMATION_NOT_FOUND" ? 404 : 403).send(result);
+    return reply.send(result);
+  });
+
+  // ---- 个人界面偏好（保存视图 v1）----
+  const prefActor = resolveActorOrAnonymous;
+  const prefKeyOf = (raw: string | undefined): string | undefined => {
+    const key = String(raw ?? "");
+    return /^[a-zA-Z0-9_.:-]{1,200}$/.test(key) ? key : undefined;
+  };
+  const prefGet = (service: CommandService): any => (async (
+    request: { params: { key?: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await prefActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "读取偏好需要认证" } });
+    const key = prefKeyOf(request.params.key);
+    if (!key) return reply.code(400).send({ ok: false, error: { code: "PREF_KEY", message: "偏好 key 只允许字母/数字/_.:-，长度 1..200" } });
+    const value = await service.store.loadPref(actor, key);
+    return reply.send({ ok: true, value: value ?? null });
+  });
+  const prefPut = (service: CommandService): any => (async (
+    request: { params: { key?: string }; headers: Record<string, unknown>; body?: { value?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await prefActor(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "保存偏好需要认证" } });
+    const key = prefKeyOf(request.params.key);
+    if (!key) return reply.code(400).send({ ok: false, error: { code: "PREF_KEY", message: "偏好 key 只允许字母/数字/_.:-，长度 1..200" } });
+    const value = request.body?.value;
+    if (JSON.stringify(value ?? null).length > 32 * 1024) {
+      return reply.code(413).send({ ok: false, error: { code: "PREF_TOO_LARGE", message: "偏好内容超过 32KB" } });
+    }
+    await service.store.savePref(actor, key, value ?? null);
+    return reply.send({ ok: true });
+  });
+
+  // ---- 命令执行（四来源唯一控制器）----
+  const cmdPost = (service: CommandService): any => (async (
+    request: { params: { command: string }; headers: Record<string, unknown>; body?: { input?: Record<string, unknown>; actor?: string; source?: string; params?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    // 服务身份（应用间命令调用）：令牌命中 .modu/apps.json 的 inbound 声明才算数，且命令必须在 allowCommands 里。
+    const peer = matchServicePeer(request, service);
+    if (peer) {
+      const command = request.params.command;
+      if (!peer.allowCommands.includes("*") && !peer.allowCommands.includes(command)) {
+        return reply.code(403).send({ ok: false, error: { code: "SERVICE_FORBIDDEN", message: `服务身份 ${peer.peer} 未授权命令 ${command}` } });
+      }
+      const trace = typeof request.headers["x-modu-trace"] === "string" ? request.headers["x-modu-trace"] : "";
+      console.info(`[modu-server] service call peer=${peer.peer} command=${command} trace=${trace || "-"}`);
+      const replyHeader = (reply as unknown as { header?: (key: string, value: string) => void }).header;
+      if (trace && replyHeader) replyHeader.call(reply, "x-modu-trace", trace);
+    }
+    const actor = peer ? `service:${peer.peer}` : await resolveActor(request, service);
+    if (!peer && actor === undefined && !authDisabled()) {
+      /*
+       * 命令通道认证门（AGENTS.md 铁律 2 v2.11 ④）：password/org 档位未认证先 401——
+       * 命令是「唯一写控制器」，匿名请求在进入执行器之前就该被挡下。
+       * auth:none 档位放行（匿名主体方案：workbench 本来就全放行）。
+       */
+      const dir = projectDirOf(service);
+      if (!dir || readProjectAuthTier(path.join(dir, ".modu")) !== "none") {
+        return reply.code(401).send({
+          ok: false,
+          error: { code: "UNAUTHENTICATED", message: "命令通道需要认证：登录后携带 token 重试" },
+        });
+      }
+    }
+    const body = request.body ?? {};
+    const source = (["ui", "import", "api", "timer"] as const).includes(body.source as never)
+      ? (body.source as "ui" | "import" | "api" | "timer")
+      : "api";
+    /*
+     * 规则 params 表值优先（AGENTS 铁律 2 v2.12①，approval G9）：参数表（site→org→global）
+     * 解析值**覆盖**请求体同名 params——不再允许 `body.params ?? resolve` 的整体替换
+     * （实证：自报阈值 999999 可让闸门失效）。body.params 只允许填表里没有的键。
+     */
+    const params = {
+      ...((body.params ?? {}) as Record<string, unknown>),
+      ...(await service.resolveParams(actor ?? "")).values,
+    };
+    // traceId：调用方给了就沿用（跨应用调用链），没给则由执行器生成——审计必须能按它串联
+    const traceId = typeof request.headers["x-modu-trace"] === "string" ? request.headers["x-modu-trace"] : undefined;
+    counters.commands += 1;
+    const result = await service.invoke(request.params.command, body.input ?? {}, { actor, source, params, traceId });
+    if (!result.ok) counters.commandsFailed += 1;
+    /*
+     * 授权类拒绝走 403（AGENTS.md 铁律 2 v2.11 ④：403 COMMAND_PERMISSION_REQUIRED），
+     * 其余业务拒绝保持 422（校验不通过、CAS 冲突、插槽报错都是「请求内容有问题」而不是「你不许」）。
+     * 折叠成一个状态码等于让客户端只能靠读错误文本判断该找管理员还是该改表单。
+     */
+    const code = (result as { error?: { code?: string } }).error?.code;
+    const status = result.ok ? 200 : code === "PERMISSION_DENIED" || code === "COMMAND_PERMISSION_REQUIRED" ? 403 : 422;
+    return reply.code(status).send(result);
+});
+
+  const replayPost = (service: CommandService): any => (async (
+    request: { params: { command: string }; body?: { input?: Record<string, unknown>; params?: Record<string, unknown> }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    const body = request.body ?? {};
+    const result = await service.invoke(request.params.command, body.input ?? {}, {
+      actor,
+      source: "api",
+      // 与 cmdPost 同口径：表值优先（铁律 2 v2.12①），dry-run 也不吃请求体阈值
+      params: {
+        ...((body.params ?? {}) as Record<string, unknown>),
+        ...(await service.resolveParams(actor)).values,
+      },
+      dryRun: true,
+    });
+    return reply.code(result.ok ? 200 : 422).send(result);
+});
+
+  const importPost = (service: CommandService): any => (async (
+    request: { params: { command: string }; body?: unknown; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    const contentType = String(request.headers["content-type"] ?? "");
+    try {
+      const summary = await service.importRows(request.params.command, actor, contentType, request.body);
+      return reply.send(summary);
+    } catch (error) {
+      return reply.code(422).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+});
+
+  const scheduleRun = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: unknown },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    if (!(await service.authorizer.allow("modu.schedule.run", actor))) {
+      return reply.code(403).send({ error: "缺少权限码：modu.schedule.run" });
+    }
+    const ok = await service.runSchedule(request.params.id);
+    return ok ? reply.send({ ok: true }) : reply.code(404).send({ error: `调度不存在：${request.params.id}` });
+});
+
+  /**
+   * 删除参数（`DELETE /api/params/:scope/:key`）。
+   *
+   * 为什么需要：参数一旦写错/写测试值，没有删除入口就只能停服改库；而「改回默认值」
+   * 与「删掉这一行、让它回到框架缺省」是两种不同语义（前者仍算显式配置）。
+   * 权限与 PUT 相同（`modu.param.write`），并落审计。
+   */
+  const paramsDelete = (service: CommandService): any => (async (
+    request: { params: { scope: string; key: string }; query: { scopeKey?: string }; headers: Record<string, unknown>; body?: unknown },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActor(request, service);
+    if (!actor) return reply.code(401).send({ error: "未认证" });
+    if (!(await service.authorizer.allow("modu.param.write", actor))) {
+      return reply.code(403).send({ error: "缺少权限码：modu.param.write" });
+    }
+    try {
+      const removed = await service.params.remove(request.params.scope, request.query.scopeKey ?? null, request.params.key);
+      return reply.code(removed ? 200 : 404).send({ ok: removed, removed });
+    } catch (error) {
+      return reply.code(422).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
+  const hookPost = (service: CommandService): any => (async (
+    request: { params: { hook: string }; headers: Record<string, unknown>; body?: { name?: unknown; payload?: unknown; createdAt?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const dir = projectDirOf(service);
+    const { hooks } = loadHooks(dir);
+    const hook = hooks.find((item) => item.id === request.params.hook);
+    const models = loadProjectModels(dir);
+    const tableIndex = models.length > 0 ? buildTableIndex(models) : new Map<string, { schema: string; table: string; columns: Set<string> }>();
+    const authz = typeof request.headers.authorization === "string" ? request.headers.authorization : "";
+    const bearer = authz.startsWith("Bearer ") ? authz.slice(7).trim() : undefined;
+    const trace = typeof request.headers["x-modu-trace"] === "string" ? (request.headers["x-modu-trace"] as string) : "";
+    // HMAC 验签（M2①/L17）需要**原始请求体**（JSON parser 已 stash 到 request.rawBody）与请求头
+    const rawBodyRaw: unknown = (request as { rawBody?: unknown }).rawBody;
+    const rawBody = typeof rawBodyRaw === "string" ? rawBodyRaw : undefined;
+    let outcome: HookOutcome;
+    if (!hook) {
+      // 未知 hook：认证之前就 404（不暴露存在性之外的信息）
+      outcome = await handleHookInbound(undefined, bearer, request.body, { envResolver: (ref) => process.env[ref], headers: request.headers, rawBody });
+    } else if ("command" in hook) {
+      // integration → slot：payload 进命令 input，插槽负责校验/决策/写库（与 automation 同一执行器）
+      outcome = await handleHookInbound(hook, bearer, request.body, {
+        envResolver: (ref) => process.env[ref],
+        headers: request.headers,
+        rawBody,
+        invokeCommand: async (command, input, actor) =>
+          service.invoke(command, input, { actor, source: "api", ...(trace ? { traceId: trace } : {}) }),
+      });
+    } else if (!service.projectDb || !tableIndex.get(hook.into)) {
+      // 没有项目库 / 落点不是已声明真表 → HOOK_TARGET_MISSING（fail closed，绝不写任意表）
+      outcome = await handleHookInbound(hook, bearer, request.body, {
+        declaredTables: new Set(tableIndex.keys()),
+        envResolver: (ref) => process.env[ref],
+        headers: request.headers,
+        rawBody,
+      });
+    } else {
+      const projectSql = asSqlDatabase(service.projectDb as never);
+      const meta = tableIndex.get(hook.into)!;
+      try {
+        // 行操作（insert/find/update 的参数化 SQL + 列白名单）收进 hooks.projectHookRowOps——
+        // 装配层不再内联 modu_app 表的 SQL（此前那三段是「hook 落库」实现漏进 HTTP 适配层）
+        outcome = await handleHookInbound(hook, bearer, request.body, {
+          declaredTables: new Set(tableIndex.keys()),
+          envResolver: (ref) => process.env[ref],
+          headers: request.headers,
+          rawBody,
+          ...projectHookRowOps(projectSql, meta),
+        });
+      } catch (error) {
+        outcome = {
+          status: 500,
+          body: { ok: false, error: { code: "HOOK_WRITE_FAILED", message: error instanceof Error ? error.message : String(error) } },
+          auditStatus: "failed",
+        };
+      }
+    }
+    if (outcome.status === 200 && hook) {
+      const duplicate = Boolean((outcome.body as { duplicate?: unknown } | undefined)?.duplicate);
+      if (!duplicate) {
+        await service.runWebhookAutomations(hook.id, request.body ?? {}).catch((error: unknown) => {
+          console.warn(`[modu-server] webhook automation 执行失败（hook 已落库）：${error instanceof Error ? error.message : String(error)}`);
+        });
+      }
+    }
+    // 审计：每次调用（含 401/404/写失败）都落——「谁在什么时候推过什么、被拒了几次」是联邦对账证据。
+    // 引擎信封的 x-workflow-delivery（投递 id）一并入审计：对账键（workflow-binding.md §10.1-B）。
+    const delivery = typeof request.headers["x-workflow-delivery"] === "string" ? (request.headers["x-workflow-delivery"] as string) : "";
+    const bodyKeys = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+      ? Object.keys((request.body.payload ?? {}) as Record<string, unknown>)
+      : [];
+    await service.store.writeAudit({
+      runId: `hook-${globalThis.crypto.randomUUID()}`,
+      traceId: trace || undefined,
+      command: `hook.${request.params.hook}`,
+      actor: `hook:${request.params.hook}`,
+      source: "api",
+      at: new Date().toISOString(),
+      status: outcome.auditStatus ?? "failed",
+      inputSummary: `event=${String(request.body?.name ?? "-")} target=${hook && "command" in hook ? `command:${hook.command}` : "table"} delivery=${delivery || "-"} runId=${outcome.body.runId ?? "-"} payloadKeys=[${bodyKeys.join(",")}]`,
+      slotTimings: {},
+      calls: [],
+    } as CommandAuditEntry);
+    return reply.code(outcome.status).send(outcome.body);
+  });
+
+  return {
+    dataRead, dataWrite, paramsGet, paramsPut, paramsDelete,
+    approvalDefinitions, approvalsGet, approvalSubmit, approvalDecide,
+    approvalDelegationsGet, approvalDelegationsPost, approvalDelegationsDelete,
+    approvalAddSign, approvalTransfer, approvalWithdraw,
+    printTemplatesGet, printPreview, printRender,
+    historyGet, historyExport, historyPrune,
+    notificationsGet, notificationSend, notificationRead, notificationReadAll,
+    notificationPrefsGet, notificationPrefsPut,
+    automationRun, prefGet, prefPut, cmdPost, hookPost, replayPost, importPost, scheduleRun,
+  };
+}

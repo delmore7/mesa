@@ -1,0 +1,497 @@
+[
+ {
+  "dict_type": "采样点位",
+  "code": "P-01",
+  "label": "进水口",
+  "sort": 0,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-02",
+  "label": "调节池",
+  "sort": 1,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-03",
+  "label": "生化池",
+  "sort": 2,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-04",
+  "label": "生化池出水口",
+  "sort": 3,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-05",
+  "label": "二沉池出水口",
+  "sort": 4,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-06",
+  "label": "总排口",
+  "sort": 5,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-07",
+  "label": "污泥回流",
+  "sort": 6,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样点位",
+  "code": "P-08",
+  "label": "污泥脱水间",
+  "sort": 7,
+  "enabled": true,
+  "note": "原型 POINTS 八点位",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-01",
+  "label": "瞬时样",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-02",
+  "label": "等时混合样",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-03",
+  "label": "等比例混合样",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-04",
+  "label": "多点混合（梅花）",
+  "sort": 3,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-05",
+  "label": "多点混合（对角线）",
+  "sort": 4,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-06",
+  "label": "柱状样（泥饼）",
+  "sort": 5,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-07",
+  "label": "池内多点混合",
+  "sort": 6,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样方式",
+  "code": "W-08",
+  "label": "单点样",
+  "sort": 7,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样类型",
+  "code": "ST-1",
+  "label": "液体",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样类型",
+  "code": "ST-2",
+  "label": "污泥",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样类型",
+  "code": "ST-3",
+  "label": "混合液",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-1",
+  "label": "每日 1 次",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-2",
+  "label": "每日 2 次",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-3",
+  "label": "每周 2 次",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-4",
+  "label": "每周 1 次",
+  "sort": 3,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-5",
+  "label": "每月 1 次",
+  "sort": 4,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "采样频次",
+  "code": "FQ-6",
+  "label": "每季 1 次",
+  "sort": 5,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-01",
+  "label": "检测人",
+  "sort": 0,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-02",
+  "label": "复核人",
+  "sort": 1,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-03",
+  "label": "采样员",
+  "sort": 2,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-04",
+  "label": "样品管理员",
+  "sort": 3,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-05",
+  "label": "试剂管理员",
+  "sort": 4,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-06",
+  "label": "设备管理员",
+  "sort": 5,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-07",
+  "label": "技术负责人",
+  "sort": 6,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-08",
+  "label": "质量负责人",
+  "sort": 7,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-09",
+  "label": "授权签字人",
+  "sort": 8,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "岗位",
+  "code": "POST-10",
+  "label": "报告编制人",
+  "sort": 9,
+  "enabled": true,
+  "note": "原型 POSTS",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "班组",
+  "code": "TEAM-1",
+  "label": "一组",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "班组",
+  "code": "TEAM-2",
+  "label": "二组",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "班组",
+  "code": "TEAM-3",
+  "label": "管理组",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "证照类型",
+  "code": "CT-1",
+  "label": "上岗证",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "证照类型",
+  "code": "CT-2",
+  "label": "采样上岗证",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "证照类型",
+  "code": "CT-3",
+  "label": "授权签字人资格证",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "证照类型",
+  "code": "CT-4",
+  "label": "复核人资格证",
+  "sort": 3,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "使用场所",
+  "code": "ROOM-1",
+  "label": "理化室",
+  "sort": 0,
+  "enabled": true,
+  "note": "领用地点与环境记录同一套口径（合并原型两套不一致枚举）",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "使用场所",
+  "code": "ROOM-2",
+  "label": "天平室",
+  "sort": 1,
+  "enabled": true,
+  "note": "领用地点与环境记录同一套口径（合并原型两套不一致枚举）",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "使用场所",
+  "code": "ROOM-3",
+  "label": "仪器室",
+  "sort": 2,
+  "enabled": true,
+  "note": "领用地点与环境记录同一套口径（合并原型两套不一致枚举）",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "使用场所",
+  "code": "ROOM-4",
+  "label": "无菌室",
+  "sort": 3,
+  "enabled": true,
+  "note": "领用地点与环境记录同一套口径（合并原型两套不一致枚举）",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "使用场所",
+  "code": "ROOM-5",
+  "label": "消解间",
+  "sort": 4,
+  "enabled": true,
+  "note": "领用地点与环境记录同一套口径（合并原型两套不一致枚举）",
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "照片类型",
+  "code": "PH-1",
+  "label": "采样点全景",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "照片类型",
+  "code": "PH-2",
+  "label": "采样操作",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "照片类型",
+  "code": "PH-3",
+  "label": "样品与标签",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "照片类型",
+  "code": "PH-4",
+  "label": "现场读数",
+  "sort": 3,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "照片类型",
+  "code": "PH-5",
+  "label": "异常情况",
+  "sort": 4,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "分装方式",
+  "code": "SPL-1",
+  "label": "现场按项目分装（一项目一瓶）",
+  "sort": 0,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "分装方式",
+  "code": "SPL-2",
+  "label": "现场粗分 + 实验室细分（推荐）",
+  "sort": 1,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "dict_type": "分装方式",
+  "code": "SPL-3",
+  "label": "整批回实验室分装",
+  "sort": 2,
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab"
+ }
+]

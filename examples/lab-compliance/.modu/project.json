@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "lab-compliance",
+  "title": "化验合规台账（案例）",
+  "logo": "🧪",
+  "accentColor": "#0f766e",
+  "defaultRoute": "/",
+  "features": [
+    "dashboard",
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "org",
+  "description": "modu 案例：第三业务域——化验管理全量（人员/证照/许可 × 采样/检测/报告 × 药剂/计量 × 字典/编号规则）。org 档：组织树（化验室→班组）+ 八个业务角色 + 数据范围（tenant / own_org_subtree / self），业务数据写项目自有库 modu_app.*，不接任何外部数据源。后台模型 + API 全量实现（原型一比一还原的后端底座），UI 分轮交付。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

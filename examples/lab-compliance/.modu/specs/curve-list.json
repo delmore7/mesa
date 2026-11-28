@@ -1,0 +1,686 @@
+{
+ "version": 2,
+ "id": "curve-list",
+ "title": "标准曲线",
+ "group": "检测管理",
+ "description": "标准曲线（QX-YYYY-###）：可用 = 未替代且在有效期；过期与已替代禁被任务引用（建任务/开始/提交三处硬拦截）；旧曲线退役走「替代打标」。",
+ "state": {
+  "/rows": [],
+  "/total": null,
+  "/activeTab": "",
+  "/drawerOpen": false,
+  "/form": {},
+  "/result": null,
+  "/saving": false,
+  "/detailOpen": false,
+  "/detailRow": null,
+  "/supersedeOpen": false,
+  "/supersedeRow": null,
+  "/supersedeForm": {},
+  "/supersedeResult": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "callout",
+    "board",
+    "formDrawer",
+    "supersedeDrawer",
+    "detailDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "标准曲线",
+    "subTitle": "有效期 + 是否被替代决定可用性 · std_batch 与质控样同源批号时建任务被拒",
+    "divider": true
+   },
+   "slots": {
+    "extra": [
+     "addCurve"
+    ]
+   }
+  },
+  "addCurve": {
+   "type": "Button",
+   "props": {
+    "label": "+ 登记曲线",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {}
+     },
+     {
+      "kind": "state.set",
+      "path": "/result",
+      "value": null
+     },
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_curve",
+     "pageSize": 100,
+     "into": "/rows",
+     "totalInto": "/total",
+     "sort": [
+      {
+       "field": "made_date",
+       "order": "desc"
+      }
+     ]
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "有效期早于制作日被拒；替代打标要给新曲线编号与原因（同因子才允许替代）。",
+    "showIcon": true
+   }
+  },
+  "board": {
+   "type": "Card",
+   "props": {
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "tabs",
+    "table"
+   ]
+  },
+  "tabs": {
+   "type": "Tabs",
+   "props": {
+    "defaultActiveKey": "",
+    "items": [
+     {
+      "key": "",
+      "label": "全部"
+     },
+     {
+      "key": "false",
+      "label": "在用"
+     },
+     {
+      "key": "true",
+      "label": "已替代"
+     }
+    ]
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/activeTab",
+      "value": {
+       "$event": "key"
+      }
+     }
+    ]
+   }
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$computed": "filterRows",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "superseded",
+      "eq": {
+       "$state": "/activeTab"
+      }
+     }
+    },
+    "columns": [
+     "no",
+     "factor_code",
+     "made_date",
+     "valid_until",
+     "made_by_name",
+     "std_batch",
+     "superseded"
+    ],
+    "resource": "modu_app.lab_curve",
+    "columnStyle": {
+     "no": {
+      "title": "曲线编号",
+      "width": 120
+     },
+     "factor_code": {
+      "title": "因子",
+      "width": 90
+     },
+     "made_date": {
+      "title": "制作日期",
+      "render": "date",
+      "width": 100
+     },
+     "valid_until": {
+      "title": "有效期至",
+      "render": "date",
+      "width": 100
+     },
+     "made_by_name": {
+      "title": "制作人",
+      "width": 90
+     },
+     "std_batch": {
+      "title": "标准溶液批号",
+      "width": 130,
+      "emptyText": "—"
+     },
+     "superseded": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80,
+      "valueMap": {
+       "true": "已替代",
+       "false": "在用"
+      },
+      "colorMap": {
+       "true": "default",
+       "false": "success"
+      }
+     }
+    },
+    "rowActions": [
+     {
+      "key": "detail",
+      "label": "详情"
+     },
+     {
+      "key": "supersede",
+      "label": "替代打标",
+      "when": "row.superseded == false"
+     }
+    ],
+    "total": {
+     "$state": "/total"
+    },
+    "pageSize": 100,
+    "size": "small",
+    "emptyText": "暂无标准曲线",
+    "scrollX": 760
+   },
+   "events": {
+    "rowClick": [
+     {
+      "kind": "state.set",
+      "path": "/detailRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": true
+     }
+    ],
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"detail\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/detailRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/detailOpen",
+        "value": true
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"supersede\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/supersedeRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/supersedeForm",
+        "value": {
+         "no": {
+          "$expr": "r.no",
+          "env": {
+           "r": {
+            "$event": "row"
+           }
+          }
+         }
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/supersedeResult",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/supersedeOpen",
+        "value": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "formDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/drawerOpen"
+    },
+    "title": "登记标准曲线",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/drawerOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "form"
+   ]
+  },
+  "form": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "登记",
+    "fields": [
+     {
+      "name": "no",
+      "label": "曲线编号",
+      "required": true,
+      "placeholder": "如 QX-2026-007"
+     },
+     {
+      "name": "factorCode",
+      "label": "因子代码",
+      "required": true,
+      "placeholder": "如 YZ-001（须存在且启用）",
+      "type": "relation",
+      "relation": {
+       "dataSource": "pglite",
+       "resource": "modu_app.lab_factor",
+       "labelField": "code",
+       "valueField": "code",
+       "pageSize": 200
+      }
+     },
+     {
+      "name": "madeDate",
+      "label": "制作日期",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "validUntil",
+      "label": "有效期至",
+      "type": "date",
+      "required": true
+     },
+     {
+      "name": "madeByNo",
+      "label": "制作人工号",
+      "required": true,
+      "placeholder": "如 0130"
+     },
+     {
+      "name": "stdBatch",
+      "label": "标准溶液批号（与质控样同源批号禁同任务绑定）",
+      "placeholder": "如 SB-2026-09"
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/form",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.curve.create",
+      "input": {
+       "no": {
+        "$state": "/form/no"
+       },
+       "factorCode": {
+        "$state": "/form/factorCode"
+       },
+       "madeDate": {
+        "$state": "/form/madeDate"
+       },
+       "validUntil": {
+        "$state": "/form/validUntil"
+       },
+       "madeByNo": {
+        "$state": "/form/madeByNo"
+       },
+       "stdBatch": {
+        "$state": "/form/stdBatch",
+        "$default": null
+       },
+       "note": {
+        "$state": "/form/note",
+        "$default": ""
+       }
+      },
+      "into": "/result",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/result/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": {
+         "$template": "曲线已登记：（号码见命令响应 / 台账首行）"
+        }
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_curve",
+        "pageSize": 100,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/drawerOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "登记被拒：${/result/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "supersedeDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/supersedeOpen"
+    },
+    "title": "替代打标（旧曲线退役）",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/supersedeOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "supersedeForm"
+   ]
+  },
+  "supersedeForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "打标（superseded = true）",
+    "fields": [
+     {
+      "name": "no",
+      "label": "被替代曲线（不可改）"
+     },
+     {
+      "name": "replacedBy",
+      "label": "替代曲线编号（须已登记且同因子）",
+      "required": true,
+      "placeholder": "如 QX-2026-007"
+     },
+     {
+      "name": "reason",
+      "label": "替代原因（必填留痕）",
+      "type": "textarea",
+      "required": true
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/supersedeForm",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "lab.curve.supersede",
+      "input": {
+       "no": {
+        "$state": "/supersedeForm/no"
+       },
+       "replacedBy": {
+        "$state": "/supersedeForm/replacedBy"
+       },
+       "reason": {
+        "$state": "/supersedeForm/reason"
+       }
+      },
+      "into": "/supersedeResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/supersedeResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "旧曲线已打标（禁被新任务引用）"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.lab_curve",
+        "pageSize": 100,
+        "into": "/rows",
+        "totalInto": "/total",
+        "refresh": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/supersedeOpen",
+        "value": false
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$template": "打标被拒：${/supersedeResult/error/message}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": "曲线详情",
+    "width": 640,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detail"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "resource": "modu_app.lab_curve",
+    "columns": [
+     "no",
+     "factor_code",
+     "made_date",
+     "valid_until",
+     "made_by_no",
+     "made_by_name",
+     "std_batch",
+     "superseded",
+     "note"
+    ],
+    "columnStyle": {
+     "no": {
+      "title": "曲线编号"
+     },
+     "factor_code": {
+      "title": "因子"
+     },
+     "made_date": {
+      "title": "制作日期",
+      "render": "date"
+     },
+     "valid_until": {
+      "title": "有效期至",
+      "render": "date"
+     },
+     "made_by_no": {
+      "title": "制作人工号"
+     },
+     "made_by_name": {
+      "title": "制作人"
+     },
+     "std_batch": {
+      "title": "标准溶液批号",
+      "emptyText": "—"
+     },
+     "superseded": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "true": "已替代",
+       "false": "在用"
+      }
+     },
+     "note": {
+      "title": "备注"
+     }
+    },
+    "column": 2,
+    "bordered": true
+   },
+   "when": {
+    "$state": "/detailRow"
+   }
+  }
+ }
+}

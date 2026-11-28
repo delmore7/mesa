@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "id": "inventory-board",
+  "title": "库存与调账",
+  "group": "进销存",
+  "description": "库存台账 + 人工调整。调账走命令 inventory.adjust（不是 resource.update）：负库存、单次调增/调减上限、以及**版本不符**都在服务端规则里判。version 列来自模型的 optimisticLock: true（迁移自动加列、更新自动 +1）。",
+  "state": { "/rows": [], "/result": null },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loader", "table", "form", "echo"]
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.inventories", "pageSize": 100, "into": "/rows" }
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/rows" },
+        "columns": ["sku", "warehouse_id", "qty", "avg_cost", "reorder_point", "suggest_qty", "needs_replenish", "version", "org_id"]
+      }
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          { "name": "sku", "label": "商品编码", "required": true },
+          {
+            "name": "warehouseId",
+            "label": "仓库",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店仓", "value": "w-sh1" },
+              { "label": "杭州二店仓", "value": "w-hz2" },
+              { "label": "华东中心仓", "value": "w-east" }
+            ]
+          },
+          { "name": "new_qty", "label": "调整后库存", "type": "number", "required": true, "min": 0, "precision": 0 },
+          {
+            "name": "expectedVersion",
+            "label": "期望版本（抄上表 version 列；别人已改过就会撞「版本不符」）",
+            "type": "number",
+            "min": 1,
+            "precision": 0
+          },
+          { "name": "reqId", "label": "请求号（幂等键，每次不同）", "required": true },
+          { "name": "period", "label": "账期", "placeholder": "YYYY-MM" },
+          {
+            "name": "orgId",
+            "label": "归属组织",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店", "value": "o-sh1" },
+              { "label": "杭州二店", "value": "o-hz2" },
+              { "label": "华东区", "value": "o-east" }
+            ]
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "command.invoke", "command": "inventory.adjust", "input": { "$event": "values" }, "into": "/result" },
+          {
+            "kind": "if",
+            "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已调整（台账 version 已 +1，请刷新后再做下一次调整）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.inventories", "pageSize": 100, "into": "/rows" }
+            ],
+            "else": [{ "kind": "notify", "type": "error", "message": { "$template": "调整被拒：${/result/error/message}" } }]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": { "value": { "$state": "/result" }, "label": "命令返回" }
+    }
+  }
+}

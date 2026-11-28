@@ -1,0 +1,82 @@
+{
+  "target": { "kind": "command", "id": "replenish.confirm" },
+  "tier": "④",
+  "note": "采购处理补货单。这张表的读侧是 self 档的靶子（服务端下推 owner_id = 当前用户），写侧的守卫落在规则：只有 open 可以再推进，confirmed/ignored 是终态。幂等键用 taskId——同一张单只应该被处理一次。",
+  "setup": {
+    "store": {
+      "modu_app.replenish_tasks": [
+        { "id": "rt-1", "period": "2026-11-05", "sku": "P-1001", "warehouse_id": "w-sh1", "qty_now": 5, "suggested_qty": 55, "status": "open", "org_id": "o-east", "owner_id": "u-buyer" },
+        { "id": "rt-2", "period": "2026-11-05", "sku": "P-2001", "warehouse_id": "w-hz2", "qty_now": 3, "suggested_qty": 27, "status": "confirmed", "org_id": "o-east", "owner_id": "u-buyer" },
+        { "id": "rt-3", "period": "2026-11-05", "sku": "P-1005", "warehouse_id": "w-east", "qty_now": 0, "suggested_qty": 40, "status": "open", "org_id": "o-east", "owner_id": "u-buyer" }
+      ]
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "确认自己提的单：open → confirmed",
+      "input": { "taskId": "rt-1", "status": "confirmed" },
+      "actor": "u-buyer",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.replenish_tasks": [
+            { "id": "rt-1", "status": "confirmed" },
+            { "id": "rt-2", "status": "confirmed" },
+            { "id": "rt-3", "status": "open" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "重复推进已确认的单：只有 open 可以确认",
+      "input": { "taskId": "rt-2", "status": "ignored" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "modu_app.replenish_tasks": [
+            { "id": "rt-1", "status": "confirmed" },
+            { "id": "rt-2", "status": "confirmed" },
+            { "id": "rt-3", "status": "open" }
+          ]
+        },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "非法的目标状态：status 只能是 confirmed 或 ignored",
+      "input": { "taskId": "rt-3", "status": "cancelled" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.replenish_tasks": [{ "id": "rt-1", "status": "confirmed" }, { "id": "rt-2", "status": "confirmed" }, { "id": "rt-3", "status": "open" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "单据不存在：beforeLoad 读不到行",
+      "input": { "taskId": "rt-404", "status": "confirmed" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "忽略另一张单：open → ignored（终态）",
+      "input": { "taskId": "rt-3", "status": "ignored" },
+      "expect": {
+        "ok": true,
+        "store": { "modu_app.replenish_tasks": [{ "id": "rt-1", "status": "confirmed" }, { "id": "rt-2", "status": "confirmed" }, { "id": "rt-3", "status": "ignored" }] },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "同 taskId 重复提交走幂等：返回首次结果",
+      "input": { "taskId": "rt-1", "status": "confirmed" },
+      "expect": { "ok": true, "replay": true, "newCalls": 0, "audit": { "replay": 1 } }
+    }
+  ]
+}

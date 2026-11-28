@@ -1,0 +1,218 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "order-list"
+ },
+ "tier": "④",
+ "note": "打印出口页的装配：明细 Drawer（rowAction detail → 状态 + filter 取明细）与打印 Modal（rowAction print → 打开弹窗；press → order.print → printed[0].attachmentId 提取进 /pdfId）。命令环境用 setup.commands + print 桩（与命令级测试同一实现）；providers 只喂页面自己的 resource.list。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.sales_orders": [
+     {
+      "id": "o-1",
+      "order_no": "SO-2026-11-0101",
+      "customer": "园区食堂集采",
+      "order_date": "2026-11-12",
+      "status": "confirmed",
+      "total_amount": 81,
+      "org_id": "o-sh1"
+     },
+     {
+      "id": "o-2",
+      "order_no": "SO-2026-11-0102",
+      "customer": "杭州大厦超市部",
+      "order_date": "2026-11-10",
+      "status": "draft",
+      "total_amount": 626,
+      "org_id": "o-hz2"
+     }
+    ],
+    "modu_app.sales_order_items": [
+     {
+      "id": "i-1",
+      "order_no": "SO-2026-11-0101",
+      "sku": "P-1001",
+      "product_name": "瓶装水 550ml",
+      "qty": 11,
+      "unit_price": 2,
+      "amount": 22,
+      "line_no": 1,
+      "org_id": "o-sh1"
+     },
+     {
+      "id": "i-2",
+      "order_no": "SO-2026-11-0101",
+      "sku": "P-1002",
+      "product_name": "袋装奶 250ml",
+      "qty": 12,
+      "unit_price": 3.5,
+      "amount": 42,
+      "line_no": 2,
+      "org_id": "o-sh1"
+     }
+    ]
+   }
+  },
+  "commands": {
+   "store": {
+    "modu_app.sales_orders": [
+     {
+      "id": "o-1",
+      "order_no": "SO-2026-11-0101",
+      "customer": "园区食堂集采",
+      "order_date": "2026-11-12",
+      "status": "confirmed",
+      "total_amount": 81,
+      "org_id": "o-sh1"
+     }
+    ],
+    "modu_app.sales_order_items": [
+     {
+      "id": "i-2",
+      "order_no": "SO-2026-11-0101",
+      "sku": "P-1002",
+      "product_name": "袋装奶 250ml",
+      "qty": 12,
+      "unit_price": 3.5,
+      "amount": 42,
+      "line_no": 2,
+      "org_id": "o-sh1"
+     },
+     {
+      "id": "i-1",
+      "order_no": "SO-2026-11-0101",
+      "sku": "P-1001",
+      "product_name": "瓶装水 550ml",
+      "qty": 11,
+      "unit_price": 2,
+      "amount": 22,
+      "line_no": 1,
+      "org_id": "o-sh1"
+     }
+    ]
+   },
+   "print": {},
+   "clock": "2026-11-15T00:00:00Z"
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 订单行集进状态，汇总条数现算",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.sales_orders"
+     }
+    ],
+    "state": {
+     "/count": 2
+    }
+   }
+  },
+  {
+   "name": "rowAction detail → 打开明细 Drawer 并按 order_no 过滤取明细（only 本单的两行）",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "detail",
+       "row": {
+        "id": "o-1",
+        "order_no": "SO-2026-11-0101",
+        "customer": "园区食堂集采"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.sales_order_items",
+      "filter": [
+       {
+        "field": "order_no",
+        "operator": "eq",
+        "value": "SO-2026-11-0101"
+       }
+      ]
+     }
+    ],
+    "state": {
+     "/detailOpen": true,
+     "/detailRow": {
+      "order_no": "SO-2026-11-0101"
+     }
+    }
+   }
+  },
+  {
+   "name": "rowAction print → 打开打印 Modal，附件位清空（上一单的 PDF 不残留）",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "print",
+       "row": {
+        "id": "o-1",
+        "order_no": "SO-2026-11-0101",
+        "customer": "园区食堂集采"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/printOpen": true,
+     "/pdfId": "",
+     "/printResult": null
+    }
+   }
+  },
+  {
+   "name": "rowAction print 设置 /printRow → press 生成 PDF → 命令 ok，printed[0].attachmentId 提取进 /pdfId",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "print",
+       "row": {
+        "id": "o-1",
+        "order_no": "SO-2026-11-0101",
+        "customer": "园区食堂集采"
+       }
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "printButton",
+      "name": "press",
+      "payload": {}
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/pdfId": "att-1",
+     "/printOpen": true
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,183 @@
+{
+  "version": 2,
+  "id": "qc-chart-list",
+  "title": "质控图管理",
+  "group": "检测管理",
+  "description": "质控图（QT-YYYY-###）：中心线 CL ± 2σ 警告线 / ± 3σ 控制线；复核到期只软提醒不阻断。质控样与质控计划档案经命令/API 维护（建任务时绑定）。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "质控图管理", "subTitle": "CL ± 2σ 警告线 / ± 3σ 控制线 · 复核到期软提醒（待复核不阻断业务）", "divider": true },
+      "slots": { "extra": ["addChart"] }
+    },
+    "addChart": {
+      "type": "Button",
+      "props": { "label": "+ 登记质控图", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_qc_chart", "pageSize": 100, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "asc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "质控样（QC）/ 质控计划（KP）的登记与阈值维护走命令管道（lab.qc.batch.create / lab.qc.plan.create），建任务时绑定；本页管质控图台账与复核到期提醒。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "理化综合", "label": "理化综合" },
+        { "key": "营养盐", "label": "营养盐" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/rows" },
+        "columns": ["no", "name", "factor_code", "cl", "sigma", "review_due"],
+        "resource": "modu_app.lab_qc_chart",
+        "columnStyle": {
+          "no": { "title": "编号", "width": 120 },
+          "name": { "title": "名称", "width": 160 },
+          "factor_code": { "title": "使用因子", "width": 90 },
+          "cl": { "title": "中心线 CL", "width": 100 },
+          "sigma": { "title": "标准差 σ", "width": 100 },
+          "review_due": { "title": "复核到期日", "render": "date", "width": 110 }
+        },
+        "rowActions": [{ "key": "detail", "label": "详情" }],
+        "total": { "$state": "/total" },
+        "pageSize": 100,
+        "size": "small",
+        "emptyText": "暂无质控图",
+        "scrollX": 700
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "登记质控图", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "登记",
+        "fields": [
+          { "name": "no", "label": "质控图编号", "required": true, "placeholder": "如 QT-2026-005" },
+          { "name": "name", "label": "名称", "required": true },
+          { "name": "factorCode", "label": "使用因子", "required": true, "placeholder": "如 YZ-001" },
+          { "name": "cl", "label": "中心线 CL", "type": "number", "required": true },
+          { "name": "sigma", "label": "标准差 σ（> 0）", "type": "number", "required": true },
+          { "name": "reviewDue", "label": "复核到期日", "type": "date", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.qc.chart.create",
+            "input": {
+              "no": { "$state": "/form/no" },
+              "name": { "$state": "/form/name" },
+              "factorCode": { "$state": "/form/factorCode" },
+              "cl": { "$state": "/form/cl" },
+              "sigma": { "$state": "/form/sigma" },
+              "reviewDue": { "$state": "/form/reviewDue" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": { "$template": "质控图已登记：（号码见命令响应 / 台账首行）" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_qc_chart", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "登记被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "质控图详情", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["detailDesc", "detailLines"]
+    },
+    "detailDesc": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_qc_chart",
+        "columns": ["no", "name", "factor_code", "cl", "sigma", "review_due"],
+        "columnStyle": {
+          "no": { "title": "编号" },
+          "name": { "title": "名称" },
+          "factor_code": { "title": "使用因子" },
+          "cl": { "title": "中心线 CL" },
+          "sigma": { "title": "标准差 σ" },
+          "review_due": { "title": "复核到期日", "render": "date" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    },
+    "detailLines": {
+      "type": "Callout",
+      "props": {
+        "type": "info",
+        "message": "警告线 = CL ± 2σ（展示层计算）；控制线 = CL ± 3σ。落点超出控制线按质控不合格处理（任务提交闸门）。",
+        "showIcon": true
+      }
+    }
+  }
+}

@@ -1,0 +1,262 @@
+{
+ "version": 2,
+ "id": "purchase-records",
+ "title": "采购登记",
+ "group": "采购审批",
+ "description": "采购登记台账（财务页）：对「已通过」的申请单登记实采结果——登记金额（可低于申请金额，超过即拒）、经办人、完成日、备注。登记即把申请单状态推到 purchased（同一条命令、同一事务）；一单一登记（唯一索引 + 幂等键同向）。菜单只授予财务与超管。",
+ "state": {
+  "/rows": [],
+  "/newOpen": false,
+  "/newVals": null,
+  "/newResult": null,
+  "/saving": false
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "board",
+    "newDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "slots": {
+    "extra": [
+     "headerSlot"
+    ]
+   },
+   "props": {
+    "title": "采购登记",
+    "subTitle": "对「已通过」的申请单登记实采结果；登记后申请单状态变为「已登记」"
+   }
+  },
+  "headerSlot": {
+   "type": "Buttons",
+   "props": {
+    "gap": 8
+   },
+   "children": [
+    "addRecord"
+   ]
+  },
+  "addRecord": {
+   "type": "Button",
+   "props": {
+    "label": "登记采购结果",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.purchase_records",
+     "pageSize": 50,
+     "into": "/rows",
+     "refresh": true,
+     "sort": [
+      {
+       "field": "purchased_at",
+       "order": "desc"
+      }
+     ]
+    }
+   ]
+  },
+  "board": {
+   "type": "Card",
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "request_code",
+     "registered_amount",
+     "buyer",
+     "purchased_at",
+     "note"
+    ],
+    "columnStyle": {
+     "request_code": {
+      "title": "申请单号",
+      "width": 110
+     },
+     "registered_amount": {
+      "title": "登记金额",
+      "render": "currency",
+      "width": 120
+     },
+     "buyer": {
+      "title": "经办采购人",
+      "width": 110
+     },
+     "purchased_at": {
+      "title": "采购完成日",
+      "render": "date",
+      "width": 120
+     },
+     "note": {
+      "title": "备注",
+      "ellipsis": true
+     }
+    },
+    "emptyText": "还没有登记记录：点右上角「登记采购结果」"
+   }
+  },
+  "newDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/newOpen"
+    },
+    "title": "登记采购结果",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "newForm"
+   ]
+  },
+  "newForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "登记",
+    "fields": [
+     {
+      "name": "code",
+      "label": "申请单号",
+      "required": true,
+      "placeholder": "如 PR-2591（须为「已通过」状态的单）"
+     },
+     {
+      "name": "registeredAmount",
+      "label": "登记金额（实采）",
+      "type": "number",
+      "required": true,
+      "min": 0.01
+     },
+     {
+      "name": "buyer",
+      "label": "经办采购人"
+     },
+     {
+      "name": "purchasedAt",
+      "label": "采购完成日",
+      "type": "date"
+     },
+     {
+      "name": "note",
+      "label": "登记备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/newVals",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "purchase.register",
+      "input": {
+       "code": {
+        "$state": "/newVals/code"
+       },
+       "registeredAmount": {
+        "$state": "/newVals/registeredAmount"
+       },
+       "buyer": {
+        "$state": "/newVals/buyer"
+       },
+       "purchasedAt": {
+        "$state": "/newVals/purchasedAt"
+       },
+       "note": {
+        "$state": "/newVals/note"
+       }
+      },
+      "into": "/newResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/newResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已登记：申请单状态已推到「已登记」（同事务）"
+       },
+       {
+        "kind": "state.set",
+        "path": "/newOpen",
+        "value": false
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.purchase_records",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "purchased_at",
+          "order": "desc"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

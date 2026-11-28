@@ -1,0 +1,184 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "task.update"
+  },
+  "tier": "④",
+  "note": "编辑任务：项目归属/状态/进度/完成日期都不在本命令（归属一改就换燃尽口径；状态进度只认 task.progress）；可选字段缺省回填当前值；日期倒挂用回填值比较；幂等键 reqId。",
+  "setup": {
+    "store": {
+      "modu_app.tasks": [
+        {
+          "id": "t-1",
+          "project_code": "P-2601",
+          "title": "需求确认会",
+          "description": "范围说明书",
+          "assignee": "dev.liu",
+          "priority": "normal",
+          "status": "doing",
+          "progress": 40,
+          "start_date": "2026-10-12",
+          "due_date": "2026-10-20",
+          "late": false,
+          "owner_id": "u-chen",
+          "note": ""
+        },
+        {
+          "id": "t-2",
+          "project_code": "P-2602",
+          "title": "会员体系迁移",
+          "assignee": "dev.liu",
+          "priority": "high",
+          "status": "doing",
+          "progress": 70,
+          "start_date": "2026-09-05",
+          "due_date": "2026-10-15",
+          "late": false,
+          "owner_id": "u-liu",
+          "note": "",
+          "description": ""
+        }
+      ],
+      "modu_app.projects": [],
+      "modu_app.customers": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "改标题、描述与负责人：其余字段回填",
+      "input": {
+        "taskId": "t-1",
+        "title": "需求确认会（含范围评审）",
+        "description": "范围说明书 + 验收口径",
+        "assignee": "qa.zhao",
+        "reqId": "tedit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-1",
+              "title": "需求确认会（含范围评审）",
+              "description": "范围说明书 + 验收口径",
+              "assignee": "qa.zhao",
+              "priority": "normal",
+              "status": "doing",
+              "progress": 40,
+              "start_date": "2026-10-12",
+              "due_date": "2026-10-20"
+            },
+            {
+              "id": "t-2",
+              "title": "会员体系迁移",
+              "status": "doing"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "只改开始时间：日期倒挂（开始晚于截止）被拦",
+      "input": {
+        "taskId": "t-1",
+        "startDate": "2026-10-25",
+        "reqId": "tedit-002"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-1",
+              "start_date": "2026-10-12"
+            },
+            {
+              "id": "t-2"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "任务不存在 → 拒",
+      "input": {
+        "taskId": "t-99",
+        "title": "x",
+        "reqId": "tedit-003"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "标题空串 → 拒",
+      "input": {
+        "taskId": "t-1",
+        "title": "",
+        "reqId": "tedit-004"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同 reqId 重放幂等",
+      "input": {
+        "taskId": "t-1",
+        "title": "需求确认会（含范围评审）",
+        "description": "范围说明书 + 验收口径",
+        "assignee": "qa.zhao",
+        "reqId": "tedit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.tasks": [
+            {
+              "id": "t-1",
+              "assignee": "qa.zhao"
+            },
+            {
+              "id": "t-2"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    }
+  ]
+}

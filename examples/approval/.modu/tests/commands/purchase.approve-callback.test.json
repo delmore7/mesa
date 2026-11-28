@@ -1,0 +1,126 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.approve-callback"
+ },
+ "tier": "④",
+ "note": "审批通过回调（onApprove）：in_review 限定 + approved_ref/意见落单 + 幂等键 instanceId（outbox 重试安全）。回调以提交人身份执行（G1 已修：非引擎入口直呼 422 APPROVAL_CALLBACK_SYSTEM_ONLY；decidedBy/decidedAt 随回调下发（G4 已修））。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2601",
+     "status": "in_review",
+     "owner_id": "u-zhang"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2590",
+     "status": "approved",
+     "owner_id": "u-zhang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "回调通过：status approved + 实例引用落单",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-1",
+    "comment": "同意，按预算执行",
+    "decidedBy": "u-li",
+    "decidedAt": "2026-11-18T08:00:00Z"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2601",
+       "status": "approved",
+       "approved_ref": "appr-1",
+       "decided_comment": "同意，按预算执行",
+       "approved_by": "u-li"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2590",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "同实例重放走幂等：outbox 重试安全",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-1",
+    "comment": "同意，按预算执行"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "approved",
+       "approved_ref": "appr-1"
+      },
+      {
+       "id": "r-2"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  },
+  {
+   "name": "对已终结单的新实例回调：规则拒（引擎重复发起的兜底）",
+   "input": {
+    "resourceId": "r-2",
+    "instanceId": "appr-2"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "approved"
+      },
+      {
+       "id": "r-2",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

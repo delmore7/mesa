@@ -1,0 +1,121 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "customer.update"
+  },
+  "tier": "④",
+  "note": "编辑客户档案：编码不改；可选字段缺省回填当前值；名称留空拒绝；幂等键 reqId。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [
+        {
+          "id": "c-1",
+          "code": "C-1001",
+          "name": "华信制造",
+          "industry": "制造业",
+          "contact": "王经理",
+          "phone": "138-0000-1001",
+          "note": "老客户",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.projects": [],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "改联系人：其余字段回填",
+      "input": {
+        "code": "C-1001",
+        "contact": "王总",
+        "reqId": "cedit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.customers": [
+            {
+              "id": "c-1",
+              "code": "C-1001",
+              "name": "华信制造",
+              "contact": "王总",
+              "phone": "138-0000-1001",
+              "industry": "制造业",
+              "note": "老客户"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "客户不存在 → 拒",
+      "input": {
+        "code": "C-9999",
+        "contact": "x",
+        "reqId": "cedit-002"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "名称空串 → 拒",
+      "input": {
+        "code": "C-1001",
+        "name": "",
+        "reqId": "cedit-003"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同 reqId 重放幂等",
+      "input": {
+        "code": "C-1001",
+        "contact": "王总",
+        "reqId": "cedit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.customers": [
+            {
+              "id": "c-1",
+              "contact": "王总"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    }
+  ]
+}

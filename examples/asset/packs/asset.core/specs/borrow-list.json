@@ -1,0 +1,448 @@
+{
+ "version": 2,
+ "id": "borrow-list",
+ "title": "借还记录",
+ "group": "资产管理",
+ "description": "借还记录：行内「归还」同时写记录与资产状态（state 只由 transition 改）；行内「凭证」经受控附件通道上传领用单扫描件；逾期列由每日扫描命令写。",
+ "state": {
+  "/rows": [],
+  "/actRow": null,
+  "/actResult": null,
+  "/saving": false,
+  "/receiptRow": null,
+  "/receiptFiles": null,
+  "/receiptResult": null,
+  "/receiptSaving": false,
+  "/receiptOpen": false
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "board",
+    "receiptDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "借还记录",
+    "subTitle": "点「归还」走资产状态机 return；借出在资产台账页发起；「凭证」上传领用单扫描件"
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.asset_borrows",
+     "pageSize": 50,
+     "into": "/rows",
+     "refresh": true,
+     "sort": [
+      {
+       "field": "code",
+       "order": "asc"
+      }
+     ]
+    }
+   ]
+  },
+  "board": {
+   "type": "Card",
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "code",
+     "asset_code",
+     "borrower_id",
+     "borrow_at",
+     "due_at",
+     "return_at",
+     "state",
+     "overdue"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "单号",
+      "width": 100
+     },
+     "asset_code": {
+      "title": "资产编码",
+      "width": 110
+     },
+     "borrower_id": {
+      "title": "借用人",
+      "width": 110
+     },
+     "borrow_at": {
+      "title": "借出时间",
+      "render": "date",
+      "width": 130
+     },
+     "due_at": {
+      "title": "预计归还",
+      "render": "date",
+      "width": 130
+     },
+     "return_at": {
+      "title": "归还时间",
+      "render": "date",
+      "width": 130
+     },
+     "state": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "借出": "借出",
+       "归还": "归还"
+      },
+      "colorMap": {
+       "借出": "processing",
+       "归还": "success"
+      }
+     },
+     "overdue": {
+      "title": "逾期",
+      "render": "tag",
+      "valueMap": {
+       "true": "逾期",
+       "false": "—"
+      },
+      "colorMap": {
+       "true": "error"
+      }
+     }
+    },
+    "rowActions": [
+     {
+      "key": "return",
+      "label": "归还",
+      "when": "row.state == \"借出\""
+     },
+     {
+      "key": "receipt",
+      "label": "凭证"
+     }
+    ],
+    "emptyText": "还没有借还记录"
+   },
+   "events": {
+    "rowAction": [
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"return\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/actRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "command.invoke",
+        "command": "asset.return",
+        "input": {
+         "code": {
+          "$state": "/actRow/code"
+         },
+         "assetCode": {
+          "$state": "/actRow/asset_code"
+         },
+         "returnAt": {
+          "$computed": "now"
+         }
+        },
+        "into": "/actResult"
+       },
+       {
+        "kind": "if",
+        "when": {
+         "$state": "/actResult/ok"
+        },
+        "then": [
+         {
+          "kind": "notify",
+          "type": "success",
+          "message": "已归还"
+         },
+         {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.asset_borrows",
+          "pageSize": 50,
+          "into": "/rows",
+          "refresh": true,
+          "sort": [
+           {
+            "field": "code",
+            "order": "asc"
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "kind": "notify",
+          "type": "error",
+          "message": {
+           "$state": "/actResult/error/message"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"receipt\"",
+       "env": {
+        "k": {
+         "$event": "key"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/receiptRow",
+        "value": {
+         "$event": "row"
+        }
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptOpen",
+        "value": true
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptFiles",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptResult",
+        "value": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "receiptDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/receiptOpen"
+    },
+    "title": {
+     "$template": "借用凭证：${/receiptRow/code}"
+    },
+    "width": 480,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "children": [
+    "receiptStack"
+   ]
+  },
+  "receiptStack": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12
+   },
+   "children": [
+    "receiptMeta",
+    "receiptCurrent",
+    "receiptUpload",
+    "receiptInfo",
+    "receiptSave"
+   ]
+  },
+  "receiptMeta": {
+   "type": "Text",
+   "props": {
+    "text": {
+     "$template": "单号 ${/receiptRow/code} · 资产 ${/receiptRow/asset_code}"
+    }
+   }
+  },
+  "receiptCurrent": {
+   "type": "Button",
+   "props": {
+    "label": "查看已上传凭证",
+    "type": "link",
+    "size": "small"
+   },
+   "when": {
+    "$state": "/receiptRow/receipt"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "navigate",
+      "external": true,
+      "to": {
+       "$computed": "attachmentUrl",
+       "args": {
+        "id": {
+         "$state": "/receiptRow/receipt"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "receiptUpload": {
+   "type": "Upload",
+   "props": {
+    "label": "领用单扫描件（pdf/图片，≤10MB）",
+    "mode": "server",
+    "accept": ".pdf,.png,.jpg,.jpeg",
+    "multiple": false,
+    "maxCount": 1,
+    "dragger": true
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/receiptFiles",
+      "value": {
+       "$event": "."
+      }
+     }
+    ],
+    "error": [
+     {
+      "kind": "notify",
+      "type": "error",
+      "message": {
+       "$event": "message"
+      }
+     }
+    ]
+   }
+  },
+  "receiptInfo": {
+   "type": "Text",
+   "props": {
+    "text": {
+     "$template": "已选择 ${/receiptFiles/files/length} 份文件，点「保存凭证」落单"
+    }
+   },
+   "when": {
+    "$state": "/receiptFiles"
+   }
+  },
+  "receiptSave": {
+   "type": "Button",
+   "props": {
+    "label": "保存凭证",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "command.invoke",
+      "command": "asset.receipt.set",
+      "input": {
+       "code": {
+        "$state": "/receiptRow/code"
+       },
+       "receiptId": {
+        "$state": "/receiptFiles/files/0/id"
+       }
+      },
+      "into": "/receiptResult",
+      "loadingInto": "/receiptSaving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/receiptResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "凭证已保存"
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.asset_borrows",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "asc"
+         }
+        ]
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptFiles",
+        "value": null
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptOpen",
+        "value": false
+       },
+       {
+        "kind": "state.set",
+        "path": "/receiptRow",
+        "value": null
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$state": "/receiptResult/error/message"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "lab.person.create",
+    "permission": "lab.person.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "新增化验人员：写 modu_app.lab_person。不写引擎隐式 uuid 主键，用业务键 no（unique）定位，避免业务单号塞进 uuid 列。posts 是 json 列，数组由 store.normalizeValues 自动序列化。permission 走真实权限码（org 档：casbin 判定先于任何读写）。",
+    "slots": {
+      "validate": [
+        {
+          "rule": "lab.person-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_person",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "dept": "化验室",
+          "team": "$input.team",
+          "posts": "$input.posts",
+          "title": "$input.title",
+          "hire_date": "$input.hireDate",
+          "qual_until": "$input.qualUntil",
+          "qual_status": "$input.qualStatus",
+          "remark": "$input.remark"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.person.update",
+    "permission": "lab.person.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "编辑化验人员：工号是业务主键不可改，按 no 定位；其余字段与建档共用 lab.person-check 校验口径。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.person-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_person",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "dept": "化验室",
+          "team": "$input.team",
+          "posts": "$input.posts",
+          "title": "$input.title",
+          "hire_date": "$input.hireDate",
+          "qual_until": "$input.qualUntil",
+          "qual_status": "$input.qualStatus",
+          "remark": "$input.remark"
+        },
+        "where": {
+          "no": "$input.no"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.person-status.scan",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "note": "人员资格状态扫描（batch）：过有效期 → expired；未过期但此前是 expired → 恢复 normal（续期后的兜底）；soon 由写入侧落、扫描不动（MBEL 无日期算术，临期判定留展示层——登记缺口）。today 显式传参可复现；调度回退 now() 墙钟。",
+    "slots": {},
+    "persist": [],
+    "batch": {
+      "model": "lab_person",
+      "orderBy": "no",
+      "limit": 2000,
+      "shape": {
+        "row": {
+          "qual_until": "$item.qual_until",
+          "qual_status": "$item.qual_status"
+        }
+      },
+      "steps": [
+        {
+          "expr": "input.today != nil ? date(input.today) : now()",
+          "into": "derived.today_ns"
+        },
+        {
+          "expr": "row.qual_until == nil ? \"normal\" : (date(row.qual_until) < derived.today_ns ? \"expired\" : (params.lab_warn_days != nil && date(row.qual_until) < add_days_ns(derived.today_ns, params.lab_warn_days) ? \"soon\" : (row.qual_status == \"expired\" ? \"normal\" : row.qual_status)))",
+          "into": "derived.status"
+        }
+      ],
+      "persist": [
+        {
+          "kind": "update",
+          "resource": "modu_app.lab_person",
+          "id": "$item.id",
+          "values": {
+            "qual_status": "$derived.status"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  }
+]

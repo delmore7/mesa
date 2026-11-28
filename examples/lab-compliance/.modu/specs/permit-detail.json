@@ -1,0 +1,1107 @@
+{
+  "version": 2,
+  "id": "permit-detail",
+  "title": "排污许可证",
+  "group": "化验合规台账",
+  "description": "一个生产经营场所一张现行证；首次登记与变更/延续/换版都走命令管道。换版时命令把旧证整行归档为只增不改的版本快照，再更新现行证并 version_no +1。扫描件同证照页，走 Upload mode:server 落对象存储。按原型重排为「页头操作 + 提示条 + 现行证卡片（证面 / 自行监测要求 / 正本）+ 版本历史卡片 + 登记抽屉 + 换版抽屉」。",
+  "state": {
+    "/permits": [],
+    "/history": [],
+    "/registerOpen": false,
+    "/reviseOpen": false,
+    "/upload": {
+      "files": []
+    },
+    "/form": {},
+    "/reviseForm": {},
+    "/result": null,
+    "/reviseResult": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "callout",
+        "currentCard",
+        "historyCard",
+        "registerDrawer",
+        "reviseDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "排污许可证",
+        "subTitle": "一个场所一张证 · 变更 / 延续 / 换版全程版本化留痕 · 自行监测要求是采样核对的地基",
+        "divider": true
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "exportHistory",
+        "openRevise",
+        "openRegister"
+      ]
+    },
+    "exportHistory": {
+      "type": "ExportButton",
+      "props": {
+        "rows": {
+          "$state": "/history"
+        },
+        "columns": [
+          "happened_at",
+          "action",
+          "version_no",
+          "permit_no",
+          "site_code",
+          "valid_until",
+          "status",
+          "reason",
+          "operator",
+          "attachment_name"
+        ],
+        "filename": "排污许可证版本历史.csv",
+        "label": "导出版本历史"
+      }
+    },
+    "openRevise": {
+      "type": "Button",
+      "props": {
+        "label": "变更 / 换版",
+        "type": "primary",
+        "size": "middle"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/reviseResult",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/reviseOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "openRegister": {
+      "type": "Button",
+      "props": {
+        "label": "首次登记",
+        "size": "middle"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/upload",
+            "value": {
+              "files": []
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {}
+          },
+          {
+            "kind": "state.set",
+            "path": "/result",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/registerOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_permit",
+          "pageSize": 10,
+          "into": "/permits"
+        },
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_permit_history",
+          "pageSize": 100,
+          "into": "/history"
+        }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": {
+        "type": "info",
+        "message": "有效期届满前 60 日申请延续（同一张证顺延，非换新证）；证面 / 标准变化走「变更」；每次动作自动留存当时的证面、监测要求与附件引用快照。",
+        "showIcon": true
+      }
+    },
+    "currentCard": {
+      "type": "Card",
+      "props": {
+        "bordered": true,
+        "bodyPadding": 16
+      },
+      "children": [
+        "currentHead",
+        "detail",
+        "noPermit",
+        "monitorHead",
+        "monitor",
+        "attachHead",
+        "attachInfo",
+        "viewPermitFile"
+      ]
+    },
+    "currentHead": {
+      "type": "Text",
+      "props": {
+        "text": "现行许可证",
+        "strong": true
+      }
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/permits/0"
+        },
+        "resource": "modu_app.lab_permit",
+        "columns": [
+          "site_code",
+          "lic_no",
+          "manage_category",
+          "scale",
+          "issuing_org",
+          "valid_from",
+          "valid_until",
+          "status",
+          "version_no",
+          "attachment_name",
+          "note"
+        ],
+        "columnStyle": {
+          "site_code": {
+            "title": "场所编码"
+          },
+          "lic_no": {
+            "title": "证书编号"
+          },
+          "manage_category": {
+            "title": "管理类别"
+          },
+          "scale": {
+            "title": "处理规模"
+          },
+          "issuing_org": {
+            "title": "发证机关"
+          },
+          "valid_from": {
+            "title": "有效期起",
+            "render": "date"
+          },
+          "valid_until": {
+            "title": "有效期至",
+            "render": "date"
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "colorMap": {
+              "normal": "success",
+              "soon": "warning",
+              "expired": "error"
+            },
+            "valueMap": {
+              "normal": "正常",
+              "soon": "临期",
+              "expired": "过期"
+            }
+          },
+          "version_no": {
+            "title": "当前版本"
+          },
+          "attachment_name": {
+            "title": "正本扫描件",
+            "emptyText": "未上传"
+          },
+          "note": {
+            "title": "备注"
+          }
+        },
+        "column": 3,
+        "bordered": true
+      },
+      "when": {
+        "$state": "/permits/0"
+      }
+    },
+    "noPermit": {
+      "type": "Empty",
+      "props": {
+        "description": "本场所还没有现行许可证：点右上「首次登记」建档（会同时留存「颁发」版本快照）"
+      },
+      "when": {
+        "$expr": "len(p) == 0",
+        "env": {
+          "p": {
+            "$state": "/permits"
+          }
+        }
+      }
+    },
+    "monitorHead": {
+      "type": "Text",
+      "props": {
+        "text": "自行监测要求",
+        "strong": true,
+        "level": 4
+      },
+      "when": {
+        "$state": "/permits/0"
+      }
+    },
+    "monitor": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$computed": "splitColumns",
+          "args": {
+            "rows": {
+              "$state": "/permits/0/monitor_items"
+            },
+            "sep": "|",
+            "keys": [
+              "point",
+              "item",
+              "freq",
+              "mode",
+              "method",
+              "limit"
+            ]
+          }
+        },
+        "columns": [
+          "point",
+          "item",
+          "freq",
+          "mode",
+          "method",
+          "limit"
+        ],
+        "columnStyle": {
+          "point": {
+            "title": "监测点位",
+            "width": 120
+          },
+          "item": {
+            "title": "监测项目",
+            "width": 120
+          },
+          "freq": {
+            "title": "监测频次",
+            "width": 120
+          },
+          "mode": {
+            "title": "监测方式",
+            "width": 110
+          },
+          "method": {
+            "title": "分析方法 / 标准",
+            "width": 200
+          },
+          "limit": {
+            "title": "检出限 / 限值要求",
+            "width": 180
+          }
+        },
+        "size": "small",
+        "emptyText": "尚未录入自行监测要求"
+      },
+      "when": {
+        "$state": "/permits/0"
+      }
+    },
+    "attachHead": {
+      "type": "Text",
+      "props": {
+        "text": "正本扫描件",
+        "strong": true,
+        "level": 4
+      },
+      "when": {
+        "$state": "/permits/0/attachment_id"
+      }
+    },
+    "attachInfo": {
+      "type": "Text",
+      "props": {
+        "text": {
+          "$template": "${/permits/0/attachment_name}"
+        },
+        "type": "secondary"
+      },
+      "when": {
+        "$state": "/permits/0/attachment_id"
+      }
+    },
+    "viewPermitFile": {
+      "type": "Button",
+      "props": {
+        "label": "查看正本扫描件",
+        "type": "link",
+        "size": "small"
+      },
+      "when": {
+        "$state": "/permits/0/attachment_id"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "navigate",
+            "external": true,
+            "to": {
+              "$computed": "attachmentUrl",
+              "args": {
+                "id": {
+                  "$state": "/permits/0/attachment_id"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "historyCard": {
+      "type": "Card",
+      "props": {
+        "bordered": true,
+        "bodyPadding": 16
+      },
+      "children": [
+        "historyHead",
+        "historyTable"
+      ]
+    },
+    "historyHead": {
+      "type": "Text",
+      "props": {
+        "text": "变更 / 换版历史（只增不改，原始快照与附件引用永久可查）",
+        "strong": true
+      }
+    },
+    "historyTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/history"
+        },
+        "columns": [
+          "happened_at",
+          "action",
+          "version_no",
+          "permit_no",
+          "valid_until",
+          "status",
+          "reason",
+          "operator",
+          "attachment_name"
+        ],
+        "resource": "modu_app.lab_permit_history",
+        "columnStyle": {
+          "happened_at": {
+            "title": "形成时间",
+            "width": 170
+          },
+          "action": {
+            "title": "动作",
+            "render": "tag",
+            "width": 100,
+            "colorMap": {
+              "颁发": "blue",
+              "变更": "orange",
+              "延续": "cyan",
+              "换版": "purple"
+            }
+          },
+          "version_no": {
+            "title": "版本",
+            "render": "number",
+            "precision": 0,
+            "width": 80
+          },
+          "permit_no": {
+            "title": "当时证书编号",
+            "width": 230
+          },
+          "valid_until": {
+            "title": "当时有效期至",
+            "width": 130,
+            "render": "date"
+          },
+          "status": {
+            "title": "当时状态",
+            "render": "tag",
+            "width": 100,
+            "colorMap": {
+              "normal": "success",
+              "soon": "warning",
+              "expired": "error"
+            },
+            "valueMap": {
+              "normal": "正常",
+              "soon": "临期",
+              "expired": "过期"
+            }
+          },
+          "reason": {
+            "title": "变更说明"
+          },
+          "operator": {
+            "title": "经办人",
+            "width": 100
+          },
+          "attachment_name": {
+            "title": "当时扫描件",
+            "width": 190,
+            "emptyText": "无"
+          }
+        },
+        "sortable": [
+          "happened_at",
+          "version_no"
+        ],
+        "pageSize": 100,
+        "size": "small",
+        "emptyText": "暂无版本快照"
+      }
+    },
+    "registerDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/registerOpen"
+        },
+        "title": "排污许可证首次登记",
+        "width": 680,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/registerOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "upload",
+        "uploadInfo",
+        "uploadPreview",
+        "registerForm"
+      ]
+    },
+    "upload": {
+      "type": "Upload",
+      "props": {
+        "label": "上传许可证正本扫描件（PDF / 图片，单份）",
+        "mode": "server",
+        "accept": ".pdf,.png,.jpg,.jpeg",
+        "multiple": false,
+        "maxCount": 1,
+        "dragger": true
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/upload",
+            "value": {
+              "$event": "."
+            }
+          },
+          {
+            "kind": "notify",
+            "type": "success",
+            "message": "正本扫描件已上传，可以预览了"
+          }
+        ],
+        "error": [
+          {
+            "kind": "notify",
+            "type": "error",
+            "message": {
+              "$event": "message"
+            }
+          }
+        ]
+      }
+    },
+    "uploadInfo": {
+      "type": "Text",
+      "props": {
+        "text": {
+          "$template": "已上传：${/upload/files/0/filename}"
+        },
+        "type": "secondary"
+      },
+      "when": {
+        "$state": "/upload/files/0/id"
+      }
+    },
+    "uploadPreview": {
+      "type": "Button",
+      "props": {
+        "label": "预览刚上传的扫描件",
+        "type": "link",
+        "size": "small"
+      },
+      "when": {
+        "$state": "/upload/files/0/id"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "navigate",
+            "external": true,
+            "to": {
+              "$computed": "attachmentUrl",
+              "args": {
+                "id": {
+                  "$state": "/upload/files/0/id"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "registerForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "首次登记",
+        "fields": [
+          {
+            "name": "siteCode",
+            "label": "生产经营场所编码",
+            "required": true,
+            "placeholder": "如 PLANT-01（全厂一张证）"
+          },
+          {
+            "name": "licNo",
+            "label": "证书编号",
+            "required": true,
+            "placeholder": "如 91320000MA1XXXXX1X001P"
+          },
+          {
+            "name": "manageCategory",
+            "label": "管理类别",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "重点管理",
+                "value": "重点管理"
+              },
+              {
+                "label": "简化管理",
+                "value": "简化管理"
+              }
+            ]
+          },
+          {
+            "name": "scale",
+            "label": "处理规模",
+            "required": true,
+            "placeholder": "如 12 万 m³/d"
+          },
+          {
+            "name": "issuingOrg",
+            "label": "发证机关",
+            "required": true
+          },
+          {
+            "name": "issueDate",
+            "label": "发证日期",
+            "type": "date"
+          },
+          {
+            "name": "validFrom",
+            "label": "有效期起",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "validUntil",
+            "label": "有效期止",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "status",
+            "label": "状态",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "正常",
+                "value": "normal"
+              },
+              {
+                "label": "临期",
+                "value": "soon"
+              },
+              {
+                "label": "过期",
+                "value": "expired"
+              }
+            ]
+          },
+          {
+            "name": "monitorItems",
+            "label": "自行监测要求（输入一条后回车，至少一条）",
+            "type": "tags",
+            "required": true,
+            "placeholder": "总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          },
+          {
+            "name": "operator",
+            "label": "经办人",
+            "placeholder": "如 张三"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.permit.register",
+            "input": {
+              "siteCode": {
+                "$state": "/form/siteCode"
+              },
+              "licNo": {
+                "$state": "/form/licNo"
+              },
+              "manageCategory": {
+                "$state": "/form/manageCategory"
+              },
+              "scale": {
+                "$state": "/form/scale"
+              },
+              "issuingOrg": {
+                "$state": "/form/issuingOrg"
+              },
+              "issueDate": {
+                "$state": "/form/issueDate",
+                "$default": null
+              },
+              "validFrom": {
+                "$state": "/form/validFrom"
+              },
+              "validUntil": {
+                "$state": "/form/validUntil"
+              },
+              "status": {
+                "$state": "/form/status"
+              },
+              "monitorItems": {
+                "$state": "/form/monitorItems"
+              },
+              "note": {
+                "$state": "/form/note",
+                "$default": ""
+              },
+              "operator": {
+                "$state": "/form/operator",
+                "$default": ""
+              },
+              "happenedAt": {
+                "$computed": "now"
+              },
+              "attachmentId": {
+                "$state": "/upload/files/0/id",
+                "$default": ""
+              },
+              "attachmentName": {
+                "$state": "/upload/files/0/filename",
+                "$default": ""
+              },
+              "attachmentMime": {
+                "$state": "/upload/files/0/mime",
+                "$default": ""
+              },
+              "attachmentSize": {
+                "$state": "/upload/files/0/size",
+                "$default": 0
+              }
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "许可证已登记，并留存「颁发」版本快照"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_permit",
+                "pageSize": 10,
+                "into": "/permits",
+                "refresh": true
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_permit_history",
+                "pageSize": 100,
+                "into": "/history",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/registerOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "登记被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reviseDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/reviseOpen"
+        },
+        "title": "变更 / 延续 / 换版",
+        "width": 680,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/reviseOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "reviseHint",
+        "reviseForm"
+      ]
+    },
+    "reviseHint": {
+      "type": "Callout",
+      "props": {
+        "type": "warning",
+        "message": "提交后：先把现行证整行归档成一条只增不改的版本快照（含当时的证面 / 监测要求 / 附件引用），再更新现行证并 version_no +1。附件引用不换，除非另行上传。",
+        "showIcon": true
+      }
+    },
+    "reviseForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "变更 / 换版",
+        "initialValues": {
+          "siteCode": {
+            "$state": "/permits/0/site_code"
+          }
+        },
+        "fields": [
+          {
+            "name": "siteCode",
+            "label": "生产经营场所编码",
+            "required": true,
+            "placeholder": "与现行证一致"
+          },
+          {
+            "name": "action",
+            "label": "本次动作",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "变更",
+                "value": "变更"
+              },
+              {
+                "label": "延续",
+                "value": "延续"
+              },
+              {
+                "label": "换版",
+                "value": "换版"
+              }
+            ]
+          },
+          {
+            "name": "reason",
+            "label": "变更说明",
+            "type": "textarea",
+            "required": true,
+            "placeholder": "如 自行监测要求调整 / 标准变化 / 到期延续"
+          },
+          {
+            "name": "licNo",
+            "label": "证书编号",
+            "required": true
+          },
+          {
+            "name": "manageCategory",
+            "label": "管理类别",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "重点管理",
+                "value": "重点管理"
+              },
+              {
+                "label": "简化管理",
+                "value": "简化管理"
+              }
+            ]
+          },
+          {
+            "name": "scale",
+            "label": "处理规模",
+            "required": true
+          },
+          {
+            "name": "issuingOrg",
+            "label": "发证机关",
+            "required": true
+          },
+          {
+            "name": "issueDate",
+            "label": "发证日期",
+            "type": "date"
+          },
+          {
+            "name": "validFrom",
+            "label": "有效期起",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "validUntil",
+            "label": "有效期止",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "status",
+            "label": "状态",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "正常",
+                "value": "normal"
+              },
+              {
+                "label": "临期",
+                "value": "soon"
+              },
+              {
+                "label": "过期",
+                "value": "expired"
+              }
+            ]
+          },
+          {
+            "name": "monitorItems",
+            "label": "换版后自行监测要求",
+            "type": "tags",
+            "required": true
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          },
+          {
+            "name": "operator",
+            "label": "经办人"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/reviseForm",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.permit.revise",
+            "input": {
+              "siteCode": {
+                "$state": "/reviseForm/siteCode"
+              },
+              "action": {
+                "$state": "/reviseForm/action"
+              },
+              "reason": {
+                "$state": "/reviseForm/reason"
+              },
+              "licNo": {
+                "$state": "/reviseForm/licNo"
+              },
+              "manageCategory": {
+                "$state": "/reviseForm/manageCategory"
+              },
+              "scale": {
+                "$state": "/reviseForm/scale"
+              },
+              "issuingOrg": {
+                "$state": "/reviseForm/issuingOrg"
+              },
+              "issueDate": {
+                "$state": "/reviseForm/issueDate",
+                "$default": null
+              },
+              "validFrom": {
+                "$state": "/reviseForm/validFrom"
+              },
+              "validUntil": {
+                "$state": "/reviseForm/validUntil"
+              },
+              "status": {
+                "$state": "/reviseForm/status"
+              },
+              "monitorItems": {
+                "$state": "/reviseForm/monitorItems"
+              },
+              "note": {
+                "$state": "/reviseForm/note",
+                "$default": ""
+              },
+              "operator": {
+                "$state": "/reviseForm/operator",
+                "$default": ""
+              },
+              "happenedAt": {
+                "$computed": "now"
+              }
+            },
+            "into": "/reviseResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/reviseResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "换版完成：旧证已归档为快照，版本号 +1"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_permit",
+                "pageSize": 10,
+                "into": "/permits",
+                "refresh": true
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_permit_history",
+                "pageSize": 100,
+                "into": "/history",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/reviseOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "换版被拒：${/reviseResult/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

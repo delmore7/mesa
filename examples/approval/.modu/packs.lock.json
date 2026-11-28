@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "packs": {
+    "purchase-approval-starter": {
+      "packVersion": "0.1.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T06:20:10.721Z",
+      "files": {
+        "models.json": "dcb0a041c97803f35d814d0e3bdad60d2285e2b09b81d949f134bb34149890c9",
+        "commands.json": "5f0bcce65a0c10fa0de479491b93423d46f478c45774e9d01f4a730fbbed25b3",
+        "rules.json": "fff03fb46944f05a063c66d2b33640dff0433646ba4c7e6e3f1c98426b156031",
+        "approvals.json": "c2155de07173e84cbd4f5533b9760b6bbfcba456fd591388ef913eeb20641ed5",
+        "menus.json": "094307957c78f8134ffd9d54c9f8dbba830f68e9eeae77427c5deb1850ef765d",
+        "specs/purchase-list.json": "34ceb6e7a3c6619c1eb2fdc4378cb1ee2b0001db8cd567598ca23da8636bf3fe",
+        "specs/purchase-records.json": "a529fd48b809134cd71accf711c4d0cee79a736ab4df72e863cb66bacf75f35a",
+        "seeds/purchase_requests.json": "c3ffb7556c3f8a61be08ec5bd5a3d0e153d969a22becb145e71bddb37a4e76c3",
+        "seeds/purchase_records.json": "119cffe708da5f368c1059d5672ee98d3a41f14566bd288e3ac59c6feb890137",
+        "tests/rules/purchase.create-check.test.json": "7364f96daee3386b87c768171d2089339df078b2410b99d758a0680c1f9a167f",
+        "tests/rules/purchase.update-check.test.json": "9866386421f0215cabf078927e8ec8218c6bb363139be99294d27ea4d800f754",
+        "tests/rules/purchase.submit-check.test.json": "637d495abf18d0a27bf6e36ec002c34f1f154a857236ca5eccaf7151201991c4",
+        "tests/rules/purchase.approve-callback-check.test.json": "78dd38225edbcaeb3e42e57d8013b47b44451c23fbf14a10f6998243da19cefb",
+        "tests/rules/purchase.reject-callback-check.test.json": "a08162ef858bbe4291d7ed3f93878b86426a35538cdcd94a9c5987a3fab55e34",
+        "tests/rules/purchase.register-check.test.json": "8e76053a3db357dd3e73e592b9524dbaeedebad700c4d826517e3c92043c2936",
+        "tests/rules/purchase.cancel-check.test.json": "01ed50238499cc495ba2b359c8d91ce927075e3c3efdbb0a6d47422c5a4e911f",
+        "tests/commands/purchase.create.test.json": "cbc8f817bf00ff95689f534f7e767698e4571a42822ac999db08d775c8a9be23",
+        "tests/commands/purchase.update.test.json": "3c588e50a062ba05987ac6d96e22d27a8a11b5505b4ad82ad9deec9a1e2ec172",
+        "tests/commands/purchase.submit.test.json": "327c6afd913a02538ae0ee0e0126eb2e10df0a1decb595805aefdad5ad0cd893",
+        "tests/commands/purchase.approve-callback.test.json": "49471960bfd476c3d24f004c3a99691f8b576fa94f4edbf3b38cdf6c0590f7bf",
+        "tests/commands/purchase.reject-callback.test.json": "8dec4b214d201219d6ecab53f06bcda6fc7e8ded9c4b7b8ddfd2a114d9c9e140",
+        "tests/commands/purchase.register.test.json": "e2de7d05c01541ba98edfa6001361c7c539dd88b3caf91c0a44877e1a6effb6d",
+        "tests/commands/purchase.cancel.test.json": "d3bd050f6c7bfc78100f7ef5af2266039f9207d21c6d831a64988087f6c41f83",
+        "tests/pages/purchase-list.test.json": "d8858abce4c4486a0837d1a30cd6be5b77098de6114fe8eb9987de4c6fd74a75",
+        "tests/pages/purchase-records.test.json": "25647691bd7a77b4630497140f7494b6c7595f1a783713d87d7ac016c779b7f3",
+        "tests/scenarios/approval-loop.test.json": "1c5e930bdba059ee0f546ae07295c42d751f0aa41394380f2813697a3a0945c0"
+      }
+    }
+  }
+}

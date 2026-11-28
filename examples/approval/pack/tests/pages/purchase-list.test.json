@@ -1,0 +1,171 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "purchase-list"
+ },
+ "tier": "④",
+ "note": "采购申请页（Drawer 形态）：挂载拉申请单行集；点行开详情抽屉并 watch 重取关联登记；行操作「编辑」开编辑抽屉（提交/撤回是命令链，由命令测试与场景覆盖）。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.purchase_requests": [
+     {
+      "id": "r-1",
+      "code": "PR-2601",
+      "title": "打印机耗材补货",
+      "category": "office",
+      "amount": "320.00",
+      "status": "draft",
+      "owner_id": "u-zhang"
+     },
+     {
+      "id": "r-2",
+      "code": "PR-2591",
+      "title": "绿植租摆续约",
+      "category": "office",
+      "amount": "620.00",
+      "status": "approved",
+      "approved_ref": "appr-2591",
+      "owner_id": "u-wang"
+     }
+    ],
+    "modu_app.purchase_records": [
+     {
+      "id": "rec-1",
+      "request_code": "PR-2591",
+      "registered_amount": "600.00",
+      "buyer": "钱会计",
+      "purchased_at": "2026-11-18",
+      "owner_id": "u-cai"
+     }
+    ]
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 申请单行集进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_requests"
+     }
+    ],
+    "state": {
+     "/rows": [
+      {
+       "id": "r-1",
+       "code": "PR-2601",
+       "title": "打印机耗材补货",
+       "category": "office",
+       "amount": "320.00",
+       "status": "draft",
+       "owner_id": "u-zhang"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2591",
+       "title": "绿植租摆续约",
+       "category": "office",
+       "amount": "620.00",
+       "status": "approved",
+       "approved_ref": "appr-2591",
+       "owner_id": "u-wang"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "点行 → 详情抽屉打开 + 关联登记按单号过滤",
+   "steps": [
+    {
+     "mount": true
+    },
+    {
+     "event": {
+      "element": "table",
+      "name": "rowClick",
+      "payload": {
+       "row": {
+        "id": "r-2",
+        "code": "PR-2591",
+        "title": "绿植租摆续约"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_requests"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_records"
+     }
+    ],
+    "state": {
+     "/detailOpen": true,
+     "/theirRecords": [
+      {
+       "id": "rec-1",
+       "request_code": "PR-2591",
+       "registered_amount": "600.00",
+       "buyer": "钱会计",
+       "purchased_at": "2026-11-18",
+       "owner_id": "u-cai"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "行操作「编辑」→ 打开编辑抽屉；新建按钮 → 打开新建抽屉",
+   "steps": [
+    {
+     "mount": true
+    },
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "row": {
+        "id": "r-1",
+        "code": "PR-2601"
+       },
+       "key": "edit"
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "addRequest",
+      "name": "press"
+     }
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_requests"
+     }
+    ],
+    "state": {
+     "/editOpen": true,
+     "/newOpen": true
+    }
+   }
+  }
+ ]
+}

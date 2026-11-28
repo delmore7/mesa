@@ -1,0 +1,74 @@
+{
+  "target": { "kind": "scenario", "id": "seq-issue-void-loop" },
+  "tier": "④",
+  "note": "★ 发号 → 作废 → 再发号的闭环：作废只打标不释放号，下一张单据拿更大号（不会把作废号捡回来用）；同一票据重放不消耗号；重复作废被拒。三处断言都对着计数器行，证明「号只增不减」不靠应用层约定，而是落在计数器表的 last_value 上。",
+  "setup": {
+    "store": {
+      "modu_app.lab_seq_rule": [
+        {
+          "id": "r-sp",
+          "code": "SP",
+          "doc": "采样单",
+          "format": "SP-YYYYMMDD-###",
+          "period": "day",
+          "sample": "SP-20261112-001",
+          "enabled": true,
+          "remark": null
+        }
+      ],
+      "modu_app.lab_seq_counter": [],
+      "modu_app.lab_seq_issue": []
+    },
+    "params": {},
+    "clock": "2026-11-12T00:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "lab.seq.issue",
+      "input": { "ruleCode": "SP", "ticket": "s-1", "bizDate": "2026-11-12", "note": "" },
+      "actor": "u-lab",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "lab.seq.issue",
+      "input": { "ruleCode": "SP", "ticket": "s-2", "bizDate": "2026-11-12", "note": "" },
+      "actor": "u-lab",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "lab.seq.void",
+      "input": { "no": "SP-20261112-002", "reason": "样品倾倒，单据作废" },
+      "actor": "u-lab",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "lab.seq.issue",
+      "input": { "ruleCode": "SP", "ticket": "s-3", "bizDate": "2026-11-12", "note": "" },
+      "actor": "u-lab",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "lab.seq.issue",
+      "input": { "ruleCode": "SP", "ticket": "s-3", "bizDate": "2026-11-12", "note": "" },
+      "actor": "u-lab",
+      "expect": { "ok": true, "replay": true }
+    },
+    {
+      "command": "lab.seq.void",
+      "input": { "no": "SP-20261112-002", "reason": "重复提交" },
+      "actor": "u-lab",
+      "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.lab_seq_counter": [{ "counter_key": "SP|20261112", "last_value": 3 }],
+      "modu_app.lab_seq_issue": [
+        { "no": "SP-20261112-001", "seq": 1, "status": "issued" },
+        { "no": "SP-20261112-002", "seq": 2, "status": "void", "note": "样品倾倒，单据作废" },
+        { "no": "SP-20261112-003", "seq": 3, "status": "issued" }
+      ]
+    },
+    "audit": { "ok": 4, "rejected": 1, "replay": 1 }
+  }
+}

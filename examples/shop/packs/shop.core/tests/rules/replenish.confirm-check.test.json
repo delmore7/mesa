@@ -1,0 +1,37 @@
+{
+  "target": { "kind": "rule", "id": "replenish.confirm-check" },
+  "tier": "①",
+  "note": "补货单状态推进的守卫：单据存在、只有 open 可以再推进、目标状态只认 confirmed/ignored。终态不可逆是本案例唯一的状态语义（状态机 machines.json 留给案例二 leave）。",
+  "cases": [
+    {
+      "name": "待处理单确认 → 放行",
+      "env": { "input": { "status": "confirmed" }, "entity": { "id": "rt-1", "status": "open" } },
+      "expect": "auto"
+    },
+    {
+      "name": "待处理单忽略 → 放行（忽略也是合法终态）",
+      "env": { "input": { "status": "ignored" }, "entity": { "id": "rt-1", "status": "open" } },
+      "expect": "auto"
+    },
+    {
+      "name": "单据不存在",
+      "env": { "input": { "status": "confirmed" }, "entity": null },
+      "expect": { "allow": false, "reason": "补货单不存在" }
+    },
+    {
+      "name": "已确认的单再推进：终态不可逆",
+      "env": { "input": { "status": "ignored" }, "entity": { "id": "rt-2", "status": "confirmed" } },
+      "expect": { "allow": false, "reason": "只有待处理（open）的补货单可以确认" }
+    },
+    {
+      "name": "非法目标状态（cancelled 不在词表里）",
+      "env": { "input": { "status": "cancelled" }, "entity": { "id": "rt-3", "status": "open" } },
+      "expect": { "allow": false, "reason": "status 只能是 confirmed 或 ignored" }
+    },
+    {
+      "name": "没带 status（前端漏传）同样拒",
+      "env": { "input": {}, "entity": { "id": "rt-3", "status": "open" } },
+      "expect": { "allow": false, "reason": "status 只能是 confirmed 或 ignored" }
+    }
+  ]
+}

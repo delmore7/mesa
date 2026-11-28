@@ -1,0 +1,121 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "leave.reject"
+  },
+  "tier": "④",
+  "note": "驳回：与 approve 同形（流转到 rejected），emit leave.rejected 带驳回理由——外部工作流/IM 订阅这个事件做通知。驳回理由必填是页面字段约束，命令侧由规则 input 检查兜底（comment 为 nil 时事件 payload 照发 nil）。",
+  "setup": {
+    "store": {
+      "modu_app.leave_requests": [
+        {
+          "id": "lr-1",
+          "ref": "LV-2026-11-0100",
+          "applicant_id": "u-alice",
+          "owner_id": "u-alice",
+          "type": "annual",
+          "start_date": "2026-11-10",
+          "end_date": "2026-11-12",
+          "days": 3,
+          "reason": "家里有事",
+          "status": "pending"
+        },
+        {
+          "id": "lr-2",
+          "ref": "LV-2026-11-0101",
+          "applicant_id": "u-alice",
+          "owner_id": "u-alice",
+          "type": "personal",
+          "start_date": "2026-11-25",
+          "end_date": "2026-11-25",
+          "days": 1,
+          "reason": "办事",
+          "status": "pending"
+        }
+      ]
+    },
+    "params": {
+      "annual_left_total": 5,
+      "max_single_days": 15
+    },
+    "clock": "2026-11-06T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "驳回：状态 rejected、理由落 comment、leave.rejected 落 outbox",
+      "input": {
+        "id": "lr-1",
+        "approverId": "u-boss",
+        "comment": "年底封账期，人手不够"
+      },
+      "actor": "u-boss",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.leave_requests": [
+            {
+              "id": "lr-1",
+              "ref": "LV-2026-11-0100",
+              "status": "rejected",
+              "approver_id": "u-boss",
+              "comment": "年底封账期，人手不够"
+            },
+            {
+              "id": "lr-2",
+              "ref": "LV-2026-11-0101",
+              "status": "pending"
+            }
+          ]
+        },
+        "events": [
+          {
+            "name": "leave.rejected",
+            "payload": {
+              "ref": "LV-2026-11-0100",
+              "applicantId": "u-alice",
+              "approverId": "u-boss",
+              "reason": "年底封账期，人手不够"
+            }
+          }
+        ],
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "自审（驳回）同样被拒",
+      "input": {
+        "id": "lr-2",
+        "approverId": "u-alice",
+        "comment": "自己批自己"
+      },
+      "actor": "u-alice",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "events": [],
+        "audit": {
+          "rejected": 1
+        },
+        "store": {
+          "modu_app.leave_requests": [
+            {
+              "id": "lr-1",
+              "status": "rejected"
+            },
+            {
+              "id": "lr-2",
+              "ref": "LV-2026-11-0101",
+              "status": "pending"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

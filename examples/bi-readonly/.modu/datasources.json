@@ -1,0 +1,14 @@
+[
+  {
+    "id": "bi-external",
+    "kind": "postgrest",
+    "label": "集团 BI 网关（外部，只读）",
+    "baseUrl": "https://bi.example.invalid/pgrest",
+    "schemas": ["public"],
+    "authFlow": "env",
+    "authRef": "MODU_BI_TOKEN",
+    "readOnly": true,
+    "enabled": true,
+    "description": "外部 BI 数据源（铁律 2 保护对象）：readOnly 只能收紧不能放宽；前端永不直连写入——provider / fetch / introspection 三层拦截全部在位，非 GET 出网请求在 fetch 前抛 ReadOnlyViolationError。baseUrl 是占位地址，部署时换成客户网关；凭据只存引用名（authRef），值由运行时凭据后端解析，绝不进配置/日志/前端产物。"
+  }
+]

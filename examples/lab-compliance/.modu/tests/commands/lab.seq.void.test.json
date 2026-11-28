@@ -1,0 +1,198 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "lab.seq.void"
+  },
+  "tier": "④",
+  "note": "作废语义：只把台账行标成 void，计数器一动不动——作废的号仍被占用，下一张单据拿更大的号。这是原型「修改规则不影响已占用的号码（含作废单据）」的落点，也是「作废后号码被复用」这类事故的反面。",
+  "setup": {
+    "store": {
+      "modu_app.lab_seq_rule": [
+        {
+          "id": "r-zl",
+          "code": "ZL",
+          "doc": "证照编号",
+          "format": "ZL-####",
+          "period": "none",
+          "sample": "ZL-0001",
+          "enabled": true,
+          "remark": null
+        }
+      ],
+      "modu_app.lab_seq_counter": [
+        {
+          "id": "k1",
+          "counter_key": "ZL|all",
+          "last_value": 3
+        }
+      ],
+      "modu_app.lab_seq_issue": [
+        {
+          "id": "n1",
+          "no": "ZL-0001",
+          "rule_code": "ZL",
+          "doc": "证照编号",
+          "period_key": "all",
+          "seq": 1,
+          "biz_date": "2026-11-10",
+          "status": "issued",
+          "operator": "u-lab",
+          "note": ""
+        },
+        {
+          "id": "n2",
+          "no": "ZL-0002",
+          "rule_code": "ZL",
+          "doc": "证照编号",
+          "period_key": "all",
+          "seq": 2,
+          "biz_date": "2026-11-10",
+          "status": "issued",
+          "operator": "u-lab",
+          "note": ""
+        },
+        {
+          "id": "n3",
+          "no": "ZL-0003",
+          "rule_code": "ZL",
+          "doc": "证照编号",
+          "period_key": "all",
+          "seq": 3,
+          "biz_date": "2026-11-10",
+          "status": "void",
+          "operator": "u-lab",
+          "note": "录入错误"
+        }
+      ]
+    },
+    "clock": "2026-11-12T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "作废号码 → 只打标 void，计数器不动（号不释放）",
+      "input": {
+        "no": "ZL-0001",
+        "reason": "持证人已离职，单据作废"
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.lab_seq_counter": [
+            {
+              "counter_key": "ZL|all",
+              "last_value": 3
+            }
+          ],
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "ZL-0001",
+              "status": "void",
+              "note": "持证人已离职，单据作废",
+              "seq": 1
+            },
+            {
+              "no": "ZL-0002",
+              "status": "issued"
+            },
+            {
+              "no": "ZL-0003",
+              "status": "void"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "已作废的号再作废一次 → 拒绝（不产生第二条作废留痕）",
+      "input": {
+        "no": "ZL-0003",
+        "reason": "重复提交"
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "ZL-0001",
+              "status": "void"
+            },
+            {
+              "no": "ZL-0002",
+              "status": "issued"
+            },
+            {
+              "no": "ZL-0003",
+              "status": "void",
+              "note": "录入错误"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "不填原因 → 拒绝（作废必须留痕）",
+      "input": {
+        "no": "ZL-0002",
+        "reason": ""
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.lab_seq_issue": [
+            {
+              "no": "ZL-0001",
+              "status": "void"
+            },
+            {
+              "no": "ZL-0002",
+              "status": "issued"
+            },
+            {
+              "no": "ZL-0003",
+              "status": "void"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "号码不存在 → 拒绝",
+      "input": {
+        "no": "ZL-9999",
+        "reason": "查无此号"
+      },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    }
+  ]
+}

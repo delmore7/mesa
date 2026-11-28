@@ -1,0 +1,6 @@
+[
+  { "code": "C-1001", "name": "华信制造", "industry": "制造业", "contact": "王经理", "phone": "138-0000-1001", "note": "MES 二期客户，ERP 接口一期的续单", "owner_id": "u-chen" },
+  { "code": "C-1002", "name": "蓝海零售", "industry": "零售", "contact": "李店长", "phone": "138-0000-1002", "note": "门店中台改造，灰度切换中", "owner_id": "u-chen" },
+  { "code": "C-1003", "name": "星辰科技", "industry": "互联网", "contact": "陈总", "phone": "138-0000-1003", "note": "数据平台从 0 到 1", "owner_id": "u-liu" },
+  { "code": "C-1004", "name": "绿源能源", "industry": "能源", "contact": "刘主管", "phone": "138-0000-1004", "note": "内网权限治理（内部 IT）", "owner_id": "u-liu" }
+]

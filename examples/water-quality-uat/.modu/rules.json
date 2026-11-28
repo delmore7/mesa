@@ -1,0 +1,35 @@
+[
+  {
+    "id": "inlet-exceed",
+    "resource": "inlet_water_record",
+    "kind": "judge",
+    "inputs": ["row", "params"],
+    "rules": [
+      { "when": "row.cod > params.cod", "then": { "conclusion": "COD 超标", "level": "warn" } },
+      { "when": "row.nh3n > params.nh3n", "then": { "conclusion": "氨氮超标", "level": "warn" } },
+      { "when": "row.ph < params.phMin || row.ph > params.phMax", "then": { "conclusion": "pH 异常", "level": "error" } }
+    ],
+    "default": { "conclusion": "达标", "level": "ok" },
+    "note": "进水水质超标判定；阈值全部来自参数表 params（改阈值不发版）"
+  },
+  {
+    "id": "inlet.excess-ratio",
+    "resource": "inlet_water_record",
+    "kind": "compute",
+    "inputs": ["row", "params"],
+    "expr": "(row.cod - params.cod) / params.cod",
+    "note": "COD 超标倍率；compute 规则可被 judge 与页面共用"
+  },
+  {
+    "id": "measurement.create-check",
+    "resource": "measurement",
+    "kind": "judge",
+    "inputs": ["input", "item", "params"],
+    "rules": [
+      { "when": "input.qty > item.totalQty * (1 + params.allowOverPct)", "then": { "allow": false, "reason": "录入量超出合同允许总量" } },
+      { "when": "input.period == params.closedPeriod", "then": { "allow": false, "reason": "期次已关账" } }
+    ],
+    "default": "auto",
+    "note": "measurement.create 的 validate 插槽；多条校验合并为一条规则——decision 以最后一次赋值为准，禁止多规则分写（见 docs/formal/SEMANTICS.md §5.4）"
+  }
+]

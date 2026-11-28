@@ -1,0 +1,17 @@
+[
+  {
+    "id": "notify.channel.webhook",
+    "kind": "http",
+    "method": "POST",
+    "endpoint": "http://127.0.0.1:5398/webhook",
+    "effect": "write",
+    "auth": {
+      "type": "bearer",
+      "tokenRef": "NOTIFY_CHANNEL_TOKEN"
+    },
+    "note": "出向投递：订阅 notify.queued 事件，由 OutboxWorker 按至少一次 + 指数退避投递（本机联调地址，生产替换）。凭据只走 tokenRef 引用名。",
+    "events": [
+      "notify.queued"
+    ]
+  }
+]

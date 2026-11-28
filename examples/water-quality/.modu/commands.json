@@ -1,0 +1,103 @@
+[
+  {
+    "id": "measurement.create",
+    "permission": "biz.measurement.create",
+    "idempotentBy": [
+      "itemId",
+      "period"
+    ],
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "measurement",
+          "by": {
+            "itemId": "$input.itemId",
+            "period": "$input.period"
+          },
+          "into": "existing"
+        }
+      ],
+      "enrich": [
+        {
+          "from": "contract_item",
+          "by": "$input.itemId",
+          "into": "item"
+        },
+        {
+          "call": "erp.contract-price",
+          "with": {
+            "itemId": "$input.itemId"
+          },
+          "into": "price"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.amount",
+          "expr": "input.qty * item.unitPrice * (1 + params.taxRate)"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "measurement.create-check",
+          "into": "decision"
+        }
+      ],
+      "afterCommit": [
+        {
+          "call": "workflow.push",
+          "with": {
+            "itemId": "$input.itemId",
+            "amount": "$derived.amount"
+          },
+          "into": "push",
+          "onError": "continue",
+          "default": {
+            "skipped": true
+          }
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "measurement",
+        "values": {
+          "itemId": "$input.itemId",
+          "qty": "$input.qty",
+          "amount": "$derived.amount",
+          "status": "$decision"
+        }
+      }
+    ],
+    "note": "录入计量；金额=量×合同单价×(1+税率)；超量/关账期校验不过即拒；workflow.push 未接桩时按 onError:continue 跳过"
+  },
+  {
+    "id": "measurement.update",
+    "permission": "biz.measurement.update",
+    "idempotentBy": [
+      "reqId"
+    ],
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "measurement",
+          "by": "$input.targetId",
+          "into": "entity"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "measurement",
+        "id": "$input.targetId",
+        "values": {
+          "qty": "$input.qty"
+        },
+        "ifVersion": "$input.expectedVersion"
+      }
+    ],
+    "note": "改量（乐观锁）：ifVersion=期望版本；stale → VERSION_CONFLICT 回滚（enterprise-hardening.md §2）"
+  }
+]

@@ -1,0 +1,70 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.update-check"
+ },
+ "tier": "①",
+ "note": "编辑闸门：草稿限定 + 金额下限。",
+ "cases": [
+  {
+   "name": "草稿正常改",
+   "env": {
+    "input": {
+     "code": "PR-2590",
+     "amount": 200
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "draft"
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "单不存在",
+   "env": {
+    "input": {
+     "code": "PR-9999"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单不存在"
+   }
+  },
+  {
+   "name": "非草稿拒改",
+   "env": {
+    "input": {
+     "code": "PR-2590"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "approved"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "只有草稿可编辑：提交审批后单据锁定（先撤回再改）"
+   }
+  },
+  {
+   "name": "金额为负",
+   "env": {
+    "input": {
+     "code": "PR-2590",
+     "amount": -1
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "draft"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请金额必须大于 0"
+   }
+  }
+ ]
+}

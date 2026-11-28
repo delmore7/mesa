@@ -1,0 +1,68 @@
+[
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0012",
+  "reagent_id": null,
+  "book_qty": 4940,
+  "actual_qty": 4925,
+  "diff": -15,
+  "stock_after": 4925,
+  "reason": "滴定损耗未及时登记",
+  "org_id": "o-lab-2"
+ },
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0031",
+  "reagent_id": null,
+  "book_qty": 10500,
+  "actual_qty": 10000,
+  "diff": -500,
+  "stock_after": 10000,
+  "reason": "挥发减量",
+  "org_id": "o-lab-2"
+ },
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0045",
+  "reagent_id": null,
+  "book_qty": 3200,
+  "actual_qty": 3200,
+  "diff": 0,
+  "stock_after": 3200,
+  "reason": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0052",
+  "reagent_id": null,
+  "book_qty": 4200,
+  "actual_qty": 4200,
+  "diff": 0,
+  "stock_after": 4200,
+  "reason": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0063",
+  "reagent_id": null,
+  "book_qty": 2100,
+  "actual_qty": 2100,
+  "diff": 0,
+  "stock_after": 2100,
+  "reason": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "check_no": "PD-202610-01",
+  "reagent_no": "RJ-0071",
+  "reagent_id": null,
+  "book_qty": 320,
+  "actual_qty": 320,
+  "diff": 0,
+  "stock_after": 320,
+  "reason": null,
+  "org_id": "o-lab-2"
+ }
+]

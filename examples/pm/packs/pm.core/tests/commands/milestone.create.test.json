@@ -1,0 +1,203 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "milestone.create"
+  },
+  "tier": "④",
+  "note": "挂里程碑：同项目同名查重 + 项目必须存在且进行中。重复标记的拒绝用种子里的既有里程碑打。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        {
+          "id": "p-1",
+          "code": "P-2601",
+          "name": "MES 二期实施",
+          "status": "active",
+          "owner_id": "u-chen"
+        },
+        {
+          "id": "p-5",
+          "code": "P-2509",
+          "name": "ERP 接口一期",
+          "status": "closed",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [
+        {
+          "id": "ms-01",
+          "project_code": "P-2601",
+          "name": "原型评审",
+          "plan_date": "2026-10-20",
+          "status": "reached",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常挂里程碑",
+      "input": {
+        "projectCode": "P-2601",
+        "name": "联调完成",
+        "planDate": "2026-12-01",
+        "deliverable": "联调报告"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01",
+              "name": "原型评审"
+            },
+            {
+              "project_code": "P-2601",
+              "name": "联调完成",
+              "plan_date": "2026-12-01",
+              "status": "pending",
+              "deliverable": "联调报告",
+              "owner_id": "u-chen"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "同项目下同名重复被拒",
+      "input": {
+        "projectCode": "P-2601",
+        "name": "原型评审",
+        "planDate": "2026-10-20"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01",
+              "name": "原型评审"
+            },
+            {
+              "name": "联调完成"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "挂到已结项目上被拒",
+      "input": {
+        "projectCode": "P-2509",
+        "name": "复盘里程碑",
+        "planDate": "2026-11-20"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "项目不存在被拒",
+      "input": {
+        "projectCode": "P-9999",
+        "name": "幽灵里程碑"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同项目同名称重放幂等",
+      "input": {
+        "projectCode": "P-2601",
+        "name": "联调完成",
+        "planDate": "2026-12-01",
+        "deliverable": "联调报告"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01",
+              "name": "原型评审"
+            },
+            {
+              "name": "联调完成"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    },
+    {
+      "name": "只填必填项：计划日期/交付物落 null（可选字段 compute 兜底）",
+      "input": {
+        "projectCode": "P-2601",
+        "name": "最小里程碑"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01",
+              "name": "原型评审"
+            },
+            {
+              "name": "联调完成"
+            },
+            {
+              "project_code": "P-2601",
+              "name": "最小里程碑",
+              "plan_date": null,
+              "status": "pending",
+              "deliverable": null,
+              "owner_id": "u-chen"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

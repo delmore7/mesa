@@ -1,0 +1,159 @@
+{
+ "target": {
+  "kind": "scenario",
+  "id": "approval-loop"
+ },
+ "tier": "④",
+ "note": "采购审批闭环对账：审批通过回调落单（approved_ref/意见）→ 拒绝回调落单 → 财务登记（记录行 + 申请单推 purchased 同事务）→ 同码重放幂等 → 已登记单不可撤 → 已终结单重复回调被规则拒（引擎重复发起的兜底）。最终库态与审计逐行核对。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2801",
+     "title": "绿植租摆续约",
+     "category": "office",
+     "amount": "620.00",
+     "status": "in_review",
+     "owner_id": "u-zhang"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2803",
+     "title": "团建餐费",
+     "category": "other",
+     "amount": "150.00",
+     "status": "in_review",
+     "owner_id": "u-wang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "steps": [
+  {
+   "command": "purchase.approve-callback",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-2801",
+    "comment": "同意，按预算执行",
+    "decidedBy": "u-li",
+    "decidedAt": "2026-11-18T08:00:00Z"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "purchase.reject-callback",
+   "input": {
+    "resourceId": "r-2",
+    "instanceId": "appr-2803",
+    "comment": "预算冻结",
+    "decidedBy": "u-cai",
+    "decidedAt": "2026-11-18T08:10:00Z"
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "purchase.register",
+   "input": {
+    "code": "PR-2801",
+    "registeredAmount": 600,
+    "buyer": "钱会计",
+    "purchasedAt": "2026-11-18",
+    "note": "按报价成交"
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "purchase.register",
+   "input": {
+    "code": "PR-2801",
+    "registeredAmount": 600,
+    "buyer": "钱会计",
+    "purchasedAt": "2026-11-18",
+    "note": "按报价成交"
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0
+   }
+  },
+  {
+   "command": "purchase.cancel",
+   "input": {
+    "code": "PR-2801",
+    "reqId": "c9"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "command": "purchase.approve-callback",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-2801b"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ],
+ "expect": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2801",
+     "status": "purchased",
+     "approved_ref": "appr-2801",
+     "decided_comment": "同意，按预算执行",
+     "approved_by": "u-li"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2803",
+     "status": "rejected",
+     "approved_ref": "appr-2803",
+     "decided_comment": "预算冻结",
+     "approved_by": "u-cai"
+    }
+   ],
+   "modu_app.purchase_records": [
+    {
+     "request_code": "PR-2801",
+     "registered_amount": 600,
+     "buyer": "钱会计",
+     "purchased_at": "2026-11-18",
+     "owner_id": "u-cai"
+    }
+   ]
+  },
+  "audit": {
+   "ok": 3,
+   "replay": 1,
+   "rejected": 2
+  }
+ }
+}

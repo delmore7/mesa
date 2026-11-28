@@ -1,0 +1,25 @@
+{
+ "target": { "kind": "command", "id": "lab.sub-status.scan" },
+ "tier": "③",
+ "note": "params 未配置的守卫式：只判过期，临期跳过（add_days_ns 的 n 为 nil 返回 nil，比较为假）——阈值参数没配不误拦。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_sub": [
+    { "id": "s-1", "no": "LY-20261105-01", "parent_no": "SP-20261105-01", "kind": "留样", "qty": 1000, "unit": "mL", "loc": "留样柜-L1", "keep_until": "2026-11-10", "keep_soon": false, "keep_expired": false, "org_id": "o-lab-2" },
+    { "id": "s-2", "no": "LY-20261105-02", "parent_no": "SP-20261105-01", "kind": "留样", "qty": 1000, "unit": "mL", "loc": "留样柜-L1", "keep_until": "2026-11-24", "keep_soon": false, "keep_expired": false, "org_id": "o-lab-2" }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  { "name": "params 未配置：11-10 过期，11-24 既不过期也不断临期",
+    "input": { "today": "2026-11-20" },
+    "actor": "u-scheduler",
+    "expect": { "ok": true,
+      "store": { "modu_app.lab_sample_sub": [
+        { "no": "LY-20261105-01", "keep_expired": true, "keep_soon": false },
+        { "no": "LY-20261105-02", "keep_expired": false, "keep_soon": false }
+      ] }, "audit": { "ok": 1 } } }
+ ]
+}

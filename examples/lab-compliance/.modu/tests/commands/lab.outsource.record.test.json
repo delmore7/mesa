@@ -1,0 +1,175 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.outsource.record"
+ },
+ "tier": "④",
+ "note": "回录外部结果：委外单已送样→待复核（状态机）+ items 落列 + 任务-bound 时任务 委外中→待复核 直写（updateMany rows=[] 散样跳过）+ 外部首值写回任务 result_value（merge 语义：其余读数不动）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_outsource": [
+    {
+     "id": "os-1",
+     "no": "WW-20261120-01",
+     "org_name": "市检测中心",
+     "task_no": "RW-2026-0101",
+     "sample_no": "YP-20261120-001",
+     "due_at": "2026-11-30",
+     "status": "已送样",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "os-2",
+     "no": "WW-20261120-02",
+     "org_name": "省第三方",
+     "task_no": null,
+     "sample_no": "YP-20261120-050",
+     "due_at": "2026-11-30",
+     "status": "已送样",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "os-3",
+     "no": "WW-20261120-03",
+     "org_name": "省第三方",
+     "task_no": null,
+     "sample_no": "YP-20261120-051",
+     "due_at": "2026-11-30",
+     "status": "已送样",
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_task": [
+    {
+     "id": "t-1",
+     "no": "RW-2026-0101",
+     "sample_no": "YP-20261120-001",
+     "factor_code": "YZ-001",
+     "result_value": null,
+     "result_blank": 2,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "委外中",
+     "exec_mode": "委外",
+     "outsource_no": "WW-20261120-01",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "任务-bound 回录：委外单待复核 + 任务待复核 + 外部首值写回 result_value（空白保留）",
+   "input": {
+    "no": "WW-20261120-01",
+    "items": [
+     {
+      "factorCode": "YZ-001",
+      "value": 38,
+      "unit": "mg/L",
+      "dl": "4",
+      "limitNo": "XZ-001",
+      "judge": "达标"
+     }
+    ],
+    "reportNo": "WJ-2026-0117",
+    "reportAt": "2026-11-20T16:00:00+08:00"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_outsource": [
+      {
+       "no": "WW-20261120-01",
+       "status": "待复核",
+       "report_no": "WJ-2026-0117"
+      },
+      {
+       "no": "WW-20261120-02",
+       "status": "已送样"
+      },
+      {
+       "no": "WW-20261120-03",
+       "status": "已送样"
+      }
+     ],
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0101",
+       "status": "待复核",
+       "result_value": 38,
+       "result_blank": 2
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "散样回录：委外单待复核，无任务联动",
+   "input": {
+    "no": "WW-20261120-02",
+    "items": [
+     {
+      "factorCode": "YZ-011",
+      "value": 2.1,
+      "unit": "mg/L",
+      "dl": "0.025",
+      "judge": "达标"
+     }
+    ],
+    "reportAt": "2026-11-20T16:10:00+08:00"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_outsource": [
+      {
+       "no": "WW-20261120-01",
+       "status": "待复核"
+      },
+      {
+       "no": "WW-20261120-02",
+       "status": "待复核"
+      },
+      {
+       "no": "WW-20261120-03",
+       "status": "已送样"
+      }
+     ],
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0101",
+       "status": "待复核"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "回录缺结果行被拒",
+   "input": {
+    "no": "WW-20261120-03",
+    "items": [],
+    "reportAt": "2026-11-20T16:20:00+08:00"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

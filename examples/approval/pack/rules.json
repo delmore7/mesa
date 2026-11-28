@@ -1,0 +1,249 @@
+[
+  {
+    "id": "purchase.create-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.code == nil || input.code == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "申请单号必填"
+        }
+      },
+      {
+        "when": "input.title == nil || input.title == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "采购事由标题必填"
+        }
+      },
+      {
+        "when": "input.amount == nil || float(input.amount) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "申请金额必须大于 0"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "申请单号已存在：单号唯一，重复提交请走编辑而不是再建一条"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "建档闸门：单号/标题/金额 + beforeLoad 受控读查重（entity = 同单号首行），不信前端自报「查过了」。"
+  },
+  {
+    "id": "purchase.update-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "申请单不存在"
+        }
+      },
+      {
+        "when": "entity.status != \"draft\"",
+        "then": {
+          "allow": false,
+          "reason": "只有草稿可编辑：提交审批后单据锁定（先撤回再改）"
+        }
+      },
+      {
+        "when": "input.amount != nil && float(input.amount) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "申请金额必须大于 0"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "编辑闸门：状态列唯一写入口纪律的一部分——非草稿一律拒改。"
+  },
+  {
+    "id": "purchase.submit-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "申请单不存在"
+        }
+      },
+      {
+        "when": "entity.status != \"draft\"",
+        "then": {
+          "allow": false,
+          "reason": "只有草稿能提交审批（当前状态见详情）"
+        }
+      },
+      {
+        "when": "entity.amount == nil || float(entity.amount) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "申请金额必须大于 0"
+        }
+      },
+      {
+        "when": "params.invoice_min_amount != nil && entity.amount != nil && float(entity.amount) >= float(params.invoice_min_amount) && (entity.invoice == nil || entity.invoice == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "金额达到附件门槛（参数 invoice_min_amount）的申请必须先上传报价单/发票附件，才能提交审批"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "提交闸门：草稿限定 + 大额附件强制。阈值引用 params.invoice_min_amount（参数表 modu_param，改阈值不发版；缺参数 = 不拦，商店案例同款守卫式写法）。entity 是提交前受控读的行快照（含编辑补传的附件），不依赖前端自报。"
+  },
+  {
+    "id": "purchase.approve-callback-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "审批回调找不到申请单（resourceId 与业务行对不上）"
+        }
+      },
+      {
+        "when": "entity.status != \"in_review\"",
+        "then": {
+          "allow": false,
+          "reason": "单据不在审批中：重复回调或单据已终结，拒绝重复落账"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "审批通过回调闸门：in_review 限定。这同时是重复发起审批的兜底（引擎本身不去重，见 README G2）——第二个实例走完后回调会被这里拒绝并进 outbox 重试/死信。"
+  },
+  {
+    "id": "purchase.reject-callback-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "审批回调找不到申请单（resourceId 与业务行对不上）"
+        }
+      },
+      {
+        "when": "entity.status != \"in_review\"",
+        "then": {
+          "allow": false,
+          "reason": "单据不在审批中：重复回调或单据已终结，拒绝重复落账"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "审批拒绝回调闸门：与通过回调同构。"
+  },
+  {
+    "id": "purchase.register-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "record"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "申请单不存在"
+        }
+      },
+      {
+        "when": "entity.status != \"approved\"",
+        "then": {
+          "allow": false,
+          "reason": "审批通过后才能登记采购结果"
+        }
+      },
+      {
+        "when": "input.registeredAmount == nil || float(input.registeredAmount) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "登记金额必须大于 0"
+        }
+      },
+      {
+        "when": "input.registeredAmount != nil && entity.amount != nil && input.registeredAmount > float(entity.amount)",
+        "then": {
+          "allow": false,
+          "reason": "登记金额不能超过申请金额（想超采请另走申请）"
+        }
+      },
+      {
+        "when": "record != nil",
+        "then": {
+          "allow": false,
+          "reason": "该申请单已登记过：一单一登记，要改请联系管理员走数据修正流程"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "登记闸门：approved 限定 + 金额上限 + 一单一登记（record 是 beforeLoad 受控读的已登记行）。decimal 列读回是字符串、入参是数字——MBEL 数值比较必须 float() 显式换边（无 num()；字符串比较是字典序，「850.00 > 900」为假，不能拿来比金额）。"
+  },
+  {
+    "id": "purchase.cancel-check",
+    "resource": "modu_app.purchase_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "申请单不存在"
+        }
+      },
+      {
+        "when": "entity.status != \"draft\" && entity.status != \"in_review\"",
+        "then": {
+          "allow": false,
+          "reason": "只有草稿或审批中的单可撤回（已通过/已登记的单不撤）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "撤回闸门。审批中撤回后，**审批实例还在审批人收件箱里挂着**——业务撤回与实例撤回（收件箱的「撤回」按钮）没有联动，见 README G7。"
+  }
+]

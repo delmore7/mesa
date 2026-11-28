@@ -1,0 +1,32 @@
+{
+  "target": { "kind": "rule", "id": "replenish.suggest-qty" },
+  "tier": "①",
+  "note": "补货建议量（compute）：够用即 0，缺多少补多少；补货点为空的行按「不建议」处理，而不是拿 nil 做减法把整批结果污染。batch 的每行 steps 跑的就是这条规则。",
+  "cases": [
+    {
+      "name": "缺货：补到补货点",
+      "env": { "row": { "qty": 5, "reorder_point": 60 } },
+      "expect": 55
+    },
+    {
+      "name": "刚好到点：不建议",
+      "env": { "row": { "qty": 60, "reorder_point": 60 } },
+      "expect": 0
+    },
+    {
+      "name": "库存充足：不建议",
+      "env": { "row": { "qty": 120, "reorder_point": 60 } },
+      "expect": 0
+    },
+    {
+      "name": "补货点为空：不建议（而不是 nil 减法）",
+      "env": { "row": { "qty": 5, "reorder_point": null } },
+      "expect": 0
+    },
+    {
+      "name": "清零的仓按补货点全量建议",
+      "env": { "row": { "qty": 0, "reorder_point": 12 } },
+      "expect": 12
+    }
+  ]
+}

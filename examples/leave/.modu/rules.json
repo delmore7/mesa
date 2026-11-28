@@ -1,0 +1,112 @@
+[
+  {
+    "id": "leave.submit-check",
+    "resource": "modu_app.leave_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.applicantId == nil",
+        "then": {
+          "allow": false,
+          "reason": "缺申请人：applicant_id 由请求携带是已知缺口（DSL 绑定环境还没有 $actor，见案例 README）"
+        }
+      },
+      {
+        "when": "input.ref == nil || input.ref == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺申请单号 ref（提交幂等键）"
+        }
+      },
+      {
+        "when": "input.type != \"annual\" && input.type != \"sick\" && input.type != \"personal\"",
+        "then": {
+          "allow": false,
+          "reason": "请假类型必须是 annual / sick / personal"
+        }
+      },
+      {
+        "when": "input.startDate == nil || input.endDate == nil",
+        "then": {
+          "allow": false,
+          "reason": "起止日期必填"
+        }
+      },
+      {
+        "when": "input.endDate < input.startDate",
+        "then": {
+          "allow": false,
+          "reason": "结束日期早于开始日期"
+        }
+      },
+      {
+        "when": "input.days == nil || input.days <= 0",
+        "then": {
+          "allow": false,
+          "reason": "请假天数必须是正整数"
+        }
+      },
+      {
+        "when": "params.annual_left_total != nil && input.type == \"annual\" && input.days > params.annual_left_total",
+        "then": {
+          "allow": false,
+          "reason": "年假天数超出台账上限（params.annual_left_total，改阈值不发版）"
+        }
+      },
+      {
+        "when": "params.max_single_days != nil && input.days > params.max_single_days",
+        "then": {
+          "allow": false,
+          "reason": "单次请假超过上限（params.max_single_days），请分单提交或走线下备案"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "请假事由必填"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "提交闸门：类型/日期/天数/事由。阈值全部读参数表（annual_left_total / max_single_days）——改阈值不发版；params 为 nil 时比较为假即放行，绝不因为「没配」就误拦。注意 input 字段是 camelCase（命令入参），行字段才是 snake_case（列名）。"
+  },
+  {
+    "id": "leave.approve-check",
+    "resource": "modu_app.leave_requests",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "请假单不存在"
+        }
+      },
+      {
+        "when": "input.approverId == nil",
+        "then": {
+          "allow": false,
+          "reason": "缺审批人（同 $actor 缺口，见 README）"
+        }
+      },
+      {
+        "when": "input.approverId == entity.applicant_id",
+        "then": {
+          "allow": false,
+          "reason": "不能审批自己的请假单"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "审批闸门：存在性 / 审批人在场 / 不能自审。**状态合法性刻意不在这里查**——那是状态机流转的专属职责（TRANSITION_ILLEGAL），规则查了就会用「人话理由」抢走权威判定的位置，两处写必然漂移。entity 由 beforeLoad 从真表读（store.load 走 modu_app.leave_requests）；行字段是 snake_case。"
+  }
+]

@@ -1,0 +1,1416 @@
+{
+  "version": 2,
+  "id": "seq-rule-list",
+  "title": "编号规则",
+  "group": "化验合规台账",
+  "description": "★ 序号管理：规则可配置（模板 / 启停都在表里，改规则不动代码）、发号不冲突（一条 SQL 原子取号，并发由数据库行锁裁决）、按周期自动分桶（不依赖定时任务清零）。页面按原型「基础配置 → 编号规则」重排：规则表 + 编辑抽屉 + 发号抽屉，另附发号台账（含作废，证明号永不释放）。",
+  "state": {
+    "/tab": "rules",
+    "/rows": [],
+    "/total": null,
+    "/ledger": [],
+    "/ledgerTotal": null,
+    "/filter": {},
+    "/editOpen": false,
+    "/editRow": null,
+    "/form": {},
+    "/editResult": null,
+    "/issueOpen": false,
+    "/issueRow": null,
+    "/issueForm": {},
+    "/issueResult": null,
+    "/ticket": "",
+    "/voidOpen": false,
+    "/voidRow": null,
+    "/voidForm": {},
+    "/voidResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "ledgerLoader",
+        "callout",
+        "board",
+        "editDrawer",
+        "issueDrawer",
+        "voidDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "编号规则",
+        "subTitle": "单据编号规则独立维护 · 与配置参数分离 · 模板可改、序列不断 · 并发发号不重号",
+        "divider": true
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "exportRules"
+      ]
+    },
+    "exportRules": {
+      "type": "ExportButton",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "code",
+          "doc",
+          "format",
+          "period",
+          "sample",
+          "enabled",
+          "remark"
+        ],
+        "filename": "编号规则.csv",
+        "label": "导出 CSV"
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_seq_rule",
+          "pageSize": 200,
+          "into": "/rows",
+          "totalInto": "/total"
+        }
+      ]
+    },
+    "ledgerLoader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_seq_issue",
+          "sort": [
+            {
+              "field": "seq",
+              "order": "desc"
+            }
+          ],
+          "pageSize": 200,
+          "into": "/ledger",
+          "totalInto": "/ledgerTotal"
+        }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": {
+        "type": "info",
+        "message": "号一旦发出就永久占用：按日 / 按月 / 按年分桶重置，系统内唯一且永不复用（含作废单据占用的号码）。改模板只影响新建单据，已发出的号不会因此失效。",
+        "showIcon": true
+      }
+    },
+    "board": {
+      "type": "Card",
+      "props": {
+        "bordered": true,
+        "bodyPadding": 16
+      },
+      "children": [
+        "statsRow",
+        "tabs",
+        "rulePanel",
+        "ledgerPanel"
+      ]
+    },
+    "statsRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 24
+      },
+      "children": [
+        "col-statAll",
+        "col-statDay",
+        "col-statLong",
+        "col-statIssued"
+      ]
+    },
+    "col-statAll": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statAll"
+      ]
+    },
+    "col-statDay": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statDay"
+      ]
+    },
+    "col-statLong": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statLong"
+      ]
+    },
+    "col-statIssued": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statIssued"
+      ]
+    },
+    "statAll": {
+      "type": "Stat",
+      "props": {
+        "title": "编号规则",
+        "value": {
+          "$computed": "count",
+          "args": {
+            "value": {
+              "$state": "/rows"
+            }
+          }
+        },
+        "suffix": "条"
+      }
+    },
+    "statDay": {
+      "type": "Stat",
+      "props": {
+        "title": "按日重置",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "period",
+            "value": "day"
+          }
+        },
+        "suffix": "条"
+      }
+    },
+    "statLong": {
+      "type": "Stat",
+      "props": {
+        "title": "按月 / 按年重置",
+        "value": {
+          "$computed": "add",
+          "args": {
+            "a": {
+              "$computed": "countWhere",
+              "args": {
+                "rows": {
+                  "$state": "/rows"
+                },
+                "field": "period",
+                "value": "month"
+              }
+            },
+            "b": {
+              "$computed": "countWhere",
+              "args": {
+                "rows": {
+                  "$state": "/rows"
+                },
+                "field": "period",
+                "value": "year"
+              }
+            }
+          }
+        },
+        "suffix": "条"
+      }
+    },
+    "statIssued": {
+      "type": "Stat",
+      "props": {
+        "title": "已发号码",
+        "value": {
+          "$computed": "count",
+          "args": {
+            "value": {
+              "$state": "/ledger"
+            }
+          }
+        },
+        "suffix": "个"
+      }
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": {
+        "defaultActiveKey": "rules",
+        "items": [
+          {
+            "key": "rules",
+            "label": "编号规则"
+          },
+          {
+            "key": "ledger",
+            "label": "发号台账"
+          }
+        ]
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/tab",
+            "value": {
+              "$event": "key"
+            }
+          }
+        ]
+      }
+    },
+    "rulePanel": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 8,
+        "fullWidth": true
+      },
+      "when": {
+        "$expr": "t != \"ledger\"",
+        "env": {
+          "t": {
+            "$state": "/tab"
+          }
+        }
+      },
+      "children": [
+        "filter",
+        "table",
+        "tableHint"
+      ]
+    },
+    "filter": {
+      "type": "FilterBar",
+      "props": {
+        "fields": [
+          {
+            "name": "keyword",
+            "label": "搜索单据 / 模板",
+            "type": "text",
+            "placeholder": "输入单据名或模板片段"
+          }
+        ],
+        "submitText": "查询",
+        "resetText": "重置",
+        "inline": true
+      },
+      "events": {
+        "query": [
+          {
+            "kind": "state.set",
+            "path": "/filter",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.lab_seq_rule",
+            "pageSize": 200,
+            "into": "/rows",
+            "totalInto": "/total",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "code",
+          "doc",
+          "kind",
+          "time_part",
+          "digits",
+          "format",
+          "period",
+          "sample",
+          "enabled"
+        ],
+        "resource": "modu_app.lab_seq_rule",
+        "columnStyle": {
+          "code": {
+            "title": "规则标识",
+            "width": 90
+          },
+          "doc": {
+            "title": "单据",
+            "width": 140
+          },
+          "format": {
+            "title": "号码模板",
+            "width": 170
+          },
+          "period": {
+            "title": "重置周期",
+            "width": 105,
+            "render": "tag",
+            "colorMap": {
+              "day": "processing",
+              "month": "warning",
+              "year": "gold",
+              "none": "success",
+              "hour": "purple"
+            },
+            "valueMap": {
+              "day": "按日",
+              "month": "按月",
+              "year": "按年",
+              "none": "永续",
+              "hour": "按小时"
+            }
+          },
+          "sample": {
+            "title": "示例号",
+            "width": 175
+          },
+          "enabled": {
+            "title": "状态",
+            "width": 80,
+            "render": "tag",
+            "colorMap": {
+              "true": "success",
+              "false": "warning"
+            },
+            "valueMap": {
+              "true": "启用",
+              "false": "停用"
+            }
+          },
+          "remark": {
+            "title": "备注",
+            "width": 200,
+            "emptyText": "—"
+          },
+          "kind": {
+            "title": "编号方式",
+            "width": 110,
+            "render": "tag",
+            "valueMap": {
+              "seq": "序号",
+              "datetime": "时间 + 序号"
+            },
+            "colorMap": {
+              "seq": "blue",
+              "datetime": "purple"
+            }
+          },
+          "time_part": {
+            "title": "时间粒度",
+            "width": 110,
+            "render": "tag",
+            "valueMap": {
+              "": "—",
+              "YYYY": "年",
+              "YYYYMM": "年月",
+              "YYYYMMDD": "年月日",
+              "YYYYMMDDHH": "年月日时"
+            },
+            "colorMap": {
+              "": "default",
+              "YYYY": "blue",
+              "YYYYMM": "cyan",
+              "YYYYMMDD": "green",
+              "YYYYMMDDHH": "purple"
+            }
+          },
+          "digits": {
+            "title": "序号位数",
+            "width": 90,
+            "render": "number"
+          }
+        },
+        "rowActions": [
+          {
+            "key": "edit",
+            "label": "编辑"
+          },
+          {
+            "key": "issue",
+            "label": "发号"
+          }
+        ],
+        "sortable": [
+          "code"
+        ],
+        "total": {
+          "$state": "/total"
+        },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无编号规则：种子会随项目铺底（采样单 / 证照 / 检测报告…），也可在此维护",
+        "scrollX": 1000
+      },
+      "events": {
+        "rowAction": [
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "k == \"issue\"",
+              "env": {
+                "k": {
+                  "$event": "key"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/issueRow",
+                "value": {
+                  "$event": "row"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/issueForm",
+                "value": {}
+              },
+              {
+                "kind": "state.set",
+                "path": "/issueResult",
+                "value": null
+              },
+              {
+                "kind": "state.set",
+                "path": "/ticket",
+                "value": {
+                  "$computed": "now"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/issueOpen",
+                "value": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "state.set",
+                "path": "/editRow",
+                "value": {
+                  "$event": "row"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/form",
+                "value": {
+                  "doc": {
+                    "$expr": "r.doc",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "prefix": {
+                    "$expr": "r.prefix",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "kind": {
+                    "$expr": "r.kind",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "timePart": {
+                    "$expr": "r.time_part",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "digits": {
+                    "$expr": "r.digits",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "startValue": {
+                    "$expr": "r.start_value",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "enabled": {
+                    "$expr": "r.enabled ? \"true\" : \"false\"",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "remark": {
+                    "$expr": "r.remark ?? \"\"",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/editResult",
+                "value": null
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tableHint": {
+      "type": "Text",
+      "props": {
+        "text": "「示例号」不是手填的：保存时由解析器按模板渲染（与真实发号同一个函数）；「重置周期」也不是人选的：它从模板里的日期 token 推导后回填——有 DD 就是按日，只有 YYYY 就是按年，没有日期就是永续。",
+        "type": "secondary",
+        "level": 5
+      }
+    },
+    "ledgerPanel": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 8,
+        "fullWidth": true
+      },
+      "when": {
+        "$expr": "t == \"ledger\"",
+        "env": {
+          "t": {
+            "$state": "/tab"
+          }
+        }
+      },
+      "children": [
+        "ledgerTable",
+        "ledgerHint"
+      ]
+    },
+    "ledgerTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/ledger"
+        },
+        "columns": [
+          "no",
+          "rule_code",
+          "doc",
+          "seq",
+          "period_key",
+          "biz_date",
+          "status",
+          "operator"
+        ],
+        "resource": "modu_app.lab_seq_issue",
+        "columnStyle": {
+          "no": {
+            "title": "号码",
+            "width": 175
+          },
+          "rule_code": {
+            "title": "规则",
+            "width": 80
+          },
+          "doc": {
+            "title": "单据",
+            "width": 120
+          },
+          "seq": {
+            "title": "序号",
+            "width": 75,
+            "render": "number"
+          },
+          "period_key": {
+            "title": "周期桶",
+            "width": 100
+          },
+          "biz_date": {
+            "title": "业务日",
+            "width": 105,
+            "render": "date"
+          },
+          "status": {
+            "title": "状态",
+            "width": 85,
+            "render": "tag",
+            "colorMap": {
+              "issued": "success",
+              "void": "error"
+            },
+            "valueMap": {
+              "issued": "已发出",
+              "void": "已作废"
+            }
+          },
+          "operator": {
+            "title": "发号人",
+            "width": 90,
+            "emptyText": "—"
+          }
+        },
+        "rowActions": [
+          {
+            "key": "void",
+            "label": "作废"
+          }
+        ],
+        "sortable": [
+          "biz_date",
+          "seq"
+        ],
+        "total": {
+          "$state": "/ledgerTotal"
+        },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "还没发过号：到「编号规则」页点任意规则的「发号」试一次",
+        "scrollX": 900
+      },
+      "events": {
+        "rowAction": [
+          {
+            "kind": "state.set",
+            "path": "/voidRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/voidForm",
+            "value": {}
+          },
+          {
+            "kind": "state.set",
+            "path": "/voidResult",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/voidOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "ledgerHint": {
+      "type": "Text",
+      "props": {
+        "text": "作废只打标、不释放号：作废的号码仍被计数器占着，下一张单据拿到的是更大的号。这样「某个号为什么不见了」永远能在这里查到一行记录。",
+        "type": "secondary",
+        "level": 5
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": "编辑编号规则",
+        "width": 620,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editDetail",
+        "editForm",
+        "sampleLabel",
+        "sampleText"
+      ]
+    },
+    "editDetail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/editRow"
+        },
+        "resource": "modu_app.lab_seq_rule",
+        "columns": [
+          "code",
+          "doc",
+          "period",
+          "sample"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "规则标识（发号分桶键，不可改）"
+          },
+          "doc": {
+            "title": "当前单据名"
+          },
+          "period": {
+            "title": "当前重置周期",
+            "render": "tag",
+            "valueMap": {
+              "hour": "按小时",
+              "day": "按日",
+              "month": "按月",
+              "year": "按年",
+              "none": "永不清零"
+            },
+            "colorMap": {
+              "hour": "purple",
+              "day": "blue",
+              "month": "cyan",
+              "year": "green",
+              "none": "default"
+            }
+          },
+          "sample": {
+            "title": "当前示例号"
+          }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": {
+        "$state": "/editRow"
+      }
+    },
+    "sampleLabel": {
+      "type": "Text",
+      "props": {
+        "text": "生成的号码模板与示例（按当前配置实时计算，保存后即为列表里的「示例号」）",
+        "type": "secondary",
+        "level": 5
+      }
+    },
+    "sampleText": {
+      "type": "Text",
+      "props": {
+        "text": {
+          "$computed": "numberSample",
+          "args": {
+            "template": {
+              "$computed": "seqFormat",
+              "args": {
+                "prefix": {
+                  "$state": "/form/prefix"
+                },
+                "timePart": {
+                  "$state": "/form/timePart"
+                },
+                "digits": {
+                  "$state": "/form/digits"
+                }
+              }
+            }
+          }
+        },
+        "type": "success",
+        "strong": true
+      }
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存规则",
+        "fields": [
+          {
+            "name": "doc",
+            "label": "单据名称",
+            "required": true,
+            "placeholder": "如：采样单"
+          },
+          {
+            "name": "prefix",
+            "label": "业务号前缀（必填）",
+            "required": true,
+            "placeholder": "如 SP / ZL，号码开头的字母段",
+            "pattern": "^[A-Za-z]+$",
+            "maxLength": 8
+          },
+          {
+            "name": "kind",
+            "label": "编号类型",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "序号",
+                "value": "seq"
+              },
+              {
+                "label": "时间 + 序号",
+                "value": "datetime"
+              }
+            ]
+          },
+          {
+            "name": "timePart",
+            "label": "时间粒度",
+            "type": "select",
+            "required": true,
+            "visibleIf": {
+              "field": "kind",
+              "eq": "datetime"
+            },
+            "options": [
+              {
+                "label": "年（YYYY）",
+                "value": "YYYY"
+              },
+              {
+                "label": "年月（YYYYMM）",
+                "value": "YYYYMM"
+              },
+              {
+                "label": "年月日（YYYYMMDD）",
+                "value": "YYYYMMDD"
+              },
+              {
+                "label": "年月日时（YYYYMMDDHH）",
+                "value": "YYYYMMDDHH"
+              }
+            ]
+          },
+          {
+            "name": "digits",
+            "label": "序号位数",
+            "type": "number",
+            "required": true,
+            "min": 1,
+            "max": 12,
+            "step": 1,
+            "precision": 0,
+            "unit": "位"
+          },
+          {
+            "name": "startValue",
+            "label": "起始值",
+            "type": "number",
+            "required": true,
+            "min": 1,
+            "step": 1,
+            "precision": 0,
+            "placeholder": "默认从 1 开始"
+          },
+          {
+            "name": "enabled",
+            "label": "状态",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "启用",
+                "value": "true"
+              },
+              {
+                "label": "停用",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "name": "remark",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ],
+        "initialValues": {
+          "$state": "/form"
+        }
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.seq.update",
+            "input": {
+              "code": {
+                "$state": "/editRow/code"
+              },
+              "doc": {
+                "$state": "/form/doc"
+              },
+              "format": {
+                "$computed": "seqFormat",
+                "args": {
+                  "prefix": {
+                    "$state": "/form/prefix"
+                  },
+                  "timePart": {
+                    "$state": "/form/timePart"
+                  },
+                  "digits": {
+                    "$state": "/form/digits"
+                  }
+                }
+              },
+              "enabled": {
+                "$state": "/form/enabled",
+                "$default": true
+              },
+              "remark": {
+                "$state": "/form/remark",
+                "$default": ""
+              },
+              "prefix": {
+                "$state": "/form/prefix"
+              },
+              "kind": {
+                "$state": "/form/kind"
+              },
+              "timePart": {
+                "$expr": "k == \"datetime\" ? t : \"\"",
+                "env": {
+                  "k": {
+                    "$state": "/form/kind"
+                  },
+                  "t": {
+                    "$state": "/form/timePart"
+                  }
+                }
+              },
+              "digits": {
+                "$state": "/form/digits"
+              },
+              "startValue": {
+                "$state": "/form/startValue",
+                "$default": 1
+              }
+            },
+            "into": "/editResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "规则已保存：新模板只影响新建单据，已发出的号不变"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_seq_rule",
+                "pageSize": 200,
+                "into": "/rows",
+                "totalInto": "/total",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "保存被拒：${/editResult/error/message}"
+                }
+              }
+            ]
+          }
+        ],
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {
+              "$event": "values"
+            }
+          }
+        ]
+      }
+    },
+    "issueDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/issueOpen"
+        },
+        "title": "发号",
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/issueOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "issueDetail",
+        "issueForm",
+        "issueResultText"
+      ]
+    },
+    "issueDetail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/issueRow"
+        },
+        "resource": "modu_app.lab_seq_rule",
+        "columns": [
+          "code",
+          "doc",
+          "format",
+          "sample"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "规则标识"
+          },
+          "doc": {
+            "title": "单据"
+          },
+          "format": {
+            "title": "规则表达式"
+          },
+          "sample": {
+            "title": "示例号"
+          }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": {
+        "$state": "/issueRow"
+      }
+    },
+    "issueForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "发一个号",
+        "fields": [
+          {
+            "name": "bizDate",
+            "label": "业务日期（空 = 服务器今天）",
+            "type": "date"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea",
+            "placeholder": "这次发号对应的业务场景"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/issueForm",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.seq.issue",
+            "input": {
+              "ruleCode": {
+                "$state": "/issueRow/code"
+              },
+              "ticket": {
+                "$state": "/ticket"
+              },
+              "bizDate": {
+                "$state": "/issueForm/bizDate",
+                "$default": ""
+              },
+              "note": {
+                "$state": "/issueForm/note",
+                "$default": ""
+              }
+            },
+            "into": "/issueResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/issueResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": {
+                  "$template": "已发号 ${/issueResult/data/derived/no/no}"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/ticket",
+                "value": {
+                  "$computed": "now"
+                }
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_seq_issue",
+                "pageSize": 200,
+                "into": "/ledger",
+                "totalInto": "/ledgerTotal",
+                "refresh": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "发号被拒：${/issueResult/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "issueResultText": {
+      "type": "Text",
+      "props": {
+        "text": {
+          "$template": "已发出：${/issueResult/data/derived/no/no} · 周期桶 ${/issueResult/data/derived/no/period} · 序号 ${/issueResult/data/derived/no/seq}"
+        },
+        "type": "success",
+        "strong": true
+      },
+      "when": {
+        "$state": "/issueResult/ok"
+      }
+    },
+    "voidDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/voidOpen"
+        },
+        "title": "作废号码",
+        "width": 520,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/voidOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "voidDetail",
+        "voidForm"
+      ]
+    },
+    "voidDetail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/voidRow"
+        },
+        "resource": "modu_app.lab_seq_issue",
+        "columns": [
+          "no",
+          "rule_code",
+          "doc",
+          "status"
+        ],
+        "columnStyle": {
+          "no": {
+            "title": "号码"
+          },
+          "rule_code": {
+            "title": "规则"
+          },
+          "doc": {
+            "title": "单据"
+          },
+          "status": {
+            "title": "当前状态",
+            "render": "tag",
+            "colorMap": {
+              "issued": "success",
+              "void": "default"
+            },
+            "valueMap": {
+              "issued": "已发出",
+              "void": "已作废"
+            }
+          }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": {
+        "$state": "/voidRow"
+      }
+    },
+    "voidForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "确认作废",
+        "fields": [
+          {
+            "name": "reason",
+            "label": "作废原因（必填，留痕用）",
+            "type": "textarea",
+            "required": true
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/voidForm",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.seq.void",
+            "input": {
+              "no": {
+                "$state": "/voidRow/no"
+              },
+              "reason": {
+                "$state": "/voidForm/reason",
+                "$default": ""
+              }
+            },
+            "into": "/voidResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/voidResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已作废：号码仍被占用，不会被下一张单据复用"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_seq_issue",
+                "pageSize": 200,
+                "into": "/ledger",
+                "totalInto": "/ledgerTotal",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/voidOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "作废被拒：${/voidResult/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

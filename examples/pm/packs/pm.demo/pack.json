@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "id": "pm.demo",
+ "title": "项目管理演示种子",
+ "packVersion": "0.1.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "requires": {
+  "packs": [
+   "pm.core"
+  ]
+ },
+ "description": "演示数据单独成包，可一键移除，不与 schema 混在一起（§9.1）。",
+ "contributions": {
+  "seeds": [
+   "seeds/closures.json",
+   "seeds/customers.json",
+   "seeds/milestones.json",
+   "seeds/projects.json",
+   "seeds/tasks.json"
+  ]
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "target": { "kind": "scenario", "id": "lab-equip-rec-loop" },
+ "tier": "④",
+ "note": "器具校验闭环：建档 → 不合格记录（台账停用） → 合格记录（回写有效期 + 恢复在用） → 状态扫描 batch（过期硬标 + 续期恢复）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_person": [
+    { "id": "p-1", "no": "0180", "name": "冯十二", "team": "一组", "qual_status": "normal", "org_id": "o-lab-1" },
+    { "id": "p-2", "no": "0136", "name": "钱七", "team": "二组", "qual_status": "normal", "qual_until": "2026-10-15", "org_id": "o-lab-2" },
+    { "id": "p-3", "no": "0130", "name": "赵六", "team": "一组", "qual_status": "expired", "qual_until": "2026-09-01", "org_id": "o-lab-1" },
+    { "id": "p-4", "no": "0168", "name": "吴十", "team": "二组", "qual_status": "soon", "qual_until": "2026-12-05", "org_id": "o-lab-2" }
+   ],
+   "modu_app.lab_equip": [],
+   "modu_app.lab_equip_rec": [],
+   "modu_app.lab_seq_rule": [
+    { "id": "r-jl", "code": "JL", "doc": "校验记录", "format": "JL-YYYY-###", "prefix": "JL", "kind": "datetime", "time_part": "YYYY", "digits": 3, "start_value": 1, "period": "year", "enabled": true, "org_id": "o-lab" }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "steps": [
+  { "command": "lab.equip.create", "input": { "no": "EQ-11", "name": "电子天平", "model": "ME-T", "spec": "0.1mg", "loc": "天平室", "ownerNo": "0180", "mode": "外部检验", "cycleMonths": 12 }, "actor": "0180",
+    "expect": { "ok": true, "store": { "modu_app.lab_equip": [ { "no": "EQ-11", "status": "在用", "owner_name": "冯十二" } ] } } },
+  { "command": "lab.equip-rec.fail", "input": { "equipNo": "EQ-11", "recType": "外部检验", "recDate": "2026-11-10", "orgOrPerson": "市计量院", "certNo": "JD-2026-0901", "note": "偏载超差，返厂调整" }, "actor": "0180",
+    "expect": { "ok": true, "store": { "modu_app.lab_equip": [ { "no": "EQ-11", "status": "停用" } ], "modu_app.lab_equip_rec": [ { "no": "JL-2026-001", "result": "不合格", "valid_until": null } ] } } },
+  { "command": "lab.equip-rec.pass", "input": { "equipNo": "EQ-11", "recType": "外部检验", "recDate": "2026-11-19", "orgOrPerson": "市计量院", "certNo": "JD-2026-0918", "validUntil": "2027-11-19" }, "actor": "0180",
+    "expect": { "ok": true, "store": { "modu_app.lab_equip": [ { "no": "EQ-11", "status": "在用", "last_date": "2026-11-19", "valid_until": "2027-11-19" } ], "modu_app.lab_equip_rec": [ { "no": "JL-2026-001", "result": "不合格" }, { "no": "JL-2026-002", "result": "合格" } ] } } },
+  { "command": "lab.person-status.scan", "input": { "today": "2026-11-20" }, "actor": "u-scheduler",
+    "expect": { "ok": true, "store": { "modu_app.lab_person": [ { "no": "0130", "qual_status": "expired" }, { "no": "0136", "qual_status": "expired" }, { "no": "0168", "qual_status": "soon" }, { "no": "0180", "qual_status": "normal" } ] } } }
+ ],
+ "expect": {
+  "finalStore": {
+   "modu_app.lab_equip": [ { "no": "EQ-11", "status": "在用", "valid_until": "2027-11-19" } ],
+   "modu_app.lab_equip_rec": [ { "no": "JL-2026-001", "result": "不合格" }, { "no": "JL-2026-002", "result": "合格" } ],
+   "audit": { "ok": 4 }
+  }
+ }
+}

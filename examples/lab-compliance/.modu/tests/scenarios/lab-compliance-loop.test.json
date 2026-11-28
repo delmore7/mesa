@@ -1,0 +1,287 @@
+{
+ "target": {
+  "kind": "scenario",
+  "id": "lab-compliance-loop"
+ },
+ "tier": "④",
+ "note": "★ 端到端闭环：人员建档 → 证照页「上传扫描件（change）+ 提交表单（command.invoke）」→ 续期 → 许可证页「上传正本 + 首次登记」→ 变更换版归档旧证快照 → 无现行证的换版被拒 → 两处幂等重放。页面事件步骤和命令步骤共用同一个执行器内存库，证明 UI 的附件 id 确实进了业务真表；最终逐表核对库态与审计计数（ok 5 / rejected 1 / replay 2）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_person": [],
+   "modu_app.lab_cert": [],
+   "modu_app.lab_permit": [],
+   "modu_app.lab_permit_history": [],
+   "modu_app.lab_cert_history": []
+  },
+  "params": {},
+  "clock": "2026-11-11T00:00:00Z"
+ },
+ "steps": [
+  {
+   "command": "lab.person.create",
+   "input": {
+    "no": "0188",
+    "name": "王五",
+    "team": "一组",
+    "posts": [
+     "检测人"
+    ],
+    "title": "助理工程师",
+    "hireDate": "2026-11-01",
+    "qualUntil": null,
+    "qualStatus": "normal",
+    "remark": "新入职"
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "event": {
+    "page": "cert-list",
+    "element": "upload",
+    "name": "change",
+    "payload": {
+     "files": [
+      {
+       "id": "att-loop",
+       "filename": "ZL-0010_上岗证.pdf",
+       "mime": "application/pdf",
+       "size": 430080
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event": {
+    "page": "cert-list",
+    "element": "form",
+    "name": "submit",
+    "payload": {
+     "values": {
+      "no": "ZL-0010",
+      "personNo": "0188",
+      "certType": "上岗证",
+      "certNo": "SG-2026-0188",
+      "issuingOrg": "省市场监管局",
+      "issueDate": "2026-11-01",
+      "validUntil": "2027-10-31",
+      "status": "normal"
+     }
+    }
+   }
+  },
+  {
+   "command": "lab.cert.renew",
+   "input": {
+    "no": "ZL-0010",
+    "newValidUntil": "2029-10-31",
+    "newStatus": "normal",
+    "remark": "换发新证，扫描件沿用旧引用",
+    "roundNo": 1,
+    "happenedAt": "2026-11-11T00:00:00Z",
+    "operator": "系统管理员"
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "event": {
+    "page": "permit-detail",
+    "element": "upload",
+    "name": "change",
+    "payload": {
+     "files": [
+      {
+       "id": "att-permit-loop",
+       "filename": "排污许可证正本扫描件.pdf",
+       "mime": "application/pdf",
+       "size": 2202009
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event": {
+    "page": "permit-detail",
+    "element": "registerForm",
+    "name": "submit",
+    "payload": {
+     "values": {
+      "siteCode": "PLANT-01",
+      "licNo": "91320000MA1XXXXX1X001P",
+      "manageCategory": "重点管理",
+      "scale": "12 万 m³/d",
+      "issuingOrg": "市生态环境局",
+      "issueDate": "2025-12-26",
+      "validFrom": "2025-12-26",
+      "validUntil": "2026-12-26",
+      "status": "normal",
+      "monitorItems": [
+       "总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"
+      ],
+      "note": "现行",
+      "operator": "张三"
+     }
+    }
+   }
+  },
+  {
+   "command": "lab.permit.revise",
+   "input": {
+    "siteCode": "PLANT-01",
+    "action": "变更",
+    "reason": "自行监测要求频次调整",
+    "licNo": "NEW-LIC",
+    "manageCategory": "重点管理",
+    "scale": "15 万 m³/d",
+    "issuingOrg": "市生态环境局",
+    "issueDate": "2026-11-01",
+    "validFrom": "2026-11-01",
+    "validUntil": "2031-10-31",
+    "status": "normal",
+    "monitorItems": [
+     "总排口 | COD | 每日 1 次 | 在线 | HJ 828-2017 | ≤ 4 mg/L"
+    ],
+    "note": "换版后",
+    "operator": "李四",
+    "happenedAt": "2026-11-11T10:30:00"
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "lab.permit.revise",
+   "input": {
+    "siteCode": "PLANT-99",
+    "action": "延续",
+    "reason": "到期延续",
+    "licNo": "X",
+    "manageCategory": "重点管理",
+    "scale": "1 万 m³/d",
+    "issuingOrg": "市生态环境局",
+    "validFrom": "2026-01-01",
+    "validUntil": "2030-01-01",
+    "status": "normal",
+    "monitorItems": [
+     "x"
+    ]
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "command": "lab.permit.register",
+   "input": {
+    "siteCode": "PLANT-01",
+    "licNo": "SHOULD-NOT-BE-WRITTEN",
+    "manageCategory": "重点管理",
+    "scale": "1 万 m³/d",
+    "issuingOrg": "市生态环境局",
+    "validFrom": "2026-01-01",
+    "validUntil": "2030-01-01",
+    "status": "normal",
+    "monitorItems": [
+     "x"
+    ],
+    "attachmentId": "att-permit-loop"
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "command": "lab.person.create",
+   "input": {
+    "no": "0188",
+    "name": "王五",
+    "team": "一组",
+    "posts": [
+     "检测人"
+    ],
+    "title": "助理工程师",
+    "hireDate": "2026-11-01",
+    "qualUntil": null,
+    "qualStatus": "normal",
+    "remark": "新入职"
+   },
+   "actor": "u-lab",
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "expect": {
+  "store": {
+   "modu_app.lab_person": [
+    {
+     "no": "0188",
+     "name": "王五",
+     "team": "一组",
+     "posts": [
+      "检测人"
+     ],
+     "qual_status": "normal"
+    }
+   ],
+   "modu_app.lab_cert": [
+    {
+     "no": "ZL-0010",
+     "person_no": "0188",
+     "status": "normal",
+     "valid_until": "2029-10-31",
+     "attachment_id": "att-loop",
+     "remark": "换发新证，扫描件沿用旧引用"
+    }
+   ],
+   "modu_app.lab_permit": [
+    {
+     "site_code": "PLANT-01",
+     "lic_no": "NEW-LIC",
+     "version_no": 2,
+     "attachment_id": "att-permit-loop",
+     "monitor_items": [
+      "总排口 | COD | 每日 1 次 | 在线 | HJ 828-2017 | ≤ 4 mg/L"
+     ]
+    }
+   ],
+   "modu_app.lab_permit_history": [
+    {
+     "site_code": "PLANT-01",
+     "action": "颁发",
+     "version_no": 1,
+     "permit_no": "91320000MA1XXXXX1X001P",
+     "attachment_id": "att-permit-loop"
+    },
+    {
+     "site_code": "PLANT-01",
+     "action": "变更",
+     "version_no": 1,
+     "permit_no": "91320000MA1XXXXX1X001P",
+     "attachment_id": "att-permit-loop",
+     "monitor_items": [
+      "总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"
+     ]
+    }
+   ]
+  },
+  "audit": {
+   "ok": 5,
+   "rejected": 1,
+   "replay": 2
+  }
+ }
+}

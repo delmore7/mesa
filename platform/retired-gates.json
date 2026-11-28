@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-12",
+  "why": "门禁退役是平台事实：某条 verify:* 被删除后，它的替代者是谁。文档里对退役门禁的历史性提及（评审记录、迁移台账、设计推演）不必逐句改写，但必须能一眼查到「它没了、现在由谁守」。本表由 scripts/verify-docs.mjs 的 D2 断言守护：① 可执行命令 `npm run <退役门禁>` 一律失败（零例外）；② 本表登记的条目若又出现在 package.json 里也判失败，防止登记腐烂成第二份真相。",
+  "retired": [
+    {
+      "gate": "verify:editor",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:authoring",
+      "reason": "studio 整包删除（headless 收敛最后一刀）。编辑器内部模型（属性面板/结构树/模板）已不存在，改由 catalog 级契约 verify:authoring 守护编排产物。"
+    },
+    {
+      "gate": "verify:editor:browser",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:authoring",
+      "reason": "同上：浏览器层编辑器门禁随 studio 删除；编排契约在 catalog 层断言，不再需要起浏览器。"
+    },
+    {
+      "gate": "verify:coverage",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:authoring",
+      "reason": "UI 覆盖 ⊇ DSL 口径随 studio 删除而失去被测对象；物料可达性由 verify:authoring 的 catalog 全量断言承担。"
+    },
+    {
+      "gate": "verify:browser",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:system:browser + verify:surfaces + verify:hub",
+      "reason": "端到端门禁跑的是已删除的 studio 产物。单壳之后浏览器层只剩系统管理骨架端到端（verify:system:browser），单壳裁剪由 verify:surfaces 守、hub 嵌入协议由 verify:hub 守。"
+    },
+    {
+      "gate": "verify:iam:browser",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:iam（契约层）+ verify:scope（数据范围等价矩阵）",
+      "reason": "IAM 的浏览器端到端随 studio 删除退役；超管保护/403 判定/数据范围在契约层与 server 授权器层已有等价且更强的断言。"
+    },
+    {
+      "gate": "verify:pages:browser",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:authoring",
+      "reason": "页面编排浏览器层门禁随 studio 删除退役，且从未真正落地（原始设计里标注为「或新 verify:pages:browser」的可选项）。"
+    },
+    {
+      "gate": "verify:theme:browser",
+      "retiredAt": "2026-11-01",
+      "replacedBy": "verify:theme",
+      "reason": "外观页随 studio 删除，浏览器层主题断言失去被测入口；ThemeSpec 的等同性/解析链/双通道同源/校验器拒收在 verify:theme 契约层断言。"
+    },
+    {
+      "gate": "verify:install",
+      "retiredAt": "2026-11-12",
+      "replacedBy": "verify:npm",
+      "reason": "npm 发布形态改为纯二进制（modu-platform wrapper + 三平台二进制包，cli-surface.md §4.0）：源码态 npm 包（25.6 MB 带 core .js 预编译产物）整体退役，安装态验收由 verify:npm 接替（四包 pack 零源码断言 + 干净目录安装 + wrapper 冒烟 + modu mcp 协议面）。"
+    },
+    {
+      "gate": "verify:mcp",
+      "retiredAt": "2026-11-28",
+      "replacedBy": "mesa-pro CI",
+      "reason": "MCP 本体迁入商业仓 mesa-pro；基础仓只保留 modu mcp 启动器，不再承载 MCP 协议与工具面门禁。"
+    },
+    {
+      "gate": "verify:cli",
+      "retiredAt": "2026-11-28",
+      "replacedBy": "mesa-pro CI",
+      "reason": "命令↔MCP 工具对拍随 MCP 迁入 mesa-pro；基础仓的命令面由 verify:docs / verify:binary 继续守护。"
+    }
+  ]
+}

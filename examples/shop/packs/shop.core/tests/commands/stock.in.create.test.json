@@ -1,0 +1,317 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "stock.in.create"
+  },
+  "tier": "④",
+  "note": "入库全链路（同一 harness 顺序执行，幂等与审计是执行器级状态）。写的是真表资源名 modu_app.*——裸名会进 modu_cmd_entity，页面读真表，于是「命令说成功、页面一个数字都不变」。单价留空时回落到商品成本价，金额由 derived 算，绝不采信前端。",
+  "setup": {
+    "store": {
+      "modu_app.products": [
+        {
+          "id": "p-1",
+          "sku": "P-1001",
+          "name": "瓶装水 550ml",
+          "cost_price": 1.2,
+          "reorder_point": 60,
+          "org_id": "o-sh1"
+        }
+      ],
+      "modu_app.inventories": [
+        {
+          "id": "inv-1",
+          "sku": "P-1001",
+          "warehouse_id": "w-sh1",
+          "qty": 100,
+          "avg_cost": 1.2,
+          "org_id": "o-sh1"
+        }
+      ],
+      "modu_app.stock_moves": [],
+      "modu_app.stock_rejects": []
+    },
+    "params": {
+      "closed_period": "2026-10"
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常入库：单价取商品成本价 1.2，金额 20×1.2=24，台账 100→120",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 20,
+        "ref": "PO-2026-11-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "unit_price": 1.2,
+          "amount": 24,
+          "qty_after": 120
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "sku": "P-1001",
+              "direction": "in",
+              "qty": 20,
+              "unit_price": 1.2,
+              "amount": 24,
+              "ref": "PO-2026-11-0001",
+              "period": "2026-11",
+              "status": "ok",
+              "org_id": "o-sh1",
+              "owner_id": "u-sh1-manager"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 120
+            }
+          ],
+          "modu_app.stock_rejects": []
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "前端给了单价：以入参为准，不覆盖",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 10,
+        "unit_price": 1.5,
+        "ref": "PO-2026-11-0002",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": true,
+        "derived": {
+          "unit_price": 1.5,
+          "amount": 15,
+          "qty_after": 130
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001",
+              "amount": 24
+            },
+            {
+              "sku": "P-1001",
+              "direction": "in",
+              "qty": 10,
+              "unit_price": 1.5,
+              "amount": 15,
+              "ref": "PO-2026-11-0002",
+              "status": "ok"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 130
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      },
+      "actor": "u-sh1-manager"
+    },
+    {
+      "name": "同单号重复提交走幂等：返回首次结果、台账不再加一次",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 20,
+        "ref": "PO-2026-11-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "source": "api",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001"
+            },
+            {
+              "ref": "PO-2026-11-0002"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 130
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      },
+      "actor": "u-sh1-manager"
+    },
+    {
+      "name": "关账期拒绝：流水与台账一行都不写（本命令无 onReject）",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 5,
+        "ref": "PO-2026-10-9001",
+        "period": "2026-10",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001"
+            },
+            {
+              "ref": "PO-2026-11-0002"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 130
+            }
+          ],
+          "modu_app.stock_rejects": []
+        },
+        "audit": {
+          "rejected": 1
+        }
+      },
+      "actor": "u-sh1-manager"
+    },
+    {
+      "name": "商品不存在：连台账都查不到之前就先拒",
+      "input": {
+        "sku": "P-9999",
+        "warehouseId": "w-sh1",
+        "qty": 5,
+        "ref": "PO-2026-11-0003",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001"
+            },
+            {
+              "ref": "PO-2026-11-0002"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "未声明归属组织被拒（org 档：服务端不自动盖章，缺 orgId 即拒写）",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 5,
+        "ref": "PO-2026-11-0004",
+        "period": "2026-11"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001"
+            },
+            {
+              "ref": "PO-2026-11-0002"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 130
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "请求体里自报 ownerId 无效：落库属主只看执行器盖章的 $actor",
+      "note": "G4 收口后的反向断言。改之前 owner_id 取 $input.ownerId——表单里那个输入框想填谁就填谁，self 档数据范围因此建在自报字段上。现在 owner_id 取 $actor，请求体里的 ownerId 连读都不读：这条用例故意塞一个冒充值，落库必须还是 actor 本人。",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 5,
+        "ref": "PO-2026-11-0005",
+        "period": "2026-11",
+        "orgId": "o-sh1",
+        "ownerId": "u-attacker"
+      },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "qty_after": 135
+        },
+        "store": {
+          "modu_app.stock_moves": [
+            {
+              "ref": "PO-2026-11-0001"
+            },
+            {
+              "ref": "PO-2026-11-0002"
+            },
+            {
+              "ref": "PO-2026-11-0005",
+              "owner_id": "u-sh1-manager"
+            }
+          ],
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 135
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

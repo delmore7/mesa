@@ -1,0 +1,69 @@
+{
+  "target": { "kind": "command", "id": "measurement.create" },
+  "tier": "④",
+  "note": "命令全链路：同一 harness 顺序执行（幂等/审计是执行器级状态）；桩只响应显式声明的集成 id",
+  "setup": {
+    "store": {
+      "contract_item": [{ "id": "c1", "name": "混凝土", "unitPrice": 100, "totalQty": 10 }],
+      "measurement": []
+    },
+    "params": { "taxRate": 0.06, "allowOverPct": 0, "closedPeriod": "2026-09" },
+    "integrations": {
+      "erp.contract-price": { "response": { "data": { "price": 100 } } }
+    },
+    "clock": "2026-10-30T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常录入：金额 6×100×1.06=636，ERP 取价一次，落库 status=auto",
+      "input": { "itemId": "c1", "qty": 6, "period": "2026-10" },
+      "actor": "op-1",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": { "amount": 636 },
+        "store": {
+          "measurement": [{ "itemId": "c1", "qty": 6, "amount": 636, "status": "auto" }]
+        },
+        "calls": [{ "integrationId": "erp.contract-price", "count": 1 }],
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "重复提交走幂等：返回首次结果、零新桩调用、审计 replay",
+      "input": { "itemId": "c1", "qty": 6, "period": "2026-10" },
+      "source": "api",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "measurement": [{ "itemId": "c1", "qty": 6, "amount": 636, "status": "auto" }]
+        },
+        "audit": { "replay": 1 }
+      }
+    },
+    {
+      "name": "超量校验拒绝：不落库、审计 rejected",
+      "input": { "itemId": "c1", "qty": 99, "period": "2026-11" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "measurement": [{ "itemId": "c1", "qty": 6, "amount": 636, "status": "auto" }]
+        },
+        "calls": [{ "integrationId": "erp.contract-price", "count": 1 }],
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "关账期拒绝",
+      "input": { "itemId": "c1", "qty": 2, "period": "2026-09" },
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "audit": { "rejected": 1 }
+      }
+    }
+  ]
+}

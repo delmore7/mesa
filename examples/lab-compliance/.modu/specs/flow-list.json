@@ -1,0 +1,157 @@
+{
+  "version": 2,
+  "id": "flow-list",
+  "title": "库存流水",
+  "group": "药剂管理",
+  "description": "库存流水（只增不改）：入库/领用/报损/盘盈/盘亏/冲销 六类；错单以冲销更正（等额反向 CX 流水 + 原流水打标 reversed）。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/filter": {},
+    "/reverseOpen": false,
+    "/reverseRow": null,
+    "/reverseForm": {},
+    "/reverseResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "reverseDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "库存流水", "subTitle": "入库 + / 领用 − / 报损 − / 盘盈 + / 盘亏 − / 冲销 = 原流水取反 · 已冲销行划线保留", "divider": true }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_flow", "pageSize": 500, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "flow_date", "order": "desc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "冲销只增不改：对 报损/盘盈/盘亏/领用 流水打标 reversed 并落等额反向 CX 流水，账面按原流水取反回补；领用冲销同时把已签核领用单置已作废。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "filter", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "入库", "label": "入库" },
+        { "key": "领用", "label": "领用" },
+        { "key": "报损", "label": "报损" },
+        { "key": "盘盈", "label": "盘盈" },
+        { "key": "盘亏", "label": "盘亏" },
+        { "key": "冲销", "label": "冲销" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "filter": {
+      "type": "FilterBar",
+      "props": {
+        "fields": [
+          { "name": "reagent_no", "label": "药剂编码", "type": "text", "placeholder": "如 RJ-0012" }
+        ],
+        "submitText": "查询",
+        "resetText": "重置",
+        "inline": true
+      },
+      "events": {
+        "query": [
+          { "kind": "state.set", "path": "/filter", "value": { "$event": "values" } },
+          { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_flow",
+            "filter": { "reagent_no": { "$state": "/filter/reagent_no" } },
+            "pageSize": 500, "into": "/rows", "totalInto": "/total", "refresh": true }
+        ],
+        "reset": [
+          { "kind": "state.set", "path": "/filter", "value": {} },
+          { "kind": "state.set", "path": "/activeTab", "value": "" },
+          { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_flow", "pageSize": 500, "into": "/rows", "totalInto": "/total", "refresh": true }
+        ]
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "type", "eq": { "$state": "/activeTab" } } },
+        "columns": ["flow_date", "no", "reagent_no", "batch_no", "type", "qty", "task_no", "issue_no", "check_no", "person_no", "reversed", "reverse_of_no"],
+        "resource": "modu_app.lab_reagent_flow",
+        "columnStyle": {
+          "flow_date": { "title": "日期", "render": "date", "width": 100 },
+          "no": { "title": "流水号", "width": 140 },
+          "reagent_no": { "title": "药剂", "width": 90 },
+          "batch_no": { "title": "批号", "width": 140, "emptyText": "—" },
+          "type": { "title": "类型", "render": "tag", "width": 70, "colorMap": {
+            "入库": "blue", "领用": "purple", "报损": "red", "盘盈": "green", "盘亏": "orange", "冲销": "cyan"
+          } },
+          "qty": { "title": "数量（±）", "width": 90 },
+          "task_no": { "title": "关联任务", "width": 120, "emptyText": "—" },
+          "issue_no": { "title": "关联领用单", "width": 130, "emptyText": "—" },
+          "check_no": { "title": "关联盘点", "width": 120, "emptyText": "—" },
+          "person_no": { "title": "经办", "width": 80 },
+          "reversed": { "title": "状态", "render": "tag", "width": 80, "valueMap": { "true": "已冲销", "false": "有效" }, "colorMap": { "true": "default", "false": "success" } },
+          "reverse_of_no": { "title": "冲销原单", "width": 130, "emptyText": "—" }
+        },
+        "rowActions": [
+          { "key": "reverse", "label": "冲销", "when": "row.reversed == false && row.type != \"冲销\"" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 500,
+        "size": "small",
+        "emptyText": "暂无流水",
+        "scrollX": 1240
+      },
+      "events": {
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"reverse\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/reverseRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/reverseForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/reverseResult", "value": null },
+              { "kind": "state.set", "path": "/reverseOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "reverseDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/reverseOpen" }, "title": "冲销（等额反向 CX + 原流水打标）", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/reverseOpen", "value": false } ] },
+      "children": ["reverseForm"]
+    },
+    "reverseForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "冲销",
+        "fields": [
+          { "name": "no", "label": "原流水号（不可改）" },
+          { "name": "reason", "label": "冲销原因（必填）", "type": "textarea", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/reverseForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.reverse",
+            "input": { "no": { "$state": "/reverseForm/no" }, "reason": { "$state": "/reverseForm/reason" } },
+            "into": "/reverseResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/reverseResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已冲销（CX 反向流水 + 账面回补）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_flow", "pageSize": 500, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/reverseOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "冲销被拒：${/reverseResult/error/message}" } } ] }
+        ]
+      }
+    }
+  }
+}

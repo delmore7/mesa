@@ -1,0 +1,491 @@
+[
+  {
+    "id": "lab.order.create",
+    "permission": "lab.order.sampler",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "采样单建档：一次命令发两个号——采样单号 SP-YYYYMMDD-### 与样品号 YP-YYYYMMDD-###（两个 sequence 步骤，同一事务语义、号在事务前确定）。计划外采样 planNo 留空；带计划时规则校验计划存在/启用/未过期。样品瓶在「登记采样」时落（insertMany），建档阶段只立单。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_plan",
+          "by": {
+            "no": "$input.planNo"
+          },
+          "into": "plan",
+          "when": "input.planNo != nil && input.planNo != \"\""
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.samplerNo"
+          },
+          "into": "sampler"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "SP"
+          },
+          "into": "spRule"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "YP"
+          },
+          "into": "ypRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.sampler_name",
+          "expr": "sampler == nil ? nil : sampler.name"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.sp_format",
+          "expr": "spRule == nil ? nil : spRule.format"
+        },
+        {
+          "into": "derived.sp_start",
+          "expr": "spRule == nil ? nil : spRule.start_value"
+        },
+        {
+          "into": "derived.yp_format",
+          "expr": "ypRule == nil ? nil : ypRule.format"
+        },
+        {
+          "into": "derived.yp_start",
+          "expr": "ypRule == nil ? nil : ypRule.start_value"
+        },
+        {
+          "into": "derived.plan_no",
+          "expr": "input.planNo == nil ? nil : input.planNo"
+        },
+        {
+          "into": "derived.items",
+          "expr": "input.items == nil ? nil : input.items"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "SP",
+        "format": "$derived.sp_format",
+        "at": "$input.sampleDate",
+        "into": "derived.orderNo",
+        "start": "$derived.sp_start"
+      },
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "YP",
+        "format": "$derived.yp_format",
+        "at": "$input.sampleDate",
+        "into": "derived.sampleNo",
+        "start": "$derived.yp_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_order",
+        "values": {
+          "no": "$derived.orderNo.no",
+          "sample_no": "$derived.sampleNo.no",
+          "plan_no": "$derived.plan_no",
+          "stype": "$input.stype",
+          "point_code": "$input.pointCode",
+          "way": "$input.way",
+          "sampler_no": "$input.samplerNo",
+          "sampler_name": "$derived.sampler_name",
+          "sample_date": "$input.sampleDate",
+          "items": "$derived.items",
+          "spot_test": "$input.spotTest",
+          "status": "待采样",
+          "note": "$derived.note",
+          "owner_id": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.order.register",
+    "permission": "lab.order.sampler",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "登记采样（PC 与移动端同口径）：采样时间/现场测定/分装方式/样品瓶清单/现场照片/现场质控。瓶清单 insertMany 一次写入（真子表）；采样总量 = sum(map(bottles, .qty)) 内核聚合算，不让人手填第二个可能矛盾的字段。同一单重复登记按幂等键 no 合并。状态机 register-sample：待采样→已采样。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.bottle_rows",
+          "expr": "type(input.bottles) == \"string\" ? fromJSON(input.bottles) : input.bottles"
+        },
+        {
+          "into": "derived.qty_total",
+          "expr": "input.bottles == nil ? nil : sum(map(input.bottles, .qty))"
+        },
+        {
+          "into": "derived.field_readings",
+          "expr": "input.fieldReadings == nil ? nil : input.fieldReadings"
+        },
+        {
+          "into": "derived.qc_flags",
+          "expr": "input.qcFlags == nil ? nil : input.qcFlags"
+        },
+        {
+          "into": "derived.photos",
+          "expr": "input.photos == nil ? nil : input.photos"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-register-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insertMany",
+        "resource": "modu_app.lab_sample_bottle",
+        "rows": "$derived.bottle_rows",
+        "values": {
+          "order_no": "$input.no",
+          "bottle_no": "$item.bottleNo",
+          "items": "$item.items",
+          "container": "$item.container",
+          "keep_req": "$item.keepReq",
+          "qty": "$item.qty",
+          "unit": "$item.unit",
+          "sealed": "$item.sealed",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_order",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "sample_time": "$input.sampleTime",
+          "field_readings": "$derived.field_readings",
+          "split_way": "$input.splitWay",
+          "qty_total": "$derived.qty_total",
+          "qc_flags": "$derived.qc_flags",
+          "photos": "$derived.photos",
+          "attachments": "$derived.attachments"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-sample-flow",
+      "event": "register-sample",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.order.handover",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "提交交接：已采样→已交接（状态机）。交接人 = 操作者（$actor 即工号，不收前端自报）。交接单（JH-）不建模：交接落采样单 handover_* 两列，留痕粒度足够（登记缺口）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-handover-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_order",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "handover_by_no": "$actor",
+          "handover_at": "$input.handoverAt"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-sample-flow",
+      "event": "handover",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.order.accept",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "验收（合格 / 让步接收）：已交接→已接收（状态机 accept-pass）。验收结论/验收人/日期/说明四列平铺（不用 json 对象构造——MBEL 无对象字面量，平铺列可 SQL 直查）。只有已接收的样品可分装/留样/建任务/委外送检（下游规则闸门）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.acceptNote == nil ? nil : input.acceptNote"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-accept-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_order",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "accept_result": "$input.result",
+          "accept_by_no": "$input.acceptByNo",
+          "accept_date": "$input.acceptDate",
+          "accept_note": "$derived.note"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-sample-flow",
+      "event": "accept-pass",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.order.reject",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "验收拒收：已交接→已拒收（状态机 accept-reject），同一事务自动生成采样异常单（YC- 发号，handle=待处理）——拒收必填原因，异常台账不缺席。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "YC"
+          },
+          "into": "ycRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.yc_format",
+          "expr": "ycRule == nil ? nil : ycRule.format"
+        },
+        {
+          "into": "derived.yc_start",
+          "expr": "ycRule == nil ? nil : ycRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-reject-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "YC",
+        "format": "$derived.yc_format",
+        "at": "$today",
+        "into": "derived.excNo",
+        "start": "$derived.yc_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_exc",
+        "values": {
+          "no": "$derived.excNo.no",
+          "exc_type": "采样拒收",
+          "order_no": "$input.no",
+          "reason": "$input.reason",
+          "found_by_no": "$input.acceptByNo",
+          "found_at": "$input.acceptDate",
+          "handle": "待处理",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_order",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "accept_result": "拒收",
+          "accept_by_no": "$input.acceptByNo",
+          "accept_date": "$input.acceptDate",
+          "accept_note": "$input.reason"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-sample-flow",
+      "event": "accept-reject",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.order.mark-overdue",
+    "permission": "lab.order.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "标记超期：待采样→已超期（状态机 mark-overdue），同一事务生成采样异常单（YC-）。超期原因必填。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_order",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "YC"
+          },
+          "into": "ycRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.yc_format",
+          "expr": "ycRule == nil ? nil : ycRule.format"
+        },
+        {
+          "into": "derived.yc_start",
+          "expr": "ycRule == nil ? nil : ycRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.order-overdue-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "YC",
+        "format": "$derived.yc_format",
+        "at": "$today",
+        "into": "derived.excNo",
+        "start": "$derived.yc_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_exc",
+        "values": {
+          "no": "$derived.excNo.no",
+          "exc_type": "采样超期",
+          "order_no": "$input.no",
+          "reason": "$input.reason",
+          "found_by_no": "$actor",
+          "found_at": "$today",
+          "handle": "待处理",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-sample-flow",
+      "event": "mark-overdue",
+      "id": "$entity.id"
+    }
+  }
+]

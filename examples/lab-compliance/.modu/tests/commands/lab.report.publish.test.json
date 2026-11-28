@@ -1,0 +1,264 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.report.publish"
+ },
+ "tier": "④",
+ "note": "复核通过并发布：签发三条件硬拦截（岗位含授权签字人 / 资格在有效期内 / ≠编制人）。状态机 publish 待复核→已发布。退回/上传/作废联动在各文件。",
+ "setup": {
+  "store": {
+   "modu_app.lab_report": [
+    {
+     "id": "rp-1",
+     "no": "BG-202611-01",
+     "report_type": "月报",
+     "period": "2026-11",
+     "scope": "全厂总排口",
+     "data_from": "2026-11-01",
+     "data_to": "2026-11-30",
+     "status": "待复核",
+     "compiler_no": "0103",
+     "compiler_name": "张三",
+     "items": [
+      {
+       "factorCode": "YZ-001",
+       "pointCode": "P-OUT",
+       "internal": "30",
+       "limitNo": "XZ-001",
+       "judge": "达标"
+      }
+     ],
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "rp-2",
+     "no": "BG-202611-02",
+     "report_type": "月报",
+     "period": "2026-11",
+     "scope": "全厂",
+     "data_from": "2026-11-01",
+     "data_to": "2026-11-30",
+     "status": "待复核",
+     "compiler_no": "0103",
+     "items": [
+      {
+       "factorCode": "YZ-001",
+       "judge": "达标"
+      }
+     ],
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "rp-3",
+     "no": "BG-202611-03",
+     "report_type": "月报",
+     "period": "2026-11",
+     "scope": "全厂",
+     "data_from": "2026-11-01",
+     "data_to": "2026-11-30",
+     "status": "待复核",
+     "compiler_no": "0103",
+     "items": [
+      {
+       "factorCode": "YZ-001",
+       "judge": "达标"
+      }
+     ],
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "rp-4",
+     "no": "BG-202611-04",
+     "report_type": "月报",
+     "period": "2026-11",
+     "scope": "全厂",
+     "data_from": "2026-11-01",
+     "data_to": "2026-11-30",
+     "status": "待复核",
+     "compiler_no": "0103",
+     "items": [
+      {
+       "factorCode": "YZ-001",
+       "judge": "达标"
+      }
+     ],
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "rp-5",
+     "no": "BG-202611-05",
+     "report_type": "月报",
+     "period": "2026-11",
+     "scope": "全厂",
+     "data_from": "2026-11-01",
+     "data_to": "2026-11-30",
+     "status": "草稿",
+     "compiler_no": "0103",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_person": [
+    {
+     "id": "p-1",
+     "no": "0155",
+     "name": "周九",
+     "dept": "化验室",
+     "team": "管理组",
+     "posts": [
+      "授权签字人",
+      "质量负责人"
+     ],
+     "qual_until": "2027-07-01",
+     "org_id": "o-lab-mg"
+    },
+    {
+     "id": "p-2",
+     "no": "0103",
+     "name": "张三",
+     "dept": "化验室",
+     "team": "一组",
+     "posts": [
+      "检测人",
+      "授权签字人"
+     ],
+     "qual_until": "2027-07-01",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "p-3",
+     "no": "0180",
+     "name": "冯十二",
+     "dept": "化验室",
+     "team": "一组",
+     "posts": [
+      "授权签字人"
+     ],
+     "qual_until": "2026-10-01",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "p-4",
+     "no": "0172",
+     "name": "郑十一",
+     "dept": "化验室",
+     "team": "二组",
+     "posts": [
+      "试剂管理员"
+     ],
+     "qual_until": "2027-07-01",
+     "org_id": "o-lab-2"
+    }
+   ]
+  },
+  "params": {
+   "today": "2026-11-20"
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "发布成功：签发人快照落列 + 状态已发布",
+   "input": {
+    "no": "BG-202611-01",
+    "issuerNo": "0155",
+    "reviewAt": "2026-11-20T18:00:00+08:00"
+   },
+   "actor": "0155",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_report": [
+      {
+       "no": "BG-202611-01",
+       "status": "已发布",
+       "reviewer_no": "0155",
+       "reviewer_name": "周九"
+      },
+      {
+       "no": "BG-202611-02",
+       "status": "待复核"
+      },
+      {
+       "no": "BG-202611-03",
+       "status": "待复核"
+      },
+      {
+       "no": "BG-202611-04",
+       "status": "待复核"
+      },
+      {
+       "no": "BG-202611-05",
+       "status": "草稿"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "签发人 = 编制人被拒",
+   "input": {
+    "no": "BG-202611-02",
+    "issuerNo": "0103",
+    "reviewAt": "2026-11-20T18:05:00+08:00"
+   },
+   "actor": "0103",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "岗位不含授权签字人被拒",
+   "input": {
+    "no": "BG-202611-03",
+    "issuerNo": "0172",
+    "reviewAt": "2026-11-20T18:06:00+08:00"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "签发人资格过期被拒（params.today 判定）",
+   "input": {
+    "no": "BG-202611-04",
+    "issuerNo": "0180",
+    "reviewAt": "2026-11-20T18:07:00+08:00"
+   },
+   "actor": "0180",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "草稿不能直接发布（状态机前置）",
+   "input": {
+    "no": "BG-202611-05",
+    "issuerNo": "0155",
+    "reviewAt": "2026-11-20T18:08:00+08:00"
+   },
+   "actor": "0155",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ]
+}

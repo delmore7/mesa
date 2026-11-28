@@ -1,0 +1,42 @@
+[
+ {
+  "no": "QT-2026-001",
+  "name": "COD 质控图",
+  "factor_code": "YZ-001",
+  "cl": 50,
+  "sigma": 2.5,
+  "review_due": "2027-01-31",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QT-2026-002",
+  "name": "氨氮质控图",
+  "factor_code": "YZ-011",
+  "cl": 2.5,
+  "sigma": 0.2,
+  "review_due": "2027-01-31",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QT-2026-003",
+  "name": "总磷质控图",
+  "factor_code": "YZ-013",
+  "cl": 1,
+  "sigma": 0.08,
+  "review_due": "2026-12-15",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QT-2026-004",
+  "name": "总氮质控图",
+  "factor_code": "YZ-012",
+  "cl": 8,
+  "sigma": 0.5,
+  "review_due": "2027-03-31",
+  "attachments": null,
+  "org_id": "o-lab"
+ }
+]

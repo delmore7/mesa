@@ -1,0 +1,129 @@
+[
+ {
+  "no": "BG-202610-01",
+  "report_type": "月报",
+  "period": "2026-10",
+  "scope": "全厂总排口/进水口例行监测",
+  "data_from": "2026-10-01",
+  "data_to": "2026-10-31",
+  "status": "已发布",
+  "compiler_no": "0103",
+  "compiler_name": "张三",
+  "compile_at": "2026-11-02T10:00:00+08:00",
+  "reviewer_no": "0155",
+  "reviewer_name": "周九",
+  "review_at": "2026-11-03T15:00:00+08:00",
+  "review_note": null,
+  "sources": [
+   "RW-2026-0090",
+   "RW-2026-0091",
+   "WW-20261012-01"
+  ],
+  "items": [
+   {
+    "factorCode": "YZ-001",
+    "pointCode": "P-06",
+    "internal": "31.2",
+    "external": null,
+    "limitNo": "XZ-001",
+    "refs": [
+     "RW-2026-0090"
+    ],
+    "judge": "达标",
+    "match": "单源"
+   },
+   {
+    "factorCode": "YZ-011",
+    "pointCode": "P-06",
+    "internal": "2.1",
+    "external": "2.3",
+    "limitNo": "XZ-006",
+    "refs": [
+     "RW-2026-0091",
+     "WW-20261012-01"
+    ],
+    "judge": "达标",
+    "match": "一致"
+   }
+  ],
+  "upload": {
+   "status": "已上传",
+   "at": "2026-11-05T09:30:00+08:00",
+   "by": "0103",
+   "receipt": "PWXK-20261105-0001",
+   "platform": "排污许可证管理信息平台"
+  },
+  "void_reason": null,
+  "void_at": null,
+  "void_by_no": null,
+  "back_reason": null,
+  "back_count": 0,
+  "note": null,
+  "attachments": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "BG-202611-01",
+  "report_type": "月报",
+  "period": "2026-11",
+  "scope": "全厂总排口/进水口例行监测",
+  "data_from": "2026-11-01",
+  "data_to": "2026-11-30",
+  "status": "已发布",
+  "compiler_no": "0103",
+  "compiler_name": "张三",
+  "compile_at": "2026-11-18T10:00:00+08:00",
+  "reviewer_no": "0155",
+  "reviewer_name": "周九",
+  "review_at": "2026-11-18T16:00:00+08:00",
+  "review_note": null,
+  "sources": [
+   "RW-2026-0101",
+   "RW-2026-0102",
+   "RW-2026-0103",
+   "RW-2026-0106"
+  ],
+  "items": [
+   {
+    "factorCode": "YZ-001",
+    "pointCode": "P-06",
+    "internal": "32",
+    "external": null,
+    "limitNo": "XZ-001",
+    "refs": [
+     "RW-2026-0101"
+    ],
+    "judge": "达标",
+    "match": "单源"
+   },
+   {
+    "factorCode": "YZ-011",
+    "pointCode": "P-06",
+    "internal": "4.2",
+    "external": "4.3",
+    "limitNo": "XZ-006",
+    "refs": [
+     "RW-2026-0106",
+     "WW-20261108-01"
+    ],
+    "judge": "超标",
+    "match": "一致"
+   }
+  ],
+  "upload": {
+   "status": "未上传",
+   "at": null,
+   "by": null,
+   "receipt": null,
+   "platform": "排污许可证管理信息平台"
+  },
+  "void_reason": null,
+  "void_at": null,
+  "void_by_no": null,
+  "back_reason": null,
+  "back_count": 0,
+  "note": "氨氮超标项待平台说明",
+  "attachments": null,
+  "org_id": "o-lab-1"
+ }
+]

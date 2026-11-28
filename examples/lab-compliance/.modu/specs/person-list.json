@@ -1,0 +1,1354 @@
+{
+  "version": 2,
+  "id": "person-list",
+  "title": "化验人员台账",
+  "group": "化验合规台账",
+  "description": "人员建档：写只走命令管道 command.invoke → lab.person.create，读只走 resource.list。按原型重排为「页头操作 + 提示条 + 卡片（统计页签 / 筛选条 / 表格）+ 新增抽屉」；岗位是 json 数组列，状态用三色标签，行内操作走 rowAction。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/filter": {},
+    "/countAll": 0,
+    "/countNormal": 0,
+    "/countSoon": 0,
+    "/countExpired": 0,
+    "/drawerOpen": false,
+    "/detailRow": null,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/editOpen": false,
+    "/editRow": null,
+    "/editForm": {},
+    "/editResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "callout",
+        "board",
+        "formDrawer",
+        "detailDrawer",
+        "editDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "化验人员台账",
+        "subTitle": "作业必需字段建档 · 状态仅按资格有效期计算临期 / 过期 · 变更全程留痕",
+        "divider": true
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "exportCsv",
+        "addPerson"
+      ]
+    },
+    "exportCsv": {
+      "type": "ExportButton",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "no",
+          "name",
+          "dept",
+          "team",
+          "posts",
+          "title",
+          "hire_date",
+          "qual_until",
+          "qual_status",
+          "remark"
+        ],
+        "filename": "化验人员台账.csv",
+        "label": "导出 CSV"
+      }
+    },
+    "addPerson": {
+      "type": "Button",
+      "props": {
+        "label": "+ 新增人员",
+        "type": "primary",
+        "size": "middle"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {}
+          },
+          {
+            "kind": "state.set",
+            "path": "/result",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/drawerOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.lab_person",
+          "pageSize": 100,
+          "into": "/rows",
+          "totalInto": "/total"
+        },
+        {
+          "kind": "state.set",
+          "path": "/countAll",
+          "value": {
+            "$computed": "count",
+            "args": {
+              "value": {
+                "$state": "/rows"
+              }
+            }
+          }
+        },
+        {
+          "kind": "state.set",
+          "path": "/countNormal",
+          "value": {
+            "$computed": "countWhere",
+            "args": {
+              "rows": {
+                "$state": "/rows"
+              },
+              "field": "qual_status",
+              "value": "normal"
+            }
+          }
+        },
+        {
+          "kind": "state.set",
+          "path": "/countSoon",
+          "value": {
+            "$computed": "countWhere",
+            "args": {
+              "rows": {
+                "$state": "/rows"
+              },
+              "field": "qual_status",
+              "value": "soon"
+            }
+          }
+        },
+        {
+          "kind": "state.set",
+          "path": "/countExpired",
+          "value": {
+            "$computed": "countWhere",
+            "args": {
+              "rows": {
+                "$state": "/rows"
+              },
+              "field": "qual_status",
+              "value": "expired"
+            }
+          }
+        }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": {
+        "type": "info",
+        "message": "人员档案仅登记作业必需字段；资格 / 证照到期仅标识与提醒，不阻断业务。一人可兼任多岗。",
+        "showIcon": true
+      }
+    },
+    "board": {
+      "type": "Card",
+      "props": {
+        "bordered": true,
+        "bodyPadding": 16
+      },
+      "children": [
+        "statsRow",
+        "tabs",
+        "filter",
+        "table",
+        "tableHint"
+      ]
+    },
+    "statsRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 24
+      },
+      "children": [
+        "col-statAll",
+        "col-statNormal",
+        "col-statSoon",
+        "col-statExpired"
+      ]
+    },
+    "statAll": {
+      "type": "Stat",
+      "props": {
+        "title": "全部人员",
+        "value": {
+          "$computed": "count",
+          "args": {
+            "value": {
+              "$state": "/rows"
+            }
+          }
+        },
+        "suffix": "人"
+      }
+    },
+    "statNormal": {
+      "type": "Stat",
+      "props": {
+        "title": "正常",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "qual_status",
+            "value": "normal"
+          }
+        },
+        "suffix": "人"
+      }
+    },
+    "statSoon": {
+      "type": "Stat",
+      "props": {
+        "title": "临期",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "qual_status",
+            "value": "soon"
+          }
+        },
+        "suffix": "人"
+      }
+    },
+    "statExpired": {
+      "type": "Stat",
+      "props": {
+        "title": "过期",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "qual_status",
+            "value": "expired"
+          }
+        },
+        "suffix": "人"
+      }
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": {
+        "defaultActiveKey": "",
+        "items": [
+          {
+            "key": "",
+            "label": "全部"
+          },
+          {
+            "key": "normal",
+            "label": "正常"
+          },
+          {
+            "key": "soon",
+            "label": "临期"
+          },
+          {
+            "key": "expired",
+            "label": "过期"
+          }
+        ]
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/activeTab",
+            "value": {
+              "$event": "key"
+            }
+          }
+        ]
+      }
+    },
+    "filter": {
+      "type": "FilterBar",
+      "props": {
+        "fields": [
+          {
+            "name": "keyword",
+            "label": "搜索工号 / 姓名 / 职称",
+            "type": "text",
+            "placeholder": "输入关键字"
+          },
+          {
+            "name": "team",
+            "label": "全部班组",
+            "type": "select",
+            "options": [
+              {
+                "label": "一组",
+                "value": "一组"
+              },
+              {
+                "label": "二组",
+                "value": "二组"
+              },
+              {
+                "label": "管理组",
+                "value": "管理组"
+              }
+            ]
+          },
+          {
+            "name": "post",
+            "label": "全部岗位",
+            "type": "select",
+            "options": [
+              {
+                "label": "检测人",
+                "value": "检测人"
+              },
+              {
+                "label": "复核人",
+                "value": "复核人"
+              },
+              {
+                "label": "采样员",
+                "value": "采样员"
+              },
+              {
+                "label": "授权签字人",
+                "value": "授权签字人"
+              }
+            ]
+          }
+        ],
+        "submitText": "查询",
+        "resetText": "重置",
+        "inline": true
+      },
+      "events": {
+        "query": [
+          {
+            "kind": "state.set",
+            "path": "/filter",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/filter/team"
+            },
+            "then": [
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_person",
+                "filter": {
+                  "team": {
+                    "$state": "/filter/team"
+                  }
+                },
+                "pageSize": 100,
+                "into": "/rows",
+                "totalInto": "/total",
+                "refresh": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_person",
+                "pageSize": 100,
+                "into": "/rows",
+                "totalInto": "/total",
+                "refresh": true
+              }
+            ]
+          },
+          {
+            "kind": "notify",
+            "type": "success",
+            "message": "已按班组刷新台账（关键字与岗位为原型对齐的展示位）"
+          }
+        ],
+        "reset": [
+          {
+            "kind": "state.set",
+            "path": "/filter",
+            "value": {}
+          },
+          {
+            "kind": "state.set",
+            "path": "/activeTab",
+            "value": ""
+          },
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.lab_person",
+            "pageSize": 100,
+            "into": "/rows",
+            "totalInto": "/total",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$computed": "filterRows",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "qual_status",
+            "eq": {
+              "$state": "/activeTab"
+            }
+          }
+        },
+        "columns": [
+          "no",
+          "name",
+          "team",
+          "posts",
+          "title",
+          "hire_date",
+          "qual_until",
+          "qual_status",
+          "remark"
+        ],
+        "resource": "modu_app.lab_person",
+        "columnStyle": {
+          "no": {
+            "title": "工号",
+            "width": 80
+          },
+          "name": {
+            "title": "姓名",
+            "render": "avatar",
+            "width": 110
+          },
+          "dept": {
+            "title": "部门",
+            "width": 90
+          },
+          "team": {
+            "title": "班组",
+            "width": 80
+          },
+          "posts": {
+            "title": "岗位",
+            "render": "tags",
+            "width": 180,
+            "colorMap": {
+              "授权签字人": "blue",
+              "质量负责人": "purple",
+              "技术负责人": "blue",
+              "复核人": "blue",
+              "检测人": "blue",
+              "采样员": "cyan",
+              "样品管理员": "cyan",
+              "设备管理员": "cyan"
+            }
+          },
+          "title": {
+            "title": "职称",
+            "width": 100
+          },
+          "hire_date": {
+            "title": "入职日期",
+            "width": 110,
+            "render": "date"
+          },
+          "qual_until": {
+            "title": "资格有效期",
+            "width": 110,
+            "emptyText": "长期",
+            "render": "date"
+          },
+          "qual_status": {
+            "title": "资格状态",
+            "render": "tag",
+            "width": 90,
+            "colorMap": {
+              "normal": "success",
+              "soon": "warning",
+              "expired": "error"
+            },
+            "valueMap": {
+              "normal": "正常",
+              "soon": "临期",
+              "expired": "过期"
+            }
+          },
+          "remark": {
+            "title": "备注",
+            "width": 150
+          }
+        },
+        "rowActions": [
+          {
+            "key": "detail",
+            "label": "详情"
+          },
+          {
+            "key": "edit",
+            "label": "编辑"
+          },
+          {
+            "key": "delete",
+            "label": "删除",
+            "danger": true
+          }
+        ],
+        "selectable": true,
+        "sortable": [
+          "hire_date",
+          "qual_until"
+        ],
+        "total": {
+          "$state": "/total"
+        },
+        "pageSize": 100,
+        "size": "small",
+        "emptyText": "暂无人员，点右上「+ 新增人员」建档",
+        "scrollX": 1140
+      },
+      "events": {
+        "rowClick": [
+          {
+            "kind": "state.set",
+            "path": "/detailRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": true
+          }
+        ],
+        "rowAction": [
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "k == \"edit\"",
+              "env": {
+                "k": {
+                  "$event": "key"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/editRow",
+                "value": {
+                  "$event": "row"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/editForm",
+                "value": {
+                  "no": {
+                    "$expr": "r.no",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "name": {
+                    "$expr": "r.name",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "team": {
+                    "$expr": "r.team",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "posts": {
+                    "$expr": "r.posts",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "title": {
+                    "$expr": "r.title ?? \"\"",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "hireDate": {
+                    "$expr": "r.hire_date",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "qualUntil": {
+                    "$expr": "r.qual_until",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "qualStatus": {
+                    "$expr": "r.qual_status",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  },
+                  "remark": {
+                    "$expr": "r.remark ?? \"\"",
+                    "env": {
+                      "r": {
+                        "$event": "row"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/editResult",
+                "value": null
+              },
+              {
+                "kind": "state.set",
+                "path": "/detailOpen",
+                "value": false
+              },
+              {
+                "kind": "state.set",
+                "path": "/drawerOpen",
+                "value": false
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "state.set",
+                "path": "/detailRow",
+                "value": {
+                  "$event": "row"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/detailOpen",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tableHint": {
+      "type": "Text",
+      "props": {
+        "text": "点击行查看人员详情（只读）· 点「编辑」在独立页面修改 · 资格临期 / 过期只标识不阻断业务",
+        "type": "secondary",
+        "level": 5
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/drawerOpen"
+        },
+        "title": "新增化验人员",
+        "width": 520,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/drawerOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "form"
+      ]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/detailRow"
+        },
+        "resource": "modu_app.lab_person",
+        "columns": [
+          "no",
+          "name",
+          "dept",
+          "team",
+          "title",
+          "qual_status"
+        ],
+        "columnStyle": {
+          "no": {
+            "title": "工号"
+          },
+          "name": {
+            "title": "姓名"
+          },
+          "dept": {
+            "title": "部门"
+          },
+          "team": {
+            "title": "班组"
+          },
+          "title": {
+            "title": "职称"
+          },
+          "qual_status": {
+            "title": "资格状态",
+            "render": "tag",
+            "colorMap": {
+              "normal": "success",
+              "soon": "warning",
+              "expired": "error"
+            },
+            "valueMap": {
+              "normal": "正常",
+              "soon": "临期",
+              "expired": "过期"
+            }
+          }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": {
+        "$state": "/detailRow"
+      }
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "新增人员",
+        "fields": [
+          {
+            "name": "no",
+            "label": "工号",
+            "required": true,
+            "placeholder": "如 0188"
+          },
+          {
+            "name": "name",
+            "label": "姓名",
+            "required": true,
+            "placeholder": "真实姓名"
+          },
+          {
+            "name": "team",
+            "label": "班组",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "一组",
+                "value": "一组"
+              },
+              {
+                "label": "二组",
+                "value": "二组"
+              },
+              {
+                "label": "管理组",
+                "value": "管理组"
+              }
+            ]
+          },
+          {
+            "name": "posts",
+            "label": "岗位（可多选，输入后回车）",
+            "type": "tags",
+            "required": true,
+            "placeholder": "如 检测人 / 复核人 / 授权签字人"
+          },
+          {
+            "name": "title",
+            "label": "职称",
+            "placeholder": "如 工程师"
+          },
+          {
+            "name": "hireDate",
+            "label": "入职日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "qualUntil",
+            "label": "资格有效期（空 = 长期有效）",
+            "type": "date"
+          },
+          {
+            "name": "qualStatus",
+            "label": "资格状态",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "正常",
+                "value": "normal"
+              },
+              {
+                "label": "临期",
+                "value": "soon"
+              },
+              {
+                "label": "过期",
+                "value": "expired"
+              }
+            ]
+          },
+          {
+            "name": "remark",
+            "label": "备注",
+            "type": "textarea",
+            "placeholder": "选填"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/form",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.person.create",
+            "input": {
+              "no": {
+                "$state": "/form/no"
+              },
+              "name": {
+                "$state": "/form/name"
+              },
+              "team": {
+                "$state": "/form/team"
+              },
+              "posts": {
+                "$state": "/form/posts"
+              },
+              "title": {
+                "$state": "/form/title",
+                "$default": ""
+              },
+              "hireDate": {
+                "$state": "/form/hireDate"
+              },
+              "qualUntil": {
+                "$state": "/form/qualUntil",
+                "$default": null
+              },
+              "qualStatus": {
+                "$state": "/form/qualStatus"
+              },
+              "remark": {
+                "$state": "/form/remark",
+                "$default": ""
+              }
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "人员已建档（工号即业务键）"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_person",
+                "pageSize": 100,
+                "into": "/rows",
+                "totalInto": "/total",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/drawerOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "建档被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "col-statAll": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statAll"
+      ]
+    },
+    "col-statNormal": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statNormal"
+      ]
+    },
+    "col-statSoon": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statSoon"
+      ]
+    },
+    "col-statExpired": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statExpired"
+      ]
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/detailOpen"
+        },
+        "title": "人员详情",
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "detailBody"
+      ]
+    },
+    "detailBody": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "detail",
+        "detailActions"
+      ]
+    },
+    "detailActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "editFromDetail",
+        "closeDetail"
+      ]
+    },
+    "editFromDetail": {
+      "type": "Button",
+      "props": {
+        "label": "编辑人员",
+        "type": "primary"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/editRow",
+            "value": {
+              "$state": "/detailRow"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/editForm",
+            "value": {
+              "no": {
+                "$state": "/detailRow/no"
+              },
+              "name": {
+                "$state": "/detailRow/name"
+              },
+              "team": {
+                "$state": "/detailRow/team"
+              },
+              "posts": {
+                "$state": "/detailRow/posts"
+              },
+              "title": {
+                "$state": "/detailRow/title",
+                "$default": ""
+              },
+              "hireDate": {
+                "$state": "/detailRow/hire_date"
+              },
+              "qualUntil": {
+                "$state": "/detailRow/qual_until"
+              },
+              "qualStatus": {
+                "$state": "/detailRow/qual_status"
+              },
+              "remark": {
+                "$state": "/detailRow/remark",
+                "$default": ""
+              }
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/editResult",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": false
+          },
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "closeDetail": {
+      "type": "Button",
+      "props": {
+        "label": "关闭"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": false
+          }
+        ]
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": "编辑人员",
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editForm"
+      ]
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存修改",
+        "fields": [
+          {
+            "name": "no",
+            "label": "工号",
+            "required": true,
+            "placeholder": "",
+            "readonly": true
+          },
+          {
+            "name": "name",
+            "label": "姓名",
+            "required": true,
+            "placeholder": "真实姓名"
+          },
+          {
+            "name": "team",
+            "label": "班组",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "一组",
+                "value": "一组"
+              },
+              {
+                "label": "二组",
+                "value": "二组"
+              },
+              {
+                "label": "管理组",
+                "value": "管理组"
+              }
+            ]
+          },
+          {
+            "name": "posts",
+            "label": "岗位（可多选，输入后回车）",
+            "type": "tags",
+            "required": true,
+            "placeholder": "如 检测人 / 复核人 / 授权签字人"
+          },
+          {
+            "name": "title",
+            "label": "职称",
+            "placeholder": "如 工程师"
+          },
+          {
+            "name": "hireDate",
+            "label": "入职日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "qualUntil",
+            "label": "资格有效期（空 = 长期有效）",
+            "type": "date"
+          },
+          {
+            "name": "qualStatus",
+            "label": "资格状态",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "正常",
+                "value": "normal"
+              },
+              {
+                "label": "临期",
+                "value": "soon"
+              },
+              {
+                "label": "过期",
+                "value": "expired"
+              }
+            ],
+            "readonly": true,
+            "placeholder": ""
+          },
+          {
+            "name": "remark",
+            "label": "备注",
+            "type": "textarea",
+            "placeholder": "选填"
+          }
+        ],
+        "initialValues": {
+          "$state": "/editForm"
+        }
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/editForm",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "lab.person.update",
+            "input": {
+              "no": {
+                "$state": "/editRow/no"
+              },
+              "name": {
+                "$state": "/editForm/name"
+              },
+              "team": {
+                "$state": "/editForm/team"
+              },
+              "posts": {
+                "$state": "/editForm/posts"
+              },
+              "title": {
+                "$state": "/editForm/title",
+                "$default": ""
+              },
+              "hireDate": {
+                "$state": "/editForm/hireDate"
+              },
+              "qualUntil": {
+                "$state": "/editForm/qualUntil",
+                "$default": null
+              },
+              "qualStatus": {
+                "$state": "/editForm/qualStatus"
+              },
+              "remark": {
+                "$state": "/editForm/remark",
+                "$default": ""
+              }
+            },
+            "into": "/editResult"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "人员信息已保存"
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.lab_person",
+                "pageSize": 100,
+                "into": "/rows",
+                "totalInto": "/total",
+                "refresh": true
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "保存被拒：${/editResult/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

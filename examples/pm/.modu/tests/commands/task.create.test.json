@@ -1,0 +1,143 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "task.create"
+  },
+  "tier": "④",
+  "note": "拆任务：项目必须存在且 active；priority 缺省 normal 由 compute 兜底（nil 直通会绕过列 default 写进 nil）；开始日期留空回落项目 start_date。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        {
+          "id": "p-1",
+          "code": "P-2601",
+          "name": "MES 二期实施",
+          "status": "active",
+          "start_date": "2026-10-12",
+          "owner_id": "u-chen"
+        },
+        {
+          "id": "p-5",
+          "code": "P-2509",
+          "name": "ERP 接口一期",
+          "status": "closed",
+          "start_date": "2026-06-01",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常拆任务：priority 兜底 normal，开始日期回落项目值",
+      "input": {
+        "projectCode": "P-2601",
+        "title": "数据迁移脚本",
+        "assignee": "dev.liu",
+        "dueDate": "2026-12-15",
+        "note": "",
+        "description": "梳理采购申请→审批→入库流程，验收口径：回传字段与错误码一致。"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.tasks": [
+            {
+              "project_code": "P-2601",
+              "title": "数据迁移脚本",
+              "assignee": "dev.liu",
+              "priority": "normal",
+              "status": "todo",
+              "progress": 0,
+              "start_date": "2026-10-12",
+              "due_date": "2026-12-15",
+              "late": false,
+              "owner_id": "u-chen",
+              "description": "梳理采购申请→审批→入库流程，验收口径：回传字段与错误码一致。"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "挂在已结项目上被拒",
+      "input": {
+        "projectCode": "P-2509",
+        "title": "补个任务",
+        "assignee": "dev.liu"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.tasks": [
+            {
+              "title": "数据迁移脚本"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "项目不存在被拒",
+      "input": {
+        "projectCode": "P-9999",
+        "title": "幽灵任务",
+        "assignee": "dev.liu"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同项目同标题重放幂等（防表单双击）",
+      "input": {
+        "projectCode": "P-2601",
+        "title": "数据迁移脚本",
+        "assignee": "dev.liu",
+        "dueDate": "2026-12-15",
+        "note": "",
+        "description": "梳理采购申请→审批→入库流程，验收口径：回传字段与错误码一致。"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.tasks": [
+            {
+              "title": "数据迁移脚本"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    }
+  ]
+}

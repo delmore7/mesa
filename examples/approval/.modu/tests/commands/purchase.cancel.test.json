@@ -1,0 +1,118 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.cancel"
+ },
+ "tier": "④",
+ "note": "撤回申请（draft/in_review → cancelled）：已终结不撤；幂等键 reqId。审批实例不联动（README G7）。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2601",
+     "status": "draft",
+     "owner_id": "u-zhang"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2591",
+     "status": "approved",
+     "owner_id": "u-wang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "撤回草稿",
+   "input": {
+    "code": "PR-2601",
+    "reqId": "c1"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2601",
+       "status": "cancelled"
+      },
+      {
+       "id": "r-2",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "已通过不撤",
+   "input": {
+    "code": "PR-2591",
+    "reqId": "c2"
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "cancelled"
+      },
+      {
+       "id": "r-2",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "同 reqId 重放走幂等",
+   "input": {
+    "code": "PR-2601",
+    "reqId": "c1"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "cancelled"
+      },
+      {
+       "id": "r-2",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  }
+ ]
+}

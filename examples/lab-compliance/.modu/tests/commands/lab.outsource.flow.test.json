@@ -1,0 +1,28 @@
+{
+ "target": { "kind": "command", "id": "lab.outsource.send" },
+ "tier": "④",
+ "note": "委外送样：待送样→已送样（状态机 send）+ 送样人=$actor。回录/复核/退回的联动断言在 lab.outsource.record / approve / back 各文件。",
+ "setup": {
+  "store": {
+   "modu_app.lab_outsource": [
+    { "id": "os-1", "no": "WW-20261120-01", "org_name": "市检测中心", "qualification": "CMA 2026123456", "task_no": null, "sample_no": "YP-20261120-050", "due_at": "2026-11-30", "status": "待送样", "org_id": "o-lab-2" }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "送样成功：已送样 + 送样人落列",
+   "input": { "no": "WW-20261120-01", "sendAt": "2026-11-20T14:00:00+08:00" },
+   "actor": "0121",
+   "expect": { "ok": true, "store": { "modu_app.lab_outsource": [{ "no": "WW-20261120-01", "status": "已送样", "send_by_no": "0121" }] }, "audit": { "ok": 1 } }
+  },
+  {
+   "name": "重放幂等",
+   "input": { "no": "WW-20261120-01", "sendAt": "2026-11-20T14:00:00+08:00" },
+   "actor": "0121",
+   "expect": { "ok": true, "replay": true, "newCalls": 0, "audit": { "replay": 1 } }
+  }
+ ]
+}

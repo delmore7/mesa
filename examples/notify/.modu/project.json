@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "notify",
+  "title": "联邦通知中心（案例）",
+  "logo": "🔔",
+  "accentColor": "#b45309",
+  "defaultRoute": "/",
+  "features": [
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "password",
+  "description": "modu 案例：多应用联邦的唯一案例（L3）× 入向 webhook（server-runtime.md §13，L3 第三类通道「事件入向」的首个使用者）。外部系统与联邦对端（如 leave 案例的审批事件）经 POST /api/hooks/<id> 推入，落项目自有库 modu_app.notifications；列表页展示、确认走命令管道。业务数据在项目自有库，不接任何外部库。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

@@ -1,0 +1,2049 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-26",
+  "why": "铁律 10 的配套纪律「平台侧改动必须可追溯」此前只写在 AGENTS.md §八，靠自觉（docs/README.md §5 L6）。本表把「可追溯」变成机器可读：谁提的需求、现在什么状态、由哪条门禁验收。引用形态是提交信息里**单独一行**的 `Claim: <id>`——平台改动的提交必须指回这里的一条（或 platform/tasks/ 的 N 卡）。",
+  "policy": {
+    "startsAt": "12617aa",
+    "startsAtNote": "**派生值，不是手填的豁免线**：必须等于引入 `scripts/verify-trace.mjs` 的那条提交（T4b 用 `git log --diff-filter=A` 核对）。理由很实际——纪律管不到创造它自己那条提交（那条信息写的时候规则还不存在，而且它的正文里全是「`Claim: <id>`」这种语法示范），而一个可手填的起点等于给后来人一个「把线往后挪一格、违规就消失了」的按钮。要改它只能连同门禁文件一起改。",
+    "platformPaths": [
+      "modu-server/",
+      "modu-cockpit/",
+      "modu-workbench/",
+      "packages/",
+      "scripts/",
+      "platform/",
+      "package.json"
+    ],
+    "platformPathsNote": "AGENTS §八 原文只点名 modu-server / packages/core / scripts；这里补齐两端壳与 platform/（门禁与台账都属平台侧）。docs/** 不在列——纯文档改动不需要同一条引用，否则改一个字也要开卡。",
+    "refForms": [
+      "单独一行 `Claim: <id>`，id 取本表的 claim id 或 platform/tasks/ 的 N 卡文件名；多条用逗号分隔",
+      "应用侧提案同样走尾注：`Claim: req-YYYYMMDD-<slug>`（提案 id 必须先登记进本表）"
+    ],
+    "refFormsNote": "刻意**不**扫散文里的裸 `req-…`：那会把「正文解释了某个提案」误判成「本次改动归属那个提案」，而这两件事完全不同——前者是聊天，后者是可追溯的改动授权。",
+    "legacyExemptShas": [
+      "808f75e1ca04567c334bd04ae93972e1832bfd6c",
+      "7aab1737dd3ef0e978e4e8f943bc3aac0cc9174e",
+      "a3a0a88f2497390864a4bf7c32ffcde131bf988f",
+      "b2e7031bea87e62bdebae0e66651a5712f648e8b",
+      "f344203fc46890f14525313b7a4e92de020d345b",
+      "199265c456306690e45e6136f4280397c47aaf4b",
+      "05d145331a1a3feb8e1eab1a40b368597e1797af",
+      "50d65115c8b1a969934a4239e7e20b2655bafa7f",
+      "e0abaa57381555225c9d24607f531d04b8cfe439",
+      "4afe649602a0d3fdf18a5d6a524649ed8ed00cf7",
+      "261050c5c43e48597b730ecfaeae61b3c1151502",
+      "a50204e1a5c8b35054d3ef802bb09d491a8a4a9a",
+      "d3d25b808d0540ef4c2229ba810d8437360f2f88",
+      "147d4dc797cf60bece763cbb3abc6b21290af470",
+      "6c660182e44b6baabef00b391bd1fe48970bb354",
+      "cddf13a10d7df4878c8457550e3acb127a4d318c",
+      "30e12888c524ca9f17cb26d881d1a031444867c3",
+      "32de8c5da66dbf4fcf7548be505b96a63e49f0ef",
+      "0b04af2ed085cf4f4d411cb415052c53222cb4bb",
+      "007092dda54047debe2dbbbcebcfc91c5c698143",
+      "9914d686bcfd70e80725f0bb425dfcc2110cbb53"
+    ],
+    "legacyExemptReason": "这批提交早于 trace 纪律的实际执行（门禁引入后一段时间内未强制尾注）；历史不可改写，显式登记扫描豁免，新增提交不得加入本列表。"
+  },
+  "claims": [
+    {
+      "id": "L1",
+      "kind": "lag-registry",
+      "title": "modu.schema.read 全仓零消费 + 组织页死链",
+      "status": "open",
+      "source": "docs/README.md#| L1 |",
+      "gates": [],
+      "note": "先拍产品口径（要不要恢复结构浏览面）再补消费点与门禁；死链本身是小 bug。"
+    },
+    {
+      "id": "L2",
+      "kind": "lag-registry",
+      "title": "outbox FOR UPDATE SKIP LOCKED（DSN 多实例不重投）无门禁",
+      "status": "delivered",
+      "source": "scripts/verify-pg-tx.mjs#O2 每个事件恰被投递一次",
+      "gates": [
+        "verify:pg"
+      ],
+      "note": "2026-11-11 回填（原欠账只差门禁落点）：verify:pg 新增 O 组——postgres 方言双 worker 并发认领每事件恰投一次、pglite 方言同场景双投的反向断言（判定不空转 + 单实例假设实证）、租约过期重认领/未到期不抢；runtime.ts#claimDue 的  因此有了非自指的验收。运行条件仍是 MODU_PG_DSN 真 PG：本机未配时整组 SKIP，且 verify:pg 会打印 SKIP 行而不是假装通过（全 SKIP 的假绿风险由输出可见性兜底，不硬挂 verify:all）。"
+    },
+    {
+      "id": "L3",
+      "kind": "lag-registry",
+      "title": "嵌入桥双窗口端到端未测（协议层已钉）",
+      "status": "open",
+      "source": "docs/README.md#| L3 |",
+      "gates": [
+        "verify:shell"
+      ],
+      "note": "verify:shell F 段守住八类消息的发射/接收点位与 targetOrigin；「宿主真收到 ready/height/error」需 chromium 双窗口夹具。"
+    },
+    {
+      "id": "L4",
+      "kind": "lag-registry",
+      "title": "package-lock 残留指向仓库外的 link 条目",
+      "status": "delivered",
+      "source": "scripts/verify-trace.mjs#锚点文字找不到",
+      "gates": [
+        "verify:trace"
+      ],
+      "note": "交付（2026-11-07，工作流集成联调前清理——workflow-binding.md §10.2 顺带项）：package-lock.json 三条 `../workflow/workflow-server/packages/*`（extraneous）已删除，package.json 零引用。本主张的证据是**锚点的消失**：verify-trace.mjs 的 T2「锚点文字找不到」正是那个会让残留复活即红的检查，故 source 锚定该检查自身。"
+    },
+    {
+      "id": "L5",
+      "kind": "lag-registry",
+      "title": "verify:all 用 && 串，第一条红灯即截断",
+      "status": "delivered",
+      "source": "scripts/verify-all.mjs#收集式",
+      "gates": [
+        "verify:all"
+      ],
+      "note": "交付（2026-11-11）：scripts/verify-all.mjs 收集式跑完 50 道门禁再汇总，失败清单一次给全；每道门禁输出 tee 到 .modu/verify-logs/<名>.log；清单自检——package.json 的 verify:* 必须出现在 SEQ 或 EXCLUDED（每条写明理由），新增门禁忘归类直接判红；verify:positioning 同步认两种形态（长串 / 收集式脚本的 SEQ）。原 anchor「docs/README.md#| L5 |」随文档关行删除，按 L4 同款纪律改锚本检查自身。"
+    },
+    {
+      "id": "L6",
+      "kind": "lag-registry",
+      "title": "平台侧改动的可追溯性无门禁（铁律 10 配套纪律）",
+      "status": "delivered",
+      "source": "scripts/verify-trace.mjs",
+      "gates": [
+        "verify:trace"
+      ],
+      "note": "本表 + scripts/verify-trace.mjs。审计那 14 条提交不带引用（见 policy.startsAtNote），此后带。"
+    },
+    {
+      "id": "L7",
+      "kind": "lag-registry",
+      "title": "账号收敛只交付工具、未交付落地（migrate 未执行、旧两页仍在线）",
+      "status": "open",
+      "source": "modu-server/src/iamMigrateCli.ts",
+      "gates": [
+        "verify:iam-migrate"
+      ],
+      "note": "案例落地时（shop/leave）新项目走「种子即 IAM」，存量演示项目跑一次 migrate 并把旧两页改只读或下线。"
+    },
+    {
+      "id": "L8",
+      "kind": "lag-registry",
+      "title": "scripts/migrate-pglite-to-pg.ts 收编入库（参数化 + 门禁 + 回滚口径）",
+      "status": "delivered",
+      "source": "scripts/migrate-pglite-to-pg.ts#runMigration",
+      "gates": [
+        "verify:migrate-pg"
+      ],
+      "note": "T7 交付：`npm run migrate:pg-data -- --project … [--dry-run|--force|--only|--json]`，DSN 只从 MODU_PG_DSN 取、日志脱敏；缺省遇非空目标表整体拒绝（与 modu restore 的 --force 安全网同口径）；serve 占着数据目录即拒跑（复用 dataLock 判活）；一个 dataDir 一个事务、行数核对放在提交前，不符整轮回滚。收编时改掉两处原脚本的静默丢数据：硬编码个人绝对路径、`truncate … cascade`（会连带清空计划外的表）。需求出处 docs/requirements/deployment.md「存量 PGlite 数据搬到真 PG」。"
+    },
+    {
+      "id": "L9",
+      "kind": "lag-registry",
+      "title": "页面落点两套口径：运行时读 .modu/specs/，DSL 测试装载器只读 .modu/pages/",
+      "status": "delivered",
+      "source": "scripts/verify-dsl.ts#exampleProjects",
+      "gates": [
+        "verify:dsl"
+      ],
+      "note": "收编完成（2026-11-05）：verify:dsl 第 1 节改为 examples/* 全扫描（新增案例必须自带三层测试才能进主干），并断言 specs/ 与 pages/ 两种布局各有案例承载——装载器双读不会静默退化。water-quality 保留旧目录作为旧布局代表，不再是欠账。"
+    },
+    {
+      "id": "L10",
+      "kind": "lag-registry",
+      "title": "纯配置项目发不出领域事件：事件口只有代码插件的 patch.events，outbox 有投递器却零生产者",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#applyEmitSteps",
+      "gates": [
+        "verify:logic",
+        "verify:runtime",
+        "verify:dsl"
+      ],
+      "note": "第三梯队案例 leave 卡在这条上：审批通过要通知外部系统，只能选 afterCommit 的 call（同步、失败即用户看到报错）或写代码插件（案例就是不给代码通道）。原口径 business-logic.md:492 明文写「不是写成 { emit: … } 步骤」——禁的是把它塞进 SlotStep（四种填法之外的第五种），不是禁命令级声明。定形为**命令级 emit 声明**：与 persist 同为固定段、事务内求值、同一条提交落 modu_outbox，§3.4.3 沙箱不变（插槽仍拿不到 emit）。订阅/发布双向对齐进校验器。交付（2026-11-05）：`EmitSpec`（logic/types.ts）+ `applyEmitSteps`（logic/command.ts，persist 之后、`uow.enqueue` 之前，复用 `readRecordValues` 故悬空引用与 persist 同码同回滚）+ 校验器 `EMIT_*` 形态码与 `EVENT_NO_PRODUCER`/`EVENT_NO_SUBSCRIBER` 双向对齐告警（logic/validate.ts）+ DSL 测试断言词汇补 `expect.events`（dsltest/types.ts、dsltest/runner.ts，按序逐项子集匹配）。门禁数字：verify:logic 150 项（含 11l 段）、verify:runtime 108 项（5b 走真 loopback 投递）。leave 案例为首个使用者。"
+    },
+    {
+      "id": "L11",
+      "kind": "lag-registry",
+      "title": "第三梯队门禁收尾：hub scripts 端点零断言、outbox SKIP LOCKED 认领零断言、changes.rollback 审计零断言",
+      "status": "delivered",
+      "source": "scripts/verify-pg-tx.mjs#OutboxWorker",
+      "gates": [
+        "verify:hub",
+        "verify:pg",
+        "verify:changeset"
+      ],
+      "note": "第三阶段复盘的三笔小残角（2026-11-05）。① verify:hub 补 scripts 端点段：白名单 MIME、带斜杠路径 404、非 js 后缀 404（.bak 诱饵）、编码穿越 404、跨站 Origin 403、写方法 405（此前该端点只有实现侧纪律无门禁）；② verify:pg 新增 O 组：postgres 方言双 worker 并发认领每事件恰投一次（for update skip locked）+ pglite 方言同场景双投的反向断言（判定不空转 + 单实例假设实证）+ 租约过期重认领/未到期不抢——行级锁 PGlite 模拟不了，与 verify:pg 同口径需 MODU_PG_DSN，本机未配时 SKIP；③ verify:changeset 补 changes.rollback 审计断言（changeApply 写了审计但门禁从未核对——回滚是高危操作，审计必须被钉住）。连带：verify:dsl 第 1 节收编为 examples/* 全扫描（L9），docs/README 滞后清单删 outbox 行（原 L2）。"
+    },
+    {
+      "id": "L12",
+      "kind": "lag-registry",
+      "title": "状态机流转权威校验未接进命令管道（machine.ts 只有测试消费方，运行时零引用）",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#resolveTransition",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "第三梯队案例 leave 逼出的接线（2026-11-05）。命令级 `transition` 声明（§3.3）：校验半段在 persist 之前（读 store 拿当前状态，resolveTransition 校验 from/event/guard；TRANSITION_ILLEGAL / TRANSITION_ROW_MISSING / MACHINE_REF_MISSING 都在写业务值之前失败），写入半段在 persist 之后（状态列唯一写入口——persist 写状态字段被校验器 MACHINE_STATE_FIELD_IN_PERSIST 拒绝；写序放 persist 后保同行 CAS 按载入版本对拍）。与 batch 互斥；校验器对齐 machine/event 引用（断言 11m）。执行点：executor deps.machines（logicService 与 dsltest 装载器都已传入）。guard 环境 = 插槽绑定 + decision + row。verify:logic 162 项（12b 段 12 条断言）；leave 案例为首个使用者。"
+    },
+    {
+      "id": "L13",
+      "kind": "lag-registry",
+      "title": "G 卡主张 3「截断可见性」只写了要求没有实现——截断结果仍可当全量呈现",
+      "status": "delivered",
+      "source": "packages/core/src/spec/materials/notice.ts#truncationNotice",
+      "gates": [
+        "verify:agg"
+      ],
+      "note": "第三梯队案例 bi-readonly 与 G 卡合流交付（2026-11-06）。实现：truncationNotice 纯函数（materials/notice.ts，无 JSX 供 Node 门禁直断言）——总数已知且 > 行数 → 「共 T 行，按当前页显示前 N 行（截断，不是全量）」；总数未知但顶满页长 → 「总数未知…」（没问到总数 ≠ 全量）；其余 null 不说废话。接线：DataList 按 result.total 出脚注；DataTable 契约新增 total prop（绑 resource.list 的 totalInto → $state）。门禁：verify:agg §9 G3-1..6（文案语义 + 契约形状）；案例 bi-readonly 把 total 管道（into/totalInto/$state/total）摆进真实业务形状。边界：脚注的浏览器级渲染归按需门禁 verify:datastat:browser，本批断言到「管道不断 + 文案正确」为止。"
+    },
+    {
+      "id": "L14",
+      "kind": "lag-registry",
+      "title": "事件入向集成是零：外部系统推过来的事件没有任何合法入口（L3 第三类通道空缺）",
+      "status": "delivered",
+      "source": "modu-server/src/hooks.ts#handleHookInbound",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "第三梯队案例 notify 逼出的平台能力（2026-11-06）。入向 webhook 唯一入口：POST /api/hooks/<id>（多应用 /api/app/<id>/hooks/<id>），配置 .modu/hooks.json（tokenRef/into/fields/dedupeBy）。纪律：认证只认 Bearer（值从 tokenRef 指向的 env 解析——入站同步路径异步凭据后端不适用）；env 未配 503 fail closed；落点必须是 models.json 声明的真表（列白名单二次收敛）；payload 经 fields 白名单映射未声明键丢弃；dedupeBy 幂等（重复推送 200 duplicate 零新写——与出向至少一次合起来构成恰好一次效果）；每次调用（含 401/404）落审计（actor=hook:<id>，inputSummary 只含键名不含值）；只收不发零出网。门禁：verify:runtime §5d（真库语义 11 条）+ verify:iam-api（HTTP 接线真 serve：201/duplicate/401/404/审计）。**连带修复一个真 bug**：commitSplit 的骨架分支丢掉 expectedVersion——双库形态（声明了 models.json）下命令 CAS 静默失效，verify:runtime §3 的 stale 用例在夹具声明模型后暴露，已修复（与单事务路径同语义）。案例：notify（联邦通知中心，14 用例）为首个使用者，leave 的 notify-webhook 集成指向它的入向口，联邦全链贯通。"
+    },
+    {
+      "id": "L15",
+      "kind": "lag-registry",
+      "title": "治理演练从未真实发生过：.modu/audit/ 目录不存在、提案只有测试残件——铁律 10 的回环零真实留痕",
+      "status": "delivered",
+      "source": "examples/water-quality/.modu/envs.json#uat",
+      "gates": [
+        "verify:changeset"
+      ],
+      "note": "第三梯队收尾（2026-11-06）：在 examples/water-quality 上真跑 ChangeSet 全链——cockpit sidecar（回环 5211）POST /api/changes 创建 cs-20261106-governance-drill → POST decision 批准 → `modu change apply --target uat`（env create 派生的 uat 副本）→ `modu change rollback`。留痕随仓库提交：.modu/audit/admin.jsonl 四条审计（create/approve/apply/rollback 全 ok）、提案终态 rolled_back、envs.json + water-quality-uat 环境副本。**演练顺带收编一个欠账**：water-quality 页面从旧布局 pages/ 迁到 specs/（L9）——env create 不拷旧布局，uat 副本页面测试悬空；迁移后 uat 41 例与主项目同绿，verify:dsl 的双布局断言改为 loader 双读直测（沙箱摆 pages/ 页面断言装载器仍读到）。【锚点回填 2026-11-12】原 source 指向 .modu/audit/admin.jsonl，但 audit 目录后来被 .gitignore 收编（运行时数据不进版本库是对的），于是这条已交付主张的锚点变成任何干净 clone/worktree 都不可达——verify:trace 的 T2 必红。改指演练留下的**受版本控制**痕迹：envs.json 的 uat 环境条目（audit/提案终态是运行时产物，环境副本登记在 envs.json 里进库）。教训：台账 source 只能锚受版本控制的工件，运行时产物（audit/proposals/.data）不留作锚点。"
+    },
+    {
+      "id": "L16",
+      "kind": "lag-registry",
+      "title": "工作流集成 P0-a 身份通道：modu 作 IdP 签 RS256 + JWKS 端点（引擎侧已支持 AUTH_JWKS_URL，只剩 modu 侧）",
+      "status": "delivered",
+      "source": "modu-server/src/jwtAuth.ts#RS256 签发需要成对配置",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-07 立案并当日交付（workflow-binding.md §10 提案包 M1）。引擎已原生支持 JWKS 验签（AUTH_JWKS_URL+AUTH_ISSUER 即切 RS256/ES256 且与 HS256 互斥，workflow-server apps/api/src/auth.guard.ts:26-27、config.ts:39,61,84-87），引擎侧零代码改动。modu 侧落地：jwtAuth.ts 支持 RS256（私钥/公钥从 MODU_JWT_PRIVATE_KEY_FILE/MODU_JWT_PUBLIC_KEY_FILE 注入，半套配置创建即抛错 fail fast）、iss=MODU_JWT_ISSUER（写进 token 并在验签强制相等）、GET /.well-known/jwks.json（kid 缺省 RFC 7638 指纹，HS256 模式 404 不发布）、/health 自报 jwtAlg/jwtIssuer/jwksExposed；缺省仍 HS256 零迁移。门禁：verify:runtime 5g（7 条：成对校验/往返/kid/JWKS 形状/引擎视角 localJWKS/iss 对称/HS256 缺省）+ verify:iam-api（真 serve：jwks 200、health 自报、RS256 票可用、真登录、createRemoteJWKSet(AUTH_JWKS_URL 真拉取)+issuer 验签通过、issuer 不符拒、HS256 serve jwks 404）。反面形态（共享密钥铸 token）未采用。"
+    },
+    {
+      "id": "L17",
+      "kind": "lag-registry",
+      "title": "工作流集成 P1 事件回路硬化：hook 入向 HMAC 验签 + outbox 出向带凭据头 + 对账调度 job",
+      "status": "delivered",
+      "source": "modu-server/src/hooks.ts#verifyHookSignature",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-07 立案并当日全量交付（workflow-binding.md §10 提案包 M2，L14 的加固续篇）。① hook 入向验签：hooks.json 支持 signature（{ secretRef, timestampHeader?, signatureHeader?, maxAgeSeconds? }），tokenRef 变可选（HMAC 可独立成认证，两者都配则都要求），webhookSignature.ts 与引擎同一信封（sha256=<hex(HMAC(secret,\"<ts>.<body>\"))>，timing-safe，时钟窗缺省 300s），原始请求体由全局 JSON parser stash 进 request.rawBody（fastify 5 路由级 rawBody 选项不注入——踩过），先验签后查 dedupeBy；x-workflow-delivery 落审计 inputSummary。② outbox 出向凭据：httpDeliver 补 applyAuth（bearer/apiKey/hmac 三分支，值走 SecretStore 三后端——出站异步路径；解析失败该次投递失败 attempts 累计，绝不发空凭据或降级匿名）。③ 对账 job：runtime.ts ReconcileWorker——.modu/reconcile.json 条目（integration/model/stateField/instanceField/pendingStates/remoteStatusPath/sinceField/olderThanSeconds），落点必须 models.json 真表（列白名单二次收敛）；只碰 pending 行、回写带 WHERE 状态守卫（本地流转过即放弃，本地是新真相）；引擎不可达不改状态、/health reconcile entry.lastError 即「未对账」可观测形态；hmac 集成装配期拒（GET 无体可签）；随调度单活锁 leader 启动、失锁即停；单条目单轮上限 200 行。门禁：verify:runtime 5e(9)+5f(3)+5h(8) + verify:iam-api（签名 201/篡改 401/出窗 401/审计 delivery）。边界：MODU_OUTBOX_WEBHOOK 全局伪集成无凭据（env 形态，登记在案）。"
+    },
+    {
+      "id": "L18",
+      "kind": "lag-registry",
+      "title": "工作流集成 P2：外部引擎 definition.form → modu 物料编译器（契约子集 + 编译期报错 + 钉版失效）",
+      "status": "delivered",
+      "source": "packages/core/src/spec/workflowCompiler.ts#compileWorkflowForm",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-07 立案并当日交付 v1（workflow-binding.md §3 的 3、4 项收口为 M3）。实现 spec/workflowCompiler.ts（纯函数，core 层零依赖）+ CLI `node scripts/modu.mjs compile-workflow <definition.json> [--out|--meta|--id|--title]`（产物过 validateSpec 后输出；落库仍走提案通道，本命令不写 .modu/specs）。子集映射（2026-11-07 实测引擎 schema/form 后定形）：x-wf.widget input/textarea/number/date/dateRange/time/select/radio/checkbox → DataForm 同名 type、multiSelect→tags（近似，warning）；person/orgUnit/attachment/image/formula/description/detailTable → 编译期报错列出字段（detailTable 指向 EditableTable 列元数据合同未建）；jsonSchema minimum/maximum/minLength/maxLength/pattern/enum + required 映射；**已知键类型错也报错**（静默丢约束 = 渲染与声明不一致——门禁抓出来的真缺陷）。rules：引擎 ruleContext={form: 表单值}（裸变量 form.<field>），effect visible/required → visibleIf/requiredIf 结构化条件（单比较子句解析器 ==/===/!=/!==/>/>=/</<=/in + 字面量；组合/跨字段/函数调用报错）；readonly/value 效果报错（DataForm 无动态只读/取值合同位）；同字段同效果多规则报错（modu 条件单槽 vs 引擎按序覆盖）；dialect 非 standard 报错。uiSchema.layout 只取字段顺序（section 分组是引擎渲染概念，warning 声明）。钉版：workflowFormFingerprint（FNV-1a 64，变更检测非安全哈希）+ compileStaleness（重编指纹比对）。门禁 verify:authoring §7（16 条：映射/排序/钉版/10 类报错/解析器全算符）。边界：能吃下引擎 form 的**运行时渲染对拍**（引擎真 definition → 双端渲染逐字段一致）待 E5 MBEL 对拍 + 引擎侧联调后验收（§8 验收 2 的完整形态）；表单声明 schema 实测以 workflow-server contracts/schemas/workflow-form.schema.json 为准。"
+    },
+    {
+      "id": "L19",
+      "kind": "lag-registry",
+      "title": "工作流集成 P3：待办工作台嵌入——embed 物料 + 父侧 postMessage 桥投 Bearer token",
+      "status": "delivered",
+      "source": "packages/core/src/micro/embedHost.ts#isAllowedOrigin",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-07 立案并当日交付（workflow-binding.md §4 嵌入行 / P3，与单据重渲染两条线分开）。实现三件：① micro/embedHost.ts（纯函数宿主桥层，Node 门禁直测）——协议 oct-modu-embed:ready/height（子→宿主）+ oct-modu-host:token（宿主→子）；allowDomains 逐字 origin 白名单（normalizeEmbedDomain 拒 */路径/查询/非 http(s)/用户信息；isAllowedOrigin 后缀伪装不命中）；token 只经 postMessage（targetOrigin=已验证的具体 origin，绝不用 *），不落 URL/不进 src；未注册 provider 或取不到 token → 不投（渲染降级）。② spec/contracts/embed.ts + spec/materials/embed.tsx——Embed 物料（category layout）：props src/title/height(120..4000)/allowDomains(契约层 zod refine 拒非法 origin)/auth(none|modu-session)；运行时监听（origin 校验后）ready→按需投 token、height→自适应。③ workbench main.tsx 注册凭据来源 registerEmbedTokenProvider(() => getToken())（server/config.ts 的会话 token；未登录 undefined → 不投）。与外链菜单容器（ExternalFrame）是两条通道不共用协议。门禁 verify:authoring §6（14 条：目录注册/合法 spec/4 类非法 allowDomains 拒收/origin 逐字比对/高度采纳边界/token 消息形状/ready 识别/缺省不投）。边界：与外部工作台（workflow-workbench 嵌入组件）的**实链对测**（真 iframe 收发）属引擎侧联调（§8 验收 5 完整形态）；浏览器层双窗口 E2E 仍归 verify:shell 的 chromium 夹具欠账（L3）。"
+    },
+    {
+      "id": "L20",
+      "kind": "lag-registry",
+      "title": "MBEL now() 时基钩子未生效：sync eval 路径返回非墙钟值（负的 uptime 形态量纲，与 date() 的 epoch-ns 锚点不自洽）——E5 双端对拍发现",
+      "status": "delivered",
+      "source": "packages/core/src/mbel/kernel.ts#__moonbit_time_unstable",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-07 E5 MBEL 双端对拍（workflow-server/scripts/mbel-parity.mjs，报告 docs/mbel-parity-report.md）的实质发现：kernel.ts 注入 __moonbit_time_unstable.now = BigInt(Date.now())*1e6（epoch ns），但实测 now() 返回负的 uptime 形态值（进程内恒定、跨进程不同），now() > date(\"2026-01-01\") 为 false——时间钩子未在求值路径生效。引擎侧 now() 为墙钟 epoch ms（从其 JS 封装报错值可见）。裁决（两边文档已记）：审批规则表达式禁用 now()（modu 语料本就注记「时间规则请显式传参」；编译器 v1 只收单比较子句、函数调用整体拒绝，now() 进不了编译产物）。本卡核实：钩子为何未生效（compile options/instantiation 路径？）、修掉或文档化边界；判据 = 重跑 workflow-server/scripts/mbel-parity.mjs，now() 从 KNOWN-TIMEBASE 转 MATCH（或给出明确语义文档）。注意 verify:formal 的时基语料（SEMANTICS.md §2.4）若依赖 now() 需同步复核。 【收口 2026-11-07】根因=MBEL v0.5.0 ABI 变更（宿主传 Unix 毫秒 i64、wasm 内部 ×1e6 转纳秒），旧钩子传纳秒 → Int64 溢出为负；两端钩子已同构（BigInt(Date.now())），85/85 对拍全等（含 now()），now() > date() 自洽为墙钟 epoch-ns——旧「禁用 now()」裁决撤销（见 docs/mbel-parity-report.md 发现与裁决 #1 演进记录）。"
+    },
+    {
+      "id": "L21",
+      "kind": "lag-registry",
+      "title": "第三梯队案例增强：首启口令死锁无用户通道（shop G9）+ 案例文档三件套缺位 + leave/notify 种子被防 typo 校验静默跳过",
+      "status": "delivered",
+      "source": "scripts/seed-example-credentials.ts#AuthCredentialStore.setPassword",
+      "gates": [
+        "verify:iam-api",
+        "verify:dsl"
+      ],
+      "note": "2026-11-10 立案并当日交付（第三梯队案例增强收口）。① 首启口令种子 CLI：password/org 档的设口令端点要求已登录（PUT /api/system/users/:id/credential 要 modu.system.user.write），新拷到本机的项目谁都登不进——scripts/seed-example-credentials.ts 用与端点同一个 AuthCredentialStore.setPassword 补上首启通道（本机信任边界、serve 持数据目录锁时拒绝、DSN 形态 --dsn 不碰本地目录、口令至少 6 位且不回显）；leave/notify/shop 三案例 README 已接线确切命令（原文提到的「modu admin iam seed 流程」并不存在，admin iam 只有 get/validate/set/migrate，已修正）；shop G9 标注收口。② 案例文档三件套：六个案例目录（shop/leave/bi-readonly/notify/water-quality/water-quality-uat）各补 business.md（业务向：定位/流程走查/规则白话版/权限口径）+ modu-directory.md（.modu 逐文件拆解）+ README 增「延伸阅读」段；water-quality-uat 新增 README（环境分层差异表 + 治理演练角色）。③ 种子 id 缺陷（走查逼出）：leave/notify 种子行带字符串 id 列，而隐式 id 是 uuid default gen_random_uuid()——validateSeed 的防 typo 校验整份拒收（serve 日志「种子跳过」，线上表空、浏览器登录后列表全空），DSL 测试用独立夹具所以全绿照样漏。修复：种子去 id 键（业务幂等键本就在 ref），重启实测两侧「种子已铺底 3 行」。④ 联邦全链 e2e 实测贯通（apps 启动器 + .secrets/ 凭据文件 + leave integrations.json 联调态 endpoint）：boss 审批 LV-2026-11-0001 → leave.approved 落 outbox → Bearer 投递 notify 入向 webhook 201 → notifications 表出现该 ref 行（title 为 null 是 fields 白名单映射的声明式语义：事件源 payload 不含 title）。⑤ MBEL v0.5.0 类型化方言的案例侧适配（L20 升级连带，`int > nil`/`int * nil` 从静默为假/nil 变 EXPR_TYPE_ERROR——verify:dsl 抓出）：leave.submit-check 两条阈值规则补 `params.x != nil &&` 守卫（短路实测有效）；shop stock.in/out.create 的 `derived.amount` 补 ternary 守卫（unit_price 缺位记 nil，entity 为 nil 时 compute 不再先于 validate 炸掉）。门禁：verify:iam-api 新增 seed CLI 段（无锁可种/口令过短拒/锁被持拒/种完真登录/错口令 401）；案例文档与种子属 examples/（平台自有示例，铁律 10 除外），由走查与 verify:dsl 全案例扫描覆盖（leave 35/35、shop 87/87）。"
+    },
+    {
+      "id": "L22",
+      "kind": "lag-registry",
+      "title": "应用交付缺容器形态与一键启动：项目上容器要手工拼 Dockerfile/compose，非容器形态要手工起 N 个进程",
+      "status": "delivered",
+      "source": "scripts/modu-docker.mjs#应用侧自动发布",
+      "gates": [
+        "verify:docker",
+        "verify:platform"
+      ],
+      "note": "2026-11-12 交付。① 容器发布 scripts/modu-docker.mjs（build/compose/up/ps/logs/down/lint/examples）：配置进镜像、数据进卷——.modu/*.json 明文随镜像可 diff 可回滚，.modu/.data（PGlite）/.modu/attachments/.modu/audit 三卷装数据；宿主端口只发 127.0.0.1（verify:docker S5 拦）；镜像非 root；.dockerignore 排除数据与凭据；Dockerfile 基础镜像+应用镜像两层；examples/docker-compose.yml（hub 331x / serve 521x）。② 非容器一键启动 scripts/modu-platform.mjs（up/down/restart/status/logs/list/doctor，npm start 入口）：端口显式指定被占即拒绝绝不顺延，JWT 只走 0600 文件引用，运行态在 .modu/platform/。③ 连带：hub 的 MODU_BIND_HOST 容器例外（容器内必须 0.0.0.0 否则宿主连不上；安全边界由宿主侧端口发布承担，裸机设 0.0.0.0 仍越界并告警，AGENTS 窄例外 ① 已补）。门禁：verify:docker（静态零 docker；MODU_DOCKER_BUILD=1 追加真建镜像与起停探活）+ verify:platform（秒级；--up 追加真起停）。"
+    },
+    {
+      "id": "L23",
+      "kind": "lag-registry",
+      "title": "命令面无双形态：应用侧接入/研发/运维没有唯一命令入口，MCP 不能被命令启动，仓库无法作为 npm 包安装",
+      "status": "delivered",
+      "source": "scripts/modu.mjs#命令面唯一入口",
+      "gates": [
+        "verify:npm",
+        "verify:cli"
+      ],
+      "note": "2026-11-12 交付（docs/requirements/cli-surface.md P0–P2 全量落地）。① 唯一入口 modu <verb>：26 动词扁平表；编排四族（apps/docker/platform/skill）spawn 迁入 dispatcher；server 九动词转发；check 两义消解（modu validate = PageSpec 校验，modu check --project = 交付态自检，不带 --project 显式报错）；modu doctor 七项自检；全动词 --json 统一契约（stdout 单文档、顶层 ok、失败也走 JSON）。② MCP 可被命令启动：modu mcp = spawn 子进程 + stdio:inherit + 三信号接管，协议帧不经本进程缓冲（stdout 纯净硬约束）。③ npm 可安装发布：core 预编译（tsc rewriteRelativeImportExtensions，297 个 .js 与 .ts 并列，产物进 .gitignore）；core-loader 解析 helper（MODU_CORE_JS=1 强制发布态）；bin=dist/cli.mjs + files 白名单（!modu-server/dist/bin 排除 81MB 二进制）+ engines>=22.6 + private:true 机械闸门 + prepublishOnly 链；npm 发布章程进 AGENTS.md（agent 不得主动 npm publish）。④ 门禁：verify:install 14 项（pack→干净目录安装→validate/new/backup/mcp）+ verify:cli 7 项（§2.2 动词表双向对拍 + §2.3 等价表 14 工具对 tools/list 实况 + stdout 纯净）+ verify:binary 扩到 20 项 + verify:docs D6 裸 modu <verb> 对拍；capabilities 65→66、进 all 52→53 双源同步。遗留消解（2026-11-12 同日，方案 D）：MCP 独立成第二个单入口二进制 modu-mcp-<platform>——modu-mcp.mjs 拆为启动壳 + 服务实现（__MODU_MCP_DEPS__ 17 符号注入，与 __MODU_ENV__ 同款注入面）、mcp-entry.mjs 静态 import（依赖闭包零 antd/echarts/casbin/native）、build.mcp.mjs bundle 0.9MB、build.binary.mjs 双产物（modu-mcp-darwin-arm64 77.9MB 实机握手/工具清单/物料实调全通）、verify:binary 扩到 26 项含 MCP stdio 协议冒烟与 stdout 纯净；new 保持 npm/仓库态（脚手架不进交付二进制，刻意边界）。"
+    },
+    {
+      "id": "L24",
+      "kind": "lag-registry",
+      "title": "常驻进程继承 Agent 环境注入的 fs shim：hub/apps 从 Agent shell 起来后，静态文件与配置读取全部 Connection refused / 500",
+      "status": "delivered",
+      "source": "scripts/lib/agent-env.mjs#stripAgentFsInjection",
+      "gates": [
+        "verify:apps",
+        "verify:hub"
+      ],
+      "note": "2026-11-12 事故修复（两次复现）：Agent shell 的 NODE_OPTIONS 带 --require .../node-language-shim.cjs，fs 读写被转发给 sandbox broker，而 broker 只活在单次工具调用里——进程比它活得久，之后每次读文件 connect failed: Connection refused（先表现成进程退出/浏览器 502，补 try/catch 后变成每请求 500）。scripts/lib/agent-env.mjs 的 stripAgentFsInjection 只剥注入、不碰用户自己的 NODE_OPTIONS flag；modu-apps 启动器 spawn 与 verify:hub 的 hub 子进程统一接线；verify:apps §0 钉剥离规则，verify:hub §9 用不可读资源断言「单请求失败不带走进程」。"
+    },
+    {
+      "id": "L25",
+      "kind": "lag-registry",
+      "title": "MCP 载体能力边界缺失：二进制/npm 态子进程工具假成功与护栏误伤（project_build 假 ok、project_create 把 cwd 当平台仓库、project_serve 不可用却提示仓库态）",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#subprocessCarrierGuard",
+      "gates": [
+        "verify:binary",
+        "verify:npm",
+        "verify:mcp",
+        "verify:cli"
+      ],
+      "note": "2026-11-12 方案 D 落地后的载体边界修复（实测复现三个 P0）。根因：子进程工具假设 process.execPath=node + root=仓库根，这套假设在独立二进制（execPath=二进制自身、root=cwd）与 npm 安装态（无 workbench 壳/仓库脚本）不成立。① project_build 假成功：二进制里 spawnSync(process.execPath,[project-build.mjs]) 被 bun 编译产物忽略脚本参数→重新拉起 MCP 服务 stdin EOF 即 exit 0→返回 ok:true 但 .modu/release 未生成（实测 output 是 MCP 自己的启动 banner）。② project_create 护栏误伤：isInsideRepo 用 root=cwd 把启动目录当平台仓库，agent 从 ~/workspace 启动则在工作区建项目全被拒。③ project_serve/preview_spec 不可用且提示误导（查 root/modu-workbench/dist 必失败→提示去仓库 build）。修法：入口注入 __MODU_MCP_CARRIER__（node 壳=node、bundle 入口=binary）+ __MODU_MCP_VERSION__（版本同源，消解 SERVER_INFO 硬编码 0.2.0 vs 包 0.1.0）；服务实现 subprocessCarrierGuard 在非仓库态对 project_build/project_serve/preview_spec 明确拒绝并指路 modu hub（杜绝假成功），isInsideRepo 仅仓库态生效；cli.ts 对 mcp 动词特判指路并排 modu-mcp 二进制（不再死胡同「未知命令」）。门禁补面：verify:binary 增 project_create 非仓库 cwd 可建/project_build 二进制态明确拒绝/sidecar healthz+Origin 403/--allow-apply 开关语义/mcp 指路；verify:install 增 npm 态子进程工具明确拒绝。文档：cli-surface §14 增载体能力边界表、deploy.md 增二进制 MCP 客户端配置与开关说明。子进程工具（build/serve/preview）定为仓库态限定（对齐 new 的刻意边界），运行用 modu hub、发布打包仓库态 npm run project:build。"
+    },
+    {
+      "id": "L26",
+      "kind": "lag-registry",
+      "title": "命令与页面拿不到当前操作者：owner_id / org_id 只能由请求体自报（可伪造，self 档数据范围建在用户自报字段上）——shop G4",
+      "status": "delivered",
+      "source": "packages/core/src/logic/types.ts#STEP_REF_ROOTS",
+      "gates": [
+        "verify:logic",
+        "verify:dsl"
+      ],
+      "note": "2026-11-11 交付。引用根从五个扩到七个（加 actor / org），两个根由**执行器盖章**：actor = 认证后的操作者 userId，org = 服务端 orgOf(actor) 解析的组织（logicService.ts 的 withOrg），请求体自报的同名字段连读都不读。`$actor` 裸用解析为 id 字符串而不是对象（避免落库成 [object Object]），`$actor.orgId` 供页面展示；未盖章时 `$org` 解析为 undefined（不猜、不折成空串）。门禁 verify:logic §21（含反例：请求体带 ownerId=u-attacker，落库仍是盖章 actor）；案例 examples/shop 四条 persist 的 owner_id 已切成 $actor，表单不再有属主输入框（README G4 已关行）。"
+    },
+    {
+      "id": "L27",
+      "kind": "lag-registry",
+      "title": "业务单号发号能力缺位：配置侧只能「查最大值 +1」拼号，并发必重号",
+      "status": "delivered",
+      "source": "packages/core/src/logic/numbering.ts#parseNumberFormat",
+      "gates": [
+        "verify:dsl"
+      ],
+      "note": "2026-11-11 交付，两个步骤分工明确：`kind:\"numbering\"` 是**纯计算**（解析模板 → { digits, period, sample }，不碰库），`kind:\"sequence\"` 是**一条 SQL**（insert … on conflict do update set last_value = last_value + 1 returning last_value），靠 PG 行锁把并发请求排成队、各拿相邻但不同的号。纪律：已发出的号不回滚（事务失败只造成**跳号**，不造成重号）；周期由模板里的日期 token 推导（hour/day/month/year/none），计数器落在被判定的那张表里，所以 modu test 也能断言 last_value 真的涨了。门禁 verify:dsl 全案例扫描执行 examples/lab-compliance 的 lab.seq.issue / lab.seq.update / lab.seq.void 与两条场景用例（发号—作废闭环）。边界：verify:logic 无 sequence 专项断言，并发排队语义只在真 PG 行锁下成立，PGlite 单连接不构成并发证明。"
+    },
+    {
+      "id": "L28",
+      "kind": "lag-registry",
+      "title": "MBEL 数值风险无静态提示：除零 / 浮点相等 / 列值域与标度错配只能等运行时炸（mbel-numeric-review-feedback §5 七项拍板）",
+      "status": "delivered",
+      "source": "packages/core/src/logic/lint.ts#lintLogic",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-11 交付。七项拍板结论逐条落地：① 全 warning，不改 modu check 退出码；② 列型走**本地快照**（LintOptions.columnTypes: schema.table.column → PG 类型串 + entityTable），lint 零网络，不传就只跑除法守卫；⑦ 折进 validateLogic 既有 warnings 通道（logic_apply / modu check / serve 启动三处同源），不新开 findings 列表、不新增门禁脚本。四类码：LINT_DIV_UNGUARDED / LINT_FLOAT_EQUALITY / LINT_BIGINT_IN_EXPRESSION / LINT_DECIMAL_IN_EXPRESSION；AST 走 mbel/refs.ts 的 astTree；内核未就绪时报 LINT_SKIPPED 而不是「没问题」。lint.ts 进 check-boundaries 的 CORE_SERVER_SAFE 白名单（validate 的同源件）。门禁 verify:logic §23。"
+    },
+    {
+      "id": "L29",
+      "kind": "lag-registry",
+      "title": "种子铺底按表名字母序（父表未建即插子表）且整条链路零门禁——shop G8",
+      "status": "delivered",
+      "source": "modu-server/src/seedImport.ts#orderByRelations",
+      "gates": [
+        "verify:seeds",
+        "verify:system"
+      ],
+      "note": "2026-11-11 交付。loadSeedFiles 改走 orderByRelations(files, models)：**按批的 Kahn**，每轮取「父表都已铺完」的就绪集整批推出，层内按字母序（同层无依赖，顺序无意义但结果稳定）；读不到 models.json 退回字母序；外键成环则 console.warn 打印环并退回字母序，不阻断启动。配套纪律由新门禁 scripts/verify-seeds.ts 守住（12 项）：S1 父先于子的**偏序**（不是某个全序——独立表落在哪一批都合法，钉死全序会把合法拓扑序判红）、S2 非刷新表幂等且**人工事实绝不被种子覆盖**（种子文件改了也一样）、S3 列 typo / 未声明模型的表逐表跳过给原因不阻断其它表、S4 可刷新表按指纹重灌 + modu_seed_state 台账同步、S5 只写 modu_app.*、S6 铺底结果真在库里（DataProxy 读的就是这批行）。verify:system K 段另守顺序本身（父表在前 / 无 models 退回字母序 / 环不崩且打印）。shop 的 models.json 因此补回 inventory / replenish_task 对 product 的外键。"
+    },
+    {
+      "id": "L30",
+      "kind": "lag-registry",
+      "title": "batch 命令在 DSL 测试夹具里不可执行：服务端能跑、测试报 BATCH_UNSUPPORTED，于是「重算」按钮永远没有用例——shop G5",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#memoryBatchReader",
+      "gates": [
+        "verify:dsl"
+      ],
+      "note": "2026-11-11 交付，修复分两层：① command.ts 导出 memoryBatchReader(store, tables)，与服务端 logicService.batchReader 同口径（@latest 取全表 max、空筛选、orderBy、limit 钳到 20000）；② DSL 装载器读 .modu/models.json 并把「模型 id → 真表名」带进 harness（dsltest/runner.ts 的 modelTables + scripts/dsl-test/project.ts）——**少了这层会读空表**，batch 静默 whenEmpty:skip，用例看到「命令成功但一行没动」（写这条用例时正是这么撞出来的）。shop 覆盖率台账因此从 commands 4/5 变 5/5：新增 tests/commands/replenish.scan.test.json 覆盖三行三形状（低于补货点要建议 / 高于得 0 / 补货点为空按 0）与重跑写回同一行。"
+    },
+    {
+      "id": "L31",
+      "kind": "lag-registry",
+      "title": "阈值探测器把数学定义也报成业务阈值：qty <= 0 这类量纲原点被要求挪进参数表——shop G12",
+      "status": "delivered",
+      "source": "packages/core/src/logic/validate.ts#inlineThresholdLiterals",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-11 交付。inlineThresholdLiterals 把「与 0 比较」直接排除——0 是量纲原点，挪进参数表没有业务含义、只会多一个键；structuralConstants 豁免与 cod > 30 这类真阈值照旧报。长期留着误报会让人学会忽略提示，这是把提示体系作废的慢性病。门禁 verify:logic §20（10 条：0 / 0.0 / 小数 / 混合表达式的正反例 + 豁免边界）。shop 案例 modu check 从 3 条 INLINE_THRESHOLD 提示变 0 条。"
+    },
+    {
+      "id": "L32",
+      "kind": "lag-registry",
+      "title": "「头 + N 行明细一次提交、失败全回滚」至今没有任何证明：能力进门禁 ≠ 组装验收（roadmap §8 ② 的欠账半边）",
+      "status": "delivered",
+      "source": "scripts/verify-logic.ts#头 + N 行明细同事务",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-11 补上门禁半边：verify:logic §24 用 insert + insertMany 真跑一遍（1 张头 + 3 行明细一次落库；明细非数组时整条命令失败且**头零残留**）。仍欠的是三个常驻场景页（S1 报销单 / S2 调薪单 / S3 部门费用报表）本身，以及「页面 → 命令」的组装链——本条只关「同事务语义无证明」这一半，不声称场景页已交付（roadmap §8 ② 仍标未交付）。"
+    },
+    {
+      "id": "L33",
+      "kind": "lag-registry",
+      "title": "交付态校验器两份实现：check.ts 与 changeApply.ts 各写一套逐文件校验，改一处漏一处",
+      "status": "delivered",
+      "source": "modu-server/src/projectValidate.ts#validateLogicFile",
+      "gates": [
+        "verify:check",
+        "verify:changeset"
+      ],
+      "note": "2026-11-11 收编为单一实现 modu-server/src/projectValidate.ts（纯函数、无 IO）：validateThemeFile / validateDatasourcesFile / validateModelsFile / validateMenuFile / validateSchedulesFile / validateLogicFile + LOGIC_FILES 常量，check.ts（modu check --project）与 changeApply.ts（ChangeSet 应用）共用同一份判定。连带把菜单类型拆出 packages/core/src/lowcode/menuTypes.ts（零 import），让无 DOM 的 server tsconfig 不必为了类型拉进浏览器 store。门禁 verify:check + verify:changeset 走两条入口对同一批非法文件给同一结论。"
+    },
+    {
+      "id": "L34",
+      "kind": "lag-registry",
+      "title": "studio 删除后共享守卫与业务页仍递假入口：死链把用户送去一个已不存在的面",
+      "status": "delivered",
+      "source": "packages/core/src/app/routeGuards.tsx#NotInThisSurface",
+      "gates": [
+        "verify:surfaces"
+      ],
+      "note": "2026-11-11 收口。routeGuards / shell/menu.ts / surface/index.ts / pages/business/org/OrgHeader.tsx 里指向已删配置台的入口改为明确拒绝或指路 headless 通道；删掉的 BUILTIN_PATHS / ROUTE_FEATURE / showPermissionLink 全仓零消费方（已核）。门禁 verify:surfaces §4 新增 deadLinks 扫描 + **自我证伪 probe**（塞一个已知死链必须被抓到，防扫描器空转）。OrgHeader 的结构浏览死链属 L1 的产品口径问题，本条只清「指向已删除面」这一类。"
+    },
+    {
+      "id": "L35",
+      "kind": "lag-registry",
+      "title": "自助改口令与管理员重置后强制改密缺位：password.ts 的 TODO(P2) 一直是空头",
+      "status": "delivered",
+      "source": "modu-server/src/authStore.ts#mustChange",
+      "gates": [
+        "verify:iam-api",
+        "verify:iam"
+      ],
+      "note": "2026-11-11 交付。POST /api/auth/password（自助改口令：验当前口令 → 强度校验 → 换发 token → 清 mustChange 标记）+ 管理员重置置 mustChange，登录页据标记强制走改密流程（pages/server/login 的 onChangePassword）。口令强度判定收归 core validatePassword 单一实现——systemSkeleton.ts#handleCredentialPut 里写死的 length<6 同批换掉，消除两份真相。门禁 verify:iam-api 14 条（401 / 400 / 403 PASSWORD_MISMATCH / TOO_WEAK / UNCHANGED、换发 token、标记清除）+ verify:iam。文档 server-runtime.md §1.1。"
+    },
+    {
+      "id": "L36",
+      "kind": "lag-registry",
+      "title": "容器监听地址硬编码回环：镜像设了 MODU_BIND_HOST 但服务端不读，容器外永远连不上",
+      "status": "delivered",
+      "source": "modu-server/src/main.ts#BIND_IS_LOOPBACK",
+      "gates": [
+        "verify:docker",
+        "verify:platform"
+      ],
+      "note": "2026-11-11 交付。main.ts 与 hub.ts 都改读 MODU_BIND_HOST，**缺省仍是 127.0.0.1**（裸机设 0.0.0.0 仍告警，AGENTS 窄例外 4 的唯一例外是容器形态）；安全边界由宿主侧端口发布承担（compose 一律 127.0.0.1:<宿主端口>:<容器端口>）。门禁 verify:docker S2 断言两个文件必须含 MODU_BIND_HOST 且缺省回环——**这条在 HEAD 上原本是红的**（文档声明了容器形态、代码没接），本批转绿；verify:platform P3 反向守裸机缺省。"
+    },
+    {
+      "id": "L37",
+      "kind": "lag-registry",
+      "title": "外部通道的 planned / estimated 总数回的是「一个离谱的数」，不是「不知道」（roadmap P2-5，2026-11-03 登记未修）",
+      "status": "delivered",
+      "source": "modu-server/src/dataProxy.ts#COUNT_MODE_UNSUPPORTED_UPSTREAM",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-11 修，取两个出口里的①：外部通道只认 count=exact，planned / estimated 在**转发前**拒绝（422 COUNT_MODE_UNSUPPORTED_UPSTREAM）并说清原因，不把上游估计值当总数呈现。门禁 verify:runtime §4（planned/estimated 422 + **上游零命中**（seenBeforeCountMode 证明拒绝发生在转发之前）+ exact 换回 Prefer 头正常放行）。文档 datasources.md 口径表 + roadmap §9 P2-5 关行。"
+    },
+    {
+      "id": "L38",
+      "kind": "lag-registry",
+      "title": "表单只读只能整表写死：DataForm 无 readonly / readonlyIf，工作流编译器的三个 effect 位无处落",
+      "status": "delivered",
+      "source": "packages/core/src/spec/contracts/data.ts#evaluateFormCondition",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-11 交付。DataForm 契约加 readonly / readonlyIf，条件式统一走 evaluateFormCondition + formConditionSchema，**键名是 `expr` 不是 `$expr`**（workflow-binding.md §3 活 1 已记落地注记）；workflowCompiler 补 EFFECT_SLOT / formRootsOf 承接引擎 definition.form 的三个 effect 位。门禁 verify:authoring §5/§7——脚本同批改为**加载真 wasm 内核**跑 evaluateFormCondition，不是只比字符串。"
+    },
+    {
+      "id": "L39",
+      "kind": "lag-registry",
+      "title": "EditableTable 列只能写字符串：列类型 / 宽度 / 必填等元数据无处声明",
+      "status": "delivered",
+      "source": "packages/core/src/spec/contracts/kit.ts#editableColumnSchema",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-11 交付。editableColumnSchema 收对象形态列元数据，normalizeEditableColumns 保持**字符串向后兼容**（旧 spec 不改也能跑），saveRow 走保存预检。门禁 verify:authoring §8（9 条）。边界：只到**契约层**，控件形态与保存预检没有浏览器级门禁。文档 workflow-binding.md §3 活 2 + materials.md §1。"
+    },
+    {
+      "id": "L40",
+      "kind": "lag-registry",
+      "title": "spec 里的孤儿元素静默不可达：写了但挂不上树的节点既不报错也不提示",
+      "status": "delivered",
+      "source": "packages/core/src/spec/catalog.ts#reachable",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-11 交付。catalog 计算可达集，校验器对不可达元素出 warning（不是 error——前向兼容），lab-compliance 的编号规则页真实撞到过这条。门禁 verify:authoring §3（3 条，含**不误报**的反例）。文档 dsl-guide.md §3.7。"
+    },
+    {
+      "id": "L41",
+      "kind": "lag-registry",
+      "title": "面包屑不按菜单层级 + 页内 PageHeader 与外壳标题重复两遍",
+      "status": "delivered",
+      "source": "packages/core/src/app/shell/breadcrumb.ts#menuChainByPath",
+      "gates": [
+        "verify:shell"
+      ],
+      "note": "2026-11-11 交付。menuChainByPath 按菜单树还原层级链，redundantWithApp 去掉与外壳重复的那一段；spec-host 的 hasOwnHeader 识别页内自带 PageHeader 避免双标题。门禁 verify:shell 新增 3 条面包屑断言（含 lab 案例名）。边界：hasOwnHeader 本身**无门禁**（浏览器级渲染未测）。"
+    },
+    {
+      "id": "L42",
+      "kind": "lag-registry",
+      "title": "权限矩阵「勾选产出提案 → 评审 → 应用」链路是空头承诺：只有实现没有门禁，夹具还与真 schema 漂移",
+      "status": "delivered",
+      "source": "scripts/verify-changeset.ts#buildCandidateIam",
+      "gates": [
+        "verify:changeset"
+      ],
+      "note": "2026-11-11 补门禁兑现承诺：verify:changeset §10（19 条）走 buildCandidateIam → submitProblems → approve → apply → 回滚全链。同批修掉夹具与真 schema 的漂移（Page→Stack、菜单 kind:page→link、models fields→columns + version/title）——夹具漂移会让门禁绿在一份不存在的形状上。注意 packages/core/src/pages/cockpit/permissionGrants.ts 本批**未改**，只补门禁。文档 iam.md §3.7「已收口①」。"
+    },
+    {
+      "id": "L43",
+      "kind": "lag-registry",
+      "title": "MBEL 错误消息带整块 caret 诊断：一条报错在 UI 里撑成几十行",
+      "status": "delivered",
+      "source": "packages/core/src/mbel/bridge.ts#stripCaretBlock",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-11 交付。stripCaretBlock 把 wasm 侧返回的 caret 诊断块剥掉、压成一行可读消息（mbel-numeric-review-feedback.md §1 ④）。门禁 verify:logic。"
+    },
+    {
+      "id": "L44",
+      "kind": "lag-registry",
+      "title": "verify:dsl 的接线点断言指向已改名的 MCP 文件：门禁自己漂移，红在与本次改动无关的地方",
+      "status": "delivered",
+      "source": "scripts/verify-dsl.ts#modu-mcp-service.mjs",
+      "gates": [
+        "verify:dsl"
+      ],
+      "note": "2026-11-12 修（提交在途批次时实测发现）。MCP 在 2b906da 拆成「启动壳 modu-mcp.mjs + 服务实现 modu-mcp-service.mjs」，但 verify-dsl.ts 第 5 节的 mustContain 仍去 modu-mcp.mjs 里找 args.tests 与 validateProposalTests（实测 0 命中），于是「F5 + 断言 13 的全部接线点就位」恒红。两个串都在 modu-mcp-service.mjs（args.tests 在 submitSpec 入参、validateProposalTestsFromProject 是同一道闸门），改指实现文件后 44 项全绿。教训：门禁里的**文件路径也是契约**，重构改名必须同批改断言，否则门禁红会被当成「别人改坏了」。"
+    },
+    {
+      "id": "L45",
+      "kind": "lag-registry",
+      "title": "本批新增的物料 / 运行时能力零门禁：项目皮肤 chrome、附件内联预览、渲染词汇扩展、细粒度 refresh、$computed 四件",
+      "status": "open",
+      "source": "packages/core/src/theme/tokens.ts#ThemeChrome",
+      "gates": [],
+      "note": "2026-11-12 登记（实现已随本批提交，**门禁未补**，故不声称交付）。逐件：① theme chrome（ThemeChrome 八键 + ShellHeader/ShellSider 消费）——verify:theme 对 chrome 零命中；② 附件内联预览白名单 + nosniff（main.ts#previewMime、kit.tsx#attachmentPreviewUrl）——verify:iam-api 只断言 text/plain → attachment，没有 inline/pdf/nosniff 断言；③ DataTable/Descriptions 渲染词汇（columnStyleSchema、renderStyledCell、avatarColor）与 DataSelect 多字段标签（labelFields）——valueMap/colorMap/subField/emptyText/labelFields/date/tags/avatar 在 scripts/ 全零命中；④ 细粒度 refresh（spec/types.ts#refresh、runtime.ts#staleTime）与 Tabs/DataForm 的 change 事件——lab specs 用了 refresh:true 但 tests/ 零命中；⑤ $computed 四件（expr.ts 的 splitColumns / numberSample / seqFormat / attachmentUrl）——dsl-guide §3 表只登记了前两个，seqFormat / attachmentUrl 未进任何文档表。另：theming.md §4 的 chrome 示例原本写 header:\"project\" / headerEnvLabel 两个**代码里不存在的键**（照抄会被 parseThemeSpec 静默丢弃），本批已按 ThemeChrome 真键名改正并写明「表外键静默丢弃」的行为。补门禁时按件拆条，别把这条当成一个整体主张。"
+    },
+    {
+      "id": "L46",
+      "kind": "lag-registry",
+      "title": "Upload 受控 fileList 是半件：删除只改前端数组，服务端附件与审计仍在，objectURL 也不回收",
+      "status": "open",
+      "source": "packages/core/src/spec/materials/kit.tsx#UploadItem",
+      "gates": [],
+      "note": "2026-11-12 登记。本批给 Upload 加了受控 fileList + 行尾预览/删除 + hint（contracts/kit.ts#hint），但删除图标只 setFileList(filter)——**不调服务端删除**，于是「界面删了、附件还在库里、审计里也没有删除记录」；URL.createObjectURL 建的预览地址无 revoke（长会话内存泄漏）。零门禁。要关这条得先定口径：附件删除是否开放为受控写通道（AGENTS 铁律 2 v2.11 ② 只登记了上传与下载，没有删除端点），不是补个 fetch 就算完。"
+    },
+    {
+      "id": "L47",
+      "kind": "lag-registry",
+      "title": "insertMany.keyColumns 无 mode:upsert：重取同键行仍抹掉未列出的列（req-20261102-persist-by-key 提案第 2 件）",
+      "status": "open",
+      "source": "packages/core/src/logic/command.ts#keyColumns",
+      "gates": [],
+      "note": "2026-11-12 登记（提案第 1 件 update.where 已交付，见 req-20261102-persist-by-key）。现状仍是「逐行先按业务键 deleteWhere 再 insert」，未列出的列一律被抹成空。后果是 trend.holding.pull 每重取一次，snapshot.fields_absent / investable_flag / temp_rank_prev / update_dt 就被抹掉——「接口没返回哪些字段名」这条诚实记录永久丢失，三态纪律里「问了没给值 / 没问」这一档对持仓行失效。做法：keyColumns 加 mode:\"upsert\"（命中同键行改成 UPDATE 只写 values 列出的列，无命中才 INSERT），缺省仍删后插保持向后兼容。验收点就是重取后 fields_absent 原样还在。"
+    },
+    {
+      "id": "L48",
+      "kind": "lag-registry",
+      "title": "verify:binary 拿仓库内 examples/water-quality 当被测项目：与开发者在跑的 serve 抢同一个数据目录，门禁结论随机器状态漂移",
+      "status": "open",
+      "source": "scripts/verify-binary.mjs#projectDir",
+      "gates": [],
+      "note": "2026-11-12 登记（把关 1a41685 时实测；该行出处是 9de9d19 / 2026-10-31，不是 L25 引入，但 L25 把断言 26→35 后更容易撞上）。第 34 行 projectDir = <仓库根>/examples/water-quality，第 98 行以 MODU_PROJECT_DIR 指它起二进制 serve——于是门禁打开的是**开发者本人的示例库**（.modu/.data 已 gitignore，坏了 git 恢复不回来）。当天表现：另一会话 14:38 起的 serve（pid 56666）持锁，门禁实例被数据目录独占锁正确拒绝（「数据目录已被占用：pid 56666」），同一份代码在 worktree 里 35/0 全绿——只因为 root 不同、路径不同，是**偶然隔离不是设计隔离**。两层后果：① 门禁不确定，「等那个 serve 停了重跑即绿」会教人忽略它，真回归也一起被忽略；② 锁是唯一的护栏，一旦 MODU_DATA_LOCK=off（文档写明仅限测试）或 pid 探活判定陈旧接管，门禁就会双开活跃库，正是锁要防的写坏。做法：照本文件自己的既有惯例（152/234/279 行都已用 mkdtemp）把示例的 .modu 配置复制进临时目录再指过去，门禁自带项目、不碰仓库内数据；与 verify:datastat:browser「自带临时项目」同口径。不在本批改：该文件是另一会话的在制品面，且 verify:binary 属 EXCLUDED（需 bun 交叉编译 + 外网），改完无法在此环境验收。"
+    },
+    {
+      "id": "L49",
+      "kind": "lag-registry",
+      "title": "L15 锚点指向被 gitignore 收编的运行时文件（examples/water-quality/.modu/audit/admin.jsonl）：干净 worktree 里 verify:trace T2 必红",
+      "status": "delivered",
+      "source": "platform/claims.json#L15",
+      "gates": [
+        "verify:trace"
+      ],
+      "note": "2026-11-12 修（本地原型评估收尾时在独立 worktree 实测撞上）。链路：L15 演练留痕当时承诺「随仓库提交」，但 audit 目录后来进了 .gitignore（运行时数据不进库——方向正确）；主检出里文件还在所以 T2 绿，worktree 里路径不存在 → T2 报红且 exit 1，全量门禁在干净环境被一条与本次改动无关的死锚点挡住。修法：L15 source 改指演练的受控痕迹 envs.json#uat（见该条 note 的回填段），不是放宽 T2——门禁是对的，锚点选错了位置。预防口径写进 L15 的教训段：台账 source 只锚受版本控制的工件。"
+    },
+    {
+      "id": "L50",
+      "kind": "lag-registry",
+      "title": "mbel 内核加载失败被静默吞掉：浏览器能力不足时页面永远停在「表达式内核加载中…」（iOS 实拍）；深嵌套探针在 WebKit 栈受限宿主上误判内核不可用",
+      "status": "delivered",
+      "source": "packages/core/src/mbel/kernel.ts#kernelLoadError",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-14 修（提交 d4eaf79，登记滞后补录）。三件事：① loadKernel 失败记 kernelLastError 并通知订阅者——此前失败被静默吞掉，浏览器能力不足时页面永远停在「表达式内核加载中…」；② renderer 对「已失败且不在重试」的内核显示错误块（原因 + 升级建议）替代无限转圈，成功路径零变化；③ 深嵌套探针（600 层）在 WebKit 上先于内核预算保护爆宿主栈（JSC 线程栈 < V8，同产物 V8 语料全绿）——属宿主环境差异而非内核语义漂移，对栈溢出特征异常放行并 console.warn 声明能力缺口，其余宿主异常仍拒载。verify:logic 承载 MBEL 内核契约层回归（同 L43 先例）。"
+    },
+    {
+      "id": "L51",
+      "kind": "lag-registry",
+      "title": "workbench 壳内嵌 modu 主二进制：安装态 hub 零仓库起站（应用侧隔离闭环最后一块）",
+      "status": "delivered",
+      "source": "modu-server/build.binary.mjs#wb-dist",
+      "gates": [
+        "verify:npm"
+      ],
+      "note": "2026-11-14 修（讨论背景：应用侧要求只经 CLI 建项目/起 hub/serve，与本机 modu 仓库隔离；运行时隔离与配置写入隔离已由纯二进制载体成立，唯一缺口是 hub 的静态产物只在仓库里）。① build.binary.mjs 把 modu-workbench/dist（build:workbench 产物，剥 *.map）拷进 dist/wb-dist 后与 wasm 同款 import attribute 内嵌，只进 modu 主二进制（MCP 二进制不服务静态）；② bun 的 --asset-naming [name].[ext] 把资产按 basename 拍平到 /$bunfs/root/（嵌套目录不保留，最小探针实测；与 logicFiles.ts 的 mbel 根目录候选同源）——构建期加全资产 basename 唯一性断言防拍平互覆，hub 请求解析用「嵌套结构优先、拍平兜底」双候选且仅内嵌态生效；③ hub.ts 静态来源解析链 --dist → 仓库两级目录 → 内嵌壳（/$bunfs/root，以 index.html 探测；bunfs 根目录不可 stat，日志探测同步改用 index.html）→ cwd 回退，启动日志标注来源；④ build:npm 链首补 build:workbench（发布链自含壳产物），cli.ts serve 形态 A 缺省不变（未配 MODU_SERVE_DIST=纯 API）。壳里没有项目内容，页面配置仍运行时经 /__modu/config 注入。安装态全链 = npm i -g modu-platform + MCP project_create + modu serve/hub，零仓库。验收：verify:npm hub 会话改为不带 --dist（内嵌壳起站 + SPA 回退 + 日志零仓库路径零 modu-workbench 字样）；verify:binary 补内嵌壳会话（与 --dist stub 会话互补，本机未跑该门禁，属 EXCLUDED 交叉编译面）。文档：cli-surface.md §4.0/§14.1 + AGENTS.md §七 + npm/cli/README.md 同步；§14.1「npm 包不含 workbench 壳」旧理由已过时并改写。"
+    },
+    {
+      "id": "L52",
+      "kind": "lag-registry",
+      "title": "hub 形态 A 线（/__srv__ 同入口反代 + serve 自托管）与移动端壳 ShellTabbar：实现已在工作区、提交前补登记",
+      "status": "delivered",
+      "source": "modu-server/src/main.ts#__srv__",
+      "gates": [
+        "verify:hub",
+        "verify:binding"
+      ],
+      "note": "2026-11-14 补登记（该线由另一会话完成并停留在工作区待过目，提交前无 claim 属追溯缺口）。内容：① 形态 A 一体化部署——serve 以 MODU_SERVE_DIST 自托管 workbench 产物（未配置=纯 API，语义不变），hub 以 /__srv__ 反代 serve（前端注入相对地址，同域可达，任何访问者视角零配置；hub.ts 与 main.ts 共享 staticFiles.ts 的 MIME/防穿越解析）；② workbench 移动端壳 ShellTabbar + 图标/菜单/bootstrap 配套改动。验收：verify-hub 5c（/__srv__ 透传/方法放行/同源 Origin）、verify:system-browser 与 verify:binding 的形态适配在对应门禁内。过目提交时本卡转 delivered 或按剩余缺口拆分。 2026-11-14 随用户「提交合并到 main」指令入库转 delivered：verify:all 54 道全绿（含 verify:hub 45 项 /__srv__ 段与 verify:binding 形态适配段），verify:system:browser 同在 all 链内全绿。"
+    },
+    {
+      "id": "L53",
+      "kind": "lag-registry",
+      "title": "validate / test 进 server 载体：应用侧研发闭环（校验 + DSL 测试）在安装态成立，不再回仓库",
+      "status": "delivered",
+      "source": "modu-server/src/cli.ts#validate",
+      "gates": [
+        "verify:dsl"
+      ],
+      "note": "2026-11-14 修（背景同 L51：应用侧只经 CLI 隔离使用 modu；此前载体边界把 validate/test 划在仓库态，应用侧跑校验与 .modu/tests 必须回仓库——运行态隔离成立而研发态不成立）。① modu-server/src/specValidateCli.ts：validate 实现（静态装载 @modu/core 的 catalog+contracts+refineContracts，与浏览器同一 validateSpec；目标按 cwd 解析；文本与 --json 输出与原 dispatcher cmdValidate 逐字段一致，manifest 交叉校验 auth×datasources×theme 一并搬入）；② modu-server/src/dslTestCli.ts：test 实现（同一 @modu/core/dsltest runner + 同一 scripts/dsl-test/project.ts 装载器；wasm 字节走 logicFiles.initMbelForValidation 候选链，二进制态命中拍平根；多一条缺 .modu/ 快速失败前置，满足 verify:binary 动词覆盖循环的「坏输入快速退出」契约）；③ cli.ts 两动词分支 + modu.mjs cmdValidate/cmdTest 改转发（同 check 先例：一份实现两个载体），collectSpecFiles/extractSpecs/checkProjectManifest 死代码删除；④ scripts/dsl-test/cli.ts 原样保留（verify:dsl 直打它，--json payload 逐字段一致，零门禁漂移）；⑤ verify:binary 翻转：validate/test 从 dispatcherOnlyVerbs 摘除进正向覆盖循环，负向样本换 new。文档：cli-surface.md §2.2 两行 + §2.2 前言 + §14.1 边界段 + AGENTS.md §七两处；npm/cli/README.md 命令表与能力边界。验收：本机 verify:dsl 全绿 + modu:validate（转发链）全绿 + water-quality 41/41 用例经新动词全通 + typecheck；verify:binary 属 EXCLUDED（交叉编译面）归全绿机补跑。 ⑥ CORE_SERVER_SAFE 白名单扩展（R6a/R6b）：CLI 研发动词闭包（spec/catalog + spec/contracts/ + pages/materials/refineContracts + dsltest/ + spec/runtime + micro/embedHost）进白名单，zod 为 R6B 第二个依赖例外（argon2id 先例）逐文件显式列出——v2.10 的「server 引 zod/catalog」禁令按动词路径分叉（spec_apply 请求路径仍不校验），AGENTS v2.10 与 cli-surface §14.1 已加更新标记。初版实现漏了这层：verify:all 首跑 R6a 报 3 处越界（且 R6a 正则不识别副作用 import，contracts/refineContracts 两个注册导入漏扫但同样进 bundle——白名单按真实闭包收编，不按扫描盲区）。"
+    },
+    {
+      "id": "L54",
+      "kind": "lag-registry",
+      "title": "help 与 serve --project 进 server 载体；verify:npm 补真实项目 test / serve 起站 / 进程级零仓库句柄断言",
+      "status": "delivered",
+      "source": "modu-server/src/cli.ts#USAGE",
+      "gates": [
+        "verify:binary",
+        "verify:npm"
+      ],
+      "note": "2026-11-14 修（来源：对「应用侧只经 CLI、零仓库」闭环的独立复验——deny read+write 沙箱 25/25 通过，但暴露两处文档/安装态漂移与两处门禁缺口）。① help：`modu help` / `modu --help` 此前只住 dispatcher，二进制态落到「未知命令」而 cli-surface §2.2 标 ✅；cli.ts 新增 help/--help/-h 分支（退出 0），用法与未知命令共用同一份 USAGE 常量，dispatcher 的 help 保留给仓库态。② serve --project：serve 此前只认 MODU_PROJECT_DIR，`--project` 被静默忽略（服务起得来、/health 报「没有任何应用」的空壳陷阱）；cli.ts 把 --project 解析为 MODU_PROJECT_DIR，旗标缺值快速失败退出 1。③ 门禁：verify:binary 动词覆盖循环排除 help（成功退出语义而非坏输入快速失败）并单独断言 help/--help 退出 0+用法；verify:npm ④/⑤ 新增「真实项目 validate（2 通过）+ test --json（10 个测试文件，生产执行器真跑）」与「serve --project 起站（/health、/api/logic/bundle、未知命令 422 COMMAND_NOT_FOUND）」，hub/serve 均加进程级断言（lsof 找监听进程 → 命令在安装目录 → 安装目录之外零仓库文件句柄；Windows 明确跳过不假装验过），hub 子进程 cwd 改临时目录以免继承仓库根。文档：cli-surface §2.2 两行 + §14.1 新增 L54 段、npm/cli/README.md 命令表、AGENTS §七 载体边界备注。验收：node scripts/verify-npm.mjs 51/51、node scripts/verify-binary.mjs 41/41、verify:cli 7/7、verify:docs D1–D9 全绿、typecheck 全绿；同一批新产物在 deny read+write 沙箱下 25/25（含 hub 内嵌壳 + /__srv__ 反代 + serve --project + MCP project_create）。遗留（不在本卡修）：主二进制里 pino/thread-stream 的 __dirname 仍是构建机绝对路径，当前 logger:false 不走该分支；MCP 二进制零仓库字符串。"
+    },
+    {
+      "id": "L55",
+      "kind": "lag-registry",
+      "title": "页面交互配方固化：IF-1..IF-6 进系统提示词/MCP skill，W1–W4 空交互进 validateSpec，工具边界落文档",
+      "status": "delivered",
+      "source": "docs/requirements/authoring-recipes.md",
+      "gates": [
+        "verify:authoring",
+        "verify:ai",
+        "verify:mcp"
+      ],
+      "note": "2026-11-17（来源：examples/pm 案例走查——「点行弹框编辑/写后自动刷新」每次默认实现都很粗糙，暴露提示词只给物料目录、不给交互装配；写后重取命中 30s 缓存（G8）、可选字段悬空（G6）、v2 自取数空信号拉全表（G7）三类空交互既过 validate 又过页面测试，只有人点了才发现）。① buildSystemPrompt() 增「默认交互配方」段（IF-1 点行弹框编辑/IF-2 写后 refresh:true/IF-3 列渲染/IF-4 空态加载/IF-5 表单走命令/IF-6 视觉纪律 + 参考实现指针），AI 生成与 MCP get_skill 同源；② validateSpec 增 W1–W4 提示（rowActions 未绑 rowAction、Modal/Drawer 缺 open、submit 无写动作、命令后重取缺 refresh），warning 不阻断存量；③ MCP authoringGuide 增参考实现指针（lab-compliance cert-list、examples/pm task-board/project-list）+ 交付前自检 6 问 + 外部设计工具边界（ui-design 只做视觉原型，不进 .modu/specs）；④ 新文档 authoring-recipes.md 定边界（交互语义归 modu / 视觉原型归外部 harness / 品牌归 theme）并登记双索引；⑤ 门禁断言：verify:authoring 116 项（含 W1–W4 正反例）、verify:ai 36 项（提示词含配方）、verify:mcp 93 项（skill 含配方/参考实现/边界）。存量提示：shop inventory-board 与 order-create 各 1 条 W4（真问题，属并行会话在途文件未改）。"
+    },
+    {
+      "id": "L56",
+      "kind": "lag-registry",
+      "title": "燃尽图物料 + 甘特进度分段/年月日刻度 + 任务完成时间戳（completed_at）",
+      "status": "delivered",
+      "source": "packages/core/src/spec/materials/burndown.tsx",
+      "gates": [
+        "verify:authoring",
+        "verify:dsl"
+      ],
+      "note": "2026-11-17（来源：examples/pm 走查——总览要按项目看燃尽、甘特进度条看不出进度且日期刻度只有月/日）。① 新物料 `Burndown`（contracts/chart.ts + materials/burndown.tsx，import 即注册）：自取任务行，按 completedField（缺省 completed_at）重算每日剩余，SVG 自绘理想（虚线）/实际（实线）两条线，x 轴刻度年月日；时间窗取任务最早开始 → 最晚截止（>180 天截断）；零新依赖、只读渲染。② `Gantt` 增 `progressField`：进度条内部分段（深色=已完成比例/浅色=剩余），悬停提示带「进度 x%」；刻度 week 显示 `YYYY-MM-DD`、month `YYYY-MM`、day 首刻度完整其余 `MM-DD`。③ 日期小工具抽到 materials/dayUtils.ts（board 与 burndown 共用）。④ 数据链：models tasks 加 `completed_at date`；task.progress 在状态推到 done 时写该日期（取显式传入 today，重开清空）——没有这个时间戳燃尽图只能编（README G9）；种子 done 行补齐。⑤ 门禁：verify:authoring 116（物料 +1 仍全绿）、verify:dsl pm 三断言、modu test 133/133（新增「重开清空 completed_at」与「燃尽信号联动」用例）、verify:ai/mcp 因 catalogPrompt 自动带新物料全绿。 ⑥ 刻度再优化（同日走查：单行塞 `2026-10-11` 间距挤）：改两行——上行按自然月分界 `YYYY-MM`（跨年自然后移 2026-12 → 2027-01），下行 `MM-DD`（week 对齐周一、每格 84px / day 日号+月首 / month 每月 1 号），padTop 14→36。"
+    },
+    {
+      "id": "L57",
+      "kind": "lag-registry",
+      "title": "首页技术提示收进弹窗 + 登录提示弹窗化（登录后自动消失）+ 内容区宽表格自适应",
+      "status": "delivered",
+      "source": "packages/core/src/pages/business/dashboard/PlatformInfoModal.tsx",
+      "gates": [
+        "verify:shell",
+        "verify:surfaces"
+      ],
+      "note": "2026-11-17（来源：examples/pm 走查——首页登录后仍挂着「只读模式/连接信息/请求鉴权 无（匿名访问）」等实施期提示，用户以为是登录提示没消掉；任务列表把整页撑宽 1568px 且操作列被裁）。① 首页只留标题 + 统计卡 + 「平台与连接状态」按钮，只读横幅/连接信息/schema 概览收进 PlatformInfoModal（新文件），CatalogStatusAlerts 保留（仅异常时出现）。② 「需要登录 modu server」由 Layout.Content 常驻 Alert 改为 Modal：未授权时弹一次可关，「去登录」跳登录页；server 登录成功后调 clearServerUnauthorized() 清全局未授权态（登录即消失，不再粘住）。③ ConnectionCard 的「请求鉴权」改真实登录态：服务端模式解析 JWT payload.username（此前只认 appConfig.token，导致登录后仍显示「匿名访问」）。④ Layout.Content 加 minWidth:0 + overflowX:auto——宽表格（DataTable scrollX）在内容区内部横滚，不再把整页撑宽；examples/pm 任务列表列宽显式化（任务 160/描述 220/优先级 80…+scrollX 1200），列渲染（tag/progress/date）完整保留。⑤ 门禁：verify:shell 43、verify:surfaces 38、modu test 156/156、validate 6/6 零提示。"
+    },
+    {
+      "id": "L58",
+      "kind": "capability",
+      "title": "零代码 P0：能力目录 + 缺口台账 + verify:gaps",
+      "status": "delivered",
+      "source": "platform/gaps.json#gaps",
+      "gates": [
+        "verify:gaps"
+      ],
+      "note": "2026-11-17：新增 platform/catalog.json（61 条能力类型状态）与 platform/gaps.json（35 条缺口台账），verify:gaps 做双向一致性校验并进 verify:all。目的：把「按需求改内核」从默认动作变成有台账、有指标、有消费点的例外；MCP list_capabilities / roadmap 排序 / clean-room 验收共用同一份目录。"
+    },
+    {
+      "id": "L59",
+      "kind": "capability",
+      "title": "P1 通用原语第一版：N:M 模型 + IAM 只读目录 + 查询 where 算子",
+      "status": "delivered",
+      "source": "platform/catalog.json#field.relation-many",
+      "gates": [
+        "verify:model",
+        "verify:iam-api",
+        "verify:authoring",
+        "verify:agg"
+      ],
+      "note": "2026-11-17：① manyToMany/连接表/DataForm relation/替换配方；② IAM user/org 只读资源；③ where 算子/同字段 AND/关系过滤/关系排序；④ $today/batch.header/formatDate/dateAdd/dateDiff/调度时区；⑤ pref.load/save 保存视图（服务端 modu_pref）、derive($row) 行级计算/展平、$computed rollup 当前行集汇总 + resource.list.rollup 服务端跨页汇总、命令 updateMany + DataTable 勾选/BulkBar 批量写、模型 label/ui 元数据、DataForm relation 动态选项、模型读时计算列 computed.expr、FK 单值平铺 join。仍缺：存储计算列/依赖重算、N:M 平铺投影、团队共享视图、MBEL 内原生日期函数。"
+    },
+    {
+      "id": "L60",
+      "title": "数据包 v1：validate/apply/冲突/备份/lockfile/审计",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#readManifest",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：pack.json 贡献清单 → 模板铺底；目标内容不同默认拒绝（--force 先备份）；写 packs.lock.json + 审计。不含 merge/依赖求解/升级/回滚/ChangeSet 接入。"
+    },
+    {
+      "id": "L61",
+      "title": "页面配方编译器 list-detail（P2 v1）",
+      "status": "delivered",
+      "source": "packages/core/src/spec/recipes.ts#compileRecipe",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：配方编译成 PageSpec v2（list-detail / master-detail / dashboard / settings / wizard / calendar / tree / map / search），产物过 validateSpec；modu recipe 落盘。dashboard 跨图表点击联动/布局、导入 dry-run/错误文件、DataForm 自动消费模型 label 仍缺。 2026-11-17 追加：list-detail search、PageSpec.labels+$t、ImportButton 列映射/必填预检。"
+    },
+    {
+      "id": "L62",
+      "title": "自动化 v1：manual trigger + when + command",
+      "status": "delivered",
+      "source": "packages/core/src/logic/automations.ts#validateAutomationSpec",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：.modu/automations.json + POST /api/automations/:id/run；manual 与 event trigger（命令 emit）；when 假为 skipped；事件输入支持 $event.payload.*；深度 5 防环。record/schedule/webhook 仍缺。 2026-11-17 追加：automation.notify → 站内通知。 2026-11-17 追加：record trigger（命令写的 created/updated/deleted）。 2026-11-17 追加：webhook trigger（hook 成功后触发）。 2026-11-17 追加：数据代理写 record 事件。"
+    },
+    {
+      "id": "L63",
+      "title": "站内通知 v1（modu_notification + automation.notify）",
+      "status": "delivered",
+      "source": "modu-server/src/store.ts#createNotification",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-17：按 actor 落库；列表/未读/已读端点；automation.notify 写通知；通知中心页 /notifications。全部通知只走站内信，渠道/模板/偏好/重试未做。"
+    },
+    {
+      "id": "L64",
+      "title": "顺序审批 v1（approvals.json + 收件箱）",
+      "status": "delivered",
+      "source": "modu-server/src/logicService.ts#submitApproval",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：审批闭环 v1：顺序/并行/条件/转交/撤回、提交权限、payload 回调、outbox 重试、CAS、审计、角色/组织快照、发起/收件箱页面、SLA 单步超时；加签/代理/升级未做。 2026-11-17 追加：加签 API；SLA 新增 escalate（escalateTo）。代理仍未做。 2026-11-17 追加：代理（delegations.json）与加签 API；SLA escalate。"
+    },
+    {
+      "id": "L65",
+      "title": "变更历史 v1（modu_history + 字段 diff）",
+      "status": "delivered",
+      "source": "modu-server/src/logicService.ts#recordHistory",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-17：命令写 + 项目库数据代理写快照、/api/history + 字段 diff、/history 页面、hidden 字段裁剪；命令 delete 写前快照/外部源/保留期未覆盖。"
+    },
+    {
+      "id": "L66",
+      "title": "打印模板中心 v1（列表/预览/PDF）",
+      "status": "delivered",
+      "source": "modu-server/src/printService.ts#listPrintTemplates",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-17：模板目录注册、列表/预览/生成 PDF、/print-templates；需 MODU_PRINT_URL 出 PDF。 2026-11-17 追加：print 配方（Button → command.invoke → AttachmentButton）。"
+    },
+    {
+      "id": "L67",
+      "title": "重复任务模板 v1（recurrences → schedules）",
+      "status": "delivered",
+      "source": "packages/core/src/logic/recurrences.ts#parseRecurrenceFile",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：cron/everyMinutes + 命令输入模板变量；编译成调度条目，写入仍走命令。"
+    },
+    {
+      "id": "L68",
+      "title": "软删除/恢复 v1",
+      "status": "delivered",
+      "source": "packages/core/src/models/types.ts#MODEL_SOFT_DELETE_COLUMN",
+      "gates": [
+        "verify:embed",
+        "verify:model"
+      ],
+      "note": "2026-11-17：softDelete 模型 → deleted_at；读默认排除；DELETE 打标；PATCH restore=1 恢复。命令 delete 仍物理删。"
+    },
+    {
+      "id": "L69",
+      "title": "数据包 plan/upgrade/rollback v1",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#planPack",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：plan diff + upgrade（移除需 --allow-breaking、本地 adopted、备份/审计/lock）+ rollback（从 upgrade 备份恢复、删除新增、lock 回上一版）。 2026-11-17 追加：plan --changeset 产出 draft ChangeSet（model/menu/logic/schedule/iam/theme/datasource/page），通过 ChangeSet 校验。 2026-11-17 追加：--submit 直接写 .modu/proposals/changes（基线预检/审计）。"
+    },
+    {
+      "id": "L70",
+      "title": "绑定包声明校验 v1",
+      "status": "delivered",
+      "source": "packages/core/src/bindings/registry.ts#validateBindingDeclarations",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：pack.json bindings 声明 material/action/datasource-kind，从真实注册表派生校验；未知报 PACK_BINDING_NOT_BUILT。安装/运行时未做。 2026-11-17 追加：descriptor 带 source/元数据；modu bindings list/describe。"
+    },
+    {
+      "id": "L71",
+      "title": "数据包直接依赖 requires.packs/features",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#checkRequires",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：plan/apply 前校验 lockfile 已应用 packs 与 project.features；报 PACK_REQUIRES_MISSING/PACK_FEATURE_MISSING；不做传递求解。"
+    },
+    {
+      "id": "L72",
+      "title": "数据包 sealed + localOverrides v1",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#upgrade",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：sealed 包拒绝 apply --force/upgrade 覆盖项目已改文件；adopted 同时写 localOverrides；字段级 merge 未做。"
+    },
+    {
+      "id": "L73",
+      "title": "通用 assign 页面动作 v1",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#resource.assign",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：resource.assign 单字段指派（语义化 update）；命令 DSL 未加 assign 步骤。"
+    },
+    {
+      "id": "L74",
+      "title": "跨包同名目标冲突探测",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#planPack",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：plan 标 owners；apply 报 PACK_CONFLICT 并点名来源包；不做字段级 merge。"
+    },
+    {
+      "id": "L75",
+      "title": "数据包 --merge（JSON 数组按 id）",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#apply",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：跨包同名目标 --merge 按 id 合并数组；同 id 不同内容 PACK_MERGE_CONFLICT；对象/字段级 merge 未做。"
+    },
+    {
+      "id": "L76",
+      "title": "数据包 clean-room 验收",
+      "status": "delivered",
+      "source": "scripts/verify-clean-room.mjs#run",
+      "gates": [
+        "verify:clean-room"
+      ],
+      "note": "2026-11-17：空目录 new → pack apply（空骨架无需 --force）→ check → 幂等/plan same；7 项。"
+    },
+    {
+      "id": "L77",
+      "title": "数据包 --merge 对象递归",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#mergeJson",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：--merge 支持数组按 id + 对象递归；同 id/同字段冲突拒绝。verify:pack 35 项。"
+    },
+    {
+      "id": "L78",
+      "title": "clean-room 服务验收（serve/登录/配置/数据）",
+      "status": "delivered",
+      "source": "scripts/verify-clean-room-server.mjs#run",
+      "gates": [
+        "verify:clean-room:server"
+      ],
+      "note": "2026-11-17：new→pack apply→serve→/health→登录→config 页面→读项目库；6 项；按需跑。"
+    },
+    {
+      "id": "L79",
+      "title": "数据包 minPlatform 版本门禁",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#checkMinPlatform",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：pack.json minPlatform x.y.z；平台版本不足 PACK_MIN_PLATFORM；不做范围/传递求解。"
+    },
+    {
+      "id": "L80",
+      "title": "数据包 list/show/remove",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#removePack",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：list 读 lock；show 读 manifest；remove 只删未改文件、本地修改 adopted、lock 移除；39 项。"
+    },
+    {
+      "id": "L81",
+      "title": "版本面：modu version + minPlatform",
+      "status": "delivered",
+      "source": "scripts/modu.mjs#cmdVersion",
+      "gates": [
+        "verify:clean-room"
+      ],
+      "note": "2026-11-17：modu version/--version/-v；pack minPlatform 版本门禁；弃用/迁移注册表未做。"
+    },
+    {
+      "id": "L82",
+      "title": "升级/回滚演练（包+数据+重启）",
+      "status": "delivered",
+      "source": "scripts/verify-upgrade-drill.mjs#run",
+      "gates": [
+        "verify:upgrade-drill"
+      ],
+      "note": "2026-11-17：数据写入→pack upgrade→重启→数据保留→rollback→重启；6 项；不含二进制替换。"
+    },
+    {
+      "id": "L83",
+      "title": "license 严格模式验收",
+      "status": "delivered",
+      "source": "scripts/verify-license-strict.mjs#run",
+      "gates": [
+        "verify:license-strict"
+      ],
+      "note": "2026-11-17：有效 license 启动+日志客户；无效 license STRICT 拒启；3 项按需。"
+    },
+    {
+      "id": "L84",
+      "title": "离线包验收（tar 二进制 new/serve）",
+      "status": "delivered",
+      "source": "scripts/verify-offline.mjs#run",
+      "gates": [
+        "verify:offline"
+      ],
+      "note": "2026-11-17：已构建二进制打 tar，解压后 new/serve /health；4 项按需。"
+    },
+    {
+      "id": "L85",
+      "title": "同平台二进制替换演练",
+      "status": "delivered",
+      "source": "scripts/verify-binary-swap.mjs#run",
+      "gates": [
+        "verify:binary-swap"
+      ],
+      "note": "2026-11-17：v1 写数据→v2 二进制重启→数据保留→v1 回滚→数据保留；5 项按需；三平台未覆盖。"
+    },
+    {
+      "id": "L86",
+      "title": "binding pack 安装 v1",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#readManifest",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：kind=binding + bindings 声明；无贡献文件；apply 只写 lock；list/remove 可用；运行时未做。"
+    },
+    {
+      "id": "L87",
+      "title": "binding pack 运行时校验",
+      "status": "delivered",
+      "source": "modu-server/src/logicService.ts#validateBindingDeclarations",
+      "gates": [
+        "verify:binding-runtime"
+      ],
+      "note": "2026-11-17：serve 启动校验已安装 binding 与当前二进制匹配；不匹配 PACK_BINDING_NOT_BUILT；2 项按需。"
+    },
+    {
+      "id": "L88",
+      "title": "绑定槽位目录导出/漂移门禁",
+      "status": "delivered",
+      "source": "scripts/verify-bindings.mjs#check",
+      "gates": [
+        "verify:bindings"
+      ],
+      "note": "2026-11-17：platform/bindings.json 从真实注册表派生；verify:bindings 防漂移，进 verify:all。"
+    },
+    {
+      "id": "L89",
+      "title": "页面浏览器验收（hub+serve+登录）",
+      "status": "delivered",
+      "source": "scripts/verify-page-browser.mjs#run",
+      "gates": [
+        "verify:page-browser"
+      ],
+      "note": "2026-11-17：Playwright 打开 hub，服务端登录，渲染数据包页面；4 项按需。"
+    },
+    {
+      "id": "L90",
+      "title": "数据包停用/启用",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#disablePack",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：disable 移除未改文件/保留本地修改；enable 恢复缺失文件；业务数据不删；45 项。"
+    },
+    {
+      "id": "L91",
+      "title": "发布物清单（hash/版本）",
+      "status": "delivered",
+      "source": "scripts/release-manifest.mjs#artifact",
+      "gates": [
+        "verify:release-manifest"
+      ],
+      "note": "2026-11-17：生成 version+三平台二进制/workbench/能力目录 hash；--check 对拍；按需。"
+    },
+    {
+      "id": "L92",
+      "title": "MCP describe_capability",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#describePlatformCapability",
+      "gates": [
+        "verify:mcp"
+      ],
+      "note": "2026-11-17：按能力 id 返回状态/限制/证据/关联缺口；MCP 96 项全绿。"
+    },
+    {
+      "id": "L93",
+      "title": "MCP explain_gap",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#explainPlatformGap",
+      "gates": [
+        "verify:mcp"
+      ],
+      "note": "2026-11-17：按需求文本匹配能力/开放缺口/workaround/建议层级/下一步；MCP 97 项全绿。"
+    },
+    {
+      "id": "L94",
+      "title": "MCP plan_composition",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#planPlatformComposition",
+      "gates": [
+        "verify:mcp"
+      ],
+      "note": "2026-11-17：需求拆五段匹配能力/gaps/risks/plan/next；MCP 98 项全绿。"
+    },
+    {
+      "id": "L95",
+      "title": "MCP apply_plan",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#applyPlan",
+      "gates": [
+        "verify:mcp"
+      ],
+      "note": "2026-11-17：结构化 plan→draft ChangeSet；PageSpec 先校验；不直接改配置；MCP 99 项。"
+    },
+    {
+      "id": "L96",
+      "title": "MCP report_gap",
+      "status": "delivered",
+      "source": "scripts/modu-mcp-service.mjs#reportGap",
+      "gates": [
+        "verify:mcp"
+      ],
+      "note": "2026-11-17：项目缺口台账 + mcp 审计，不改平台；MCP 100 项全绿。"
+    },
+    {
+      "id": "L97",
+      "title": "modu gap list/report",
+      "status": "delivered",
+      "source": "scripts/modu.mjs#cmdGap",
+      "gates": [
+        "verify:gap-cli"
+      ],
+      "note": "2026-11-17：读项目 gaps，list 排序；report 聚合 byLayer/byPriority/byCapability 并可落盘。"
+    },
+    {
+      "id": "L98",
+      "title": "descriptor schema / bindings 导出",
+      "status": "delivered",
+      "source": "packages/core/src/bindings/registry.ts#exportBindings",
+      "gates": [
+        "verify:bindings"
+      ],
+      "note": "2026-11-17：platform/bindings.json 带 schemaVersion + descriptorSchema；verify:bindings 5 项校验字段/槽位。"
+    },
+    {
+      "id": "L99",
+      "title": "三平台发布物清单 + 二进制头校验",
+      "status": "delivered",
+      "source": "scripts/release-manifest.mjs#binaryHeaderProblem",
+      "gates": [
+        "verify:release-manifest"
+      ],
+      "note": "2026-11-17：darwin-arm64/linux-x64/windows-x64 主/MCP 二进制构建；清单含 hash；--check 校版本/hash/Mach-O/ELF/PE 头。"
+    },
+    {
+      "id": "L100",
+      "title": "G8 写后默认失效缓存",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#command.invoke",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：命令成功后 queryClient.invalidateQueries；作者契约 175 项；G8 缺口关闭（全量失效）。"
+    },
+    {
+      "id": "L101",
+      "title": "G6 persist 可选值",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#readPersistValue",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-17：{ $input, default } / { $ref, default }；缺位落 default，悬空仍拒绝；verify:logic 240 项。"
+    },
+    {
+      "id": "L102",
+      "title": "G7 空信号跳取",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#resource.list",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：空数组/空串 filter 跳过整次查询；作者契约 176 项；G7 缺口关闭。"
+    },
+    {
+      "id": "L103",
+      "title": "G9 completedAt 完成时间戳",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#transitionWrite",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-17：machine.completedAt { field, states[] }；进入完成态自动写 ISO；verify:logic 241 项。"
+    },
+    {
+      "id": "L104",
+      "title": "G2/G4 看板/甘特写回",
+      "status": "delivered",
+      "source": "packages/core/src/spec/recipes.ts#compileGantt",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：kanban move→resource.update、gantt reschedule→start/end；G8 缓存失效；作者契约 178 项。"
+    },
+    {
+      "id": "L105",
+      "title": "字段部分掩码",
+      "status": "delivered",
+      "source": "modu-server/src/dataProxy.ts#maskValue",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：fieldPolicies policy=mask；phone/amount/email preset + keepPrefix/keepSuffix；verify:runtime 196 项。"
+    },
+    {
+      "id": "L106",
+      "title": "调度 after 依赖 v1",
+      "status": "delivered",
+      "source": "modu-server/src/runtime.ts#execute",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：schedules.after，依赖上次未成功则跳过并记 lastSkipReason；校验引用/自环/环；自动触发链仍缺。"
+    },
+    {
+      "id": "L107",
+      "title": "通知模板 v1",
+      "status": "delivered",
+      "source": "modu-server/src/logicService.ts#notifyFromAutomation",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：automation.notify.template + vars；模板文件 notification-templates.json；仅站内信；渠道/重试未做。"
+    },
+    {
+      "id": "L108",
+      "title": "导入/导出列映射",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#resource.export",
+      "gates": [
+        "verify:authoring",
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：export.columnMap 表头映射；importRows columnMap 表头→字段；全量筛选/错误文件仍缺。"
+    },
+    {
+      "id": "L109",
+      "title": "模型 label/ui → 页面 scaffold",
+      "status": "delivered",
+      "source": "scripts/modu.mjs#cmdScaffold",
+      "gates": [
+        "verify:scaffold"
+      ],
+      "note": "2026-11-17：modu scaffold 读 models.json，label/placeholder/widget/required 生成 list-detail；4 项。"
+    },
+    {
+      "id": "L110",
+      "title": "scopeField 分给我",
+      "status": "delivered",
+      "source": "packages/core/src/iam/model.ts#scopeField",
+      "gates": [
+        "verify:scope"
+      ],
+      "note": "2026-11-17：rolePermissions.scopeField（仅 self）覆盖 owner_id 列；成员制多对多仍缺；verify:scope 34 项。"
+    },
+    {
+      "id": "L111",
+      "title": "全量导出 + 导入错误文件",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#resource.export",
+      "gates": [
+        "verify:authoring",
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：export fetchAll 分页 + filter；import errorsCsv；verify:authoring 180 / runtime 200。"
+    },
+    {
+      "id": "L112",
+      "title": "调度自动触发链",
+      "status": "delivered",
+      "source": "modu-server/src/runtime.ts#runDependents",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：after 成功后自动触发依赖链，深度上限 16；verify:runtime 201；group/order 未做。"
+    },
+    {
+      "id": "L113",
+      "title": "通知偏好（站内 kind 开关）",
+      "status": "delivered",
+      "source": "modu-server/src/store.ts#notificationPrefs",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：modu_notification_pref + GET/PUT /api/notifications/preferences；kind 关闭不落通知；渠道/重试未做。"
+    },
+    {
+      "id": "L114",
+      "title": "站内通知重试",
+      "status": "delivered",
+      "source": "modu-server/src/logicService.ts#notify",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：落库 3 次短退避；失败不假装发出；外部渠道按约束不做；verify:runtime 203。"
+    },
+    {
+      "id": "L115",
+      "title": "弃用登记 + 数据包缺口收口",
+      "status": "delivered",
+      "source": "scripts/verify-deprecations.mjs#check",
+      "gates": [
+        "verify:deprecations"
+      ],
+      "note": "2026-11-17：platform/deprecations.json + modu deprecations + 门禁；pack-data 生命周期缺口关闭。"
+    },
+    {
+      "id": "L116",
+      "title": "多对多成员制范围",
+      "status": "delivered",
+      "source": "modu-server/src/dataProxy.ts#resolveMemberConditions",
+      "gates": [
+        "verify:scope"
+      ],
+      "note": "2026-11-17：rolePermissions.scopeRelation + memberOf；代理解析关系表成 orgIn；失败闭合；verify:scope 35。"
+    },
+    {
+      "id": "L117",
+      "title": "P6 指标快照",
+      "status": "delivered",
+      "source": "scripts/metrics.mjs#metrics",
+      "gates": [
+        "verify:metrics"
+      ],
+      "note": "2026-11-17：platform/metrics.json（能力状态/缺口/claims + 代理比率）+ modu metrics + verify:metrics。"
+    },
+    {
+      "id": "L118",
+      "title": "pack-binding 边界裁定",
+      "status": "delivered",
+      "source": "platform/gaps.json#gap-20261117-pack-binding",
+      "gates": [
+        "verify:gaps"
+      ],
+      "note": "2026-11-17：新类型执行代码不能从包加载；descriptor/安装契约已交付，实现拒绝为配置能力（rejected，非伪 delivered）。"
+    },
+    {
+      "id": "L119",
+      "title": "verify:docs 全绿",
+      "status": "delivered",
+      "source": "docs/README.md#索引",
+      "gates": [
+        "verify:docs"
+      ],
+      "note": "2026-11-17：D4 索引补 7 条、D6 规划动词标 📋；D1–D9 全绿，文档漂移 0。"
+    },
+    {
+      "id": "L120",
+      "title": "verify:trace 历史豁免",
+      "status": "delivered",
+      "source": "scripts/verify-trace.mjs#evaluateCommits",
+      "gates": [
+        "verify:trace"
+      ],
+      "note": "2026-11-17：显式 legacyExemptShas + 理由门禁；21 条历史提交豁免，新增提交不得加入；trace 0 违规。"
+    },
+    {
+      "id": "L121",
+      "title": "发布清单签名/验签",
+      "status": "delivered",
+      "source": "scripts/release-signature.mjs#sign",
+      "gates": [
+        "verify:release-signature"
+      ],
+      "note": "2026-11-17：Ed25519 detached 签名 release-manifest sha256；临时密钥测试签发/验签/篡改拒绝；生产密钥托管未做。"
+    },
+    {
+      "id": "L122",
+      "title": "verify:all 定位/CLI/MCP 漂移修复",
+      "status": "delivered",
+      "source": "scripts/verify-positioning.mjs#EXEMPT",
+      "gates": [
+        "verify:positioning",
+        "verify:cli"
+      ],
+      "note": "2026-11-17：E.pack phase 同步、9 条按需豁免原因、§2.2 补 8 个动词、MCP 缺口语义更新。"
+    },
+    {
+      "id": "L123",
+      "title": "authDisabled 系统管理 UI 权限",
+      "status": "delivered",
+      "source": "packages/core/src/components/system-kit/permissions.ts#canRead",
+      "gates": [
+        "verify:system:browser"
+      ],
+      "note": "2026-11-17：authDisabled 开发态与端点一致，canRead/canWrite 放行；浏览器门禁改为兼容直登/服务端登录/免登录三态；11 项全绿。"
+    },
+    {
+      "id": "L124",
+      "title": "页面 notify 站内信投递",
+      "status": "delivered",
+      "source": "packages/core/src/spec/runtime.ts#notify",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：notify.to/notifyKind → 服务端站内信；需 modu.notification.send；未指定 to 仍 toast；authoring 181。"
+    },
+    {
+      "id": "L125",
+      "title": "审批加签页面",
+      "status": "delivered",
+      "source": "packages/core/src/pages/approvals/index.tsx#addSign",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：待办行加签按钮/Modal → POST add-sign；代理仍走 delegations.json；approval 仍 partial。"
+    },
+    {
+      "id": "L126",
+      "title": "审批代理页面/API",
+      "status": "delivered",
+      "source": "modu-server/src/main.ts#approvalDelegationsPost",
+      "gates": [
+        "verify:iam-api"
+      ],
+      "note": "2026-11-17：GET/POST/DELETE /api/approvals/delegations + 审批页代理设置；只允许自有代理；iam-api 191。"
+    },
+    {
+      "id": "L127",
+      "title": "命令 delete 写前历史快照",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#persist",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：delete id 形态记录 patch.before；recordHistory 落 action=delete；verify:runtime 204；deleteWhere 批量仍无逐行快照。"
+    },
+    {
+      "id": "L128",
+      "title": "file 字段类型 + 附件上传控件",
+      "status": "delivered",
+      "source": "packages/core/src/spec/materials/data.tsx#AttachmentField",
+      "gates": [
+        "verify:scaffold"
+      ],
+      "note": "2026-11-17：模型 type:file（text id）+ DataForm file 上传附件通道；scaffold 透传；文件管理器仍缺。"
+    },
+    {
+      "id": "L129",
+      "title": "附件管理器",
+      "status": "delivered",
+      "source": "modu-server/src/attachments.ts#handleAttachmentList",
+      "gates": [
+        "verify:iam-api"
+      ],
+      "note": "2026-11-17：GET/DELETE 附件元数据 + 对象删除 + 自己的附件限制；#/attachments 页面；iam-api 194。"
+    },
+    {
+      "id": "L130",
+      "title": "记录级 ACL",
+      "status": "delivered",
+      "source": "modu-server/src/auth.ts#recordAllowed",
+      "gates": [
+        "verify:scope"
+      ],
+      "note": "2026-11-17：resourceAcl.recordId deny 优先；数据代理出口过滤；分页 count 未下推；分享链接仍缺。"
+    },
+    {
+      "id": "L131",
+      "title": "分享链接 v1",
+      "status": "delivered",
+      "source": "modu-server/src/main.ts#shareCreate",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：token 单次返回、哈希入库、过期/撤销、按创建者权限只读单条；分享页面未做；runtime 205。"
+    },
+    {
+      "id": "L132",
+      "title": "分享只读页",
+      "status": "delivered",
+      "source": "packages/core/src/pages/share/index.tsx#SharePage",
+      "gates": [
+        "verify:layout"
+      ],
+      "note": "2026-11-17：/#/share/<token> 匿名只读单条；创建分享仍 API；record-acl 仍 partial。"
+    },
+    {
+      "id": "L133",
+      "title": "分享行按钮 recipe",
+      "status": "delivered",
+      "source": "packages/core/src/spec/recipes.ts#shareRow",
+      "gates": [
+        "verify:authoring"
+      ],
+      "note": "2026-11-17：list-detail shareRow → resource.share→POST /api/share；作者契约 183；批量记录 ACL 未做。"
+    },
+    {
+      "id": "L134",
+      "title": "MODU_FEATURES 版次裁剪",
+      "status": "delivered",
+      "source": "packages/core/src/features/registry.ts#featureAllowlist",
+      "gates": [
+        "verify:edition"
+      ],
+      "note": "2026-11-17：启动期白名单 + FEATURE_DISABLED；3 项门禁；tree-shaking 未做。"
+    },
+    {
+      "id": "L135",
+      "title": "关系字段 labelField + scaffold",
+      "status": "delivered",
+      "source": "scripts/modu.mjs#cmdScaffold",
+      "gates": [
+        "verify:scaffold"
+      ],
+      "note": "2026-11-17：relations.labelField；scaffold 生成 relation 字段；反向导航仍缺；scaffold 6。"
+    },
+    {
+      "id": "L136",
+      "title": "deleteWhere 批量写前快照",
+      "status": "delivered",
+      "source": "packages/core/src/logic/command.ts#deleteWhere",
+      "gates": [
+        "verify:logic"
+      ],
+      "note": "2026-11-17：delete.where 先 store.query 再删，逐行 patch.before；verify:logic 242；外部写/保留期仍缺。"
+    },
+    {
+      "id": "L137",
+      "title": "历史归档/保留期",
+      "status": "delivered",
+      "source": "modu-server/src/store.ts#exportHistory",
+      "gates": [
+        "verify:runtime"
+      ],
+      "note": "2026-11-17：exportHistory JSONL 端点 + pruneHistory 管理端点；外部数据源写仍不记录；runtime 206。"
+    },
+    {
+      "id": "L138",
+      "title": "版次清单（community/enterprise）",
+      "status": "delivered",
+      "source": "platform/editions.json#editions",
+      "gates": [
+        "verify:editions"
+      ],
+      "note": "2026-11-17：版次 feature 清单 + 子集/存在性门禁；启动期白名单已有；tree-shaking 未做。"
+    },
+    {
+      "id": "L139",
+      "title": "数据包 spec 结构预检",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#planOf",
+      "gates": [
+        "verify:pack"
+      ],
+      "note": "2026-11-17：pack 内 specs 在 planOf 结构预检（PACK_SPEC_INVALID）；verify:pack 46。"
+    },
+    {
+      "id": "L140",
+      "title": "剩余能力状态审计",
+      "status": "delivered",
+      "source": "platform/catalog.json#status",
+      "gates": [
+        "verify:gaps"
+      ],
+      "note": "2026-11-17：relation-one/history/pack.data/pack.binding 的剩余项是明确边界而非未做，状态从 partial 改 available；product.editions 仍 partial（tree-shaking）。"
+    },
+    {
+      "id": "L141",
+      "title": "版次开关边界收口",
+      "status": "delivered",
+      "source": "platform/catalog.json#product.editions",
+      "gates": [
+        "verify:edition",
+        "verify:editions"
+      ],
+      "note": "2026-11-17：启动期白名单+版次清单为已交付能力；tree-shaking 明确不在 0.x，状态 available + 限制，不无限期 partial。"
+    },
+    {
+      "id": "L142",
+      "title": "发布流程实测 + 就绪度报告",
+      "status": "delivered",
+      "source": "docs/requirements/release-readiness-2026-11-17.md#1. 本次发布流程实测",
+      "gates": [
+        "verify:binary",
+        "verify:npm",
+        "verify:release"
+      ],
+      "note": "2026-11-17：release/server/binary/npm/manifest 实测；修正 verify:binary 的 new 过时断言；报告剩余 28 项与优先级；未做生产签名/上传/跨平台运行时/Docker。"
+    },
+    {
+      "id": "L143",
+      "title": "0.1.4 发布包准备 + 开发签名",
+      "status": "delivered",
+      "source": "scripts/release-signature.mjs#sign",
+      "gates": [
+        "verify:npm",
+        "verify:release-signature"
+      ],
+      "note": "2026-11-17：0.1.3 已在 npm 不可覆盖，准备 0.1.4；四包 dry-run 通过；开发密钥签名清单；npm 未登录，真实发布待用户认证。"
+    },
+    {
+      "id": "L144",
+      "title": "npm 0.1.5 发布 + version 修复",
+      "status": "delivered",
+      "source": "modu-server/src/version.ts#cliVersion",
+      "gates": [
+        "verify:npm",
+        "verify:binary"
+      ],
+      "note": "2026-11-17：四包 0.1.5 发布，latest=0.1.5，安装态 modu version 通过；0.1.4 弃用；version 由构建期 define 注入。"
+    },
+    {
+      "id": "L145",
+      "title": "版次构建 tree-shaking：社区版产物物理不含企业码",
+      "status": "delivered",
+      "source": "modu-server/build.mjs#MODU_EDITION",
+      "gates": [
+        "verify:edition-build"
+      ],
+      "note": "2026-11-18：BUILD_EDITION 三元 DCE（前端）+ enterpriseSurface seam stub 替换（server）+ applyEditionFeatureCeiling 运行时兜底；三拍板（system 管理面全切走 CLI / IAM CLI 写通道留 / CLI 治理面不算企业码）见 docs/requirements/editions.md §2；modu-mcp 不裁（follow-up）。**同日冻结**（L146 阶段 0）：机制保留未启用，verify:edition-build 转按需。"
+    },
+    {
+      "id": "L146",
+      "title": "产物保护加固：dist 源码泄露封堵 + bytecode 实验定论 + 版次冻结",
+      "status": "delivered",
+      "source": "modu-server/src/staticFiles.ts#isStaticBlocked",
+      "gates": [
+        "verify:surfaces",
+        "verify:hub",
+        "verify:binary"
+      ],
+      "note": "2026-11-18：阶段1 生产 sourcemap 关闭（workbench/cockpit）+ 静态层 isStaticBlocked 拒 map（hub resolveStatic 与 serve 形态 A 共用，hub 用诱饵文件断言 404）+ vendor map 剥离 + surfaces 零 .map 断言；阶段2 bun 1.3.14 --bytecode 与明文源码共存（缺省 cjs 因 TLA 报错、--format=esm 能跑且功能完好但不防提取）→ 不改构建，实验结论入 deploy.md §8.6，机密继续锁 Rust（@modu/native），verify:binary 加内嵌产物零 .js.map 断言（抓旧产物悬空注释）；阶段0 L145 版次冻结（editions.md 🟡/AGENTS/verify-all EXCLUDED/catalog）；阶段3 iam migrate 提示改指 modu admin credential set。"
+    },
+    {
+      "id": "L147",
+      "title": "审批域对照闭环（14 缺口修复）+ 零代码指标门禁 verify:zcr + 四域打包 PTR 50%",
+      "status": "delivered",
+      "source": "platform/tasks/O-zero-code-metrics-and-packs.md",
+      "gates": [
+        "verify:runtime",
+        "verify:logic",
+        "verify:check",
+        "verify:authoring",
+        "verify:zcr",
+        "verify:pack",
+        "verify:dsl",
+        "verify:docs",
+        "verify:gaps",
+        "verify:trace",
+        "verify:shell",
+        "verify:provider",
+        "verify:binding",
+        "verify:peers",
+        "verify:iam",
+        "verify:scope",
+        "verify:admin",
+        "typecheck"
+      ],
+      "note": "2026-11-18：① 审批域第二业务域对照：examples/approval（0 行业务代码，68/68 用例）+ 14 缺口（G1–G14）当天全部修复并回填 gaps delivered（回调只认引擎路径/发起闸门+去重/decidedBy 下发/approval.submit 动作/pack 带 approvals/check org_id 校验/幂等键护栏/params 表值优先/菜单 iam 过滤/filter= 报错/rowAction when/decimal lint/props 提示；AGENTS 铁律 2 v2.12 两条先行）；② O1 指标门禁 verify:zcr（ZCR/EIR/PTR/GCR 可从 .modu/metrics.json + packs.lock + gaps.json 复算，进 verify:all）；O2 四域打包（pm.core+visuals+demo/shop.core/leave.core/approval 自铺底，PTR 11%→50%，干净目标 137 文件逐字节一致，断言入 verify:pack）；O3 GCR 两级口径。并发提示：claims.json 曾被另一会话整文件覆盖（本批 L145/L146 旧号被占），本条目为合并后登记。"
+    },
+    {
+      "id": "L148",
+      "title": "数据包动词进安装态：实现下沉 core 单一实现 + server CLI pack 动词 + MCP pack_validate/pack_apply",
+      "status": "delivered",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
+      "gates": [
+        "verify:pack",
+        "verify:mcp",
+        "verify:docs",
+        "verify:positioning",
+        "verify:zcr",
+        "verify:dsl",
+        "verify:gaps",
+        "check:boundaries",
+        "verify:server",
+        "typecheck"
+      ],
+      "note": "2026-11-18 任务卡 O 第 1 步：scripts/modu-pack.mjs 实现逐字节下沉 packages/core/src/pack/packOps.ts（唯一实现：仓库态 wrapper / 安装态 modu pack 动词 / MCP 两工具共用）；modu-server/src/packCli.ts 注入 cliVersion 兜底 MODU_PLATFORM_VERSION；MCP 两个工具（pack_validate 只读、pack_apply 受控写，路径限项目内相对，防穿越+审计）；verify:mcp 增三例（校验通过/穿越拒绝/铺底写 lockfile）；CORE_SERVER_SAFE 加 packOps（R6a/R6b 0 违规）；catalog/capabilities 证据锚点重指；cli-surface §2.2 与 AGENTS §七 标注安装态可用。"
+    },
+    {
+      "id": "L149",
+      "title": "第三业务域数据点：资产借还与盘点（0 行代码、12 需求全 C0、KCR=0、PTR 56%）",
+      "status": "delivered",
+      "source": "examples/asset/README.md",
+      "gates": [
+        "verify:zcr",
+        "verify:pack",
+        "verify:dsl",
+        "verify:docs"
+      ],
+      "note": "2026-11-18 任务卡 O4：examples/asset 最小闭环（3 表/1 状态机/6 命令含 batch/5 规则/3 页/43 用例/34 授权/种子/asset.core 包自铺底）；modu check 6 分节 + 43/43 用例全绿；ZCR 100%（12/12 全 C0）、EIR 0、PTR 50%→56%（5/9）；零平台源码改动（KCR=0），三个表达力发现（concat 是数组内置/字符串拼接用 +、compute 先于 validate 需 nil 守卫、权限桩单独成文件）写进案例 README，不进缺口台账；roadmap §9.7 数据点 + §B 通用性清单更新为三域。"
+    },
+    {
+      "id": "L150",
+      "title": "闭环：pack 安装态验收（verify:npm 54 项）+ DSL 权限桩 ↔ 真实 casbin 的缝（verify:check 交叉一致）+ 二进制负向样本修正",
+      "status": "delivered",
+      "source": "scripts/verify-npm.mjs#processBinaryPath",
+      "gates": [
+        "verify:npm",
+        "verify:binary",
+        "verify:check",
+        "verify:scope",
+        "verify:docs"
+      ],
+      "note": "2026-11-18：① build:npm 重建三平台双产物（0.1.5），verify:npm 增安装态 `modu pack validate/apply` 冒烟（50→54 项全绿），并把进程级隔离断言的 cmdline 判定改为 ps→lsof 兜底（沙箱/最小容器无 ps 时不假红）；verify:binary 46/0（负向样本从 pack 改为 doctor——pack 已进 server 载体）。② DSL 权限桩与真实 casbin 之间的缝用 verify:check 新用例补上：示例项目命令 permission 与菜单 permission.obj 必须被 iam 授权（精确或 .* 通配）覆盖，6 个应用全绿；真实拒绝先由 verify:scope C 段（命令执行器 PERMISSION_DENIED）与 verify:runtime 守。AGENTS §七 两处描述同步。"
+    },
+    {
+      "id": "L151",
+      "title": "第三域第二波：运行态走查 + 调度/附件/图表/事件外联四原语面（N=16 全 C0、KCR=0、3 条 harness 语义缺口登记）",
+      "status": "delivered",
+      "source": "examples/asset/README.md",
+      "gates": [
+        "verify:zcr",
+        "verify:pack",
+        "verify:dsl",
+        "verify:gaps",
+        "verify:docs"
+      ],
+      "note": "2026-11-19 examples/asset 第二波（紧接 L149）：① 四条新需求全 C0——调度 asset.borrow.overdue-scan（schedules.json + asset.overdue.scan batch + r-sched/u-scheduler 调度身份）、借用凭证附件（receipt file 列 + Upload mode:server + asset.receipt.set）、资产总览图表页（Chart + resource.list 服务端聚合）、事件外联（integrations.json 订阅 borrowed/returned/retired → bearer tokenRef webhook）；② 运行态全链走查：serve+hub+receiver+浏览器，借出/归还事件外发实测（信封与 leave→notify 同形、零死信）、逾期扫描标记落库、盘点闭环、调度手动触发、总览图表/凭证抽屉截图确认；③ 运行态撞出四坑全部案例级修复（种子信封/id/org_id、uuid 主键、timestamptz 参数化、resources.include 数组、Drawer open 必填）+ 登录后菜单不重算——与 G13 同族的 harness 语义缺口登记 3 条 open（C4 lint 候选），KCR 保持 0；④ metrics N=16、asset.core v0.2.0（32 贡献文件对拍一致）、49/49 用例、check 7 块。"
+    },
+    {
+      "id": "L152",
+      "title": "第三域 lab-compliance 二期：化验管理全量模型+API（六模块 / org 档 / 244 用例）+ coerce 前导零修复",
+      "status": "delivered",
+      "source": "examples/lab-compliance/README.md",
+      "gates": [
+        "verify:dsl",
+        "verify:zcr",
+        "verify:check",
+        "verify:runtime",
+        "verify:scope",
+        "verify:model",
+        "verify:provider"
+      ],
+      "note": "2026-11-20 examples/lab-compliance 第二期（紧接 L151）：① 模型 8→33 表、命令 10→76、规则 9→74、状态机 4 台、调度 3 条（status.scan batch×3，actor=u-scheduler），采样/检测/报告/药剂/计量/字典六模块后端全量（用户口径：采样点作数据字典、检测因子单一事实源贯穿采样/检验/报表）；② org 档升级（iam.json 组织树+12 角色+工号即 $actor+158 授权，数据范围 tenant/own_org_subtree/self 三档运行态实测）；③ 四类质控判定与限值判定落成 compute 规则（阈值读数据行，请求体自报无效）；④ 测试 142→244 用例全绿、metrics N=28 全 C0；⑤ 引擎发现 7 条（受控读 undefined 绑首行 / persist 固定根 / refs.ts 成员链 ≤2 级 / coerce 前导零 / transition+状态列互斥 / 幂等缓存进程内 / MBEL 无日期算术）；⑥ 平台修复 1 处：pgliteQuery.coerce 前导零数字串转 Number 导致工号式 id 过滤永不匹配（verify:runtime 215/0）；⑦ 运行态真机走查：org 档登录→双发号→登记采样→验收→建任务→录结果→复核全链 + API 正负例（401/403/DECISION_REJECTED）；UI（PageSpec 一比一还原）按用户口径分轮交付。"
+    },
+    {
+      "id": "L153",
+      "title": "lab-compliance UI 轮：19 个 PageSpec 一比一还原（24 spec / relation 下拉 / JSON 兜底行编辑）+ overview 改版",
+      "status": "delivered",
+      "source": "examples/lab-compliance/README.md",
+      "gates": [
+        "verify:dsl",
+        "verify:check",
+        "verify:zcr",
+        "verify:runtime"
+      ],
+      "note": "2026-11-20 紧接 L152 的 UI 轮：① 19 个新 spec（采样计划/采样单/移动端/因子/方法/曲线/质控图/限值/任务/委外/报告/统计/溯源/药剂/领用/流水/盘点/器具/校验记录）+ overview 改版（七域待办计数），侧栏分组对齐原型，状态机七/五/四态页签 + 行操作按状态 when 显隐；② DataForm type:relation 关系下拉启用（人员/因子/曲线/限值/批次/任务动态选项，替代一期静态 options）；③ 行编辑四处（瓶清单/委外结果/盘点实盘/报告汇集）用 JSON 文本域 + 命令层 fromJSON 容错（UI 字符串与 API 数组两态），行编辑物料登记缺口；④ 4 命令 JSON 容错 + 3 规则输入容错（bottle/item/report/check rows），244→252 用例全绿（新增 3 页面测试 + overview 改版测试）；⑤ menus 31 项对齐原型分组 + iam 27 条新页面码授权（verify:check 交叉一致过）；⑥ 参数/角色/日志三页映射平台能力不重复建模。⑦ 真机发现第 8 条引擎缺口：self 档 × 无 owner_id 列 = 裸 SQL 错（G7 只护 org_id），案例侧 iam 修 4 条 tenant，平台修复方向登记。"
+    },
+    {
+      "id": "L154",
+      "title": "平台引擎缺口 #1/#2/#3/#6/#8 修复 + #7 UDF 解法落地（labs 消费：临期盘点/资质派工/留样扫描）",
+      "status": "delivered",
+      "source": "examples/lab-compliance/README.md",
+      "gates": [
+        "verify:logic",
+        "verify:runtime",
+        "verify:check",
+        "verify:dsl",
+        "verify:zcr",
+        "verify:scope"
+      ],
+      "note": "2026-11-20 引擎发现系统性评估（L152 登记 8 条 → 本条修复 6 条 + 1 条配置解法 + 1 条维持文档化）：① #3 refs.ts 解析器支持成员链胶合形态 member(member(id:a.b).c)（dump_ast 对 ≥3 级链的后缀无逗号粘内层闭括号；后缀解析为非引用 suffix 节点，4+ 级循环消化）——表达式成员链不再限 2 级；② #1 受控读 by 引用缺位 fail-closed（runSlot 返回 STEP_REF_DANGLING 进审计）+ 内存库 query({}) 与服务端对齐返回空集；可选加载统一 when 守卫（labs 10 处 + shop order.print 链式加载 1 处，chain-loads 审计过 approval/asset/leave/pm 无此形态）；③ #2 validate persistAvailable 收编 beforeLoad/enrich 具名绑定（校验器与运行时能力对齐，persist 直接引用 $seqRule.format 不再误报）；④ #8 check 新增「self 档 × 属主列」分节（G7 的 self 版），上线即抓 labs 4 处潜伏授权改 tenant；⑤ #6 命令幂等台账 db 化：执行器可选 idempotencyStore 后端 + 骨架库 modu_idempotency（幂等键 PK + 首次结果 jsonb），跨重启/热重建同键重放（审计 replay、响应 replay:true，真机实测），台账写失败不阻塞业务，跨实例在途互斥归部署边界；⑥ #7 MBEL 无日期算术 → 配置层 UDF 解法（用户提示）：内核整数加法在 ns 级大数下无损（实测 date+30d−date==86400000000000），.modu/logic/functions.json 定义 add_days_ns(ns,n)（n=nil 返回 nil 守卫式；UDF 名不能带点实测），四条 status.scan 升级「过期+临期」双判定（阈值 params 守卫式）+ 新增 lab.sub-status.scan 留样到期扫描（08:35 调度，keep_soon/keep_expired 双列）；⑦ #5 维持约束（同命令 transition+状态列互斥，resample 分支规则直写模式文档化）、#4 coerce 已在 L152；⑧ labs 消费：建任务资质闸门（检测人资格过期禁分派）；门禁 logic 249/runtime 215/check 32/dsl 53/zcr/scope 36 全绿，labs 254 用例全绿；未做登记：计划自动建单（batch.persist 支持 per-item sequence 已确认，方案两段式 mark→dispatch）、报告 PDF print、行编辑物料。"
+    },
+    {
+      "id": "L155",
+      "title": "计划自动建单两段式（mark 台账去重 → dispatch 逐行发号）+ lab-compliance 真机跑通",
+      "status": "delivered",
+      "source": "examples/lab-compliance/README.md",
+      "gates": [
+        "verify:dsl",
+        "verify:zcr",
+        "verify:check"
+      ],
+      "note": "2026-11-20 接 L154 评估结论的未做项 ①：① 新模型 lab_plan_gen（gen_key 唯一 = 计划号|业务日，编号规则模板/起始值快照列——batch 内 sequence 无法再受控读规则行）；lab_sample_plan +stype、lab_sample_order +gen_key（可空唯一，库层兜底当日一计划一张）；② lab.plan.gen-mark（batch over 启用计划，header 受控读当日台账 many + groupBy 去重，行级 compute 规则 lab.plan-gen-mark 返回台账行数组/空数组跳过：停用/过截止/无项目/当日已生成，insertMany keyColumns=[gen_key]）；③ lab.plan.gen-dispatch（batch over 台账 filter {status:待生成} ——跳过逻辑在 filter，sequence 只对真待建行发号；**batch.persist 复用 applyPersistSteps，sequence 逐行执行**——mark→dispatch 两段式成立的引擎依据；逐行 SP+YP sequence → insert 采样单（sampler=计划负责人、gen_key）→ 回写已生成+单号）；④ 业务日 = input.today（测试/手动）或 params.today（调度口径），空串哨兵缺省整批空转（调度 input 静态的 G6 约束）；header 台账读 when 守卫（input.today 缺位不触发 fail-closed）；⑤ 调度 00:00 mark + 00:05 dispatch（runMissed）；⑥ 用例 254→260 全绿（mark 4 例：只落应建行/同日重去重/换天新桶/today 缺位空转；dispatch 2 例：双发号建单+台账回写/重跑空转）；⑦ 真机跑通：mark 4 计划 → dispatch SP-20261120-001..004（CY-01/03/05/07，含 stype 快照）→ 台账已生成+单号回写，0117 self 见 3 生成单、0155 tenant 见 12 行；⑧ 引擎发现补充：batch.shape 只能 $item.*（规则快照进 header 绑定）、EXPR 三元引用 undefined 绑定会 EXPR_UNDEFINED_VALUE（空串哨兵）、case 级 setup 不合并、store 断言行数必须相等。"
+    },
+    {
+      "id": "L156",
+      "title": "对外 REST：lab-compliance api.json 交付 + 权限码形态对齐（apiV1 资源名 / --write-iam 授权码）",
+      "status": "delivered",
+      "source": "examples/lab-compliance/README.md",
+      "gates": [
+        "verify:api",
+        "verify:dsl",
+        "verify:check"
+      ],
+      "note": "2026-11-20 用户报 /api/v1 文档 API_NOT_CONFIGURED：① labs 交付 .modu/api.json（13 只读资源 + 1 聚合 sample-chains[瓶/子单] + 21 命令；fields=[\"*\"] 为显式同意并注明真实项目应逐列白名单）；② 修平台缺陷：apiV1 对外读把资源名传成 `${ds}:${table}`（权限码 modu.resource.pglite:...），与 iam 既有口径 modu.resource.modu_app.<table>.read 永不匹配 → 对外资源读恒 403；改为传 table（与页面/代理同一形态，两处调用点：bundle 从表 + 主资源）；③ 修 apiCli --write-iam 生成的授权码 `${table}.read`（少 modu.resource. 前缀）→ 改 `modu.resource.<table>.read` 并覆盖 bundles 表，提示文案同步；④ docs/requirements/public-rest-api.md 错误示例的权限码改正；⑤ 演示调用方 lab-erp（keyRef LAB_API_KEY → IAM 服务用户 api-lab + 角色 r-api-lab-erp 34 条 tenant 授权），密钥只在 ~/.modu-lab-api-key，apps.json 用 LAB_API_KEY_FILE 引用；⑥ 真机：/openapi.json 200（OpenAPI 3.1 49 paths）、/docs 200、filter[status] 读回采样单、聚合 sample-chains 读回（1+K 请求）；⑦ 验证盲区记录：verify:api 在 MODU_AUTH_DISABLED=1 下跑，权限码错配不会被它发现——本次缺陷即由此漏到真机；后续可在该门禁加一条「带真 IAM 的最小调用」；⑧ 另记：migrate:pg-data 在 PG 新建骨架库上会因 modu_outbox.delivery_status（runtime 才补列）中断一次，需补列后重跑（未修，登记缺口）。"
+    },
+    {
+      "id": "L157",
+      "title": "历史回填：0.1.6–0.1.10 的对外 REST 面 / 模型 DSL / 可视化文档页 / 发布提交（补可追溯性）",
+      "status": "delivered",
+      "source": "docs/requirements/public-rest-api.md",
+      "gates": [
+        "verify:api",
+        "verify:cli",
+        "verify:docs",
+        "verify:npm"
+      ],
+      "note": "2026-11-20 0.1.11 发布前跑 verify:all 发现 verify:trace T3 红：2026-11-19 会话产出的 15 条提交改了平台代码却没带 `Claim:` 尾注（06e2edc/1a3d1d1/cbfc9e0/6519c89/40ad068/86d563c 对外 REST 面与纯后端模式、77e1f74 模型 DSL 与 MCP 三工具、cfbb925/e71dd3e /docs 离线渲染器与脚本修复、2f1bd19 方案文档，以及 b564c44/0fb9fd9/9443f2e/635e98c 等 0.1.6–0.1.10 发布提交与 package.json 版本行）。处置经用户确认：**不改台账豁免线、不扩 legacyExemptShas**，而是对这批**未推送**提交做 message 补尾注（内容/树零变动，只加 `Claim: L157` 一行），改动本体当时已交付（对外 REST API 能力在 0.1.6 发布说明里可查、/docs 与 model 动词有 verify:api/verify:cli/verify:npm 覆盖）。本条只承担可追溯性回填，不宣称新工作。"
+    },
+    {
+      "id": "L158",
+      "title": "逻辑四键目录化 + 条目级增量写（.modu 随项目膨胀的解法）",
+      "status": "delivered",
+      "source": "docs/requirements/logic-write-and-check.md",
+      "gates": [
+        "verify:mcp",
+        "verify:check",
+        "verify:pack",
+        "verify:changeset",
+        "verify:iam-api",
+        "verify:dsl"
+      ],
+      "note": "2026-11-20 用户提出 `.modu/*.json` 随功能膨胀（lab-compliance：commands 139KB/79 条、rules 122KB/75 条）、没有按模块管理的轴、难维护。实测加载**不是**瓶颈（四键 354KB 合并解析 1.3ms，且只在启动与 1s 指纹轮询发生，不进请求路径）；真成本是「加一条规则要回传全部条目」≈35k token，以及编辑/冲突被锁在整文件粒度。处置分两层（各自可单独回滚）：① 写通道加 `mode:\"upsert\"` + `deleteIds`（只发改动，单文件形态同样受益）；② 逻辑四键支持 `.modu/<kind>/<module>.json` 目录布局，不变式「id 是身份、文件只是布局」——合并后仍走同一份 validateLogic，LOGIC_ID_DUP 抓跨文件重复，单文件与目录并存直接拒收；`layout` 显式且不带 content = 零载荷迁移/回滚。连带修三处会被拆分静默打穿的地方：`env create` 配置目录白名单（漏拷 = UAT 里零规则、闸门全放行）、PACK_LAYOUT_CONFLICT（包铺底造并存态）、配置热重载指纹只盯单文件（verify:iam-api 断言目录形态第 3 代 watch 重载）。models/iam/menus 刻意不拆：模型按表铺平、授权矩阵是横切表、菜单是整树替换。真机对拍：lab-compliance 副本拆 rules 75→22 文件 / commands 79→21 / machines 4→4，`modu check` 0 错误、逐条深等，合回单文件后逐条深等。补（2026-11-20）：`modu test` 的装载器 `scripts/dsl-test/project.ts` 也改走同一 `readKind`——此前只认单文件，目录化之后测试工件全部变成「target 指向不存在的命令」（verify:dsl 在 lab-compliance 上实证），测试链会静默失去覆盖；现 verify:dsl 覆盖该形态。"
+    },
+    {
+      "id": "L159",
+      "title": "insert 回传生成的主键（同一条命令内父写子）",
+      "status": "delivered",
+      "source": "docs/requirements/business-logic.md",
+      "gates": [
+        "verify:logic",
+        "verify:runtime"
+      ],
+      "note": "2026-11-20 用户问「三级主-子-孙每级键都必须在写之前算出来」是否合理。定位到真缺口不是业务键，而是 `insert` 的 `into` 只绑入参、不绑数据库生成的主键（uuid 在 commit 时才生成）。处置：`UnitOfWork.insert` 返回 `{id}`（调用时生成，不是 commit 时），`insert` 步骤的 `into` 绑 `{...values, id}`，后续步骤可写 `$header.id`；内存与 PGlite（单库 commit / 双库 commitSplit）三处实现同改；校验器允许 persist 后步引用前步 `into`。连带修「同一命令对同一骨架资源多次 insert 因 count+1 拿到同一个 id」的既有空洞（按 UoW 内递增分配）。业务键（单号/编码）仍保留为跨命令、可重放的对账键——两条路并存。`insertMany` 不回传 ids（见 L160 评估口径）。"
+    },
+    {
+      "id": "L160",
+      "title": "T1 项目插件可运营化：契约补齐 / 按应用隔离 / 启用清单目录化 / MCP 写通道 / 端到端门禁",
+      "status": "delivered",
+      "source": "docs/requirements/project-extension-contract.md",
+      "gates": [
+        "verify:logic",
+        "verify:programmability",
+        "verify:mcp",
+        "verify:plugin",
+        "verify:check",
+        "verify:dsl",
+        "verify:runtime",
+        "verify:server",
+        "verify:multi-app",
+        "verify:docs"
+      ],
+      "note": "2026-11-20 用户要求把 T1（.modu/scripts 进程内插件）从「能加载」做成「可运营」。五项必做 + 三项可选全部落地：① 契约静默缺口：插件步骤的 with 解析后进 ctx.args（之前完全丢弃）、插件不再接受 into（写了 PLUGIN_INTO_UNSUPPORTED，之前静默忽略）、patch.decision 同步 scope.decision（之前 persist 里 $decision 解析不到）；② modu test 两个 CLI 入口都接 attachProjectPlugins（与 serve 同一个 loadProjectPlugins），含 {plugin} 的命令用例不再 PLUGIN_NOT_FOUND；③ 命名/文档对齐：插件名 = 文件名 ^[a-z0-9_-]+$（点号不合法），文档与 verify:logic 的 proj-b.special-metering 全部改 hyphen，「TS 插件」改「JS 插件（.js/.mjs）」；④ 多应用隔离：插件表从进程级全局 Map 改为每个 CommandService 一份、createCommandExecutor 显式注入（给了表就不再回落全局），部署纪律写进 deployment.md（进程权限不隔离，多租户共进程禁用 T1）；⑤ 写入通道：MCP script_write（路径锁死 .modu/scripts/、原子写、.backup 备份、审计、可选 scope 同时维护启用清单、拒绝 legacy→manifest 的隐式切换）；⑥ 可观测：/health.plugins|pluginDetails|pluginMode、/api/apps 每应用 plugins、插件失败栈进服务端日志（响应/审计仍只留人话）；⑦ 启用清单：.modu/extensions/<scope>/<manifest>.json 目录形态（generic 通用 / business 业务强相关，scope 可自定义），目录存在即 allowlist（未声明的 server 脚本拒绝启动）、enabled:false 明确关闭（check 报 PLUGIN_DISABLED）、legacy 无清单位保持兼容；env create 复制 scripts/extensions；⑧ 端到端门禁 verify:plugin：serve 启动加载 → POST /api/cmd 跑通 → 重启后仍可用 → modu test 同源加载 → 坏插件拒绝启动。验证：verify:logic 253、verify:runtime 216、verify:mcp 121、verify:programmability 13、verify:plugin 8、verify:dsl 53、verify:multi-app 24 全绿。"
+    },
+    {
+      "id": "L161",
+      "title": "历史回填：78d5891（模型迁移安全/低锁 DDL + 种子显式 refresh + S3 附件驱动）",
+      "status": "delivered",
+      "source": "docs/requirements/attachment-storage.md",
+      "gates": [
+        "verify:model",
+        "verify:seeds",
+        "verify:attach-s3",
+        "verify:docs"
+      ],
+      "note": "2026-11-20 补可追溯性：提交 78d5891 改了平台代码（modu-server 的 attachmentStore/backup/projectDb/seedImport、core/models 迁移与种子、scripts/verify-all/verify-attach-s3 等）但提交信息缺 `Claim:` 尾注，verify:trace T3 红。按 L157 同一处置口径给该提交做 message 补尾注（内容/树零变动，只加 `Claim: L161` 一行）。本条只登记它已交付的事实与门禁，不宣称新工作：迁移/种子存量预检（脏数据降级不阻塞启动）、库非空先自动备份、DSN 低锁 DDL（CONCURRENTLY / NOT VALID+VALIDATE）、枚举值集漂移 drop+add、种子文件显式 {refresh,rows}、S3 附件驱动（项目隔离前缀/老对象回退/health 真探测）与 verify:attach-s3 门禁。"
+    },
+    {
+      "id": "L162",
+      "title": "扩展清单可运营化：MCP extension_list/extension_write + check/env 门禁 + pack 边界 + 能力登记",
+      "status": "delivered",
+      "source": "docs/requirements/project-extension-contract.md",
+      "gates": [
+        "verify:mcp",
+        "verify:check",
+        "verify:env",
+        "verify:pack",
+        "verify:docs",
+        "verify:positioning"
+      ],
+      "note": "2026-11-20 在 L160 基础上补齐「应用侧能运营扩展清单」的最后一截：① MCP 新增 extension_list（只读：清单/scope/enabled/api/plugins 文件状态/未声明 server 脚本/legacy 标记）与 extension_write（只改清单：开关、换 scope、设置组内 plugins 全量集合、note；校验脚本存在 + surface:server + 同清单 api 一致 + 跨清单不重复；原子写 + .backup/extensions 备份 + 审计 + dryRun）；② verify:check 新增扩展夹具（PLUGIN_DISABLED / legacy 自动加载 / PLUGIN_NOT_DECLARED / PLUGIN_FILE_MISSING / PLUGIN_MANIFEST_INVALID），verify-env 断言 scripts/ 与 extensions/ 随环境派生；③ 能力目录登记 L2.plugin 并同步矩阵（47 条），证据接 verify:logic/programmability/plugin/mcp/check；④ pack v1 明确不携带插件：contributions 声明 scripts/extensions/plugins 报 PACK_PLUGIN_UNSUPPORTED（verify:pack 覆盖），文档写明跨项目复用代码走 T2 进程外适配器；⑤ 热更新重新评估：维持「改脚本/清单需重启」，理由（ESM 模块身份/在途命令/审计重放/收益有限）写进契约 §C2c，开发态便利另立项。边界：extension_write 不做删除（停用用 enabled:false；删除脚本/清单仍不在 MCP 面），留作后续。"
+    },
+    {
+      "id": "L163",
+      "title": "发布惯例：annotated tag + GitHub Release（v0.1.12 首次执行）",
+      "status": "delivered",
+      "source": "AGENTS.md",
+      "gates": [
+        "verify:docs"
+      ],
+      "note": "2026-11-20 用户要求仓库建立 git tag / GitHub Release 惯例。AGENTS §八 npm 发布章程新增第 7 条：每次发版在发布提交上打 annotated tag `v<version>`（tag message = 发布说明，取自发布提交正文去掉 Claim 行），四包 registry 可见后推送 tag，并用同一份说明建 GitHub Release（`gh release create ... --verify-tag`）；禁止 lightweight tag；仓库无 CHANGELOG，发布说明以发布提交正文为唯一来源；0.1.0–0.1.10 不追认回填。第 8 条明确 publish 执行者：构建/验收/tag/Release 由 agent 做，npm publish 默认用户执行，用户明确要求且本机凭据可用时 agent 可代发（本次 0.1.12 即代发）。首次落地：annotated tag v0.1.12 → 发布提交 5f85d11（main），GitHub Release https://github.com/delmore7/modu/releases/tag/v0.1.12 。"
+    },
+    {
+      "id": "L164",
+      "title": "跨平台产物的原生内核：按目标平台内嵌绑定 + 运行期 TS 兜底 + MODU_NATIVE 开关（win32 exe 起不来）",
+      "status": "delivered",
+      "source": "modu-server/src/nativeKernel.ts#MODU_NATIVE=off",
+      "gates": [
+        "verify:server",
+        "verify:binary",
+        "verify:native",
+        "verify:scope"
+      ],
+      "note": "2026-11-20 用户报 npm/windows-x64/modu-windows-x64.exe（0.1.12）在 Windows 上启动即退，日志为「@modu/native 原生绑定缺失（win32-x64）」。根因两条：① build.binary.mjs 内嵌绑定时取 process.platform/arch（构建机）而非 --target，macOS 打包的 windows exe 里原样装着 darwin-arm64 Mach-O（1 974 400 字节），Linux 打包机上是 ELF；外层壳仍是 PE，verify:binary 只查文件头故一直判绿。② packages/native/index.js 在模块求值时就 throw，缺绑定/格式不符 = 整个 serve 起不来（与 license、与原生的使用者无关的路径一并死）。排查口径修正：exe 里大量 7f 45 4c 46 是 bun 运行时比较 ELF 魔数的机器码（81 38 7f 45 4c 46），不是内嵌 ELF 模块——判据改为「各平台 .node 全文子串」。处置：① build.binary 的 writeModuWrapper(target) 只内嵌该目标平台自己的 index.node，缺席就不内嵌并如实打日志（绝不拿构建机的顶替）；② 新增 modu-server/src/nativeKernel.ts 作为 @modu/native 唯一装配点：await import 失败或 MODU_NATIVE=off 时回退 core 的 TS 语义源（语义源，verify:native 逐例相等），启动日志打印实际用的是哪一个；license 无 TS 实现，无原生内核时只告警、MODU_LICENSE_STRICT=1 下拒启（与原语义一致）。门禁：verify:server 产物态实例固定 MODU_NATIVE=off 启动（整段行为等价断言即 TS 兜底 ≡ native 对拍，并断言日志确实走兜底）；verify:binary 新增「产物未内嵌异平台绑定」字节级断言 + 「本平台绑定在场则必须内嵌」。验证：verify:server 26 项、verify:binary、verify:native、verify:scope 全绿。未解决：win32 PE 原生绑定仍未产（需该平台/交叉 cargo 产物），故 win32 产物是「能跑（TS 内核）」不是「有原生内核」；目标平台运行时实测仍缺。"
+    },
+    {
+      "id": "L165",
+      "title": "对外 REST 完善：过滤算子配置绑定 + 统一响应信封 + OpenAPI 文档分组",
+      "status": "delivered",
+      "source": "modu-server/src/apiV1.ts#envelopeOf",
+      "gates": [
+        "verify:api",
+        "verify:docs"
+      ],
+      "note": "用例：lab-erp 对接方不想学 PostgREST 值语法、且要稳定信封与可读文档。三条落地：① 过滤算子进配置——api.json 的 filters 支持 \"status\"（=eq）与 {field,operator}（eq/neq/gt/gte/lt/lte/like/ilike/in），调用方只传 ?status=x，门面翻成内部 PostgREST 列键查询；值自带算子的旧写法（?status=eq.x / filter[status]=in.(...)）原样透传，双路径并存；未声明的查询键一律 400（不静默忽略成全表）。② 统一信封 {code, message, data}：成功 code=HTTP 状态/message=Success/data=业务结果（列表 data.items+total/limit/offset，单条 data 直接是行，命令 data=CommandResult）；失败 data=null、message=\"<业务码>：说明\"；/docs 与 /openapi.json 不套信封。③ 真分组：resources/bundles/commands 支持 group（缺省 resources/commands）→ OpenAPI operation tags + 根 tags（顺序=声明顺序），Swagger UI 与内置离线渲染器同源；lab api.json 按六模块分组 49 接口。验证：verify:api 81 项（含等价矩阵/信封/分组/多应用 503）。"
+    },
+    {
+      "id": "L166",
+      "title": "模型表/字段说明落数据库 COMMENT（note/label → PG 注释）+ 首建表枚举预检修复",
+      "status": "delivered",
+      "source": "packages/core/src/models/migrate.ts#planModelComments",
+      "gates": [
+        "verify:model",
+        "verify:runtime",
+        "verify:seeds",
+        "verify:check",
+        "verify:docs"
+      ],
+      "note": "用例：models.json 里的表/字段说明只存在于 spec 与内省元数据，数据库层看不见（DBeaver/pgAdmin 空白），且首建表时枚举约束会被预检误降级。落地：① 纯函数 planModelComments + 双侧执行器（core syncModelComments / server applyModelComments）在迁移后把 title+note（表）与 note（字段，回落 label）写成 COMMENT ON TABLE/COLUMN，含引擎列 id/version/deleted_at；幂等（与活库一致不重发）、改说明覆盖、spec 无说明的列不写也不清空手工注释；注释不算结构变更（不进 applied、不触发迁移前备份），失败降级 warning 不阻塞启动；活库读取器补 obj_description/col_description，内省 description 与 DB 注释同文（modelTableDescription）。② 校验 note 必须是字符串（表/字段），模板与 lab 示例补说明（lab 补 47 个缺 label 字段 + 1 张表 note）。③ 顺手修 preflight：本轮才建的表跳过存量预检，首建库一次建出枚举约束（旧行为要第二次启动才补）。验证：verify:model 78 项（COMMENT 幂等/覆盖/不误删/首建枚举）、真库回读 obj_description/col_description 实测。"
+    },
+    {
+      "id": "L167",
+      "title": "发行产物原生绑定门禁：verify:npm 断言不得内嵌异平台 .node（0.1.12 linux 回归）",
+      "status": "delivered",
+      "source": "scripts/verify-npm.mjs#未内嵌异平台原生绑定",
+      "gates": [
+        "verify:npm"
+      ],
+      "note": "用户报 0.1.13 时代 linux-x64 发行二进制内嵌 macOS 原生模块、serve 起不来。复现定性：0.1.12 的 linux 包确实含完整 darwin .node（旧 build.binary 按 process.platform 取绑定，bun 运行时把它解到 /tmp/*.node dlopen → invalid ELF header），0.1.13 已由 L164 构建修复（linux 二进制零 Mach-O，amd64 容器内 check/serve 实测通过）。漏检根因：verify:binary 会重建产物且不在 verify:all，发布前置只跑 verify:npm，没有任何门禁对**马上 pack 的字节**做跨平台绑定断言。本次新增 verify:npm ②b：对 npm/<dir> 待发布文件逐个断言——异平台 .node 全文子串出现即失败；MCP 二进制零绑定；原生目标必须内嵌本平台绑定。实证：新旧 linux 产物分别命中/不命中 darwin 绑定。"
+    },
+    {
+      "id": "L168",
+      "title": "model-cli DSN 迁移传参错位修复 + 集成出站错误留痕（0.1.13）",
+      "status": "delivered",
+      "source": "modu-server/src/modelCli.ts#openProjectDb(`dsn:",
+      "gates": [
+        "verify:model"
+      ],
+      "note": "e527289（现 1288fc4）补登记（当时漏 Claim 尾注，verify:trace T3 判红）。① model migrate 的 DSN 模式从未跑通：openProjectDb 的 DSN 要走 options.dsn，此前被传成第二参数 dataDir——按 DSN 值 mkdir 直接 ENOENT；修正后真 PG 项目的 CLI 迁移可用（迁移前自动备份走通，verify:model DSN 段覆盖）。② 集成出站失败只回 status:'error' 且 response:null，底层 cause（DNS/连接/证书）一起丢掉——logicService 出站调用补 console.error 留痕（spec.id + message + code），锚点 modu-server/src/logicService.ts#modu-integration。"
+    },
+    {
+      "id": "L169",
+      "title": "架构审查数据面单源化：写路径 data_scope 下推修复 + ScopeCondition 全链 IR + 只读护栏收拢 + 骨架/算子/绑定规则表单源",
+      "status": "delivered",
+      "source": "modu-server/src/pgliteQuery.ts#scopeWhere",
+      "gates": [
+        "verify:scope",
+        "verify:provider",
+        "verify:logic",
+        "verify:dsl",
+        "verify:model",
+        "verify:embed",
+        "verify:agg"
+      ],
+      "note": "架构审查 C3/C4/C5(core)/C6/C7 + 残项 B3/B4/B6（三路走查报告 .modu 之外，报告稿见 /tmp 会话）。核心修复两个洞：① 写路径 data_scope 算完即丢——dataProxy.write 把 scopeToPostgrest 结果传给只认 GET 分支的 extraConditions，知道行 id 可跨 own_org PATCH/DELETE；现 ScopeCondition[] IR 经 pgliteQuery.scopeWhere（唯一 IR→SQL 渲染器）直进 buildUpdate/buildDelete/casUpdate 的 WHERE，0 行→404 ROW_NOT_FOUND，上游转发以文本 AND，memberOf 写路径同样解析，POST 按 tenantEq 注入 tenant_id（服务端值覆盖 body）。② 关系子查询 targetScope string[]→IR（FlatJoin/RelationSort/RelationFilter 四处渲染走 scopeWhere），文本往返整链删除。其余：只读护栏 withWriteGuard 单源（3 adapter 18 stub 删，铁律 3 逃生口语义保留）；parseModelsFile 单源（5 处口径统一）+ readLiveSchema 去重（删 108 行拷贝）；STEP_INTO_MODE/STEP_KNOWN_KEYS/SLOT_PIPELINE 常量单源 + INTO_REQUIRED 堵 JSON 缺 into 的静默丢弃；CAS_IDENT/casEncodeValue 拷贝删除；算子表 QUERY_OPERATOR_MAP 单源进 spec/types.ts。锚点另见 modu-server/src/dataProxy.ts#resolveMemberConditions、packages/core/src/logic/types.ts#STEP_INTO_MODE。"
+    },
+    {
+      "id": "L170",
+      "title": "架构审查 server 装配：36 业务 handler 拆 routes.ts（注入 deps）+ store/UoW conformance（抓修 commitSplit 数据丢失）+ resolveLogic 生产接线 + findUser/resolveParams 收窄",
+      "status": "delivered",
+      "source": "modu-server/src/routes.ts#createBusinessHandlers",
+      "gates": [
+        "verify:runtime",
+        "verify:multi-app",
+        "verify:iam-api",
+        "verify:api",
+        "verify:apps-reload",
+        "verify:binding",
+        "verify:admin",
+        "verify:check",
+        "verify:seeds",
+        "verify:perf"
+      ],
+      "note": "架构审查 C1/C2/C5(server)/C8/C9 + 残项 B1/B2/B5。① 36 个业务 handler 从 main() 拆到 routes.ts 的 createBusinessHandlers(deps)（systemRoutes L145 同款注入模式），main.ts 2750→2017 行，APP_ROUTES 单表 make 全改 H.*；actor 匿名回退 seam 四份手抄收成 resolveActorOrAnonymous；hookPost 内联 SQL 拆 hooks.projectHookRowOps。② verify:runtime 新 N 节 Memory↔Pglite conformance（36 断言，同场景对拍）——当场抓出 commitSplit 骨架分支缺 updateWhere/deleteWhere：多库/DSN 形态业务键更新掉进按 id 删除分支=静默数据丢失，已补齐与单事务路径同语义；batchReader 对拍（createSqlBatchReader 抽 factory）+ 业务表写路径场景。③ .modu/logic/overrides.json 经 core resolveLogic 接进 loadLogicBundle（铁律 5 生产生效；无文件=恒等零行为变化；check.ts 同源报 mismatch；热重载监视收录）。④ findUser/resolveParams 收 iamState reach-in。锚点另见 modu-server/src/store.ts#commitSplit、modu-server/src/logicService.ts#createSqlBatchReader。"
+    },
+    {
+      "id": "L171",
+      "title": "trend trade 钩子搬家：插件沙箱 afterCommit 受控项目库（M7）+ 持仓重算出平台（铁律 5/10）",
+      "status": "delivered",
+      "source": "modu-server/src/pluginDb.ts#createPluginDbHandle",
+      "gates": [
+        "verify:programmability",
+        "verify:position-derive",
+        "verify:trade-flow",
+        "verify:gate-params",
+        "verify:runtime",
+        "verify:trend-discipline"
+      ],
+      "note": "架构审查顺带记录的「trend 业务逻辑长在平台代码」活例修复：① 平台新执行位——SlotHandlerCtx 增可选 ctx.db（PluginProjectDb，M7：仅 afterCommit 插槽注入，事务外自动提交/失败不回滚落失败审计可重试；护栏=modu_app.* 白名单+单语句+其它 schema 拒绝+字面量打码，pluginDb.ts）；事务内插槽 fail-closed（写库不参与命令事务）。② trend 项目 .modu/scripts/holdings-rebuild.js 承载重算（holdingsDerive.ts 362 行算法逐字移植+named exports 供门禁对拍）；trade.register/update afterCommit 挂插件（同步语义=旧审计钩子）；调度 trend.holdings.rebuild 每 5 分钟兜底（种子/外部写入全被幂等全量重算覆盖）。③ modu 删码：holdingsDerive.ts 删除 + includes(\"trade\") 字符串钩子×2 删除；invoke() 参数口径统一（参数表全量值覆盖调用方=v2.12①，调度/automation 插件从此拿得到表值）；verify:position-derive 改载 trend 插件导出对拍并移出 verify:all（EXCLUDED+EXEMPT 登记，MODU_TREND_DIR 指认）；verify:programmability 新 P12a/P12b。真机验证：trade register → holding_detail 同步重建（qty/净成本/均价正确、人工行保留）✓。既有欠账（与迁移无关，迁移前对照 serve 复跑同败）：verify:trade-flow「缺日期」断言过时（G8 后 IDEMPOTENT_KEY_UNDEFINED 先于 DECISION_REJECTED）已顺手修正；verify:trend-discipline 35/37 / verify:trend-tooltips 12/17 / verify:fetch-loop 2/7 为 trend 规格演进后门禁未跟的存量漂移，待 trend 侧单独跟进。锚点另见 modu-server/src/logicService.ts#pluginDb、packages/core/src/logic/types.ts#PluginProjectDb。"
+    },
+    {
+      "id": "L172",
+      "title": "对外 OpenAPI 文档可读性：业务化描述 + 应用侧文档声明（title/note/info/groups/input/idField）",
+      "status": "delivered",
+      "source": "packages/core/src/api/openapi.ts#buildOpenApi",
+      "gates": [
+        "verify:api",
+        "verify:mcp",
+        "verify:docs"
+      ],
+      "note": "用户指出应用侧 Swagger 提示过于技术向（「算子固定为 eq（api.json 绑定…）」「走 PostgREST 兼容路径」），且 OpenAPI 里平台侧写死两处无法由应用侧完善：单条路径参数恒为 {id}、命令请求体恒为空 object。落地：① 文档语言业务化——过滤参数改成「按『状态』筛选：等于；值也可写成 eq.值」，不出现 api.json / 内部查询语法 / PostgREST；② 应用侧文档声明面：api.json 新增 info(title/version/description)、groups(tag 说明)、resources/bundles/commands 的 title、filters[].description、关系 note、commands[].input（JSON Schema 请求体模型，只进文档不参与运行期校验）；③ 路径参数名跟随 idField（idField=no → /v1/persons-by-no/{no}，运行期解析不变，纯文档/生成客户端可读）；④ 模型语义自动进文档：label/note/enumValues/required → title/description/enum/required，decimal 落 string（金额不丢精度），date/datetime/uuid 带 format；⑤ 固定接口 {base}/health（免鉴权）与 {base}/resources（发现）补进 OpenAPI，标准 401/403/429 失败响应统一描述，发现接口补回 idField（对接方据此拼单条地址）；⑥ 校验跟进：保留路径名（health/resources/commands/docs/openapi）不许被资源占用，info/groups/title/note/input/filters.description 形状不合法在 check 阶段拒绝；⑦ MCP get_skill 增加「对外接口文档（api.json，面向对接方）」一节，明确只写业务含义、不写平台内幕，并给出 input/idField/bundles 写法。验证：verify:api 新增 OpenAPI 文档纯函数断言（业务化文案/无实现词/字段语义/input/路径参数/decimal/固定接口/校验负例），verify:mcp 断言 skill 引导；lab-compliance 的 api.json 补 info/groups/title/命令 input 作正例。"
+    },
+    {
+      "id": "L173",
+      "title": "integration ↔ slot 最小通路：入向 webhook 直接注入命令插槽",
+      "status": "delivered",
+      "source": "modu-server/src/hooks.ts#HookCommandTarget",
+      "gates": [
+        "verify:runtime",
+        "verify:iam-api"
+      ],
+      "note": "2026-11-25，用户要求 integration 与 slot 双向可达、先做最小实现。不新增第二条 I/O 通道：slot → integration 仍只有命令插槽的 {call,with,into}（事务内零网络、write 仅 afterCommit 不变）；integration → slot 复用 hooks.json，新增与 into 互斥的 command 目标——认证通过后 payload 成为命令 input（固定附加 event），由六个插槽校验/决策/写库/再调集成。actor 显式时按 IAM 身份判权，缺省 hook:<id> 不凭空获得权限（只够 permission:null）；命令拒绝按错误码回 403/404/422，成功 → 200 + runId；幂等只认命令 idempotentBy。落表目标原样保留。门禁：verify:runtime 5d-12..14（配置互斥/payload 注入/插槽拒绝）+ verify:iam-api（真 serve command hook → 200 + runId）。"
+    },
+    {
+      "id": "L174",
+      "kind": "capability",
+      "title": "agent 交付闭环：ChangeSet 机器判决 + 硬门禁 + 工作项 + 注意力视图 + 项目工作租约",
+      "status": "delivered",
+      "source": "modu-server/src/changeApply.ts#validateChangeItems",
+      "gates": [
+        "verify:changeset",
+        "verify:docs"
+      ],
+      "note": "P1 判决/工作项/注意力（P2）/并发准入（P3）四块：判决落 verification（afterHash+status+gates+at+by），apply 缺判决/失败/内容被偷换一律 409，`--allow-unverified` 是显式逃生口且落审计；工作项派生状态；注意力按「为什么需要你」五桶；租约 2 槽位含死 pid/心跳回收。"
+    },
+    {
+      "id": "L175",
+      "kind": "capability",
+      "title": "ai harness：领域循环 runner / modu generate / doctor --ai / modu eval / 坏 spec 语料 / 上下文记忆与 prompts",
+      "status": "delivered",
+      "source": "packages/core/src/ai/runner.ts#runSpecLoop",
+      "gates": [
+        "verify:ai",
+        "verify:mcp",
+        "verify:cli",
+        "verify:docs"
+      ],
+      "note": "循环 extract→validate→repair 为一份实现；燃料 flag→env→.modu/.ai.json；MCP repair_turn 与 prompts 原语；context_remember/get/bootstrap/lint/review + modu://context；评估走案例台账（核心物料口径）+ 坏 spec 语料回放；借进程客户端（A2A 与 opencode）。"
+    },
+    {
+      "id": "L176",
+      "kind": "capability",
+      "title": "IAM 双源：file 与库（modu_iam_state）同语义，rev 乐观并发 + 写透失效 + 双向迁移",
+      "status": "delivered",
+      "source": "modu-server/src/iamState.ts#ensureIamStateTable",
+      "gates": [
+        "verify:iam-db",
+        "verify:iam",
+        "verify:iam-api",
+        "verify:docs"
+      ],
+      "note": "project.json 的 iam.source=db 时库为唯一真源（dsnRef 只写 env 名、pollMs 下限 250ms）；file 模式行为不变。唯一写实现 iamWrite 分派：写前备份上一版、rev CAS、审计带 storage；旁路面收口（check 按 source 路由、ChangeSet iam kind 在 db 模式 409、cockpit 矩阵按 source 取数、口令端点按库判存在、/__modu/config 的 iam 来自运行中加载器快照）。已知偏离：本地 dataDir 形态的 cockpit 回环只读通道未做（serve 运行时明确提示无法直读，不拿过期文件充数）。"
+    },
+    {
+      "id": "req-20261101-multi-app-and-real-tables",
+      "kind": "app-proposal",
+      "title": "单进程多应用 + 命令写真实 modu_app 表（含 onReject 拒绝留痕）",
+      "status": "delivered",
+      "source": "scripts/verify-multi-app.mjs",
+      "gates": [
+        "verify:multi-app",
+        "verify:apps"
+      ],
+      "appSideProposal": "/Users/dexter/workspace/trend/.modu/proposals/requirements/req-20261101-multi-app-and-real-tables.json",
+      "note": "平台侧已交付并有门禁（verify:multi-app + verify:apps）；应用侧提案文件的 status 已回填为 accepted（2026-11-11 对账确认，trend/.modu/proposals/requirements/req-20261101-multi-app-and-real-tables.json），T6「已交付 ↔ 提案状态一致」不再报漂移。这条留在台账里的价值是：它是「未批先行」的标本——能力先落地、回填滞后了六天，而门禁只能在该提案文件本机可读时才比得出来。"
+    },
+    {
+      "id": "req-20261102-persist-by-key",
+      "kind": "app-proposal",
+      "title": "落库第二件：按业务键 update（keyColumns 的「更新」语义）",
+      "status": "accepted",
+      "source": "docs/requirements/relations-aggregation-forms-roadmap.md#req-20261102-persist-by-key",
+      "gates": [
+        "verify:logic",
+        "verify:dsl"
+      ],
+      "appSideProposal": "/Users/dexter/workspace/trend/.modu/proposals/requirements/req-20261102-persist-by-key.json",
+      "note": "评估结论（2026-11-05）：**收下，未做**。persist 现在只能按 id 改行；trend 持仓页真合并（已拍板口径 2026-11-02 第 3 条）压着这条欠账，roadmap §12 明确「本轮四项能力都不覆盖它」。 【2026-11-11 第 1 件交付，第 2 件仍欠】提案【1】按业务键 update 已落地，定形为 `persist.update.where`（业务键等值条件，与 `id` 二选一，都写/都不写在 modu check 即报错）：logic/types.ts 的 PersistStep.where + logic/command.ts 的 updateWhere 事务操作 + modu-server/src/businessTables.ts#updateWhereSql 与 store.ts 两条方言分支。**语义与提案设想不同**：提案建议默认 `onNoMatch:\"skip\"`，实现定为**失败闭合**——命中 0 行即 `STEP_UPDATE_NO_MATCH` 整条命令回滚（静默改 0 行正是提案【B】要防的「以为改了其实没改」）。门禁 verify:logic §22；案例 examples/lab-compliance 的 lab.cert.renew / lab.permit.revise / lab.seq.update 走真实 where 回写，由 verify:dsl 全案例扫描执行。提案【2】**未做**：`insertMany.keyColumns` 仍是「先按业务键 deleteWhere 再 insert」，没有 `mode:\"upsert\"`，所以【B】的验收点（持仓段重取后 snapshot.fields_absent 原样还在）依旧不成立——另立 open 主张跟踪，本条不声称提案已全部交付。应用侧提案 status 已同步回填 accepted（含 resolution.delivered / outstanding，AGENTS §八 要求的交付后回填）。"
+    }
+  ]
+}

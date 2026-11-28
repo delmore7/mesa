@@ -1,0 +1,397 @@
+[
+ {
+  "id": "stock.in.create",
+  "permission": "shop.stock.in.create",
+  "idempotentBy": [
+   "ref"
+  ],
+  "note": "入库：同一外部单号重复提交走幂等（返回首次结果、零新写）。写库两步都落**真表**（modu_app.*）——写裸资源名会进 modu_cmd_entity，页面读的是真表，于是「命令说成功、页面一个数字都不变」（businessTables.ts 文件头记的就是这个坑）。\nderived.amount 用 `derived.unit_price == nil ? nil : input.qty * derived.unit_price`：MBEL 0.5.0 的类型化方言下 `int * nil` 是 EXPR_TYPE_ERROR（0.3.7 时代静默为假/nil），而 compute 槽在 validate 之前跑，entity 为 nil 时会先炸。缺位记 nil，由规则侧的 `!= nil` 守卫短路兜住。注：这条解释原本写在插槽步骤的 note 上，而插槽步骤的 schema 不收 note 键（modu check 直接报 SLOT_UNSUPPORTED_SHAPE），所以搬到命令级说明里。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.products",
+     "by": {
+      "sku": "$input.sku"
+     },
+     "into": "product"
+    },
+    {
+     "from": "modu_app.inventories",
+     "by": {
+      "sku": "$input.sku",
+      "warehouse_id": "$input.warehouseId"
+     },
+     "into": "entity"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.unit_price",
+     "expr": "input.unit_price == nil ? (product == nil ? nil : product.cost_price) : input.unit_price"
+    },
+    {
+     "into": "derived.amount",
+     "expr": "derived.unit_price == nil ? nil : input.qty * derived.unit_price"
+    },
+    {
+     "into": "derived.qty_after",
+     "expr": "entity == nil ? nil : entity.qty + input.qty"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "stock.in-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.stock_moves",
+    "values": {
+     "sku": "$input.sku",
+     "direction": "in",
+     "qty": "$input.qty",
+     "unit_price": "$derived.unit_price",
+     "amount": "$derived.amount",
+     "ref": "$input.ref",
+     "period": "$input.period",
+     "status": "ok",
+     "org_id": "$input.orgId",
+     "owner_id": "$actor"
+    }
+   },
+   {
+    "kind": "update",
+    "resource": "modu_app.inventories",
+    "id": "$entity.id",
+    "values": {
+     "qty": "$derived.qty_after"
+    }
+   }
+  ]
+ },
+ {
+  "id": "stock.out.create",
+  "permission": "shop.stock.out.create",
+  "idempotentBy": [
+   "ref"
+  ],
+  "note": "出库：余额判定只用事务内受控读的 entity，不信前端传来的余额；被拒时 onReject 用独立事务往 stock_rejects 补一行——主事务已回滚，没有这一行就查不到「今天为什么没出成库」（AGENTS 铁律 2 末句）。\nderived.amount 用 `derived.unit_price == nil ? nil : input.qty * derived.unit_price`：MBEL 0.5.0 的类型化方言下 `int * nil` 是 EXPR_TYPE_ERROR（0.3.7 时代静默为假/nil），而 compute 槽在 validate 之前跑，entity 为 nil 时会先炸。缺位记 nil，由规则侧的 `!= nil` 守卫短路兜住。注：这条解释原本写在插槽步骤的 note 上，而插槽步骤的 schema 不收 note 键（modu check 直接报 SLOT_UNSUPPORTED_SHAPE），所以搬到命令级说明里。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.inventories",
+     "by": {
+      "sku": "$input.sku",
+      "warehouse_id": "$input.warehouseId"
+     },
+     "into": "entity"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.unit_price",
+     "expr": "input.unit_price == nil ? (entity == nil ? nil : entity.avg_cost) : input.unit_price"
+    },
+    {
+     "into": "derived.amount",
+     "expr": "derived.unit_price == nil ? nil : input.qty * derived.unit_price"
+    },
+    {
+     "into": "derived.qty_after",
+     "expr": "entity == nil ? nil : entity.qty - input.qty"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "stock.out-check",
+     "into": "decision"
+    }
+   ],
+   "onReject": [
+    {
+     "kind": "insert",
+     "resource": "modu_app.stock_rejects",
+     "values": {
+      "sku": "$input.sku",
+      "qty": "$input.qty",
+      "reason": "$decision.reason",
+      "ref": "$input.ref",
+      "period": "$input.period",
+      "org_id": "$input.orgId",
+      "owner_id": "$actor"
+     }
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.stock_moves",
+    "values": {
+     "sku": "$input.sku",
+     "direction": "out",
+     "qty": "$input.qty",
+     "unit_price": "$derived.unit_price",
+     "amount": "$derived.amount",
+     "ref": "$input.ref",
+     "period": "$input.period",
+     "status": "ok",
+     "org_id": "$input.orgId",
+     "owner_id": "$actor"
+    }
+   },
+   {
+    "kind": "update",
+    "resource": "modu_app.inventories",
+    "id": "$entity.id",
+    "values": {
+     "qty": "$derived.qty_after"
+    }
+   }
+  ]
+ },
+ {
+  "id": "inventory.adjust",
+  "permission": "shop.inventory.adjust",
+  "idempotentBy": [
+   "reqId"
+  ],
+  "note": "人工调库存（盘点/纠错）。幂等键用唯一的 reqId 而不是业务字段——业务字段相同的两次调整可能是两次真实操作。并发保护在规则 inventory.adjust-check 里判 expectedVersion（业务表的 ifVersion 在命令通道不生效，见规则注）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.inventories",
+     "by": {
+      "sku": "$input.sku",
+      "warehouse_id": "$input.warehouseId"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "inventory.adjust-check",
+     "into": "decision"
+    }
+   ],
+   "onReject": [
+    {
+     "kind": "insert",
+     "resource": "modu_app.stock_rejects",
+     "values": {
+      "sku": "$input.sku",
+      "qty": "$input.new_qty",
+      "reason": "$decision.reason",
+      "ref": "$input.reqId",
+      "period": "$input.period",
+      "org_id": "$input.orgId",
+      "owner_id": "$actor"
+     }
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.inventories",
+    "id": "$entity.id",
+    "values": {
+     "qty": "$input.new_qty"
+    }
+   }
+  ]
+ },
+ {
+  "id": "replenish.confirm",
+  "permission": "shop.replenish.confirm",
+  "idempotentBy": [
+   "taskId"
+  ],
+  "note": "采购处理补货单（确认/忽略）。这张单据的行是 self 档的靶子：读侧由服务端下推 owner_id = 当前用户，写侧靠命令的规则守卫防重复推进。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.replenish_tasks",
+     "by": "$input.taskId",
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "replenish.confirm-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.replenish_tasks",
+    "id": "$entity.id",
+    "values": {
+     "status": "$input.status"
+    }
+   }
+  ]
+ },
+ {
+  "id": "replenish.scan",
+  "permission": null,
+  "idempotentBy": [],
+  "note": "补货建议扫描（调度每 6 小时 + 页面「重算」按钮）：batch 一次读整张库存表，逐行跑 compute 规则，把结果写回**同一行**（update by $item.id）。permission 显式写 null = 公开命令（v2.11 ④：漏配权限码不再等于公开写端点，豁免必须写出来）。为什么建议写回库存行而不是插一张任务表：batch 的每行写库只有 insert/update 两种形态，没有「按业务键 upsert」，重跑必然撞唯一键（缺口见 README）。\n⚠️ shape 的投影键必须与规则里读的字段名**逐字一致**：本命令原先投影成 camelCase 的 reorderPoint，而规则读 row.reorder_point，于是 nil 短路把所有行都判成「不建议」（0）——batch 不报错、只给错答案，用例集是唯一的探测器（规则用例 replenish.suggest-qty 断的就是这个形状）。",
+  "slots": {},
+  "persist": [],
+  "batch": {
+   "model": "inventory",
+   "orderBy": "sku",
+   "limit": 5000,
+   "shape": {
+    "row": {
+     "qty": "$item.qty",
+     "reorder_point": "$item.reorder_point"
+    }
+   },
+   "steps": [
+    {
+     "rule": "replenish.suggest-qty",
+     "with": {
+      "row": "$row"
+     },
+     "into": "derived.suggest"
+    },
+    {
+     "expr": "derived.suggest > 0",
+     "into": "derived.needs"
+    }
+   ],
+   "persist": [
+    {
+     "kind": "update",
+     "resource": "modu_app.inventories",
+     "id": "$item.id",
+     "values": {
+      "suggest_qty": "$derived.suggest",
+      "needs_replenish": "$derived.needs",
+      "scanned_at": "$input.scannedAt"
+     }
+    }
+   ],
+   "whenEmpty": "skip"
+  }
+ },
+ {
+  "id": "order.create",
+  "permission": "shop.order.create",
+  "idempotentBy": [
+   "orderNo"
+  ],
+  "note": "销售订单（头 + N 行明细，一次调用一个事务）。三条纪律：① 合计与行小计都在 compute 槽**服务端算**（MBEL 管道聚合 sum(input.items | map(.qty * .unit_price))；projection 对缺位记 0 短路——compute 在 validate 之前跑，不短路会 EXPR_TYPE_ERROR 先炸，沿 stock 命令的口径），客户端传多少都不算数；② 明细落库用 insertMany（rows 指向 derived.rows 的投影数组，values 里 $item.* 取当行字段、$input/$actor 注入每行的 order_no/org_id/owner_id——MBEL map 的 projection 闭包不捕获外层 env，order_no 不能在投影里注入，只能在 persist values 里注入）；③ 商品存在性由外键兜底（撞 FK = SQL 错误），行序由页面给的 line_no 保证，打印件按它稳定输出。",
+  "slots": {
+   "compute": [
+    {
+     "into": "derived.rows",
+     "expr": "input.items == nil ? [] : map(input.items, {sku: (.sku == nil ? \"\" : .sku), product_name: (.product_name == nil ? \"\" : .product_name), qty: (.qty == nil ? 0 : .qty), unit_price: (.unit_price == nil ? 0 : .unit_price), amount: (.qty == nil ? 0 : .qty) * (.unit_price == nil ? 0 : .unit_price), line_no: (.line_no == nil ? 0 : .line_no)})"
+    },
+    {
+     "into": "derived.total",
+     "expr": "input.items == nil ? 0 : sum(input.items | map((.qty == nil ? 0 : .qty) * (.unit_price == nil ? 0 : .unit_price)))"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "order.create-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.sales_orders",
+    "into": "order",
+    "values": {
+     "order_no": "$input.orderNo",
+     "customer": "$input.customer",
+     "order_date": "$input.orderDate",
+     "status": "$input.status",
+     "total_amount": "$derived.total",
+     "remark": "$input.remark",
+     "org_id": "$input.orgId",
+     "owner_id": "$actor"
+    }
+   },
+   {
+    "kind": "insertMany",
+    "resource": "modu_app.sales_order_items",
+    "rows": "$derived.rows",
+    "values": {
+     "order_no": "$input.orderNo",
+     "sku": "$item.sku",
+     "product_name": "$item.product_name",
+     "qty": "$item.qty",
+     "unit_price": "$item.unit_price",
+     "amount": "$item.amount",
+     "line_no": "$item.line_no",
+     "org_id": "$input.orgId",
+     "owner_id": "$actor"
+    }
+   }
+  ]
+ },
+ {
+  "id": "order.print",
+  "permission": "shop.order.print",
+  "idempotentBy": [
+   "orderNo"
+  ],
+  "note": "订单打印：受控读订单头（单行）+ 明细（many: true 多行读——print 模板 {{#each}} 需要数组绑定，这是内核 2026-11-17 的新能力），compute 里 sortBy(line_no) 保证行序、sum 算合计，afterCommit 的 print 步骤交给渲染服务出 PDF 落附件。幂等键是 orderNo：同一单的重复打印走**重放**（返回同一份附件，不重复外呼渲染服务也不重复落附件）——代价是单据修改后的重打拿到的是首打的 PDF；打印幂等键带数据指纹是平台缺口，登记在案例 README。订单不存在时 print 步骤 when 守卫跳过——命令返回 ok 但没有 printed，不渲染一张空单假装成功。print 步骤只在 afterCommit 合法（外部 I/O），未配 MODU_PRINT_URL 时 PRINT_UNAVAILABLE 落审计（命令本体不回滚）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.sales_orders",
+     "by": {
+      "order_no": "$input.orderNo"
+     },
+     "into": "entity"
+    },
+    {
+     "from": "modu_app.sales_order_items",
+     "by": {
+      "order_no": "$entity.order_no"
+     },
+     "into": "items",
+     "many": true,
+     "when": "entity != nil"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.items_sorted",
+     "expr": "sortBy(map(items, {line_no: (.line_no == nil ? 0 : .line_no), sku: (.sku == nil ? \"\" : .sku), product_name: (.product_name == nil ? \"\" : .product_name), qty: (.qty == nil ? 0 : .qty), unit_price: (.unit_price == nil ? 0 : .unit_price), amount: (.amount == nil ? 0 : .amount)}), .line_no)"
+    },
+    {
+     "into": "derived.total",
+     "expr": "sum(items | map((.qty == nil ? 0 : .qty) * (.unit_price == nil ? 0 : .unit_price)))"
+    }
+   ],
+   "afterCommit": [
+    {
+     "print": {
+      "template": "order-print",
+      "data": {
+       "order": "$entity",
+       "items": "$derived.items_sorted",
+       "total": "$derived.total"
+      }
+     },
+     "into": "printed",
+     "when": "entity != nil"
+    }
+   ]
+  },
+  "persist": []
+ }
+]

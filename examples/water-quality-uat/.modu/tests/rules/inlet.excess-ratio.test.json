@@ -1,0 +1,17 @@
+{
+  "target": { "kind": "rule", "id": "inlet.excess-ratio" },
+  "tier": "①",
+  "note": "compute 规则：单一表达式，可被 judge 与页面共用",
+  "cases": [
+    {
+      "name": "超标 50% → 0.5",
+      "env": { "row": { "cod": 45 }, "params": { "cod": 30 } },
+      "expect": 0.5
+    },
+    {
+      "name": "达标 → 负值",
+      "env": { "row": { "cod": 15 }, "params": { "cod": 30 } },
+      "expect": -0.5
+    }
+  ]
+}

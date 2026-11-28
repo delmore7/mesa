@@ -1,0 +1,49 @@
+[
+  {
+    "id": "m-appr",
+    "parentId": null,
+    "label": "采购审批",
+    "icon": "🧾",
+    "order": 40,
+    "enabled": true,
+    "kind": "group",
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-requests",
+    "parentId": "m-appr",
+    "label": "采购申请",
+    "kind": "link",
+    "path": "/pages/purchase-list",
+    "order": 41,
+    "enabled": true,
+    "permission": { "obj": "modu.page.purchase-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-records",
+    "parentId": "m-appr",
+    "label": "采购登记",
+    "kind": "link",
+    "path": "/pages/purchase-records",
+    "order": 42,
+    "enabled": true,
+    "permission": { "obj": "modu.page.purchase-records.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-inbox",
+    "parentId": "m-appr",
+    "label": "审批收件箱",
+    "kind": "link",
+    "path": "/approvals",
+    "order": 43,
+    "enabled": true,
+    "permission": { "obj": "modu.page.approvals.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

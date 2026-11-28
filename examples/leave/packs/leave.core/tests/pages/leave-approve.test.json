@@ -1,0 +1,93 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "leave-approve"
+  },
+  "tier": "④",
+  "note": "审批台两条表单各走一个命令：approve（流转写状态 + emit）/ reject。重复审批时页面把服务端的 TRANSITION_ILLEGAL 理由原样说出——错误信息是服务端给的，不是页面编的。",
+  "setup": {
+    "commands": {
+      "store": {
+        "modu_app.leave_requests": [
+          {
+            "id": "lr-1",
+            "ref": "LV-2026-11-0100",
+            "applicant_id": "u-alice",
+            "owner_id": "u-alice",
+            "type": "annual",
+            "start_date": "2026-11-10",
+            "end_date": "2026-11-12",
+            "days": 3,
+            "reason": "家里有事",
+            "status": "pending"
+          }
+        ]
+      },
+      "params": {
+        "annual_left_total": 5,
+        "max_single_days": 15
+      },
+      "clock": "2026-11-06T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "审批通过 → success 通知、状态 approved、事件已发",
+      "steps": [
+        {
+          "event": {
+            "element": "approveForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "id": "lr-1",
+                "approverId": "u-boss",
+                "comment": "准了"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已通过（状态由状态机流转写入，事件已发 outbox）"
+          }
+        ]
+      }
+    },
+    {
+      "name": "驳回 → 理由落库、leave.rejected 事件带理由（每条 flow 独立 harness：种子原始态，lr-1 仍是 pending）",
+      "steps": [
+        {
+          "event": {
+            "element": "rejectForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "id": "lr-1",
+                "approverId": "u-boss",
+                "comment": "年底封账期"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已驳回（事件已发 outbox）"
+          }
+        ]
+      }
+    }
+  ]
+}

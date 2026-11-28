@@ -1,0 +1,27 @@
+{
+  "target": { "kind": "rule", "id": "project.late-flag" },
+  "tier": "①",
+  "note": "项目延期标记：进行中且过了计划完成日。已结项不算延期——「延期预警」而不是「逾期追责」。",
+  "cases": [
+    {
+      "name": "active 且已过期 → true",
+      "env": { "row": { "status": "active", "due_date": "2026-11-10" }, "today_ns": 1794873600000000000 },
+      "expect": true
+    },
+    {
+      "name": "active 但没过期 → false",
+      "env": { "row": { "status": "active", "due_date": "2026-12-20" }, "today_ns": 1794873600000000000 },
+      "expect": false
+    },
+    {
+      "name": "已结项不算延期（哪怕过期很久）",
+      "env": { "row": { "status": "closed", "due_date": "2026-09-30" }, "today_ns": 1794873600000000000 },
+      "expect": false
+    },
+    {
+      "name": "没有计划完成日 → false",
+      "env": { "row": { "status": "active", "due_date": null }, "today_ns": 1794873600000000000 },
+      "expect": false
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "asset-lifecycle",
+  "resource": "modu_app.assets",
+  "stateField": "status",
+  "states": [
+   "在库",
+   "领用",
+   "维修",
+   "报废"
+  ],
+  "initial": "在库",
+  "transitions": [
+   {
+    "from": [
+     "在库"
+    ],
+    "event": "borrow",
+    "to": "领用",
+    "permission": "asset.borrow"
+   },
+   {
+    "from": [
+     "领用"
+    ],
+    "event": "return",
+    "to": "在库",
+    "permission": "asset.borrow"
+   },
+   {
+    "from": [
+     "在库"
+    ],
+    "event": "repair",
+    "to": "维修",
+    "permission": "asset.manage"
+   },
+   {
+    "from": [
+     "维修"
+    ],
+    "event": "restore",
+    "to": "在库",
+    "permission": "asset.manage"
+   },
+   {
+    "from": [
+     "在库",
+     "维修"
+    ],
+    "event": "retire",
+    "to": "报废",
+    "permission": "asset.manage"
+   }
+  ],
+  "note": "资产生命周期：借还走 asset.borrow，维修/报废走 asset.manage；状态列只由 transition 写。"
+ }
+]

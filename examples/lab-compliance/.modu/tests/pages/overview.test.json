@@ -1,0 +1,148 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "overview"
+ },
+ "tier": "④",
+ "note": "工作台总览（二期改版）：七个域的待办计数 + 过期/超标提醒；明细在各业务页。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.lab_person": [
+     {
+      "id": "p-1",
+      "no": "0130",
+      "name": "赵六",
+      "qual_status": "expired",
+      "org_id": "o-lab-1"
+     },
+     {
+      "id": "p-2",
+      "no": "0136",
+      "name": "钱七",
+      "qual_status": "normal",
+      "org_id": "o-lab-2"
+     }
+    ],
+    "modu_app.lab_sample_order": [
+     {
+      "id": "o-1",
+      "no": "SP-20261119-001",
+      "status": "待采样",
+      "owner_id": "0117",
+      "org_id": "o-lab-1"
+     },
+     {
+      "id": "o-2",
+      "no": "SP-20261108-01",
+      "status": "已交接",
+      "owner_id": "0117",
+      "org_id": "o-lab-1"
+     }
+    ],
+    "modu_app.lab_task": [
+     {
+      "id": "t-1",
+      "no": "RW-2026-0107",
+      "status": "待复核",
+      "judge": "达标",
+      "owner_id": "0130",
+      "org_id": "o-lab-1"
+     },
+     {
+      "id": "t-2",
+      "no": "RW-2026-0103",
+      "status": "已完成",
+      "judge": "超标",
+      "owner_id": "0130",
+      "org_id": "o-lab-1"
+     }
+    ],
+    "modu_app.lab_reagent_issue": [
+     {
+      "id": "i-1",
+      "no": "CK-20261119-01",
+      "status": "待双人签核",
+      "org_id": "o-lab-2"
+     }
+    ],
+    "modu_app.lab_sample_exc": [
+     {
+      "id": "e-1",
+      "no": "YC-20261103-01",
+      "handle": "待处理",
+      "org_id": "o-lab-2"
+     }
+    ],
+    "modu_app.lab_outsource": [
+     {
+      "id": "os-1",
+      "no": "WW-20261115-02",
+      "status": "待复核",
+      "org_id": "o-lab-2"
+     }
+    ],
+    "modu_app.lab_report": [
+     {
+      "id": "rp-1",
+      "no": "BG-202611-01",
+      "status": "待复核",
+      "org_id": "o-lab-1"
+     }
+    ]
+   }
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "flows": [
+  {
+   "name": "挂载：七个域取数 + 待办计数全对",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_person"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_sample_order"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_task"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_reagent_issue"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_sample_exc"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_outsource"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_report"
+     }
+    ],
+    "state": {
+     "/orders/0/no": "SP-20261119-001",
+     "/tasks/0/no": "RW-2026-0107",
+     "/excs/0/no": "YC-20261103-01",
+     "/issues/0/no": "CK-20261119-01",
+     "/outsources/0/no": "WW-20261115-02",
+     "/reports/0/no": "BG-202611-01",
+     "/persons/0/qual_status": "expired"
+    }
+   }
+  }
+ ]
+}

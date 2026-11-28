@@ -1,0 +1,145 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.submit"
+ },
+ "tier": "④",
+ "note": "提交审批（draft → in_review）：草稿限定 + 参数化附件门槛 + 重复提交规则拒。幂等键 reqId 按次现算。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2601",
+     "status": "draft",
+     "amount": "320.00",
+     "invoice": null,
+     "owner_id": "u-zhang"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2602",
+     "status": "draft",
+     "amount": "2600.00",
+     "invoice": null,
+     "owner_id": "u-wang"
+    },
+    {
+     "id": "r-3",
+     "code": "PR-2603",
+     "status": "in_review",
+     "amount": "99.00",
+     "owner_id": "u-zhang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {
+   "invoice_min_amount": 1000
+  },
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "小额提交放行：status → in_review",
+   "input": {
+    "code": "PR-2601",
+    "reqId": "q1"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2601",
+       "status": "in_review"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2602",
+       "status": "draft"
+      },
+      {
+       "id": "r-3",
+       "code": "PR-2603",
+       "status": "in_review"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "大额无附件拒提交",
+   "input": {
+    "code": "PR-2602",
+    "reqId": "q2"
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "in_review"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2602",
+       "status": "draft"
+      },
+      {
+       "id": "r-3"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "重复提交（同单已 in_review）规则拒",
+   "input": {
+    "code": "PR-2601",
+    "reqId": "q3"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "in_review"
+      },
+      {
+       "id": "r-2",
+       "status": "draft"
+      },
+      {
+       "id": "r-3"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

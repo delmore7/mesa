@@ -1,0 +1,390 @@
+[
+ {
+  "no": "SP-20261105-01",
+  "sample_no": "YP-20261105-001",
+  "plan_no": "CY-01",
+  "stype": "液体",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-05",
+  "sample_time": "09:10",
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": 2000,
+  "items": [
+   "YZ-001",
+   "YZ-011",
+   "YZ-012",
+   "YZ-013"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-05T09:10:00+08:00"
+   }
+  ],
+  "handover_by_no": "0117",
+  "handover_at": "2026-11-05T14:00:00+08:00",
+  "accept_result": "合格",
+  "accept_by_no": "0121",
+  "accept_date": "2026-11-05",
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已接收",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261105-02",
+  "sample_no": "YP-20261105-002",
+  "plan_no": "CY-03",
+  "stype": "液体",
+  "point_code": "P-01",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-05",
+  "sample_time": "09:55",
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": 1500,
+  "items": [
+   "YZ-001",
+   "YZ-003",
+   "YZ-011"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-05T09:55:00+08:00"
+   }
+  ],
+  "handover_by_no": "0117",
+  "handover_at": "2026-11-05T14:10:00+08:00",
+  "accept_result": "合格",
+  "accept_by_no": "0121",
+  "accept_date": "2026-11-05",
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已接收",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261108-01",
+  "sample_no": "YP-20261108-001",
+  "plan_no": "CY-01",
+  "stype": "液体",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-08",
+  "sample_time": "09:05",
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": 2000,
+  "items": [
+   "YZ-001",
+   "YZ-011"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-08T09:05:00+08:00"
+   }
+  ],
+  "handover_by_no": "0117",
+  "handover_at": "2026-11-08T14:00:00+08:00",
+  "accept_result": "让步接收",
+  "accept_by_no": "0121",
+  "accept_date": "2026-11-08",
+  "accept_note": "一瓶标签轻微破损，内容物外观正常，双方确认后接收",
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已接收",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261108-02",
+  "sample_no": "YP-20261108-002",
+  "plan_no": "CY-05",
+  "stype": "混合液",
+  "point_code": "P-03",
+  "way": "池内多点混合",
+  "sampler_no": "0130",
+  "sampler_name": "赵六",
+  "sample_date": "2026-11-08",
+  "sample_time": "10:30",
+  "field_readings": {
+   "泥温": "16.2",
+   "污泥 pH": "6.9"
+  },
+  "qty_total": 3000,
+  "items": [
+   "YZ-037",
+   "YZ-038",
+   "YZ-039"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-08T10:30:00+08:00"
+   }
+  ],
+  "handover_by_no": "0130",
+  "handover_at": "2026-11-08T15:30:00+08:00",
+  "accept_result": "合格",
+  "accept_by_no": "0121",
+  "accept_date": "2026-11-08",
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已接收",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0130",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261115-01",
+  "sample_no": "YP-20261115-001",
+  "plan_no": "CY-01",
+  "stype": "液体",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-15",
+  "sample_time": "09:12",
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": null,
+  "items": [
+   "YZ-001",
+   "YZ-011",
+   "YZ-012",
+   "YZ-013"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-15T09:12:00+08:00"
+   }
+  ],
+  "handover_by_no": null,
+  "handover_at": null,
+  "accept_result": null,
+  "accept_by_no": null,
+  "accept_date": null,
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已采样",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261119-001",
+  "sample_no": "YP-20261119-001",
+  "plan_no": "CY-01",
+  "stype": "液体",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-19",
+  "sample_time": null,
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": null,
+  "items": [
+   "YZ-001",
+   "YZ-011"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-19T09:00:00+08:00"
+   }
+  ],
+  "handover_by_no": null,
+  "handover_at": null,
+  "accept_result": null,
+  "accept_by_no": null,
+  "accept_date": null,
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "待采样",
+  "note": null,
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261103-01",
+  "sample_no": "YP-20261103-001",
+  "plan_no": "CY-01",
+  "stype": "液体",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-03",
+  "sample_time": "09:08",
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": 500,
+  "items": [
+   "YZ-001"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-03T09:08:00+08:00"
+   }
+  ],
+  "handover_by_no": "0117",
+  "handover_at": "2026-11-03T14:00:00+08:00",
+  "accept_result": "拒收",
+  "accept_by_no": "0121",
+  "accept_date": "2026-11-03",
+  "accept_note": "样品瓶破损渗漏，无法分析",
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已拒收",
+  "note": "已发起重采",
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "SP-20261102-01",
+  "sample_no": "YP-20261102-001",
+  "plan_no": "CY-03",
+  "stype": "液体",
+  "point_code": "P-01",
+  "way": "瞬时样",
+  "sampler_no": "0117",
+  "sampler_name": "李四",
+  "sample_date": "2026-11-02",
+  "sample_time": null,
+  "field_readings": {
+   "水温": "19.6",
+   "pH": "7.3",
+   "溶解氧": "4.6"
+  },
+  "qty_total": null,
+  "items": [
+   "YZ-001",
+   "YZ-003"
+  ],
+  "spot_test": false,
+  "split_way": "现场粗分 + 实验室细分（推荐）",
+  "qc_flags": {
+   "blank": true,
+   "parallel": true,
+   "transport": true
+  },
+  "photos": [
+   {
+    "kind": "采样点全景",
+    "shotAt": "2026-11-02T09:00:00+08:00"
+   }
+  ],
+  "handover_by_no": null,
+  "handover_at": null,
+  "accept_result": null,
+  "accept_by_no": null,
+  "accept_date": null,
+  "accept_note": null,
+  "retest_of_no": null,
+  "retest_reason": null,
+  "status": "已超期",
+  "note": "未按时采样，已生成异常",
+  "attachments": null,
+  "owner_id": "0117",
+  "org_id": "o-lab-1"
+ }
+]

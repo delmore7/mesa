@@ -1,0 +1,23 @@
+{
+  "name": "@modu/persistence",
+  "version": "0.1.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "modu 服务端持久化：Kysely schema/迁移/种子（收编自 workflow-server @workflow/persistence，见 src 头注与 docs/requirements/deployment.md）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "kysely": "^0.28.5",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/pg": "^8.15.5",
+    "typescript": "^5.9.3"
+  }
+}

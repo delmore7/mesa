@@ -1,0 +1,88 @@
+{
+  "target": { "kind": "rule", "id": "order.create-check" },
+  "tier": "①",
+  "note": "建单闸门：头字段必填 + 明细行逐行校验。any 聚合谓词（MBEL 0.5.0 管道方言）扫整组明细，第一条违规行决定拒绝理由；明细数量/单价合法性必须写在规则里——compute 槽在 validate 之前跑，投影表达式对缺位记 0 短路（EXPR_TYPE_ERROR 不能先炸），规则负责给人话理由。",
+  "cases": [
+    {
+      "name": "头 + 两行合规明细走 default（放行）",
+      "env": {
+        "input": {
+          "orderNo": "SO-2026-11-0105",
+          "customer": "园区食堂集采",
+          "orderDate": "2026-11-15",
+          "items": [
+            { "sku": "P-1001", "qty": 10, "unit_price": 2, "line_no": 1 },
+            { "sku": "P-1002", "qty": 5, "unit_price": 3.5, "line_no": 2 }
+          ]
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "缺订单号被拒（幂等键不能空）",
+      "env": {
+        "input": {
+          "customer": "园区食堂集采",
+          "orderDate": "2026-11-15",
+          "items": [{ "sku": "P-1001", "qty": 10, "unit_price": 2 }]
+        }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "明细为空被拒（空单不可建）",
+      "env": {
+        "input": { "orderNo": "SO-2026-11-0106", "customer": "客户", "orderDate": "2026-11-15", "items": [] }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "明细缺数量（qty 为 nil）被拒——any 聚合谓词接住缺位",
+      "env": {
+        "input": {
+          "orderNo": "SO-2026-11-0107",
+          "customer": "客户",
+          "orderDate": "2026-11-15",
+          "items": [{ "sku": "P-1001", "qty": 2, "unit_price": 2 }, { "sku": "P-1002", "unit_price": 3.5 }]
+        }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "明细数量为 0 被拒",
+      "env": {
+        "input": {
+          "orderNo": "SO-2026-11-0108",
+          "customer": "客户",
+          "orderDate": "2026-11-15",
+          "items": [{ "sku": "P-1001", "qty": 0, "unit_price": 2 }]
+        }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "明细单价为负被拒",
+      "env": {
+        "input": {
+          "orderNo": "SO-2026-11-0109",
+          "customer": "客户",
+          "orderDate": "2026-11-15",
+          "items": [{ "sku": "P-1001", "qty": 2, "unit_price": -1 }]
+        }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "明细缺商品编码被拒",
+      "env": {
+        "input": {
+          "orderNo": "SO-2026-11-0110",
+          "customer": "客户",
+          "orderDate": "2026-11-15",
+          "items": [{ "qty": 2, "unit_price": 2 }]
+        }
+      },
+      "expect": { "allow": false }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+[
+ {
+  "id": "m-asset",
+  "parentId": null,
+  "label": "资产管理",
+  "icon": "📦",
+  "order": 40,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-asset-overview",
+  "parentId": "m-asset",
+  "label": "资产总览",
+  "kind": "link",
+  "path": "/pages/asset-overview",
+  "order": 41,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.asset-overview.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-asset-list",
+  "parentId": "m-asset",
+  "label": "资产台账",
+  "kind": "link",
+  "path": "/pages/asset-list",
+  "order": 42,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.asset-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-borrow-list",
+  "parentId": "m-asset",
+  "label": "借还记录",
+  "kind": "link",
+  "path": "/pages/borrow-list",
+  "order": 43,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.borrow-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-stocktake-list",
+  "parentId": "m-asset",
+  "label": "资产盘点",
+  "kind": "link",
+  "path": "/pages/stocktake-list",
+  "order": 44,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.stocktake-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ }
+]

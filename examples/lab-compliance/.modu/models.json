@@ -1,0 +1,3898 @@
+[
+ {
+  "version": 1,
+  "id": "lab_person",
+  "table": "lab_person",
+  "title": "化验人员台账",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "工号（业务主键）：命令按 no 定位，不写引擎生成的 uuid 主键"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "姓名"
+   },
+   {
+    "name": "dept",
+    "type": "string",
+    "note": "部门：原型固定为化验室"
+   },
+   {
+    "name": "team",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "一组",
+     "二组",
+     "管理组"
+    ],
+    "label": "班组"
+   },
+   {
+    "name": "posts",
+    "type": "json",
+    "note": "岗位数组（一人可兼任多岗）：json 列，写入前由 store.normalizeValues 自动 JSON.stringify"
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "note": "职称"
+   },
+   {
+    "name": "hire_date",
+    "type": "date",
+    "required": true,
+    "label": "入职日期"
+   },
+   {
+    "name": "qual_until",
+    "type": "date",
+    "note": "资格有效期；空 = 长期有效"
+   },
+   {
+    "name": "qual_status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "normal",
+     "soon",
+     "expired"
+    ],
+    "default": "normal",
+    "note": "资格状态：仅标识与提醒，不阻断业务（原型口径）"
+   },
+   {
+    "name": "remark",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_person_no",
+    "columns": [
+     "no"
+    ]
+   }
+  ],
+  "note": "人员档案只登记作业必需字段。临期/过期按资格有效期判定，因 MBEL 没有日期差函数，状态由录入侧携带、规则按 today 参数做一致性校验（见 README 已知缺口）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_cert",
+  "table": "lab_cert",
+  "title": "人员证照",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "证照台账号（ZL-xxxx）"
+   },
+   {
+    "name": "person_no",
+    "type": "string",
+    "required": true,
+    "note": "持证人：指向 lab_person.no（校验在命令 beforeLoad，不建物理外键）"
+   },
+   {
+    "name": "cert_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "上岗证",
+     "采样上岗证",
+     "授权签字人资格证",
+     "复核人资格证"
+    ],
+    "label": "证照类型"
+   },
+   {
+    "name": "cert_no",
+    "type": "string",
+    "required": true,
+    "note": "证照编号（发证机构给号）"
+   },
+   {
+    "name": "issuing_org",
+    "type": "string",
+    "required": true,
+    "label": "发证机构"
+   },
+   {
+    "name": "issue_date",
+    "type": "date",
+    "required": true,
+    "label": "发证日期"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "note": "有效期至；空 = 长期有效"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "normal",
+     "soon",
+     "expired"
+    ],
+    "default": "normal",
+    "note": "到期仅标识与提醒，不阻断业务分派；续期后即时恢复"
+   },
+   {
+    "name": "attachment_id",
+    "type": "string",
+    "note": "★ 对象存储附件 id：Upload mode:server 成功后由 /api/attachments 返回，规则强制非空"
+   },
+   {
+    "name": "attachment_name",
+    "type": "string",
+    "label": "附件名"
+   },
+   {
+    "name": "attachment_mime",
+    "type": "string",
+    "label": "附件类型"
+   },
+   {
+    "name": "attachment_size",
+    "type": "integer",
+    "label": "附件大小"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "note": "扫描件清单（可多份）：每项含 id / filename / mime / size；首份同时写上面的单值列兼容旧视图"
+   },
+   {
+    "name": "remark",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_cert_person",
+    "columns": [
+     "person_no"
+    ]
+   }
+  ],
+  "note": "证照扫描件只存附件引用：文件本体在 .modu/attachments/，元数据在自有库 modu_attachment 表，两端点与业务表彻底解耦。"
+ },
+ {
+  "version": 1,
+  "id": "lab_cert_history",
+  "table": "lab_cert_history",
+  "title": "证照续期记录",
+  "columns": [
+   {
+    "name": "cert_no_key",
+    "type": "string",
+    "required": true,
+    "note": "证照台账号（业务键）"
+   },
+   {
+    "name": "round_no",
+    "type": "integer",
+    "note": "第几次续期（页面带入，直接调命令时允许缺省）"
+   },
+   {
+    "name": "person_no",
+    "type": "string",
+    "label": "工号"
+   },
+   {
+    "name": "cert_type",
+    "type": "string",
+    "label": "证照类型"
+   },
+   {
+    "name": "cert_no",
+    "type": "string",
+    "note": "当时的证照编号"
+   },
+   {
+    "name": "issuing_org",
+    "type": "string",
+    "label": "发证机构"
+   },
+   {
+    "name": "issue_date",
+    "type": "string",
+    "label": "发证日期"
+   },
+   {
+    "name": "old_valid_until",
+    "type": "string",
+    "label": "原有效期"
+   },
+   {
+    "name": "new_valid_until",
+    "type": "string",
+    "label": "新有效期"
+   },
+   {
+    "name": "old_status",
+    "type": "string",
+    "label": "原状态"
+   },
+   {
+    "name": "new_status",
+    "type": "string",
+    "label": "新状态"
+   },
+   {
+    "name": "remark",
+    "type": "text",
+    "label": "变更备注"
+   },
+   {
+    "name": "operator",
+    "type": "string",
+    "label": "操作人"
+   },
+   {
+    "name": "happened_at",
+    "type": "string",
+    "note": "续期时刻（ISO 字符串，页面用 $computed now 带入）"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "note": "当时的扫描件清单快照"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_cert_history_no",
+    "columns": [
+     "cert_no_key"
+    ]
+   }
+  ],
+  "note": "续期只增不改：归档续期前的有效期、状态与附件清单，按台账号可追溯。"
+ },
+ {
+  "version": 1,
+  "id": "lab_permit",
+  "table": "lab_permit",
+  "title": "排污许可证（现行）",
+  "columns": [
+   {
+    "name": "site_code",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "生产经营场所编码：unique 保证「一个场所一张现行证」"
+   },
+   {
+    "name": "lic_no",
+    "type": "string",
+    "required": true,
+    "note": "证书编号"
+   },
+   {
+    "name": "manage_category",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "重点管理",
+     "简化管理"
+    ],
+    "label": "管理类别"
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "note": "处理规模，如 12 万 m³/d"
+   },
+   {
+    "name": "issuing_org",
+    "type": "string",
+    "required": true,
+    "label": "发证机关"
+   },
+   {
+    "name": "issue_date",
+    "type": "date",
+    "label": "发证日期"
+   },
+   {
+    "name": "valid_from",
+    "type": "date",
+    "required": true,
+    "label": "有效起"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "required": true,
+    "label": "有效止"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "normal",
+     "soon",
+     "expired"
+    ],
+    "default": "normal",
+    "label": "状态"
+   },
+   {
+    "name": "attachment_id",
+    "type": "string",
+    "note": "★ 许可证正本扫描件的对象存储 id"
+   },
+   {
+    "name": "attachment_name",
+    "type": "string",
+    "label": "附件名"
+   },
+   {
+    "name": "attachment_mime",
+    "type": "string",
+    "label": "附件类型"
+   },
+   {
+    "name": "attachment_size",
+    "type": "integer",
+    "label": "附件大小"
+   },
+   {
+    "name": "monitor_items",
+    "type": "json",
+    "note": "自行监测要求明细：每行一条「点位 | 项目 | 频次 | 方式 | 方法要求 | 检出限要求」文本，json 数组列"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "version_no",
+    "type": "integer",
+    "default": 1,
+    "note": "换版次数：首次登记为 1，每次变更/延续/换版 +1（compute 插槽算）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_permit_site",
+    "columns": [
+     "site_code"
+    ]
+   }
+  ],
+  "note": "现行证只有一行。每次换版前，命令把旧证整行快照写进 lab_permit_history（只增不改），再 update 本表。"
+ },
+ {
+  "version": 1,
+  "id": "lab_permit_history",
+  "table": "lab_permit_history",
+  "title": "排污许可证版本快照",
+  "columns": [
+   {
+    "name": "permit_no",
+    "type": "string",
+    "required": true,
+    "note": "当时证书编号"
+   },
+   {
+    "name": "site_code",
+    "type": "string",
+    "required": true,
+    "label": "站点"
+   },
+   {
+    "name": "version_no",
+    "type": "integer",
+    "required": true,
+    "note": "被归档的那一版版本号"
+   },
+   {
+    "name": "action",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "颁发",
+     "变更",
+     "延续",
+     "换版"
+    ],
+    "label": "动作"
+   },
+   {
+    "name": "reason",
+    "type": "text",
+    "note": "变更说明（换版必填）"
+   },
+   {
+    "name": "operator",
+    "type": "string",
+    "note": "经办人"
+   },
+   {
+    "name": "happened_at",
+    "type": "string",
+    "note": "版本形成时刻（ISO 字符串，页面用 $computed now 带入）"
+   },
+   {
+    "name": "lic_no",
+    "type": "string",
+    "label": "许可证号"
+   },
+   {
+    "name": "manage_category",
+    "type": "string",
+    "label": "管理类别"
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "label": "规模"
+   },
+   {
+    "name": "issuing_org",
+    "type": "string",
+    "label": "发证机关"
+   },
+   {
+    "name": "valid_from",
+    "type": "string",
+    "label": "有效起"
+   },
+   {
+    "name": "valid_until",
+    "type": "string",
+    "label": "有效止"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "label": "状态"
+   },
+   {
+    "name": "monitor_items",
+    "type": "json",
+    "note": "当时的监测要求明细快照（json 列，写库自动序列化）"
+   },
+   {
+    "name": "attachment_id",
+    "type": "string",
+    "note": "当时的扫描件对象存储 id（附件本体永久保留，快照只存引用）"
+   },
+   {
+    "name": "attachment_name",
+    "type": "string",
+    "label": "附件名"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_permit_history_site",
+    "columns": [
+     "site_code"
+    ]
+   }
+  ],
+  "note": "快照按列平铺而不是塞一个 blob：证面信息、监测要求、附件引用都能被 SQL 直接查。只增不改，按当时版本追溯。"
+ },
+ {
+  "version": 1,
+  "id": "lab_seq_rule",
+  "table": "lab_seq_rule",
+  "title": "编号规则",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "规则标识（单据类型代号，如 SP）：发号按它分桶；改模板不重置序列"
+   },
+   {
+    "name": "doc",
+    "type": "string",
+    "required": true,
+    "note": "单据名称，如「采样单」"
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "required": true,
+    "note": "号码模板：YYYY / YY / MM / DD / HH 与一段 #（# 的个数 = 补零位数），如 SP-YYYYMMDD-###。由下方结构字段拼出，不在界面手填"
+   },
+   {
+    "name": "prefix",
+    "type": "string",
+    "required": true,
+    "note": "业务号前缀（必填）：如 SP / ZL，号码开头的字母段",
+    "default": ""
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "seq",
+     "datetime"
+    ],
+    "default": "seq",
+    "note": "编号类型：seq = 纯序号；datetime = 时间 + 序号"
+   },
+   {
+    "name": "time_part",
+    "type": "string",
+    "note": "时间粒度：空 / YYYY（年）/ YYYYMM（年月）/ YYYYMMDD（年月日）/ YYYYMMDDHH（年月日时）"
+   },
+   {
+    "name": "digits",
+    "type": "integer",
+    "required": true,
+    "note": "序号位数（1-12），决定补零宽度；与模板里 # 的个数一致",
+    "default": 1
+   },
+   {
+    "name": "start_value",
+    "type": "integer",
+    "required": true,
+    "default": 1,
+    "note": "起始值（默认 1）：新建计数桶从该值开始；已发过号的桶不受修改影响"
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "hour",
+     "day",
+     "month",
+     "year",
+     "none"
+    ],
+    "default": "none",
+    "note": "重置周期：由模板里的日期 token 推导后回填，仅供列表展示与筛选；发号时以模板为准"
+   },
+   {
+    "name": "sample",
+    "type": "string",
+    "note": "示例号：页面按模板实时算（$computed numberSample），与发号共用同一个渲染函数"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "note": "停用的规则不参与发号（命令拒绝），历史号仍有效"
+   },
+   {
+    "name": "remark",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_seq_rule_code",
+    "columns": [
+     "code"
+    ]
+   }
+  ],
+  "note": "规则可配置：模板、单据名、启停都在表里，改规则不动代码。修改仅对新建单据生效，已占用号码永不复用。"
+ },
+ {
+  "version": 1,
+  "id": "lab_seq_counter",
+  "table": "lab_seq_counter",
+  "title": "发号计数器",
+  "columns": [
+   {
+    "name": "counter_key",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "★ 分桶键 = 规则标识|周期键（如 ZL|all、SP|20261112）。unique 是原子发号的前提——on conflict (counter_key) 依赖它，没有唯一约束时 PG 会直接报错而不是静默退化"
+   },
+   {
+    "name": "last_value",
+    "type": "integer",
+    "required": true,
+    "default": 0,
+    "note": "★ 最近一次发出的序号（不是下一个）。原子自增在一条 SQL 里完成：insert ... on conflict do update set last_value = last_value + 1 returning last_value"
+   }
+  ],
+  "indexes": [],
+  "note": "发号唯一真相，只有两列：分桶键与当前值。规则标识与周期已经编码在 counter_key 里（用 | 分隔），页面要分开展示时用 $computed splitColumns 拆，不再冗余存两列——冗余列迟早与键不一致。"
+ },
+ {
+  "version": 1,
+  "id": "lab_seq_issue",
+  "table": "lab_seq_issue",
+  "title": "发号台账",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "note": "★ 完整号码。unique 是重号的最后一道闸：计数器被手改坏时，宁可插入失败也不让两个单据拿同一个号"
+   },
+   {
+    "name": "rule_code",
+    "type": "string",
+    "required": true,
+    "label": "规则编码"
+   },
+   {
+    "name": "doc",
+    "type": "string",
+    "note": "单据名称（发号当时的快照，规则后来改名不影响追溯）"
+   },
+   {
+    "name": "period_key",
+    "type": "string",
+    "required": true,
+    "label": "周期"
+   },
+   {
+    "name": "seq",
+    "type": "integer",
+    "required": true,
+    "note": "该周期内的序号"
+   },
+   {
+    "name": "biz_date",
+    "type": "date",
+    "note": "业务日期：模板里的日期 token 与周期切分都用它"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "issued",
+     "void"
+    ],
+    "default": "issued",
+    "note": "作废只打标不改号：号码永远占用（原型口径「含作废单据占用的号码」）"
+   },
+   {
+    "name": "operator",
+    "type": "string",
+    "label": "操作人"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）：own_org / own_org_subtree 按 org_id 过滤；写入由 $org 盖章（compute org == nil ? nil : org.id 兜底，无组织身份时留空）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_seq_issue_rule",
+    "columns": [
+     "rule_code"
+    ]
+   }
+  ],
+  "note": "每次发号一行，只增不改。作废是打标（status=void），不释放号码——这样「某个号为什么不见了」永远能查到一行记录。"
+ },
+ {
+  "version": 1,
+  "id": "lab_dict_item",
+  "table": "lab_dict_item",
+  "title": "数据字典项",
+  "columns": [
+   {
+    "name": "dict_type",
+    "type": "string",
+    "required": true,
+    "label": "字典类型",
+    "note": "字典类型（采样点位/采样方式/采样类型/证照类型/岗位/班组/使用场所/照片类型/容器/管控级别…）；原型 POINTS/POSTS/TEAMS 等散落常量的统一落点"
+   },
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "label": "字典码",
+    "note": "字典码：业务表存 code 不存文案（修正原型把点位存中文字符串、改文案即断链的问题）"
+   },
+   {
+    "name": "label",
+    "type": "string",
+    "required": true,
+    "label": "显示名"
+   },
+   {
+    "name": "sort",
+    "type": "integer",
+    "default": 0,
+    "label": "排序"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "label": "启用",
+    "note": "停用项不出现在新单据选项里，历史单据不受影响"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_lab_dict_type_code",
+    "columns": [
+     "dict_type",
+     "code"
+    ],
+    "unique": true
+   }
+  ],
+  "note": "通用数据字典：一条类型 + 一条码唯一。原型里「缺少采样点」等枚举缺口统一进这里——采样点位如无特殊字段就作字典管理（用户口径）；将来点位要挂坐标/描述时再升独立实体。"
+ },
+ {
+  "version": 1,
+  "id": "lab_method",
+  "table": "lab_method",
+  "title": "检验方法",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "方法编号",
+    "note": "方法编号（FF-###）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "方法全名",
+    "note": "方法全名，如「HJ 828-2017 水质 化学需氧量的测定 重铬酸盐法」"
+   },
+   {
+    "name": "std_no",
+    "type": "string",
+    "label": "标准号",
+    "note": "标准号（HJ 828-2017），因子上冗余存一份快照便于筛选"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "注意事项"
+   },
+   {
+    "name": "attachment_id",
+    "type": "file",
+    "label": "方法文档",
+    "note": "方法文档附件 id（/api/attachments 通道）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "note": "检验方法档案。因子的 method_no 指向这里（修正原型「因子上的方法字符串与 FF- 档案无外键」的双口径）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_factor",
+  "table": "lab_factor",
+  "title": "检测因子",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "因子代码",
+    "note": "因子代码（YZ-###）：★ 单一事实源——采样计划/采样单/样品瓶/检测任务/曲线/质控/限值/药剂适用范围/报告全部引用它，贯穿采样、检验、报表（用户口径：不同业务统一因子口径）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "因子全称"
+   },
+   {
+    "name": "short_name",
+    "type": "string",
+    "label": "简称",
+    "note": "简称（COD/BOD5…），仅供展示，不作为关联键（修正原型限值表存简称的 LIMKEY 双轨）"
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "理化综合",
+     "营养盐",
+     "金属",
+     "有机物与毒性",
+     "微生物",
+     "工艺控制",
+     "污泥"
+    ],
+    "label": "类别"
+   },
+   {
+    "name": "method_no",
+    "type": "string",
+    "label": "方法编号",
+    "note": "指向 lab_method.no（业务外键，校验在命令 beforeLoad，不建物理外键）"
+   },
+   {
+    "name": "method_std",
+    "type": "string",
+    "label": "方法标准号",
+    "note": "方法标准号快照（HJ 828-2017）"
+   },
+   {
+    "name": "method_name",
+    "type": "string",
+    "label": "方法名称",
+    "note": "方法名称快照（重铬酸盐法）"
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "required": true,
+    "label": "单位"
+   },
+   {
+    "name": "detection_limit",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "检出限",
+    "note": "检出限（数值；空 = 不适用，如 pH）；decimal 落 numeric 读写是字符串，规则里比较用 float()"
+   },
+   {
+    "name": "rounding_decimals",
+    "type": "integer",
+    "required": true,
+    "default": 2,
+    "label": "修约位数",
+    "note": "修约位数（0-6，GB/T 8170；判定与展示共用）"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "label": "启用"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "方法附件",
+    "note": "方法标准附件清单（json 数组）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_factor_category",
+    "columns": [
+     "category"
+    ]
+   }
+  ],
+  "note": "检测因子字典（原型 44 项 ZD-YZ 同源种子）。原型的 factors.limit「现行限值字符串」列不再保留——限值判定一律走任务绑定的 lab_limit（bound 结构化），消除两处口径漂移。"
+ },
+ {
+  "version": 1,
+  "id": "lab_curve",
+  "table": "lab_curve",
+  "title": "标准曲线",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "曲线编号",
+    "note": "曲线编号（QX-YYYY-###）"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "required": true,
+    "label": "因子",
+    "note": "因子代码 → lab_factor.code"
+   },
+   {
+    "name": "made_date",
+    "type": "date",
+    "required": true,
+    "label": "制作日期"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "required": true,
+    "label": "有效期至"
+   },
+   {
+    "name": "made_by_no",
+    "type": "string",
+    "required": true,
+    "label": "制作人工号",
+    "note": "制作人工号（→ lab_person.no；修正原型存姓名字符串）"
+   },
+   {
+    "name": "made_by_name",
+    "type": "string",
+    "label": "制作人",
+    "note": "姓名快照（列表直显）"
+   },
+   {
+    "name": "std_batch",
+    "type": "string",
+    "label": "标准溶液批号",
+    "note": "标准溶液批号：与质控样 std_batch 同源时禁止同任务绑定（规则闸门）"
+   },
+   {
+    "name": "superseded",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "已替代",
+    "note": "已替代：替代曲线建立后旧曲线打标；过期与已替代都禁被任务引用（规则硬拦截）"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "曲线图",
+    "note": "曲线图附件清单"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_curve_factor",
+    "columns": [
+     "factor_code"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "factor_code",
+    "references": {
+     "model": "lab_factor",
+     "column": "code"
+    }
+   }
+  ],
+  "note": "标准曲线。可用性 = 未替代 && 有效期未过（规则按 today 参数判，不落派生状态列）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_qc_batch",
+  "table": "lab_qc_batch",
+  "title": "质控样",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "质控样编号",
+    "note": "质控样编号（QC-YYYY-##）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "名称"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "required": true,
+    "label": "因子",
+    "note": "因子代码 → lab_factor.code"
+   },
+   {
+    "name": "std_batch",
+    "type": "string",
+    "label": "标液批号",
+    "note": "标液批号：与曲线 std_batch 同源禁绑（同源标液自证无效，规则硬拦截）"
+   },
+   {
+    "name": "cert_value",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "required": true,
+    "label": "证书值",
+    "note": "证书值（认定浓度）"
+   },
+   {
+    "name": "u_percent",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "required": true,
+    "label": "不确定度",
+    "note": "不确定度 ±%（质控样偏差判定的允许上界）"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "required": true,
+    "label": "有效期至"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "证书附件"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_qc_batch_factor",
+    "columns": [
+     "factor_code"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "factor_code",
+    "references": {
+     "model": "lab_factor",
+     "column": "code"
+    }
+   }
+  ],
+  "note": "质控样（有证标准物质）。cert_value 命名对齐原型，与「证照」实体无关。"
+ },
+ {
+  "version": 1,
+  "id": "lab_qc_plan",
+  "table": "lab_qc_plan",
+  "title": "质控计划",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "计划编号",
+    "note": "计划编号（KP-##）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "计划名称"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "label": "适用因子",
+    "note": "适用因子代码；空 = 通用（所有因子）"
+   },
+   {
+    "name": "parallel_max_pct",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "required": true,
+    "label": "平行 RPD 上限%",
+    "note": "平行样相对偏差（RPD）上限 %"
+   },
+   {
+    "name": "spike_min_pct",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "label": "加标回收下限%",
+    "note": "加标回收率下限 %；空 = 不判加标"
+   },
+   {
+    "name": "spike_max_pct",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "label": "加标回收上限%"
+   },
+   {
+    "name": "freq_text",
+    "type": "string",
+    "required": true,
+    "label": "频次说明",
+    "note": "频次说明文案（如 每批 2 空白 + 10% 平行 + 1 质控样 + 加标）"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "label": "启用"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_qc_plan_factor",
+    "columns": [
+     "factor_code"
+    ]
+   }
+  ],
+  "note": "质控计划：四类质控判定（空白/RPD/质控样偏差/加标回收）的阈值来源。参数表 P-02「平行样质控比例」是采样频度口径，与本表的判定上限是两件事（原型 P-02 未联动的口径在文档登记）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_qc_chart",
+  "table": "lab_qc_chart",
+  "title": "质控图",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "质控图编号",
+    "note": "质控图编号（QT-YYYY-###）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "名称"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "required": true,
+    "label": "使用因子",
+    "note": "因子代码 → lab_factor.code"
+   },
+   {
+    "name": "cl",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "required": true,
+    "label": "中心线 CL"
+   },
+   {
+    "name": "sigma",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "required": true,
+    "label": "标准差 σ",
+    "note": "标准差 σ（>0）；警告线/控制线按 CL±2σ/±3σ 派生展示"
+   },
+   {
+    "name": "review_due",
+    "type": "date",
+    "required": true,
+    "label": "复核到期日",
+    "note": "复核到期日：软提醒不阻断（原型口径）"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "质控图"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_qc_chart_factor",
+    "columns": [
+     "factor_code"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "factor_code",
+    "references": {
+     "model": "lab_factor",
+     "column": "code"
+    }
+   }
+  ],
+  "note": "质控图台账（因子 × 质控样：CL/σ 派生警告线与控制线，复核到期为软提醒）"
+ },
+ {
+  "version": 1,
+  "id": "lab_limit",
+  "table": "lab_limit",
+  "title": "排放限值",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "限值编号",
+    "note": "限值编号（XZ-###）"
+   },
+   {
+    "name": "std_name",
+    "type": "string",
+    "required": true,
+    "label": "执行标准",
+    "note": "执行标准（GB 18918-2002 一级 A 等）"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "required": true,
+    "label": "因子",
+    "note": "★ 因子代码 → lab_factor.code（修正原型存「COD/氨氮」简称靠 LIMKEY 硬映射关联的双轨）"
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "required": true,
+    "label": "级别",
+    "note": "级别（一级 A/一级 B/二级/三级/表 2（车间）/Ⅳ 类/一级）"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "日均值",
+     "瞬时值",
+     "单次值"
+    ],
+    "label": "判定口径"
+   },
+   {
+    "name": "bound_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "max",
+     "min",
+     "range",
+     "nd"
+    ],
+    "label": "限值形态",
+    "note": "限值形态：max=≤x / min=≥x / range=a~b / nd=不得检出（结构化，规则直接判，不再解析限值文本）"
+   },
+   {
+    "name": "bound_min",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "下限"
+   },
+   {
+    "name": "bound_max",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "上限"
+   },
+   {
+    "name": "limit_text",
+    "type": "string",
+    "required": true,
+    "label": "限值原文",
+    "note": "限值原文（≤ 50 mg/L / 6 ~ 9 / 不得检出），仅展示与核对"
+   },
+   {
+    "name": "cond",
+    "type": "string",
+    "label": "适用条件",
+    "note": "适用条件（水温 > 12℃ / 车间排放口 S-07 / 对照点 等）"
+   },
+   {
+    "name": "since",
+    "type": "date",
+    "label": "生效日期"
+   },
+   {
+    "name": "st",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "现行",
+     "备查",
+     "已废止"
+    ],
+    "default": "现行",
+    "label": "状态",
+    "note": "状态：任务只允许绑定现行限值（规则硬拦截）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_limit_factor",
+    "columns": [
+     "factor_code"
+    ]
+   },
+   {
+    "name": "idx_lab_limit_st",
+    "columns": [
+     "st"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "factor_code",
+    "references": {
+     "model": "lab_factor",
+     "column": "code"
+    }
+   }
+  ],
+  "note": "排放限值库（原型 48 条）。bound_* 结构化后判定表达式是纯数值比较；limit_text 保留原文供报告引用与人工核对，不参与判定。"
+ },
+ {
+  "version": 1,
+  "id": "lab_sample_plan",
+  "table": "lab_sample_plan",
+  "title": "采样计划",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "计划号",
+    "note": "计划号（CY-##，sequence 发号）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "计划名称"
+   },
+   {
+    "name": "point_code",
+    "type": "string",
+    "required": true,
+    "label": "采样点位",
+    "note": "采样点位 → lab_dict_item(code，dict_type=采样点位)；不再存中文字符串"
+   },
+   {
+    "name": "stype",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "液体",
+     "污泥",
+     "混合液"
+    ],
+    "default": "液体",
+    "label": "采样类型",
+    "note": "采样类型：自动建单时生成采样单带入（人工建单从计划选择时同源）"
+   },
+   {
+    "name": "way",
+    "type": "string",
+    "required": true,
+    "label": "采样方式",
+    "note": "采样方式（瞬时样/等时混合样/等比例混合样…，字典）"
+   },
+   {
+    "name": "freq",
+    "type": "string",
+    "required": true,
+    "label": "频次",
+    "note": "频次（每日 1 次/每日 2 次/每周 2 次…，字典）"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "required": true,
+    "label": "检测项目",
+    "note": "检测项目 = 因子代码数组（→ lab_factor.code，因子口径统一）"
+   },
+   {
+    "name": "plan_from",
+    "type": "date",
+    "required": true,
+    "label": "计划起始"
+   },
+   {
+    "name": "plan_to",
+    "type": "date",
+    "required": true,
+    "label": "计划截止",
+    "note": "截止 ≥ 起始（规则闸门）"
+   },
+   {
+    "name": "owner_no",
+    "type": "string",
+    "required": true,
+    "label": "负责人工号",
+    "note": "负责人工号（→ lab_person.no）"
+   },
+   {
+    "name": "owner_name",
+    "type": "string",
+    "label": "负责人",
+    "note": "姓名快照"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "label": "启用",
+    "note": "停用不影响已生成单据（原型口径）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_sample_plan_point",
+    "columns": [
+     "point_code"
+    ]
+   }
+  ],
+  "note": "采样计划：许可监测要求 ↔ 采样计划的对照（报告页「自行监测核对」）按 point_code + items 匹配（原型字符串相等的口径升为字典码对码）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_sample_order",
+  "table": "lab_sample_order",
+  "title": "采样单",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "采样单号",
+    "note": "采样单号（SP-YYYYMMDD-###，sequence 发号）"
+   },
+   {
+    "name": "sample_no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "样品号",
+    "note": "样品号（YP-YYYYMMDD-###，同一次 create 里的第二个 sequence 步骤）"
+   },
+   {
+    "name": "plan_no",
+    "type": "string",
+    "label": "采样计划",
+    "note": "采样计划号；空 = 计划外采样"
+   },
+   {
+    "name": "stype",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "液体",
+     "污泥",
+     "混合液"
+    ],
+    "default": "液体",
+    "label": "采样类型",
+    "note": "采样类型：联动采样方式/现场测定项/容器口径（原型 STYPES 字典）"
+   },
+   {
+    "name": "point_code",
+    "type": "string",
+    "required": true,
+    "label": "采样点位",
+    "note": "采样点位 → lab_dict_item(采样点位)"
+   },
+   {
+    "name": "way",
+    "type": "string",
+    "required": true,
+    "label": "采样方式",
+    "note": "采样方式（按类型的字典选项）"
+   },
+   {
+    "name": "sampler_no",
+    "type": "string",
+    "required": true,
+    "label": "采样人工号",
+    "note": "采样人工号（→ lab_person.no）；移动端为自动读取不可改"
+   },
+   {
+    "name": "sampler_name",
+    "type": "string",
+    "label": "采样人",
+    "note": "姓名快照"
+   },
+   {
+    "name": "sample_date",
+    "type": "date",
+    "required": true,
+    "label": "采样日期"
+   },
+   {
+    "name": "sample_time",
+    "type": "string",
+    "label": "采样时间",
+    "note": "采样时间 HH:mm（登记采样时必填）"
+   },
+   {
+    "name": "field_readings",
+    "type": "json",
+    "label": "现场测定",
+    "note": "现场测定 json（按类型的水温/pH/溶解氧 或 泥温/污泥 pH/取样深度）；修正原型 waterT/ph 与 fld 双份并存"
+   },
+   {
+    "name": "qty_total",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "label": "采样总量",
+    "note": "采样总量 = 登记时各瓶 qty 之和（compute sum(map(bottles, .qty))；单位按类型 mL/kg）"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "label": "检测项目",
+    "note": "检测项目 = 因子代码数组；空 = 散样（委外送检、无厂内任务）"
+   },
+   {
+    "name": "spot_test",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "现采现测",
+    "note": "现采现测：免填库位"
+   },
+   {
+    "name": "split_way",
+    "type": "string",
+    "label": "分装方式",
+    "note": "分装方式三选一（现场按项目分装/现场粗分+实验室细分/整批回实验室分装），登记采样时必填"
+   },
+   {
+    "name": "qc_flags",
+    "type": "json",
+    "label": "现场质控",
+    "note": "现场质控 json：{blank,parallel,transport} 三个布尔（现场空白/现场平行×1/运输空白）"
+   },
+   {
+    "name": "photos",
+    "type": "json",
+    "label": "现场照片",
+    "note": "现场照片 json：[{kind, shotAt}]（五类：采样点全景/采样操作/样品与标签/现场读数/异常情况）"
+   },
+   {
+    "name": "handover_by_no",
+    "type": "string",
+    "label": "交接人工号",
+    "note": "交接人工号（提交交接时落）"
+   },
+   {
+    "name": "handover_at",
+    "type": "string",
+    "label": "交接时间",
+    "note": "交接时间（ISO 字符串）"
+   },
+   {
+    "name": "accept_result",
+    "type": "string",
+    "enumValues": [
+     "合格",
+     "让步接收",
+     "拒收"
+    ],
+    "label": "验收结论",
+    "note": "验收结论（合格/让步接收/拒收）；拒收/让步必填说明"
+   },
+   {
+    "name": "accept_by_no",
+    "type": "string",
+    "label": "验收人工号"
+   },
+   {
+    "name": "accept_date",
+    "type": "date",
+    "label": "验收日期"
+   },
+   {
+    "name": "accept_note",
+    "type": "text",
+    "label": "验收说明",
+    "note": "验收说明/拒收原因"
+   },
+   {
+    "name": "retest_of_no",
+    "type": "string",
+    "label": "重采自",
+    "note": "重采自 = 原采样单号；重新采样生成的新单带此引用，原单置 已重采"
+   },
+   {
+    "name": "retest_reason",
+    "type": "text",
+    "label": "重采原因",
+    "note": "重采原因（类型 · 说明）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待采样",
+     "已采样",
+     "已交接",
+     "已接收",
+     "已拒收",
+     "已超期",
+     "已重采"
+    ],
+    "default": "待采样",
+    "label": "状态",
+    "note": "状态列唯一写入口 = lab-sample-flow 状态机（create 写初值 待采样）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "附件",
+    "note": "采样附件清单（附件是佐证，明细是业务——可独立于明细挂载）"
+   },
+   {
+    "name": "owner_id",
+    "type": "string",
+    "label": "属主",
+    "note": "属主（$actor 盖章；self 档数据范围用）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   },
+   {
+    "name": "gen_key",
+    "type": "string",
+    "label": "自动生成键",
+    "note": "自动生成键（= lab_plan_gen.gen_key）：人工单为 NULL；唯一索引让「当日一计划一张」在库层兜底，dispatch 重跑撞键即失败不静默"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_sample_order_plan",
+    "columns": [
+     "plan_no"
+    ]
+   },
+   {
+    "name": "idx_lab_sample_order_point",
+    "columns": [
+     "point_code"
+    ]
+   },
+   {
+    "name": "idx_lab_sample_order_status",
+    "columns": [
+     "status"
+    ]
+   },
+   {
+    "name": "uq_lab_sample_order_gen_key",
+    "columns": [
+     "gen_key"
+    ],
+    "unique": true
+   }
+  ],
+  "note": "采样单主表。状态机 lab-sample-flow：待采样→已采样→已交接→已接收，分支 已拒收/已超期（各自生成异常单）/已重采。交接单（JH-）不建模：交接落本表 handover_* 两列（原型编号规则里的 JH- 无实体，登记缺口）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_sample_bottle",
+  "table": "lab_sample_bottle",
+  "title": "样品瓶清单",
+  "columns": [
+   {
+    "name": "order_no",
+    "type": "string",
+    "required": true,
+    "label": "采样单号",
+    "note": "采样单号 → lab_sample_order.no"
+   },
+   {
+    "name": "bottle_no",
+    "type": "string",
+    "required": true,
+    "label": "瓶号",
+    "note": "瓶号 = 样品号-NN（如 YP-20261120-001-01）"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "required": true,
+    "label": "检测项目",
+    "note": "本瓶检测项目 = 因子代码数组（共瓶规则：现场按「容器+保存剂」分组共瓶）"
+   },
+   {
+    "name": "container",
+    "type": "string",
+    "required": true,
+    "label": "容器",
+    "note": "容器规格（玻璃瓶 G 500 mL 等，按采样类型的字典）"
+   },
+   {
+    "name": "keep_req",
+    "type": "string",
+    "label": "保存要求",
+    "note": "保存要求（冷藏/避光/加保存剂…）"
+   },
+   {
+    "name": "qty",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "required": true,
+    "label": "采样量",
+    "note": "采样量（数值）"
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "required": true,
+    "default": "mL",
+    "label": "单位"
+   },
+   {
+    "name": "sealed",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "封样",
+    "note": "封样：登记采样要求至少一瓶封样（规则硬拦截）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_lab_sample_bottle_order_no",
+    "columns": [
+     "order_no",
+     "bottle_no"
+    ],
+    "unique": true
+   }
+  ],
+  "relations": [
+   {
+    "column": "order_no",
+    "references": {
+     "model": "lab_sample_order",
+     "column": "no"
+    }
+   }
+  ],
+  "note": "样品瓶子表（原型 bottles 数组列升为真表）：1:N 关系 + 复合唯一索引，验证模型关系能力与种子拓扑序。登记采样用 insertMany 一次写入。"
+ },
+ {
+  "version": 1,
+  "id": "lab_sample_sub",
+  "table": "lab_sample_sub",
+  "title": "分装/留样子单",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "子单号",
+    "note": "子单号（FZ-/LY-YYYYMMDD-##，sequence 发号，按 kind 选规则）"
+   },
+   {
+    "name": "parent_no",
+    "type": "string",
+    "required": true,
+    "label": "采样单号",
+    "note": "采样单号 → lab_sample_order.no"
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "分装",
+     "留样"
+    ],
+    "label": "类型"
+   },
+   {
+    "name": "qty",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "required": true,
+    "label": "数量"
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "required": true,
+    "default": "mL",
+    "label": "单位"
+   },
+   {
+    "name": "loc",
+    "type": "string",
+    "label": "库位",
+    "note": "库位：留样必填；现采现测的分装免填"
+   },
+   {
+    "name": "keep_until",
+    "type": "date",
+    "label": "保存到期日",
+    "note": "保存到期日：留样必填（临期 ≤7 天提醒走参数 lab_sub_keep_warn_days）"
+   },
+   {
+    "name": "spot",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "现采现测"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "在库",
+     "已用完",
+     "已复测",
+     "已处置"
+    ],
+    "default": "在库",
+    "label": "状态",
+    "note": "状态：在库→（发起复测）已复测 /（处置登记）已处置；已用完由消耗侧落"
+   },
+   {
+    "name": "by_no",
+    "type": "string",
+    "required": true,
+    "label": "登记人工号"
+   },
+   {
+    "name": "by_name",
+    "type": "string",
+    "label": "登记人"
+   },
+   {
+    "name": "reg_date",
+    "type": "date",
+    "required": true,
+    "label": "登记日期"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   },
+   {
+    "name": "keep_soon",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "临期标记",
+    "note": "留样临期（阈值 params.lab_sub_keep_warn_days，缺省 7 天）：唯一写入口 = lab.sub-status.scan；页面提醒中心读"
+   },
+   {
+    "name": "keep_expired",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "过期标记",
+    "note": "留样过期（keep_until 已过）：唯一写入口 = lab.sub-status.scan；过期留样不可复测（lab.sub 复测入口的规则闸门读它）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_sample_sub_parent",
+    "columns": [
+     "parent_no"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "parent_no",
+    "references": {
+     "model": "lab_sample_order",
+     "column": "no"
+    }
+   }
+  ],
+  "note": "分装/留样子单：检测任务用 sub_no 指到「检测用子单」（整瓶检测则空）。过期留样不可复测（规则闸门，today 参数判）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_sample_exc",
+  "table": "lab_sample_exc",
+  "title": "采样异常",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "异常单号",
+    "note": "异常单号（YC-YYYYMMDD-##，sequence 发号）"
+   },
+   {
+    "name": "exc_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "采样拒收",
+     "采样超期"
+    ],
+    "label": "异常类型",
+    "note": "异常类型：只有两类（原型口径）；委外超期等另属各自模块提醒"
+   },
+   {
+    "name": "order_no",
+    "type": "string",
+    "required": true,
+    "label": "采样单号",
+    "note": "采样单号 → lab_sample_order.no"
+   },
+   {
+    "name": "reason",
+    "type": "text",
+    "required": true,
+    "label": "原因"
+   },
+   {
+    "name": "found_by_no",
+    "type": "string",
+    "label": "发现人工号"
+   },
+   {
+    "name": "found_at",
+    "type": "string",
+    "label": "发现时间"
+   },
+   {
+    "name": "handle",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待处理",
+     "已发起重新采样",
+     "已关闭"
+    ],
+    "default": "待处理",
+    "label": "处理状态"
+   },
+   {
+    "name": "new_order_no",
+    "type": "string",
+    "label": "重采单号",
+    "note": "重采生成的新采样单号（发起重新采样时落）"
+   },
+   {
+    "name": "close_at",
+    "type": "string",
+    "label": "关闭时间"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_sample_exc_order",
+    "columns": [
+     "order_no"
+    ]
+   }
+  ],
+  "note": "采样异常台账：拒收/超期自动生成（lab.order.reject / lab.order.mark-overdue），「发起重新采样」在这里发起（lab.exc.resample）——重采必须经异常单留痕，比原型直接在采样单上重采多一道台账。"
+ },
+ {
+  "version": 1,
+  "id": "lab_task",
+  "table": "lab_task",
+  "title": "检测任务",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "任务号",
+    "note": "任务号（RW-YYYY-####，sequence 发号）"
+   },
+   {
+    "name": "sample_no",
+    "type": "string",
+    "required": true,
+    "label": "样品号",
+    "note": "样品号（来自采样单）"
+   },
+   {
+    "name": "order_no",
+    "type": "string",
+    "required": true,
+    "label": "采样单号",
+    "note": "采样单号 → lab_sample_order.no（厂内任务必有采样单；纯散样走委外通道不建任务）"
+   },
+   {
+    "name": "sub_no",
+    "type": "string",
+    "label": "检测用子单",
+    "note": "检测用子单 → lab_sample_sub.no；空 = 整瓶检测"
+   },
+   {
+    "name": "task_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "正常检测",
+     "复测"
+    ],
+    "default": "正常检测",
+    "label": "任务类型"
+   },
+   {
+    "name": "factor_code",
+    "type": "string",
+    "required": true,
+    "label": "检测因子",
+    "note": "检测因子 → lab_factor.code（必须在该采样单 items 内，规则闸门）"
+   },
+   {
+    "name": "tester_no",
+    "type": "string",
+    "required": true,
+    "label": "检测人工号",
+    "note": "检测人工号（→ lab_person.no）"
+   },
+   {
+    "name": "tester_name",
+    "type": "string",
+    "label": "检测人"
+   },
+   {
+    "name": "curve_no",
+    "type": "string",
+    "required": true,
+    "label": "引用曲线",
+    "note": "引用曲线 → lab_curve.no（可用且未替代，规则硬拦截）"
+   },
+   {
+    "name": "qc_batch_no",
+    "type": "string",
+    "required": true,
+    "label": "质控样",
+    "note": "质控样 → lab_qc_batch.no（未过期且与曲线 std_batch 不同源，规则硬拦截）"
+   },
+   {
+    "name": "qc_plan_no",
+    "type": "string",
+    "required": true,
+    "label": "质控计划",
+    "note": "质控计划 → lab_qc_plan.no（启用且适用：通用或因子一致）"
+   },
+   {
+    "name": "limit_no",
+    "type": "string",
+    "required": true,
+    "label": "判定依据",
+    "note": "判定依据 → lab_limit.no（须现行）"
+   },
+   {
+    "name": "equips",
+    "type": "json",
+    "label": "使用仪器",
+    "note": "使用仪器 = 器具编号数组（→ lab_equip.no；停用器具不可选，规则闸门）"
+   },
+   {
+    "name": "consume",
+    "type": "json",
+    "label": "药剂消耗",
+    "note": "药剂消耗 json：[{reagentNo, qty, note}]，与领用单比对差异（逐行超领校验由页面预检+盘点兜底，登记缺口）"
+   },
+   {
+    "name": "result_value",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "测定值",
+    "note": "测定值（原始值；修约展示留 UI，判定按原始值，登记缺口）；列平铺而非 json（表达式成员链 ≤2 级的平台纪律——refs.ts 收集器不解析 ≥3 级链，见 README 引擎发现）"
+   },
+   {
+    "name": "result_blank",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "空白值",
+    "note": "实验室空白读数（空 = 未录）"
+   },
+   {
+    "name": "result_p1",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "平行1",
+    "note": "平行样第一读数"
+   },
+   {
+    "name": "result_p2",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "平行2"
+   },
+   {
+    "name": "result_qc",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "质控样读数"
+   },
+   {
+    "name": "result_add",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "加标量"
+   },
+   {
+    "name": "result_delta",
+    "type": "decimal",
+    "precision": 18,
+    "scale": 6,
+    "label": "加标增量",
+    "note": "加标后测定增量（回收率 = delta/add×100）"
+   },
+   {
+    "name": "result_at",
+    "type": "string",
+    "label": "记录时间",
+    "note": "结果记录时刻（ISO 字符串）"
+   },
+   {
+    "name": "qc_verdict",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "未录入",
+     "不完整",
+     "合格",
+     "不合格"
+    ],
+    "default": "未录入",
+    "label": "质控结论",
+    "note": "质控结论：由 lab.qc-verdict 计算规则在录入时算出（空白≤dl / RPD≤上限 / 质控样偏差≤±u% / 回收率∈区间）"
+   },
+   {
+    "name": "judge",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "未录入",
+     "未绑限值",
+     "达标",
+     "超标"
+    ],
+    "default": "未录入",
+    "label": "结果判定",
+    "note": "结果判定：由 lab.judge-verdict 计算规则按绑定限值的 bound_* 结构化判定（原始值 vs 限值，修约展示留 UI，登记缺口）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待检测",
+     "检测中",
+     "委外中",
+     "待复核",
+     "已完成"
+    ],
+    "default": "待检测",
+    "label": "状态",
+    "note": "状态列唯一写入口 = lab-task-flow（outsource.record/approve 里 委外中→待复核/已完成 为规则闸门直写，machine note 记录例外）"
+   },
+   {
+    "name": "exec_mode",
+    "type": "string",
+    "enumValues": [
+     "厂内",
+     "委外"
+    ],
+    "label": "执行方式",
+    "note": "执行方式：空 = 厂内；委外中任务落 委外"
+   },
+   {
+    "name": "outsource_no",
+    "type": "string",
+    "label": "委外单",
+    "note": "委外单号 → lab_outsource.no（转委外时落）"
+   },
+   {
+    "name": "reviewer_no",
+    "type": "string",
+    "label": "复核人工号",
+    "note": "复核人工号（≠检测人，规则硬拦截）"
+   },
+   {
+    "name": "reviewer_name",
+    "type": "string",
+    "label": "复核人"
+   },
+   {
+    "name": "review_at",
+    "type": "string",
+    "label": "复核时间"
+   },
+   {
+    "name": "review_note",
+    "type": "text",
+    "label": "复核意见",
+    "note": "复核意见（退回时 = 退回原因）"
+   },
+   {
+    "name": "review_checks",
+    "type": "json",
+    "label": "核对项",
+    "note": "核对项 json：{data, qc, curve, equip, reagent} 五项全 true 才能复核通过（RCHK）"
+   },
+   {
+    "name": "back_reason",
+    "type": "text",
+    "label": "退回原因"
+   },
+   {
+    "name": "back_at",
+    "type": "string",
+    "label": "退回时间"
+   },
+   {
+    "name": "back_by_no",
+    "type": "string",
+    "label": "退回人"
+   },
+   {
+    "name": "back_count",
+    "type": "integer",
+    "default": 0,
+    "label": "退回次数"
+   },
+   {
+    "name": "retest_from_no",
+    "type": "string",
+    "label": "原任务",
+    "note": "原任务号（复测任务指回）"
+   },
+   {
+    "name": "retest_reason",
+    "type": "text",
+    "label": "复测原因"
+   },
+   {
+    "name": "ver_history",
+    "type": "json",
+    "label": "修改版本链",
+    "note": "修改版本链 json：[{at, by, field, old, new, reason}]，value-revise 时 concat 追加（只增不改）"
+   },
+   {
+    "name": "exc_disp",
+    "type": "json",
+    "label": "超标处置",
+    "note": "超标处置 json：{done(0-3), recheck, recheckNote, reason, notify, by, at}——三步处置（复测确认→原因说明→通报班组），不阻断提交"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "质控附件"
+   },
+   {
+    "name": "owner_id",
+    "type": "string",
+    "label": "属主",
+    "note": "属主（$actor 盖章 = 检测人工号；self 档数据范围用）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_task_sample",
+    "columns": [
+     "sample_no"
+    ]
+   },
+   {
+    "name": "idx_lab_task_factor",
+    "columns": [
+     "factor_code"
+    ]
+   },
+   {
+    "name": "idx_lab_task_status",
+    "columns": [
+     "status"
+    ]
+   }
+  ],
+  "note": "检测任务主表：一任务一因子（样品×因子 防重复由规则闸门，并发窗口登记缺口）。绑定七件套（采样单/子单/因子/曲线/质控样/质控计划/限值）在建单时全部受控读校验。"
+ },
+ {
+  "version": 1,
+  "id": "lab_outsource",
+  "table": "lab_outsource",
+  "title": "委外检验",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "委外单号",
+    "note": "委外单号（WW-YYYYMMDD-##，sequence 发号）"
+   },
+   {
+    "name": "org_name",
+    "type": "string",
+    "required": true,
+    "label": "委外机构"
+   },
+   {
+    "name": "contact",
+    "type": "string",
+    "label": "联系人"
+   },
+   {
+    "name": "qualification",
+    "type": "string",
+    "label": "资质",
+    "note": "资质（CMA/CNAS 文本；有效性核对在复核 OSCHK 第一项）"
+   },
+   {
+    "name": "task_no",
+    "type": "string",
+    "label": "关联任务",
+    "note": "关联任务 → lab_task.no；空 = 散样委外"
+   },
+   {
+    "name": "sample_no",
+    "type": "string",
+    "label": "样品号"
+   },
+   {
+    "name": "order_no",
+    "type": "string",
+    "label": "采样单号",
+    "note": "采样单号；散样为空"
+   },
+   {
+    "name": "point_code",
+    "type": "string",
+    "label": "点位",
+    "note": "点位（字典码；散样可空）"
+   },
+   {
+    "name": "sample_date",
+    "type": "date",
+    "label": "取样日期"
+   },
+   {
+    "name": "send_at",
+    "type": "string",
+    "label": "送样时间"
+   },
+   {
+    "name": "send_by_no",
+    "type": "string",
+    "label": "送样人"
+   },
+   {
+    "name": "due_at",
+    "type": "date",
+    "required": true,
+    "label": "要求完成",
+    "note": "要求完成日（剩 ≤3 天提醒，参数 lab_outsource_due_warn_days）"
+   },
+   {
+    "name": "fee",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "label": "费用"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "label": "外部检验结果",
+    "note": "外部检验结果 json：[{factorCode, value, unit, dl, limitNo, judge}]——judge 在回录时持久化（修正原型存算两份：回录时算一次、复核后不再变）"
+   },
+   {
+    "name": "report_no",
+    "type": "string",
+    "label": "外部报告号",
+    "note": "外部报告号（WJ-…）"
+   },
+   {
+    "name": "report_at",
+    "type": "string",
+    "label": "报告日期"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待送样",
+     "已送样",
+     "待复核",
+     "已完成"
+    ],
+    "default": "待送样",
+    "label": "状态",
+    "note": "状态列唯一写入口 = lab-outsource-flow"
+   },
+   {
+    "name": "reviewer_no",
+    "type": "string",
+    "label": "复核人"
+   },
+   {
+    "name": "review_at",
+    "type": "string",
+    "label": "复核时间"
+   },
+   {
+    "name": "review_note",
+    "type": "text",
+    "label": "复核意见"
+   },
+   {
+    "name": "review_checks",
+    "type": "json",
+    "label": "复核核对项",
+    "note": "OSCHK 四项 json：{qual, report, qc, limit} 全 true 才能通过"
+   },
+   {
+    "name": "back_reason",
+    "type": "text",
+    "label": "退回原因"
+   },
+   {
+    "name": "back_count",
+    "type": "integer",
+    "default": 0,
+    "label": "退回次数"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "委外资料"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_outsource_task",
+    "columns": [
+     "task_no"
+    ]
+   }
+  ],
+  "note": "委外检验：任务-bound（转委外中）与散样（task_no 空）两形态同一张表。回录外部结果后厂内复核通过才计入有效结果（统计口径）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_env_log",
+  "table": "lab_env_log",
+  "title": "环境条件记录",
+  "columns": [
+   {
+    "name": "log_date",
+    "type": "date",
+    "required": true,
+    "label": "日期"
+   },
+   {
+    "name": "room",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "理化室",
+     "天平室",
+     "仪器室",
+     "无菌室",
+     "消解间"
+    ],
+    "label": "房间",
+    "note": "房间（字典枚举；合并原型 place 与 room 两套不一致口径为一套）"
+   },
+   {
+    "name": "temp",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "label": "温度℃"
+   },
+   {
+    "name": "humidity",
+    "type": "decimal",
+    "precision": 6,
+    "scale": 2,
+    "label": "湿度%"
+   },
+   {
+    "name": "by_no",
+    "type": "string",
+    "required": true,
+    "label": "记录人工号"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_lab_env_log_date_room",
+    "columns": [
+     "log_date",
+     "room"
+    ],
+    "unique": true
+   }
+  ],
+  "note": "环境条件（五要素之一）：一房间一天一条（复合唯一）。任务溯源页「环」要素从这里取数。"
+ },
+ {
+  "version": 1,
+  "id": "lab_report",
+  "table": "lab_report",
+  "title": "检验报告",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "报告编号",
+    "note": "报告编号（BG-YYYYMM-##，sequence 发号，按报告周期月分桶）"
+   },
+   {
+    "name": "report_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "月报",
+     "季报",
+     "年报",
+     "委托检测报告",
+     "执法比对报告"
+    ],
+    "label": "报告类型"
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "required": true,
+    "label": "报告周期",
+    "note": "报告周期（YYYY-MM）"
+   },
+   {
+    "name": "scope",
+    "type": "string",
+    "required": true,
+    "label": "监测范围",
+    "note": "监测范围（文本）"
+   },
+   {
+    "name": "data_from",
+    "type": "date",
+    "required": true,
+    "label": "数据起始日"
+   },
+   {
+    "name": "data_to",
+    "type": "date",
+    "required": true,
+    "label": "数据截止日"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "草稿",
+     "待复核",
+     "已发布",
+     "已作废"
+    ],
+    "default": "草稿",
+    "label": "状态",
+    "note": "状态列唯一写入口 = lab-report-flow"
+   },
+   {
+    "name": "compiler_no",
+    "type": "string",
+    "required": true,
+    "label": "编制人工号",
+    "note": "编制人工号（→ lab_person.no）"
+   },
+   {
+    "name": "compiler_name",
+    "type": "string",
+    "label": "编制人"
+   },
+   {
+    "name": "compile_at",
+    "type": "string",
+    "label": "编制时间"
+   },
+   {
+    "name": "reviewer_no",
+    "type": "string",
+    "label": "签发人工号",
+    "note": "签发人 = 授权签字人（岗位 + 资格有效 + ≠编制人，规则硬拦截）"
+   },
+   {
+    "name": "reviewer_name",
+    "type": "string",
+    "label": "签发人"
+   },
+   {
+    "name": "review_at",
+    "type": "string",
+    "label": "签发时间"
+   },
+   {
+    "name": "review_note",
+    "type": "text",
+    "label": "签发意见"
+   },
+   {
+    "name": "sources",
+    "type": "json",
+    "label": "检验单池",
+    "note": "检验单池 json（任务号/委外单号数组）：只有已复核单可汇集（页面查询过滤，登记缺口）"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "label": "结果汇总",
+    "note": "结果汇总 json：[{factorCode, pointCode, internal, external, limitNo, refs, judge, match}]——按 因子|点位 合行；双源偏差 ≤ 参数 lab_report_deviation_pct 记一致"
+   },
+   {
+    "name": "upload",
+    "type": "json",
+    "label": "平台上传",
+    "note": "平台上传 json：{status(未上传/已上传/上传失败), at, by, receipt, platform}——发布后才可上传，回执号必填"
+   },
+   {
+    "name": "void_reason",
+    "type": "text",
+    "label": "作废原因"
+   },
+   {
+    "name": "void_at",
+    "type": "string",
+    "label": "作废时间"
+   },
+   {
+    "name": "void_by_no",
+    "type": "string",
+    "label": "作废人"
+   },
+   {
+    "name": "back_reason",
+    "type": "text",
+    "label": "退回原因"
+   },
+   {
+    "name": "back_count",
+    "type": "integer",
+    "default": 0,
+    "label": "退回次数"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "报告附件"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_report_period",
+    "columns": [
+     "period"
+    ]
+   }
+  ],
+  "note": "检验报告（原型 RPT 四态 + 平台上传）。取数池/自行监测核对/双源偏差对比是查询层能力；命令管写入与状态。已发布报告不可重新汇集（collect 只在草稿态）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent",
+  "table": "lab_reagent",
+  "title": "药剂台账",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "药剂编码",
+    "note": "药剂编码（RJ-####）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "名称"
+   },
+   {
+    "name": "grade",
+    "type": "string",
+    "label": "级别规格",
+    "note": "级别规格（AR 500mL 等）"
+   },
+   {
+    "name": "hazard",
+    "type": "string",
+    "label": "危险性分类",
+    "note": "危险性分类（腐蚀性/毒害性/氧化性/易燃/刺激性/普通…）"
+   },
+   {
+    "name": "ctrl",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "普通",
+     "危化品",
+     "易制毒",
+     "易制爆"
+    ],
+    "default": "普通",
+    "label": "管控级别",
+    "note": "管控级别：易制毒/易制爆 的领用走双人双签（领用单 second 签核列）"
+   },
+   {
+    "name": "loc",
+    "type": "string",
+    "label": "库位"
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "required": true,
+    "label": "单位",
+    "note": "单位（mL/L/g/kg）"
+   },
+   {
+    "name": "stock_qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "required": true,
+    "default": 0,
+    "label": "账面库存",
+    "note": "账面库存（单一写入口 = 命令：入库+/签核−/报损−/冲销∓/盘点结转=stock_after）；页面不直接改"
+   },
+   {
+    "name": "held_qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "required": true,
+    "default": 0,
+    "label": "暂扣量",
+    "note": "暂扣量：待双人签核的领用单占用（可用 = 账面 − 暂扣，规则判可得性）；签核/作废时释放"
+   },
+   {
+    "name": "min_stock",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "default": 0,
+    "label": "安全库存"
+   },
+   {
+    "name": "approved_qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "label": "备案批准量",
+    "note": "备案批准量（管制品必填，普通为空）；累计领用对批准量的占用由盘点与报表核对（逐笔累计求和 MBEL 无跨行聚合，登记缺口）"
+   },
+   {
+    "name": "keepers",
+    "type": "json",
+    "label": "保管人",
+    "note": "保管人工号数组"
+   },
+   {
+    "name": "cond",
+    "type": "string",
+    "label": "储存条件"
+   },
+   {
+    "name": "incompat",
+    "type": "string",
+    "label": "禁忌物"
+   },
+   {
+    "name": "use_for",
+    "type": "json",
+    "label": "适用因子",
+    "note": "适用因子代码数组（领用必须挂任务且任务因子 ∈ use_for）"
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "required": true,
+    "default": true,
+    "label": "启用"
+   },
+   {
+    "name": "sds_attachment_id",
+    "type": "file",
+    "label": "SDS",
+    "note": "SDS 附件 id（未传打待补，页面标识）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "note": "药剂台账：库存记账收口在命令（页面只读）。可用 = stock_qty − held_qty。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent_batch",
+  "table": "lab_reagent_batch",
+  "title": "药剂入库批次",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "入库单号",
+    "note": "入库单号即批次号（RK-YYYYMMDD-##，sequence 发号）"
+   },
+   {
+    "name": "reagent_no",
+    "type": "string",
+    "required": true,
+    "label": "药剂",
+    "note": "药剂编码 → lab_reagent.no"
+   },
+   {
+    "name": "lot",
+    "type": "string",
+    "required": true,
+    "label": "批号",
+    "note": "批号：同药剂内唯一（复合唯一索引）"
+   },
+   {
+    "name": "qty_in",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "required": true,
+    "label": "入库量"
+   },
+   {
+    "name": "in_date",
+    "type": "date",
+    "required": true,
+    "label": "到货日期"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "required": true,
+    "label": "有效期至",
+    "note": "有效期至：必须晚于今天（规则）；过期批次禁领（规则硬拦截）"
+   },
+   {
+    "name": "supplier",
+    "type": "string",
+    "label": "供应商"
+   },
+   {
+    "name": "cert_no",
+    "type": "string",
+    "label": "合格证号"
+   },
+   {
+    "name": "in_by_no",
+    "type": "string",
+    "required": true,
+    "label": "入库人"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_lab_reagent_batch_lot",
+    "columns": [
+     "reagent_no",
+     "lot"
+    ],
+    "unique": true
+   }
+  ],
+  "relations": [
+   {
+    "column": "reagent_no",
+    "references": {
+     "model": "lab_reagent",
+     "column": "no"
+    }
+   }
+  ],
+  "note": "入库批次：批次先到期先出的领用次序由页面选择器排序；效期与批号唯一在此把守。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent_issue",
+  "table": "lab_reagent_issue",
+  "title": "药剂领用单",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "领用单号",
+    "note": "领用单号（CK-YYYYMMDD-##，sequence 发号）"
+   },
+   {
+    "name": "issue_date",
+    "type": "date",
+    "required": true,
+    "label": "领用日期"
+   },
+   {
+    "name": "reagent_no",
+    "type": "string",
+    "required": true,
+    "label": "药剂",
+    "note": "药剂编码 → lab_reagent.no"
+   },
+   {
+    "name": "batch_no",
+    "type": "string",
+    "required": true,
+    "label": "批次",
+    "note": "入库批次号 → lab_reagent_batch.no（批次先到期先出由页面排序）"
+   },
+   {
+    "name": "qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "required": true,
+    "label": "领用量",
+    "note": "领用量 = 实耗量（领多少用多少，无余量回库）"
+   },
+   {
+    "name": "task_no",
+    "type": "string",
+    "required": true,
+    "label": "关联任务",
+    "note": "关联检测任务 → lab_task.no（必须未完成且任务因子 ∈ use_for）"
+   },
+   {
+    "name": "requester_no",
+    "type": "string",
+    "required": true,
+    "label": "领用人"
+   },
+   {
+    "name": "issuer_no",
+    "type": "string",
+    "required": true,
+    "label": "发放人",
+    "note": "发放人 ≠ 领用人（硬拦截）"
+   },
+   {
+    "name": "second_no",
+    "type": "string",
+    "label": "第二签核人",
+    "note": "第二签核人（管制品双签）：sign 命令落；≠领用人/发放人（规则硬拦截）"
+   },
+   {
+    "name": "place",
+    "type": "string",
+    "label": "使用地点",
+    "note": "使用地点（字典：理化室/天平室/仪器室/消解间——与 env_log 房间枚举同源，修正原型两套口径）"
+   },
+   {
+    "name": "use_purpose",
+    "type": "text",
+    "label": "用途"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待双人签核",
+     "已签核",
+     "已作废"
+    ],
+    "default": "待双人签核",
+    "label": "状态",
+    "note": "状态：待双人签核（暂扣占用）→ 已签核（扣账+流水）/ 已作废（释放暂扣）"
+   },
+   {
+    "name": "signed_at",
+    "type": "string",
+    "label": "签核时间"
+   },
+   {
+    "name": "void_at",
+    "type": "string",
+    "label": "作废时间"
+   },
+   {
+    "name": "void_by_no",
+    "type": "string",
+    "label": "作废人"
+   },
+   {
+    "name": "void_reason",
+    "type": "text",
+    "label": "作废原因"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_reagent_issue_reagent",
+    "columns": [
+     "reagent_no"
+    ]
+   },
+   {
+    "name": "idx_lab_reagent_issue_task",
+    "columns": [
+     "task_no"
+    ]
+   }
+  ],
+  "note": "领用单四硬拦截在规则：可用量足够 / 批次未过期 / 发放≠领用 / 任务未完成且因子适用。管制品双签在 sign。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent_flow",
+  "table": "lab_reagent_flow",
+  "title": "药剂库存流水",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "label": "流水号",
+    "note": "流水号：入库/领用/报损/冲销用各自单号（RK/CK/BS/CX）；盘点盈亏用盘点单号（同单多行，配合 reagent_no 定位——不设 unique）"
+   },
+   {
+    "name": "flow_date",
+    "type": "date",
+    "required": true,
+    "label": "日期"
+   },
+   {
+    "name": "reagent_no",
+    "type": "string",
+    "required": true,
+    "label": "药剂",
+    "note": "药剂编码 → lab_reagent.no"
+   },
+   {
+    "name": "batch_no",
+    "type": "string",
+    "label": "批号"
+   },
+   {
+    "name": "type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "入库",
+     "领用",
+     "报损",
+     "盘盈",
+     "盘亏",
+     "冲销"
+    ],
+    "label": "类型"
+   },
+   {
+    "name": "qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "required": true,
+    "label": "数量",
+    "note": "带符号数量：入库/盘盈 +，领用/报损/盘亏 −，冲销 = 原流水取反"
+   },
+   {
+    "name": "task_no",
+    "type": "string",
+    "label": "关联任务"
+   },
+   {
+    "name": "issue_no",
+    "type": "string",
+    "label": "关联领用单",
+    "note": "关联领用单（领用/其冲销流水带，冲销时回写领用单状态）"
+   },
+   {
+    "name": "check_no",
+    "type": "string",
+    "label": "关联盘点单",
+    "note": "关联盘点单（盘盈/盘亏流水带）"
+   },
+   {
+    "name": "person_no",
+    "type": "string",
+    "label": "经办人"
+   },
+   {
+    "name": "reversed",
+    "type": "boolean",
+    "required": true,
+    "default": false,
+    "label": "已冲销",
+    "note": "已冲销标记：冲销只增不改（等额反向 CX 流水），原流水打标"
+   },
+   {
+    "name": "reverse_of_no",
+    "type": "string",
+    "label": "冲销原单"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_reagent_flow_reagent",
+    "columns": [
+     "reagent_no"
+    ]
+   },
+   {
+    "name": "idx_lab_reagent_flow_type",
+    "columns": [
+     "type"
+    ]
+   }
+  ],
+  "note": "库存流水只增不改：错单以冲销更正（等额反向流水 + 原流水打标），不删不改原行（原型口径）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent_check",
+  "table": "lab_reagent_check",
+  "title": "药剂盘点单",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "盘点单号",
+    "note": "盘点单号（PD-YYYYMM-##，sequence 发号）"
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "required": true,
+    "label": "盘点期",
+    "note": "盘点期（YYYY-MM）"
+   },
+   {
+    "name": "scope",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "全部药剂",
+     "危化品",
+     "易制毒",
+     "易制爆",
+     "普通试剂"
+    ],
+    "label": "盘点范围",
+    "note": "盘点范围：开单时按范围冻结账面快照（行级 book_qty）"
+   },
+   {
+    "name": "check_date",
+    "type": "date",
+    "required": true,
+    "label": "盘点日期"
+   },
+   {
+    "name": "by_no",
+    "type": "string",
+    "required": true,
+    "label": "盘点人"
+   },
+   {
+    "name": "checker_no",
+    "type": "string",
+    "label": "确认人",
+    "note": "确认人 ≠ 盘点人（结转硬拦截，第二人确认）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待录入",
+     "待确认",
+     "已结转"
+    ],
+    "default": "待录入",
+    "label": "状态",
+    "note": "状态：待录入→（保存实盘）待确认→（结转）已结转锁定；已结转不可删不可改"
+   },
+   {
+    "name": "closed_at",
+    "type": "string",
+    "label": "结转时间"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "note": "盘点单：账面快照在开单时冻结；差异行的 diff/stock_after 由保存实盘时落（页面按快照+实盘算，服务端对账靠流水与快照可复核——登记缺口）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_reagent_check_row",
+  "table": "lab_reagent_check_row",
+  "title": "盘点明细行",
+  "columns": [
+   {
+    "name": "check_no",
+    "type": "string",
+    "required": true,
+    "label": "盘点单号",
+    "note": "盘点单号 → lab_reagent_check.no"
+   },
+   {
+    "name": "reagent_no",
+    "type": "string",
+    "required": true,
+    "label": "药剂",
+    "note": "药剂编码 → lab_reagent.no"
+   },
+   {
+    "name": "reagent_id",
+    "type": "string",
+    "required": false,
+    "label": "药剂行 id",
+    "note": "药剂行主键（updateMany 结转按它定位回写 stock_qty；结转时受控读行自带 id，历史快照行可空）"
+   },
+   {
+    "name": "book_qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "label": "账面快照",
+    "note": "开单时冻结的账面快照"
+   },
+   {
+    "name": "actual_qty",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "label": "实盘量"
+   },
+   {
+    "name": "diff",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "label": "差异",
+    "note": "差异 = 实盘 − 账面（保存实盘时落；盘盈 + / 盘亏 −）"
+   },
+   {
+    "name": "stock_after",
+    "type": "decimal",
+    "precision": 14,
+    "scale": 3,
+    "label": "结转后账面",
+    "note": "结转后账面 = 账面快照 + 差异（结转时 updateMany 按 reagent_id 绝对值写回 lab_reagent.stock_qty）"
+   },
+   {
+    "name": "reason",
+    "type": "text",
+    "label": "差异原因",
+    "note": "差异原因：差异行必填（结转规则不逐行校验，页面预检 + 快照可对账——登记缺口）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_lab_reagent_check_row",
+    "columns": [
+     "check_no",
+     "reagent_no"
+    ],
+    "unique": true
+   }
+  ],
+  "relations": [
+   {
+    "column": "check_no",
+    "references": {
+     "model": "lab_reagent_check",
+     "column": "no"
+    }
+   }
+  ],
+  "note": "盘点行（真子表）：开单 insertMany 冻结快照，保存实盘 insertMany keyColumns upsert，结转 updateMany 回写库存。"
+ },
+ {
+  "version": 1,
+  "id": "lab_equip",
+  "table": "lab_equip",
+  "title": "计量器具",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "器具编号",
+    "note": "器具编号（EQ-##）"
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "label": "名称"
+   },
+   {
+    "name": "model",
+    "type": "string",
+    "label": "型号"
+   },
+   {
+    "name": "spec",
+    "type": "string",
+    "label": "精度/分度值"
+   },
+   {
+    "name": "loc",
+    "type": "string",
+    "label": "位置"
+   },
+   {
+    "name": "owner_no",
+    "type": "string",
+    "label": "责任人工号",
+    "note": "责任人工号（→ lab_person.no）"
+   },
+   {
+    "name": "owner_name",
+    "type": "string",
+    "label": "责任人"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "外部检验",
+     "内部调较"
+    ],
+    "label": "校验方式",
+    "note": "校验方式：外部检验预警期限走参数 lab_equip_warn_ext_days（缺省 60），内部调较走 lab_equip_warn_int_days（缺省 30）"
+   },
+   {
+    "name": "cycle_months",
+    "type": "integer",
+    "required": true,
+    "label": "校验周期月"
+   },
+   {
+    "name": "last_date",
+    "type": "date",
+    "label": "上次校验",
+    "note": "上次校验：合格记录回写"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "label": "有效期至",
+    "note": "有效期至：合格记录回写；临期/超期判定展示层（MBEL 无日期算术，扫描只做过期硬标——登记缺口）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "在用",
+     "停用"
+    ],
+    "default": "在用",
+    "label": "状态",
+    "note": "状态：不合格记录自动停用；恢复须再登记合格（规则闸门直写，无状态机——两态一开关）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "note": "计量器具台账。停用器具不可选用于任务（页面选择器按 status 过滤）；超期器具可选但复核须说明（RCHK equip 项，登记说明）。"
+ },
+ {
+  "version": 1,
+  "id": "lab_equip_rec",
+  "table": "lab_equip_rec",
+  "title": "校验检验记录",
+  "columns": [
+   {
+    "name": "no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "记录编号",
+    "note": "记录编号（JL-YYYY-###，sequence 发号）"
+   },
+   {
+    "name": "equip_no",
+    "type": "string",
+    "required": true,
+    "label": "器具",
+    "note": "器具编号 → lab_equip.no"
+   },
+   {
+    "name": "rec_type",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "外部检验",
+     "内部调较"
+    ],
+    "label": "类型"
+   },
+   {
+    "name": "rec_date",
+    "type": "date",
+    "required": true,
+    "label": "实施日期"
+   },
+   {
+    "name": "org_or_person",
+    "type": "string",
+    "required": true,
+    "label": "实施机构/人员",
+    "note": "实施机构/人员（外部=机构名；内部=人名+（内部调较））"
+   },
+   {
+    "name": "cert_no",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "证书/报告号",
+    "note": "证书/报告号（唯一，JD-/NB- 系）"
+   },
+   {
+    "name": "result",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "合格",
+     "不合格"
+    ],
+    "label": "结论",
+    "note": "结论：合格 → 回写台账有效期并恢复在用；不合格 → 台账停用（两条命令分开落，persist 无分支）"
+   },
+   {
+    "name": "valid_until",
+    "type": "date",
+    "label": "有效期至",
+    "note": "有效期至：合格必填；不合格禁填"
+   },
+   {
+    "name": "attachments",
+    "type": "json",
+    "label": "凭证",
+    "note": "凭证附件清单（≤20MB，页面提示）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "备注"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_equip_rec_equip",
+    "columns": [
+     "equip_no"
+    ]
+   }
+  ],
+  "relations": [
+   {
+    "column": "equip_no",
+    "references": {
+     "model": "lab_equip",
+     "column": "no"
+    }
+   }
+  ],
+  "note": "校验检验记录：证书号唯一；合格/不合格两条命令（lab.equip-rec.pass / fail）各自带回写。"
+ },
+ {
+  "version": 1,
+  "id": "lab_plan_gen",
+  "table": "lab_plan_gen",
+  "title": "计划建单台账",
+  "columns": [
+   {
+    "name": "gen_key",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "生成键",
+    "note": "生成键 = 计划号|业务日（唯一 = 当日一计划一张，重跑安全）"
+   },
+   {
+    "name": "plan_no",
+    "type": "string",
+    "required": true,
+    "label": "计划号",
+    "note": "计划号 → lab_sample_plan.no"
+   },
+   {
+    "name": "gen_date",
+    "type": "date",
+    "label": "业务日",
+    "note": "业务日（input.today 或 params.today；两者都缺省时 mark 整批空转——调度 input 静态的 G6 约束，日期源见 README）"
+   },
+   {
+    "name": "stype",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "液体",
+     "污泥",
+     "混合液"
+    ],
+    "label": "采样类型"
+   },
+   {
+    "name": "point_code",
+    "type": "string",
+    "required": true,
+    "label": "点位"
+   },
+   {
+    "name": "way",
+    "type": "string",
+    "required": true,
+    "label": "方式"
+   },
+   {
+    "name": "items",
+    "type": "json",
+    "required": true,
+    "label": "检测项目",
+    "note": "因子代码数组（快照自计划）"
+   },
+   {
+    "name": "owner_no",
+    "type": "string",
+    "required": true,
+    "label": "采样人工号",
+    "note": "生成采样单的 sampler_no = 计划负责人"
+   },
+   {
+    "name": "owner_name",
+    "type": "string",
+    "label": "采样人"
+   },
+   {
+    "name": "sp_format",
+    "type": "string",
+    "required": true,
+    "label": "SP 模板",
+    "note": "mark 时刻的编号规则快照（dispatch 的 sequence 在 batch 内逐行执行，无法再受控读规则行）"
+   },
+   {
+    "name": "sp_start",
+    "type": "integer",
+    "required": true,
+    "label": "SP 起始值"
+   },
+   {
+    "name": "yp_format",
+    "type": "string",
+    "required": true,
+    "label": "YP 模板"
+   },
+   {
+    "name": "yp_start",
+    "type": "integer",
+    "required": true,
+    "label": "YP 起始值"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": true,
+    "enumValues": [
+     "待生成",
+     "已生成"
+    ],
+    "default": "待生成",
+    "label": "状态",
+    "note": "状态：dispatch 按 status=待生成 过滤（跳过逻辑在 filter 里，sequence 只对真待建行发号）"
+   },
+   {
+    "name": "order_no",
+    "type": "string",
+    "label": "生成单号",
+    "note": "生成的采样单号（dispatch 回写）"
+   },
+   {
+    "name": "org_id",
+    "type": "string",
+    "note": "数据范围下推列（org 档）；快照自计划行"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_lab_plan_gen_plan",
+    "columns": [
+     "plan_no"
+    ]
+   }
+  ],
+  "note": "计划自动建单两段式的台账：mark（batch over plans，groupBy 当日台账去重）落行；dispatch（batch over 台账 filter status=待生成）逐行 sequence 发号 + insert 采样单 + 回写已生成。"
+ }
+]

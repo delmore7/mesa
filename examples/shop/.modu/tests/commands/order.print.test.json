@@ -1,0 +1,131 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "order.print"
+  },
+  "tier": "④",
+  "note": "打印链路（setup.print 声明即注入打印桩——与集成桩同一 opt-in 哲学；不声明 = 生产默认 PRINT_UNAVAILABLE 落审计）。三件被钉住的事：① many: true 多行读把明细绑成数组（打印模板 {{#each}} 的前提）；② print 步骤的 data 装配 = order 单行 + items 按 line_no 排序 + total 服务端算；③ 同单号重放走幂等（第二次调用零打印）——「重复打印不重复外呼渲染服务」。订单不存在时命令 ok 但零打印（when 守卫），不渲染空单。",
+  "setup": {
+    "store": {
+      "modu_app.sales_orders": [
+        {
+          "id": "o-1",
+          "order_no": "SO-2026-11-0101",
+          "customer": "园区食堂集采",
+          "order_date": "2026-11-12",
+          "status": "confirmed",
+          "total_amount": 2864.4,
+          "remark": "长单",
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-keeper"
+        }
+      ],
+      "modu_app.sales_order_items": [
+        {
+          "id": "i-2",
+          "order_no": "SO-2026-11-0101",
+          "sku": "P-1002",
+          "product_name": "袋装奶 250ml",
+          "qty": 12,
+          "unit_price": 3.5,
+          "amount": 42,
+          "line_no": 2,
+          "org_id": "o-sh1"
+        },
+        {
+          "id": "i-1",
+          "order_no": "SO-2026-11-0101",
+          "sku": "P-1001",
+          "product_name": "瓶装水 550ml",
+          "qty": 11,
+          "unit_price": 2,
+          "amount": 22,
+          "line_no": 1,
+          "org_id": "o-sh1"
+        },
+        {
+          "id": "i-9",
+          "order_no": "SO-9999",
+          "sku": "P-1003",
+          "product_name": "纸巾",
+          "qty": 9,
+          "unit_price": 1,
+          "amount": 9,
+          "line_no": 1,
+          "org_id": "o-hz2"
+        }
+      ]
+    },
+    "print": {},
+    "params": {},
+    "clock": "2026-11-15T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "打印：print 桩收到模板 id 与 data 装配（order 单行 + items 按 line_no 排序 + total 服务端算）",
+      "input": {
+        "orderNo": "SO-2026-11-0101"
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "print": [
+          {
+            "template": "order-print",
+            "data": {
+              "order": {
+                "order_no": "SO-2026-11-0101",
+                "customer": "园区食堂集采"
+              },
+              "items": [
+                {
+                  "line_no": 1,
+                  "sku": "P-1001",
+                  "product_name": "瓶装水 550ml",
+                  "qty": 11,
+                  "unit_price": 2,
+                  "amount": 22
+                },
+                {
+                  "line_no": 2,
+                  "sku": "P-1002",
+                  "product_name": "袋装奶 250ml",
+                  "qty": 12,
+                  "unit_price": 3.5,
+                  "amount": 42
+                }
+              ],
+              "total": 64
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "同单号重放：幂等返回首次结果，打印桩零新增调用（不重复外呼渲染服务）",
+      "input": {
+        "orderNo": "SO-2026-11-0101"
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "print": []
+      }
+    },
+    {
+      "name": "订单不存在：命令 ok 但零打印（when 守卫跳过，不渲染空单）",
+      "input": {
+        "orderNo": "SO-NOPE"
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "print": []
+      }
+    }
+  ]
+}

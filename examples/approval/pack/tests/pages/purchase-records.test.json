@@ -1,0 +1,80 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "purchase-records"
+ },
+ "tier": "④",
+ "note": "采购登记页：挂载拉登记行集；「登记采购结果」按钮开登记抽屉（登记命令链由命令测试与场景覆盖）。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.purchase_records": [
+     {
+      "id": "rec-1",
+      "request_code": "PR-2590",
+      "registered_amount": "780.00",
+      "buyer": "钱会计",
+      "purchased_at": "2026-11-10",
+      "owner_id": "u-cai"
+     }
+    ],
+    "modu_app.purchase_requests": []
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 登记行集进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_records"
+     }
+    ],
+    "state": {
+     "/rows": [
+      {
+       "id": "rec-1",
+       "request_code": "PR-2590",
+       "registered_amount": "780.00",
+       "buyer": "钱会计",
+       "purchased_at": "2026-11-10",
+       "owner_id": "u-cai"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "点「登记采购结果」→ 登记抽屉打开",
+   "steps": [
+    {
+     "mount": true
+    },
+    {
+     "event": {
+      "element": "addRecord",
+      "name": "press"
+     }
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.purchase_records"
+     }
+    ],
+    "state": {
+     "/newOpen": true
+    }
+   }
+  }
+ ]
+}

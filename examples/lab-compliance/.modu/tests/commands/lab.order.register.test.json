@@ -1,0 +1,283 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.order.register"
+ },
+ "tier": "④",
+ "note": "登记采样：瓶清单 insertMany 落真子表、采样总量 = sum(map(bottles, .qty)) 内核聚合、至少一瓶封样（filter+len）、状态机 register-sample 待采样→已采样；同单重放幂等。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_order": [
+    {
+     "id": "o-1",
+     "no": "SP-20261120-001",
+     "sample_no": "YP-20261120-001",
+     "stype": "液体",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "sampler_no": "0117",
+     "sample_date": "2026-11-20",
+     "items": [
+      "YZ-001",
+      "YZ-011"
+     ],
+     "spot_test": false,
+     "status": "待采样",
+     "owner_id": "0117",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "o-2",
+     "no": "SP-20261120-002",
+     "sample_no": "YP-20261120-002",
+     "stype": "液体",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "sampler_no": "0117",
+     "sample_date": "2026-11-20",
+     "status": "已采样",
+     "owner_id": "0117",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_sample_bottle": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "登记成功：两瓶落子表 + 总量 1000 + 状态机转 已采样",
+   "input": {
+    "no": "SP-20261120-001",
+    "sampleTime": "09:30",
+    "splitWay": "现场粗分 + 实验室细分（推荐）",
+    "fieldReadings": {
+     "水温": "19.6",
+     "pH": "7.3"
+    },
+    "qcFlags": {
+     "blank": true,
+     "parallel": true,
+     "transport": false
+    },
+    "bottles": [
+     {
+      "bottleNo": "YP-20261120-001-01",
+      "items": [
+       "YZ-001"
+      ],
+      "container": "玻璃瓶 G 500 mL",
+      "keepReq": "冷藏",
+      "qty": 500,
+      "unit": "mL",
+      "sealed": true
+     },
+     {
+      "bottleNo": "YP-20261120-001-02",
+      "items": [
+       "YZ-011"
+      ],
+      "container": "聚乙烯瓶 P 500 mL",
+      "keepReq": "冷冻",
+      "qty": 500,
+      "unit": "mL",
+      "sealed": false
+     }
+    ]
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001",
+       "status": "已采样",
+       "sample_time": "09:30",
+       "qty_total": 1000,
+       "split_way": "现场粗分 + 实验室细分（推荐）"
+      },
+      {
+       "no": "SP-20261120-002",
+       "status": "已采样"
+      }
+     ],
+     "modu_app.lab_sample_bottle": [
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-01",
+       "qty": 500,
+       "sealed": true
+      },
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-02",
+       "qty": 500,
+       "sealed": false
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "同单重放幂等（newCalls=0，不重复落瓶）",
+   "input": {
+    "no": "SP-20261120-001",
+    "sampleTime": "09:30",
+    "splitWay": "现场粗分 + 实验室细分（推荐）",
+    "bottles": [
+     {
+      "bottleNo": "YP-20261120-001-01",
+      "items": [
+       "YZ-001"
+      ],
+      "container": "玻璃瓶 G 500 mL",
+      "qty": 500,
+      "unit": "mL",
+      "sealed": true
+     },
+     {
+      "bottleNo": "YP-20261120-001-02",
+      "items": [
+       "YZ-011"
+      ],
+      "container": "聚乙烯瓶 P 500 mL",
+      "qty": 500,
+      "unit": "mL",
+      "sealed": false
+     }
+    ]
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "audit": {
+     "replay": 1
+    }
+   }
+  },
+  {
+   "name": "无一瓶封样被拒（filter+len 闸门）",
+   "input": {
+    "no": "SP-20261120-002",
+    "sampleTime": "10:00",
+    "splitWay": "现场按项目分装（一项目一瓶）",
+    "bottles": [
+     {
+      "bottleNo": "YP-20261120-002-01",
+      "items": [
+       "YZ-001"
+      ],
+      "container": "玻璃瓶 G 500 mL",
+      "qty": 500,
+      "unit": "mL",
+      "sealed": false
+     }
+    ]
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_sample_bottle": [
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-01",
+       "qty": 500,
+       "sealed": true
+      },
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-02",
+       "qty": 500,
+       "sealed": false
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "瓶清单为空被拒",
+   "input": {
+    "no": "SP-20261120-002",
+    "sampleTime": "10:00",
+    "splitWay": "现场按项目分装（一项目一瓶）",
+    "bottles": []
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_sample_bottle": [
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-01",
+       "qty": 500,
+       "sealed": true
+      },
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-02",
+       "qty": 500,
+       "sealed": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "瓶缺采样量被模型必填列兜底拦下（整单回滚）",
+   "input": {
+    "no": "SP-20261120-002",
+    "sampleTime": "10:00",
+    "splitWay": "现场按项目分装（一项目一瓶）",
+    "bottles": [
+     {
+      "bottleNo": "YP-20261120-002-01",
+      "items": [
+       "YZ-001"
+      ],
+      "container": "玻璃瓶 G 500 mL",
+      "unit": "mL",
+      "sealed": true
+     }
+    ]
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "store": {
+     "modu_app.lab_sample_bottle": [
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-01",
+       "qty": 500,
+       "sealed": true
+      },
+      {
+       "order_no": "SP-20261120-001",
+       "bottle_no": "YP-20261120-001-02",
+       "qty": 500,
+       "sealed": false
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

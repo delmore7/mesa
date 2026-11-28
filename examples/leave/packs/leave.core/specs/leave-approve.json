@@ -1,0 +1,182 @@
+{
+  "version": 2,
+  "id": "leave-approve",
+  "title": "审批台",
+  "group": "请假审批",
+  "description": "审批入口：通过/驳回各走一个命令（leave.approve / leave.reject），状态列由状态机流转写入、领域事件（leave.approved / leave.rejected）与业务写同一条提交落 outbox。重复审批被流转拒绝（TRANSITION_ILLEGAL）——页面把服务端理由原样说出。",
+  "state": {
+    "/rows": [],
+    "/result": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "loader",
+        "table",
+        "approveForm",
+        "rejectForm",
+        "echo"
+      ]
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.leave_requests",
+          "pageSize": 100,
+          "into": "/rows"
+        }
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "ref",
+          "applicant_id",
+          "type",
+          "days",
+          "status",
+          "reason",
+          "approver_id"
+        ]
+      }
+    },
+    "approveForm": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          {
+            "name": "id",
+            "label": "请假单 id（上表没有显示 id 列，从审计/接口取）",
+            "required": true
+          },
+          {
+            "name": "approverId",
+            "label": "审批人 userId",
+            "required": true
+          },
+          {
+            "name": "comment",
+            "label": "审批备注",
+            "required": false
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "leave.approve",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/result"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已通过（状态由状态机流转写入，事件已发 outbox）"
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "审批被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "rejectForm": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          {
+            "name": "id",
+            "label": "请假单 id",
+            "required": true
+          },
+          {
+            "name": "approverId",
+            "label": "审批人 userId",
+            "required": true
+          },
+          {
+            "name": "comment",
+            "label": "驳回理由",
+            "required": true
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "leave.reject",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/result"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已驳回（事件已发 outbox）"
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "驳回被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": {
+        "value": {
+          "$state": "/result"
+        },
+        "label": "命令返回（含 runId / traceId，可拿去审计页对账）"
+      }
+    }
+  }
+}

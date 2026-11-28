@@ -1,0 +1,48 @@
+{
+  "target": { "kind": "command", "id": "notify.ack" },
+  "tier": "④",
+  "note": "确认全链路：update 真表 status → read、ack_by 落列。同 id 重复调用走命令幂等缓存（审计 replay，零新写）；已确认的换 id 入口再确认被规则拒绝（DECISION_REJECTED）。入向 webhook 是唯一的数据来源——本命令只改状态不建行。",
+  "setup": {
+    "store": {
+      "modu_app.notifications": [
+        { "id": "n-1", "ref": "LV-2026-11-0100", "event": "leave.approved", "source_app": "leave", "title": "请假审批通过", "level": "info", "target_user": "u-alice", "owner_id": "u-alice", "received_at": "2026-11-06T01:00:00Z", "status": "unread" }
+      ]
+    },
+    "params": {},
+    "clock": "2026-11-06T02:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "确认：status → read、ack_by 落列",
+      "input": { "id": "n-1", "ackBy": "u-alice" },
+      "actor": "u-alice",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.notifications": [
+            { "id": "n-1", "ref": "LV-2026-11-0100", "status": "read", "ack_by": "u-alice" }
+          ]
+        },
+        "events": [],
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "同 id 重复调用 → 幂等重放（审计 replay、零新写）",
+      "input": { "id": "n-1", "ackBy": "u-alice" },
+      "actor": "u-alice",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "store": {
+          "modu_app.notifications": [
+            { "id": "n-1", "status": "read", "ack_by": "u-alice" }
+          ]
+        },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

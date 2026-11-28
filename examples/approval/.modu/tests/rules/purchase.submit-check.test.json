@@ -1,0 +1,137 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.submit-check"
+ },
+ "tier": "①",
+ "note": "提交闸门：草稿限定 + 参数化附件门槛（invoice_min_amount，缺参数不拦）。",
+ "cases": [
+  {
+   "name": "小额草稿无附件放行",
+   "env": {
+    "input": {
+     "code": "PR-2601"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "draft",
+     "amount": 320,
+     "invoice": null
+    },
+    "params": {
+     "invoice_min_amount": 1000
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "非草稿拒提交",
+   "env": {
+    "input": {
+     "code": "PR-2601"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "in_review",
+     "amount": 320
+    },
+    "params": {
+     "invoice_min_amount": 1000
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "只有草稿能提交审批（当前状态见详情）"
+   }
+  },
+  {
+   "name": "大额无附件拒提交",
+   "env": {
+    "input": {
+     "code": "PR-2602"
+    },
+    "entity": {
+     "id": "r-2",
+     "status": "draft",
+     "amount": 2600,
+     "invoice": null
+    },
+    "params": {
+     "invoice_min_amount": 1000
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "金额达到附件门槛（参数 invoice_min_amount）的申请必须先上传报价单/发票附件，才能提交审批"
+   }
+  },
+  {
+   "name": "大额有附件放行",
+   "env": {
+    "input": {
+     "code": "PR-2602"
+    },
+    "entity": {
+     "id": "r-2",
+     "status": "draft",
+     "amount": 2600,
+     "invoice": "att-1"
+    },
+    "params": {
+     "invoice_min_amount": 1000
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "参数缺省不拦（守卫式写法）",
+   "env": {
+    "input": {
+     "code": "PR-2602"
+    },
+    "entity": {
+     "id": "r-2",
+     "status": "draft",
+     "amount": 2600,
+     "invoice": null
+    },
+    "params": {}
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "金额为 0",
+   "env": {
+    "input": {
+     "code": "PR-2603"
+    },
+    "entity": {
+     "id": "r-3",
+     "status": "draft",
+     "amount": 0
+    },
+    "params": {
+     "invoice_min_amount": 1000
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请金额必须大于 0"
+   }
+  },
+  {
+   "name": "单不存在",
+   "env": {
+    "input": {
+     "code": "PR-9999"
+    },
+    "entity": null,
+    "params": {}
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单不存在"
+   }
+  }
+ ]
+}

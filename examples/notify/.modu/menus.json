@@ -1,0 +1,43 @@
+[
+  {
+    "id": "m-notify",
+    "parentId": null,
+    "label": "通知中心",
+    "icon": "🔔",
+    "order": 40,
+    "enabled": true,
+    "kind": "group",
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-notify-list",
+    "parentId": "m-notify",
+    "label": "我的通知",
+    "kind": "link",
+    "path": "/pages/notify-list",
+    "order": 41,
+    "enabled": true,
+    "permission": {
+      "obj": "modu.page.notify-list.read",
+      "act": "read"
+    },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-notify-channels",
+    "parentId": "m-notify",
+    "label": "通知渠道",
+    "kind": "link",
+    "path": "/pages/notify-channels",
+    "order": 42,
+    "enabled": true,
+    "permission": {
+      "obj": "modu.page.notify-channels.read",
+      "act": "read"
+    },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

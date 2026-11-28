@@ -1,0 +1,471 @@
+{
+  "version": 2,
+  "id": "report-list",
+  "title": "报告编制",
+  "group": "报告与统计",
+  "description": "报告全链：建档（BG 按周期月发号）→ 汇集已复核检验单（按 因子|点位 合行）→ 送审 → 签发三条件（授权签字人 + 资格有效 + ≠编制人）→ 上传平台（回执号必填）→ 已发布不可作废。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/collectOpen": false,
+    "/collectRow": null,
+    "/collectForm": {},
+    "/collectResult": null,
+    "/publishOpen": false,
+    "/publishRow": null,
+    "/publishForm": {},
+    "/publishResult": null,
+    "/rejectOpen": false,
+    "/rejectRow": null,
+    "/rejectForm": {},
+    "/rejectResult": null,
+    "/uploadOpen": false,
+    "/uploadRow": null,
+    "/uploadForm": {},
+    "/uploadResult": null,
+    "/voidOpen": false,
+    "/voidRow": null,
+    "/voidForm": {},
+    "/voidResult": null,
+    "/ticket": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "collectDrawer", "publishDrawer", "rejectDrawer", "uploadDrawer", "voidDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "报告编制", "subTitle": "汇集只取已复核检验单 · 签发三条件硬拦截 · 已发布不可重新汇集与作废", "divider": true },
+      "slots": { "extra": ["addReport"] }
+    },
+    "addReport": {
+      "type": "Button",
+      "props": { "label": "+ 新建报告", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "desc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "汇集行的内容 = 已复核检验单按 因子|点位 合行（双源偏差 ≤10% 记一致）；本页汇集入口收 单号清单 + 结果行 JSON（检验单池勾选 UI 登记缺口）。自行监测核对（计划 × 频次 × 实测）按计划表对照。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "草稿", "label": "草稿" },
+        { "key": "待复核", "label": "待复核" },
+        { "key": "已发布", "label": "已发布" },
+        { "key": "已作废", "label": "已作废" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "status", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "report_type", "period", "scope", "data_from", "data_to", "compiler_name", "reviewer_name", "upload", "back_count", "status"],
+        "resource": "modu_app.lab_report",
+        "columnStyle": {
+          "no": { "title": "报告编号", "width": 130 },
+          "report_type": { "title": "类型", "width": 90 },
+          "period": { "title": "周期", "width": 80 },
+          "scope": { "title": "监测范围", "width": 200 },
+          "data_from": { "title": "数据起", "render": "date", "width": 100 },
+          "data_to": { "title": "数据止", "render": "date", "width": 100 },
+          "compiler_name": { "title": "编制人", "width": 80 },
+          "reviewer_name": { "title": "签发人", "width": 80, "emptyText": "未签发" },
+          "upload": { "title": "平台上传", "width": 90, "emptyText": "未上传" },
+          "back_count": { "title": "退回", "width": 60 },
+          "status": { "title": "状态", "render": "tag", "width": 80, "colorMap": {
+            "草稿": "default", "待复核": "warning", "已发布": "success", "已作废": "error"
+          } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "collect", "label": "汇集结果行", "when": "row.status == \"草稿\"" },
+          { "key": "submit", "label": "提交复核", "when": "row.status == \"草稿\"" },
+          { "key": "publish", "label": "复核并发布", "when": "row.status == \"待复核\"" },
+          { "key": "reject", "label": "退回修改", "when": "row.status == \"待复核\"", "danger": true },
+          { "key": "upload", "label": "上传平台", "when": "row.status == \"已发布\"" },
+          { "key": "void", "label": "作废", "when": "row.status == \"草稿\" || row.status == \"待复核\"", "danger": true }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 100,
+        "size": "small",
+        "emptyText": "暂无报告",
+        "scrollX": 1100
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"collect\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/collectRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/collectForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "sources": { "$expr": "r.sources ?? []", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/collectResult", "value": null },
+              { "kind": "state.set", "path": "/collectOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"submit\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "command.invoke", "command": "lab.report.submit",
+                "input": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } },
+                "into": "/result", "loadingInto": "/saving" },
+              { "kind": "if", "when": { "$state": "/result/ok" },
+                "then": [
+                  { "kind": "notify", "type": "success", "message": "已送审（待复核）" },
+                  { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true }
+                ],
+                "else": [ { "kind": "notify", "type": "error", "message": { "$template": "送审被拒：${/result/error/message}" } } ] }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"publish\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/publishRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/publishForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "compilerNo": { "$expr": "r.compiler_no", "env": { "r": { "$event": "row" } } }, "reviewAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/publishResult", "value": null },
+              { "kind": "state.set", "path": "/publishOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"reject\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/rejectRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/rejectForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/rejectResult", "value": null },
+              { "kind": "state.set", "path": "/rejectOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"upload\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/uploadRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/uploadForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "uploadedAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/uploadResult", "value": null },
+              { "kind": "state.set", "path": "/uploadOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"void\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/voidRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/voidForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "voidAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/voidResult", "value": null },
+              { "kind": "state.set", "path": "/voidOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "新建报告（草稿）", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建档（BG 按周期月发号）",
+        "fields": [
+          { "name": "reportType", "label": "报告类型", "type": "select", "required": true, "options": [
+            { "label": "月报", "value": "月报" },
+            { "label": "季报", "value": "季报" },
+            { "label": "年报", "value": "年报" },
+            { "label": "委托检测报告", "value": "委托检测报告" },
+            { "label": "执法比对报告", "value": "执法比对报告" }
+          ] },
+          { "name": "period", "label": "报告周期（YYYY-MM，发号按它分桶）", "required": true, "placeholder": "如 2026-11" },
+          { "name": "scope", "label": "监测范围", "required": true, "placeholder": "如 全厂总排口/进水口例行监测" },
+          { "name": "dataFrom", "label": "数据起始日", "type": "date", "required": true },
+          { "name": "dataTo", "label": "数据截止日", "type": "date", "required": true },
+          { "name": "compilerNo", "label": "编制人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "compileAt", "label": "编制时间", "type": "datetime", "required": true },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.create",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "reportType": { "$state": "/form/reportType" },
+              "period": { "$state": "/form/period" },
+              "scope": { "$state": "/form/scope" },
+              "dataFrom": { "$state": "/form/dataFrom" },
+              "dataTo": { "$state": "/form/dataTo" },
+              "compilerNo": { "$state": "/form/compilerNo" },
+              "compileAt": { "$state": "/form/compileAt" },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "报告已建档（草稿；先汇集结果行再送审）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "建档被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "collectDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/collectOpen" }, "title": "汇集结果行（只取已复核检验单）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/collectOpen", "value": false } ] },
+      "children": ["collectForm"]
+    },
+    "collectForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "汇集落列",
+        "fields": [
+          { "name": "no", "label": "报告编号（不可改）" },
+          { "name": "sources", "label": "来源检验单号（任务号 / 委外单号，回车多选）", "type": "tags" },
+          { "name": "rows", "label": "结果行 JSON（按 因子|点位 合行：factorCode/pointCode/internal/external/limitNo/refs/judge/match）", "type": "textarea", "required": true, "placeholder": "[{ \"factorCode\": \"YZ-001\", \"pointCode\": \"P-06\", \"internal\": \"32\", \"external\": null, \"limitNo\": \"XZ-001\", \"refs\": [\"RW-2026-0101\"], \"judge\": \"达标\", \"match\": \"单源\" }]" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/collectForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.collect",
+            "input": {
+              "no": { "$state": "/collectForm/no" },
+              "sources": { "$state": "/collectForm/sources", "$default": null },
+              "rows": { "$state": "/collectForm/rows" }
+            },
+            "into": "/collectResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/collectResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "结果行已汇集（可送审）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/collectOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "汇集被拒：${/collectResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "publishDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/publishOpen" }, "title": "复核并发布（签发三条件）", "width": 600, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/publishOpen", "value": false } ] },
+      "children": ["publishForm"]
+    },
+    "publishForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "签发（待复核 → 已发布）",
+        "fields": [
+          { "name": "no", "label": "报告编号（不可改）" },
+          { "name": "issuerNo", "label": "签发人（须授权签字人且 ≠ 编制人）", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "compilerNo", "label": "编制人工号（系统比对用）" },
+          { "name": "reviewAt", "label": "签发时间", "type": "datetime", "required": true },
+          { "name": "reviewNote", "label": "签发意见", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/publishForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.publish",
+            "input": {
+              "no": { "$state": "/publishForm/no" },
+              "issuerNo": { "$state": "/publishForm/issuerNo" },
+              "reviewAt": { "$state": "/publishForm/reviewAt" },
+              "reviewNote": { "$state": "/publishForm/reviewNote", "$default": "" }
+            },
+            "into": "/publishResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/publishResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已签发（发布后才可上传平台）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/publishOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "签发被拒：${/publishResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "rejectDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/rejectOpen" }, "title": "退回修改", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/rejectOpen", "value": false } ] },
+      "children": ["rejectForm"]
+    },
+    "rejectForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "退回（待复核 → 草稿）",
+        "fields": [
+          { "name": "no", "label": "报告编号（不可改）" },
+          { "name": "issuerNo", "label": "签发人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "reviewAt", "label": "签发时间", "type": "datetime", "required": true },
+          { "name": "reason", "label": "退回原因（必填）", "type": "textarea", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/rejectForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.reject",
+            "input": {
+              "no": { "$state": "/rejectForm/no" },
+              "issuerNo": { "$state": "/rejectForm/issuerNo" },
+              "reviewAt": { "$state": "/rejectForm/reviewAt" },
+              "reason": { "$state": "/rejectForm/reason" }
+            },
+            "into": "/rejectResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/rejectResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已退回（草稿；重新汇集后可再送审）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/rejectOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "退回被拒：${/rejectResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "uploadDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/uploadOpen" }, "title": "对外上传 · 排污许可证平台", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/uploadOpen", "value": false } ] },
+      "children": ["uploadForm"]
+    },
+    "uploadForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "登记上传（回执号必填）",
+        "fields": [
+          { "name": "no", "label": "报告编号（不可改）" },
+          { "name": "receipt", "label": "平台回执号（必填）", "required": true, "placeholder": "如 PWXK-20261122-0001" },
+          { "name": "uploadedAt", "label": "上传时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/uploadForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.upload-platform",
+            "input": {
+              "no": { "$state": "/uploadForm/no" },
+              "receipt": { "$state": "/uploadForm/receipt" },
+              "uploadedAt": { "$state": "/uploadForm/uploadedAt" }
+            },
+            "into": "/uploadResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/uploadResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已上传平台（回执留痕，不重复上传）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/uploadOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "上传被拒：${/uploadResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "voidDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/voidOpen" }, "title": "作废（保留可查）", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/voidOpen", "value": false } ] },
+      "children": ["voidForm"]
+    },
+    "voidForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "作废（草稿/待复核 → 已作废）",
+        "fields": [
+          { "name": "no", "label": "报告编号（不可改）" },
+          { "name": "reason", "label": "作废原因（必填）", "type": "textarea", "required": true },
+          { "name": "voidAt", "label": "作废时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/voidForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.report.void",
+            "input": {
+              "no": { "$state": "/voidForm/no" },
+              "reason": { "$state": "/voidForm/reason" },
+              "voidAt": { "$state": "/voidForm/voidAt" }
+            },
+            "into": "/voidResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/voidResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已作废（保留可查）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_report", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/voidOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "作废被拒：${/voidResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "报告详情", "width": 860, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_report",
+        "columns": ["no", "report_type", "period", "scope", "data_from", "data_to", "compiler_no", "compiler_name", "compile_at", "reviewer_no", "reviewer_name", "review_at", "review_note", "sources", "items", "upload", "void_reason", "void_at", "back_reason", "back_count", "status", "note"],
+        "columnStyle": {
+          "no": { "title": "报告编号" },
+          "report_type": { "title": "类型" },
+          "period": { "title": "周期" },
+          "scope": { "title": "监测范围" },
+          "data_from": { "title": "数据起", "render": "date" },
+          "data_to": { "title": "数据止", "render": "date" },
+          "compiler_no": { "title": "编制人工号" },
+          "compiler_name": { "title": "编制人" },
+          "compile_at": { "title": "编制时间" },
+          "reviewer_no": { "title": "签发人工号", "emptyText": "未签发" },
+          "reviewer_name": { "title": "签发人", "emptyText": "未签发" },
+          "review_at": { "title": "签发时间", "emptyText": "—" },
+          "review_note": { "title": "签发意见", "emptyText": "—" },
+          "sources": { "title": "检验单池" },
+          "items": { "title": "结果汇总" },
+          "upload": { "title": "平台上传", "emptyText": "未上传" },
+          "void_reason": { "title": "作废原因", "emptyText": "—" },
+          "void_at": { "title": "作废时间", "emptyText": "—" },
+          "back_reason": { "title": "退回原因", "emptyText": "—" },
+          "back_count": { "title": "退回次数" },
+          "status": { "title": "状态", "render": "tag" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    }
+  }
+}

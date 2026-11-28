@@ -1,0 +1,46 @@
+[
+ {
+  "no": "QC-2026-01",
+  "name": "COD 质控样",
+  "factor_code": "YZ-001",
+  "std_batch": "BN-2026-081",
+  "cert_value": 50,
+  "u_percent": 3,
+  "valid_until": "2027-06-30",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QC-2026-02",
+  "name": "氨氮质控样",
+  "factor_code": "YZ-011",
+  "std_batch": "BN-2026-082",
+  "cert_value": 2.5,
+  "u_percent": 4,
+  "valid_until": "2027-06-30",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QC-2026-03",
+  "name": "总磷质控样",
+  "factor_code": "YZ-013",
+  "std_batch": "BN-2026-091",
+  "cert_value": 1,
+  "u_percent": 5,
+  "valid_until": "2027-06-30",
+  "attachments": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QC-2026-04",
+  "name": "总氮质控样",
+  "factor_code": "YZ-012",
+  "std_batch": "BN-2026-092",
+  "cert_value": 8,
+  "u_percent": 4,
+  "valid_until": "2026-12-31",
+  "attachments": null,
+  "org_id": "o-lab"
+ }
+]

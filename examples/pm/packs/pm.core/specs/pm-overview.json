@@ -1,0 +1,394 @@
+{
+  "version": 2,
+  "id": "pm-overview",
+  "title": "项目总览",
+  "group": "项目管理",
+  "description": "项目 / 任务 / 里程碑的 KPI 总览。",
+  "state": {
+    "/projects": [],
+    "/milestones": [],
+    "/projByStatus": [],
+    "/tasksByAssignee": []
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "loaderProjects",
+        "loaderMilestones",
+        "aggByStatus",
+        "aggByAssignee",
+        "cardsRow",
+        "chartsRow",
+        "burnCard"
+      ]
+    },
+    "loaderProjects": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "pageSize": 50,
+          "into": "/projects",
+          "refresh": true
+        }
+      ]
+    },
+    "loaderMilestones": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.milestones",
+          "pageSize": 50,
+          "into": "/milestones",
+          "refresh": true
+        }
+      ]
+    },
+    "aggByStatus": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "note": "服务端聚合：出口把聚合列改名成 列_函数（id_count），分组列保持 status——Chart 直接吃这两个键",
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "select": "status(group),id(count)",
+          "group": "status",
+          "pageSize": 50,
+          "into": "/projByStatus",
+          "refresh": true
+        }
+      ]
+    },
+    "aggByAssignee": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "note": "按负责人聚合任务数——NocoBase 方案的「按负责人聚合工作量」",
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "select": "assignee(group),id(count)",
+          "group": "assignee",
+          "pageSize": 50,
+          "into": "/tasksByAssignee",
+          "refresh": true
+        }
+      ]
+    },
+    "cardsRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 16
+      },
+      "children": [
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ]
+    },
+    "c1": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statProjects"
+      ]
+    },
+    "statProjects": {
+      "type": "Card",
+      "children": [
+        "statProjectsValue"
+      ]
+    },
+    "statProjectsValue": {
+      "type": "Stat",
+      "props": {
+        "title": "项目总数",
+        "value": {
+          "$computed": "count",
+          "args": {
+            "value": {
+              "$state": "/projects"
+            }
+          }
+        }
+      }
+    },
+    "c2": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statActive"
+      ]
+    },
+    "statActive": {
+      "type": "Card",
+      "children": [
+        "statActiveValue"
+      ]
+    },
+    "statActiveValue": {
+      "type": "Stat",
+      "props": {
+        "title": "进行中",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/projects"
+            },
+            "field": "status",
+            "value": "active"
+          }
+        }
+      }
+    },
+    "c3": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statClosed"
+      ]
+    },
+    "statClosed": {
+      "type": "Card",
+      "children": [
+        "statClosedValue"
+      ]
+    },
+    "statClosedValue": {
+      "type": "Stat",
+      "props": {
+        "title": "已结项",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/projects"
+            },
+            "field": "status",
+            "value": "closed"
+          }
+        }
+      }
+    },
+    "c4": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statMs"
+      ]
+    },
+    "statMs": {
+      "type": "Card",
+      "children": [
+        "statMsValue"
+      ]
+    },
+    "statMsValue": {
+      "type": "Stat",
+      "props": {
+        "title": "未达成里程碑",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/milestones"
+            },
+            "field": "status",
+            "value": "pending"
+          }
+        },
+        "suffix": "个"
+      }
+    },
+    "chartsRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 16
+      },
+      "children": [
+        "cStatus",
+        "cAssignee"
+      ]
+    },
+    "cStatus": {
+      "type": "Col",
+      "props": {
+        "span": 12
+      },
+      "children": [
+        "cardStatus"
+      ]
+    },
+    "cardStatus": {
+      "type": "Card",
+      "props": {
+        "title": "项目状态分布"
+      },
+      "children": [
+        "chartStatus"
+      ]
+    },
+    "chartStatus": {
+      "type": "Chart",
+      "props": {
+        "type": "bar",
+        "rows": {
+          "$state": "/projByStatus"
+        },
+        "xField": "status",
+        "yFields": [
+          "id_count"
+        ],
+        "height": 280,
+        "name": "项目数"
+      }
+    },
+    "cAssignee": {
+      "type": "Col",
+      "props": {
+        "span": 12
+      },
+      "children": [
+        "cardAssignee"
+      ]
+    },
+    "cardAssignee": {
+      "type": "Card",
+      "props": {
+        "title": "各负责人任务数"
+      },
+      "children": [
+        "chartAssignee"
+      ]
+    },
+    "chartAssignee": {
+      "type": "Chart",
+      "props": {
+        "type": "hbar",
+        "rows": {
+          "$state": "/tasksByAssignee"
+        },
+        "xField": "assignee",
+        "yFields": [
+          "id_count"
+        ],
+        "height": 280,
+        "name": "任务数"
+      }
+    },
+    "burnCard": {
+      "type": "Card",
+      "props": {
+        "title": "项目燃尽（按完成日期重算每日剩余）"
+      },
+      "children": [
+        "burnPicker",
+        "burnHint",
+        "burndown"
+      ]
+    },
+    "burnPicker": {
+      "type": "DataSelect",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "labelField": "name",
+          "valueField": "code",
+          "pageSize": 50
+        },
+        "labelField": "name",
+        "valueField": "code",
+        "broadcast": "burnProject",
+        "placeholder": "选择项目查看燃尽"
+      }
+    },
+    "burnHint": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": "选择一个项目：燃尽图按任务的开始/截止日期与完成日期重算每日剩余任务数（虚线为理想燃尽）。"
+      },
+      "when": {
+        "$expr": "p == nil || p == \"\"",
+        "env": {
+          "p": {
+            "$signal": "burnProject"
+          }
+        }
+      }
+    },
+    "burndown": {
+      "type": "Burndown",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "filter": {
+            "project_code": {
+              "$signal": "burnProject"
+            }
+          },
+          "pageSize": 500
+        },
+        "startField": "start_date",
+        "dueField": "due_date",
+        "completedField": "completed_at",
+        "height": 280,
+        "emptyText": "该项目暂无任务"
+      },
+      "when": {
+        "$signal": "burnProject"
+      },
+      "note": "未选项目时整块不渲染（v2 自取数物料对空信号不跳取，README G7）；时间窗取任务最早开始 → 最晚截止，超过 180 天只画前 180 天。"
+    }
+  },
+  "signals": {
+    "burnProject": {
+      "description": "燃尽图当前项目编码（DataSelect 广播）",
+      "initial": null,
+      "from": {
+        "elementId": "burnPicker",
+        "field": "value"
+      }
+    }
+  }
+}

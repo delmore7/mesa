@@ -1,0 +1,1255 @@
+{
+ "version": 1,
+ "updatedAt": "2026-11-17",
+ "why": "平台能力的机器可读目录：给 MCP list_capabilities、缺口台账和产品化验收共用。status=available/partial/missing/planned；layer 是本方案 C0–C5 的交付阶梯。证据只证明「这条主张有落点」，不证明行为完整；行为由 verify:* 门禁与测试守。",
+ "kinds": [
+  "field",
+  "view",
+  "action",
+  "logic",
+  "permission",
+  "ops",
+  "pack",
+  "product"
+ ],
+ "statuses": [
+  "available",
+  "partial",
+  "missing",
+  "planned"
+ ],
+ "layers": [
+  "C0",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5"
+ ],
+ "capabilities": [
+  {
+   "id": "field.scalar",
+   "kind": "field",
+   "title": "标量字段（string/text/integer/number/decimal/boolean/date/datetime/json/uuid）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/models/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "field.enum",
+   "kind": "field",
+   "title": "枚举字段 + 值域",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/models/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "field.relation-one",
+   "kind": "field",
+   "title": "单列外键关系（N:1）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/models/types.ts",
+    "packages/core/src/models/types.ts#labelField",
+    "scripts/modu.mjs#cmdScaffold"
+   ],
+   "limitations": [
+    "单列 FK + 目标 labelField 元数据；scaffold 生成 relation 字段",
+    "反向导航/基数元数据属于查询/视图层（query.relation-*），不在本能力"
+   ],
+   "gap": null
+  },
+  {
+   "id": "field.relation-many",
+   "kind": "field",
+   "title": "多对多关系（N:M）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "docs/requirements/zero-code-capability-roadmap.md"
+   ],
+   "limitations": [
+    "声明/迁移/命令写/embed 读/DataForm relation/DataSelect multiple 均已可用",
+    "替换连接表按 IF-7 配方写 delete.where + insertMany（同一事务）；暂无自动 relation persist step"
+   ],
+   "gap": "gap-20261117-data-relation-many"
+  },
+  {
+   "id": "field.computed",
+   "kind": "field",
+   "title": "计算列/公式字段（virtual/stored）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/models/types.ts#computed",
+    "modu-server/src/dataProxy.ts#COMPUTED_FAILED"
+   ],
+   "limitations": [
+    "模型列可声明 computed.expr，读时按行求值；库中无物理列、写入被拒",
+    "不能按计算列过滤/排序；无存储列与依赖重算"
+   ],
+   "gap": null
+  },
+  {
+   "id": "field.rollup",
+   "kind": "field",
+   "title": "关系汇总列（count/sum/avg）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#mergeRollupRows",
+    "packages/core/src/spec/types.ts#rollup"
+   ],
+   "limitations": [
+    "页面 resource.list.rollup 走服务端 group-by，继承主列表 filter/where，覆盖跨页",
+    "模型汇总列/自动依赖重算未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "field.file",
+   "kind": "field",
+   "title": "附件/文件字段",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/models/types.ts#MODEL_COLUMN_TYPES",
+    "packages/core/src/spec/materials/data.tsx#AttachmentField"
+   ],
+   "limitations": [
+    "模型列 type:file 落 text（attachment id）",
+    "DataForm type:file 走 POST /api/attachments 受控上传；文件管理器仍缺"
+   ],
+   "gap": null
+  },
+  {
+   "id": "field.user-org",
+   "kind": "field",
+   "title": "用户/组织引用字段（IAM 作为只读资源）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "docs/requirements/zero-code-capability-roadmap.md"
+   ],
+   "limitations": [
+    "用 DataForm type:\"relation\" 或 DataSelect + dataSource:\"modu_iam\"；无专用 user 字段类型"
+   ],
+   "gap": "gap-20261117-iam-user-resource"
+  },
+  {
+   "id": "field.history",
+   "kind": "field",
+   "title": "模型级变更历史（before/after/字段 diff）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/store.ts#writeHistory",
+    "modu-server/src/logicService.ts#recordHistory",
+    "packages/core/src/pages/history/index.tsx",
+    "packages/core/src/logic/command.ts#delete"
+   ],
+   "limitations": [
+    "modu 自有库写（命令/代理）全量快照 + diff",
+    "delete id 与 deleteWhere 均有写前快照；归档/保留期端点已落",
+    "外部数据源写不记录（非 modu 自有数据，明确边界）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.table",
+   "kind": "view",
+   "title": "表格视图",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "view.list",
+   "kind": "view",
+   "title": "列表视图",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "view.detail",
+   "kind": "view",
+   "title": "详情视图",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "view.form",
+   "kind": "view",
+   "title": "表单视图",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "view.form.dynamic-options",
+   "kind": "view",
+   "title": "表单字段的动态选项（从资源/命令取数）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts#relation",
+    "packages/core/src/spec/materials/data.tsx#RelationField"
+   ],
+   "limitations": [
+    "DataForm type:\"relation\" 从数据表/ IAM 资源取选项",
+    "命令返回的临时选项仍未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.board",
+   "kind": "view",
+   "title": "看板视图（按枚举/关系分组、拖拽）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/board.ts",
+    "packages/core/src/spec/recipes.ts#compileKanban"
+   ],
+   "limitations": [
+    "看板配方：move 事件默认 update 分组字段；写后缓存失效（G8）",
+    "无排序位置/WIP/泳道"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.gantt",
+   "kind": "view",
+   "title": "甘特视图（起止日期、依赖、改期）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/contracts/board.ts",
+    "packages/core/src/spec/recipes.ts#compileGantt"
+   ],
+   "limitations": [
+    "甘特配方：reschedule 写回 start/end；只读无依赖箭头/缩放"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.map",
+   "kind": "view",
+   "title": "地图视图（GeoJSON 填色/散点）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileMap",
+    "packages/core/src/spec/contracts/chart.ts#map"
+   ],
+   "limitations": [
+    "map 配方 + Chart map：需显式提供 mapName/mapData/mapUrl（平台不内置 GeoJSON）",
+    "不做散点/轨迹/热力地图"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.calendar",
+   "kind": "view",
+   "title": "日历视图（数据绑定 + 单元格渲染）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileCalendar",
+    "packages/core/src/spec/materials/nav.tsx#Calendar"
+   ],
+   "limitations": [
+    "日历选日 → 按 dateField 过滤列表",
+    "不是多事件/跨日排程视图"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.tree",
+   "kind": "view",
+   "title": "树视图（自引用/层级数据）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/materials/nav.tsx#Tree",
+    "packages/core/src/spec/recipes.ts#compileTree"
+   ],
+   "limitations": [
+    "扁平行按 parentId 组树；点节点抛 select",
+    "无拖拽/懒加载/多选"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.dashboard",
+   "kind": "view",
+   "title": "仪表盘配方（指标卡 + 图表 + 筛选联动）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "docs/requirements/zero-code-capability-roadmap.md"
+   ],
+   "limitations": [
+    "dashboard 配方：统计卡 + 基础图表 + 单字段筛选",
+    "无跨图表点击联动/布局栅格/多筛选器"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.wizard",
+   "kind": "view",
+   "title": "分步表单/向导",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileWizard"
+   ],
+   "limitations": [
+    "v1：每步只校验本步字段；跨步校验由最终命令负责",
+    "无回退/草稿保存/条件分支"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.master-detail",
+   "kind": "view",
+   "title": "主从/列表-详情配方",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileMasterDetail"
+   ],
+   "limitations": [
+    "master-detail 配方 v1：主表选中→子表按外键过滤，只读子表",
+    "子表新建/编辑/分页动作未做；手写 PageSpec 仍可做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "action.read",
+   "kind": "action",
+   "title": "读动作（resource.list/get）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "action.write",
+   "kind": "action",
+   "title": "受控写动作（resource.create/update/delete）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "action.command",
+   "kind": "action",
+   "title": "命令调用（command.invoke）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "action.bulk",
+   "kind": "action",
+   "title": "批量写/批量流转",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts#updateMany",
+    "packages/core/src/logic/command.ts#updateMany"
+   ],
+   "limitations": [
+    "命令 insertMany/updateMany + DataTable 勾选 + BulkBar 已可用",
+    "无内置批量操作编排（页面用 selectionChange → 命令）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "action.assign",
+   "kind": "action",
+   "title": "指派/转交动作",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#resource.assign",
+    "packages/core/src/spec/catalog.ts#ACTION_KINDS"
+   ],
+   "limitations": [
+    "页面动作：单字段指派（语义化 update）",
+    "命令 DSL 没有通用 assign 步骤；审批转交走审批专用 API"
+   ],
+   "gap": null
+  },
+  {
+   "id": "action.notify",
+   "kind": "action",
+   "title": "通知动作（站内信/渠道）",
+   "status": "available",
+   "layer": "C1",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#notify",
+    "packages/core/src/server/command.ts#createServerNotificationSender",
+    "modu-server/src/main.ts#notificationSend"
+   ],
+   "limitations": [
+    "指定 to/notifyKind 时走站内信（POST /api/notifications/send，需 modu.notification.send）",
+    "未指定 to 仍是页面 toast；外部渠道按约束不做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "action.print",
+   "kind": "action",
+   "title": "打印动作（模板 → 渲染 → 附件）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compilePrint",
+    "packages/core/src/spec/contracts/kit.ts#AttachmentButton"
+   ],
+   "limitations": [
+    "命令 print 步骤 + 外部渲染；print 配方生成打印按钮 + 附件下载",
+    "仍需 MODU_PRINT_URL；WYSIWYG 未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "action.export-import",
+   "kind": "action",
+   "title": "导入/导出（映射/校验/全量筛选）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#resource.export",
+    "modu-server/src/runtime.ts#runImport"
+   ],
+   "limitations": [
+    "export.columnMap/columns；fetchAll 分页全量（filter/pageSize/maxRows）",
+    "导入 columnMap + 逐行错误 + errorsCsv 错误文件",
+    "错误文件下载端点/UI 未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.rule",
+   "kind": "logic",
+   "title": "规则（judge/compute，MBEL）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "logic.command",
+   "kind": "logic",
+   "title": "命令（六插槽 + persist/emit）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "logic.machine",
+   "kind": "logic",
+   "title": "状态机（states/transitions/guard/effect）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts",
+    "packages/core/src/logic/types.ts#completedAt",
+    "packages/core/src/logic/command.ts#transitionWrite"
+   ],
+   "limitations": [
+    "completedAt：流转进入指定完成态自动写 ISO 时间戳"
+   ]
+  },
+  {
+   "id": "logic.batch",
+   "kind": "logic",
+   "title": "批量求值（读表→逐行→写，同事务）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "logic.schedule",
+   "kind": "logic",
+   "title": "调度（cron/时区/补跑/单活锁）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts",
+    "modu-server/src/runtime.ts#execute",
+    "modu-server/src/projectValidate.ts#validateSchedulesFile"
+   ],
+   "limitations": [
+    "after 依赖：依赖成功后自动触发依赖链（深度上限 16）；失败保持等待",
+    "无显式 group/order 排序；跨进程触发仍靠调度窗口"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.integration",
+   "kind": "logic",
+   "title": "集成调用（HTTP/凭据/快照/重试）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/types.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "logic.automation",
+   "kind": "logic",
+   "title": "自动化（record/schedule/webhook/manual 触发器）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/logic/automations.ts#validateAutomationSpec",
+    "modu-server/src/logicService.ts#runEventAutomations"
+   ],
+   "limitations": [
+    "manual / event / record（命令写+数据代理写）/ webhook trigger",
+    "schedule 仍用 .modu/schedules.json（不重复造触发器）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.approval",
+   "kind": "logic",
+   "title": "有限步审批（顺序/并行/条件/转交/超时）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/logic/approvals.ts#validateApprovalDef",
+    "modu-server/src/logicService.ts#runApprovalSla",
+    "packages/core/src/pages/approvals/index.tsx",
+    "modu-server/src/main.ts#approvalDelegationsPost",
+    "packages/core/src/pages/approvals/index.tsx#createDelegation"
+   ],
+   "limitations": [
+    "顺序/并行(any/all)/条件跳过/转交/撤回/加签/代理 + 提交权限 + payload 回调 + outbox 重试 + CAS + 审计 + 角色/组织快照",
+    "加签与代理均有页面入口；代理配置落 .modu/delegations.json",
+    "SLA 支持 notify/approve/reject/escalate"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.batch-header",
+   "kind": "logic",
+   "title": "batch 批头计算（全批共享）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "docs/requirements/zero-code-capability-roadmap.md"
+   ],
+   "limitations": [
+    "batch.header 只允许 rule/expr；任何一条命令执行只跑一次，结果进 derived 供每行引用"
+   ],
+   "gap": "gap-20261117-pm-g5-batch-header"
+  },
+  {
+   "id": "logic.optional-persist",
+   "kind": "logic",
+   "title": "persist 可选列（缺省/悬空分离）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/command.ts#readPersistValue",
+    "packages/core/src/logic/types.ts#PersistValueRef",
+    "scripts/verify-logic.ts#G6"
+   ],
+   "limitations": [
+    "支持 { $input: \"x\", default: null } / { $ref: \"$input.x\", default: ... }",
+    "无 default 的悬空仍拒绝；对象形态的未知键未做严格 schema 校验"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.date-format",
+   "kind": "logic",
+   "title": "日期格式化/解析（epoch-ns ↔ 日期串）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/logic/dateFormat.ts#formatDateValue",
+    "packages/core/src/spec/expr.ts#dateAdd"
+   ],
+   "limitations": [
+    "formatDate 步骤 / $computed formatDate/dateAdd/dateDiff 已可用",
+    "MBEL 表达式内部仍不能直接调用（wasm 内置无格式化算子）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "permission.rbac",
+   "kind": "permission",
+   "title": "角色/权限码/casbin",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/iam/model.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "permission.scope5",
+   "kind": "permission",
+   "title": "五档数据范围（self/org/.../tenant）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/iam/model.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "permission.relation-scope",
+   "kind": "permission",
+   "title": "关系范围（成员制：只看我参与的项目/分给我的步骤）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/iam/model.ts#scopeRelation",
+    "modu-server/src/dataProxy.ts#resolveMemberConditions"
+   ],
+   "limitations": [
+    "self + scopeRelation：关系表 fromField→本行 id、toField→actor，代理解析成 id 白名单",
+    "外部上游同样用项目库关系表解析；任意谓词/递归关系仍缺"
+   ],
+   "gap": null
+  },
+  {
+   "id": "permission.field-policy",
+   "kind": "permission",
+   "title": "字段策略（read/write/hidden/mask）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "modu-server/src/auth.ts#maskFieldsOf",
+    "modu-server/src/dataProxy.ts#maskValue"
+   ],
+   "limitations": [
+    "字段策略 read/write/hidden/mask；mask 支持 preset phone/amount/email 与 keepPrefix/keepSuffix/char",
+    "写侧掩码值仍按原值校验（不做反向还原）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "permission.record-acl",
+   "kind": "permission",
+   "title": "记录 ACL / 分享链接",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#shareRow",
+    "packages/core/src/pages/share/index.tsx#SharePage"
+   ],
+   "limitations": [
+    "recordAcl.recordId deny 优先 + 出口过滤",
+    "分享链接：API + #/share/token 只读页 + list-detail shareRow 行按钮",
+    "批量记录 ACL 管理未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "ops.attachment",
+   "kind": "ops",
+   "title": "附件上传/下载/存储驱动（local/S3）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "modu-server/src/attachments.ts#handleAttachmentList",
+    "packages/core/src/pages/attachments/index.tsx#AttachmentsPage"
+   ],
+   "limitations": [
+    "local/S3 存储驱动 + 上传/下载/列表/删除 + 权限/大小/审计",
+    "附件页在 #/attachments；字段 type:file 已接；对象存储迁移工具未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "ops.notify",
+   "kind": "ops",
+   "title": "通知中心（模型+渠道+模板+站内信+偏好+重试）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/store.ts#createNotification",
+    "modu-server/src/logicService.ts#notify",
+    "packages/core/src/pages/notifications/index.tsx",
+    "modu-server/src/logicService.ts#notifyFromAutomation",
+    "modu-server/src/store.ts#notificationPrefs",
+    "modu-server/src/main.ts#notificationPrefsPut"
+   ],
+   "limitations": [
+    "站内信 + 通知中心页面（/notifications）",
+    "模板 + 用户 kind 偏好 + 3 次短退避重试；外部渠道按产品约束不做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "ops.print",
+   "kind": "ops",
+   "title": "打印模板（模板注册+渲染适配+打印动作）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/printService.ts#listPrintTemplates",
+    "modu-server/src/main.ts#printPreview",
+    "packages/core/src/pages/print-templates/index.tsx"
+   ],
+   "limitations": [
+    "模板目录 + 列表/预览/生成 PDF + print 配方按钮",
+    "需 MODU_PRINT_URL 才有 PDF",
+    "无 WYSIWYG 编辑器"
+   ],
+   "gap": null
+  },
+  {
+   "id": "ops.i18n",
+   "kind": "ops",
+   "title": "应用文案国际化（词典/语言包）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/expr.ts#$t",
+    "packages/core/src/spec/types.ts#labels"
+   ],
+   "limitations": [
+    "页面级 labels + 项目 .modu/i18n.json 合并已可用",
+    "模型/列 label 的 key 自动解析与多语言切换未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "ops.audit",
+   "kind": "ops",
+   "title": "命令/数据访问审计",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "modu-server/src/store.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "ops.backup",
+   "kind": "ops",
+   "title": "备份/恢复（库级快照）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "modu-server/src/backup.ts"
+   ],
+   "limitations": []
+  },
+  {
+   "id": "ops.search",
+   "kind": "ops",
+   "title": "关键词/全文搜索（跨字段/跨表）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileSearch"
+   ],
+   "limitations": [
+    "每资源一个 contains 字段；无全文/排序/高亮",
+    "全局搜索页结果按资源分卡片"
+   ],
+   "gap": null
+  },
+  {
+   "id": "pack.data",
+   "kind": "pack",
+   "title": "数据包（只含配置，物化 + lockfile）",
+   "status": "available",
+   "layer": "C1",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/pack/packOps.ts#readManifest",
+    "packages/core/src/pack/packOps.ts#planPack",
+    "packages/core/src/pack/packOps.ts#upgrade",
+    "packages/core/src/pack/packOps.ts#rollback",
+    "scripts/verify-pack.mjs#validate",
+    "scripts/verify-clean-room.mjs#run",
+    "scripts/verify-clean-room-server.mjs#run",
+    "scripts/verify-upgrade-drill.mjs#run",
+    "scripts/verify-page-browser.mjs#run"
+   ],
+   "limitations": [
+    "配置物化 + lockfile/审计/生命周期 + 冲突/merge/requires/sealed/minPlatform",
+    "包内 PageSpec 结构预检；完整 catalog 校验留给项目 check",
+    "无依赖求解/传递版本求解（不做运行时包管理器）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "pack.binding",
+   "kind": "pack",
+   "title": "绑定包（新类型 descriptor + 实现，随二进制）",
+   "status": "available",
+   "layer": "C1",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/bindings/registry.ts#listBindingDescriptors",
+    "packages/core/src/bindings/registry.ts#describeBinding",
+    "packages/core/src/bindings/registry.ts#validateBindingDeclarations",
+    "scripts/modu.mjs#cmdBindings",
+    "modu-server/src/logicService.ts#validateBindingDeclarations",
+    "scripts/verify-binding-runtime.mjs#run",
+    "packages/core/src/bindings/registry.ts#exportBindings",
+    "scripts/verify-bindings.mjs#check"
+   ],
+   "limitations": [
+    "binding 声明/校验/安装/移除 + serve 启动兼容校验",
+    "新类型执行代码必须二进制发版（gap rejected）；pack 只引用已有槽位"
+   ],
+   "gap": null
+  },
+  {
+   "id": "product.catalog",
+   "kind": "product",
+   "title": "能力目录（类型/状态/限制/证据的机器可读清单）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.0",
+   "evidence": [
+    "platform/catalog.json",
+    "scripts/modu-mcp-service.mjs#describePlatformCapability",
+    "scripts/modu-mcp-service.mjs#explainPlatformGap",
+    "scripts/modu-mcp-service.mjs#planPlatformComposition",
+    "scripts/modu-mcp-service.mjs#applyPlan",
+    "scripts/modu-mcp-service.mjs#reportGap",
+    "scripts/modu.mjs#cmdGap",
+    "scripts/verify-gap-cli.mjs#run"
+   ],
+   "limitations": [
+    "describe_capability 可按 id 返回能力/缺口/证据",
+    "explain_gap：按需求文本匹配能力/开放缺口/workaround/建议层级",
+    "plan_composition：五段规划 + gaps/risks/next",
+    "apply_plan：结构化 items → draft ChangeSet（PageSpec 先校验，不直接改配置）",
+    "report_gap：项目 .modu/proposals/gaps/<id>.json + mcp 审计，不改平台",
+    "modu gap list/report：项目缺口台账 + 按 layer/priority/capability 聚合"
+   ]
+  },
+  {
+   "id": "product.clean-room",
+   "kind": "product",
+   "title": "clean-room 安装/升级/回滚验收",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "scripts/verify-clean-room.mjs#run",
+    "scripts/verify-clean-room-server.mjs#run",
+    "scripts/verify-upgrade-drill.mjs#run",
+    "scripts/verify-offline.mjs#run",
+    "scripts/verify-binary-swap.mjs#run"
+   ],
+   "limitations": [
+    "clean-room 服务/升级回滚/离线二进制/同平台二进制替换已验证",
+    "三平台二进制已构建，发布物清单含 hash + Mach-O/ELF/PE 头校验；正式签名/上传流程未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "product.versioning",
+   "kind": "product",
+   "title": "版本面（minPlatform / pack 版本 / 弃用）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "platform/deprecations.json",
+    "scripts/verify-deprecations.mjs#check",
+    "scripts/release-signature.mjs#sign"
+   ],
+   "limitations": [
+    "modu version + pack minPlatform/packVersion/lock + 弃用登记（capability/replacement/removeAfter）",
+    "在线吊销/强制迁移未做",
+    "发布清单 Ed25519 签名/验签；生产密钥托管/上传未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "product.editions",
+   "kind": "product",
+   "title": "版次开关（构建期裁剪 + 启动期白名单 + 版次清单）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/features/registry.ts#featureAllowlist",
+    "scripts/verify-edition.mjs#probe",
+    "platform/editions.json",
+    "scripts/verify-editions.mjs#check",
+    "packages/core/src/surface/index.ts#BUILD_EDITION",
+    "modu-server/build.mjs#MODU_EDITION",
+    "modu-server/src/edition.ts#applyEditionFeatureCeiling",
+    "scripts/verify-edition-build.mjs"
+   ],
+   "limitations": [
+    "MODU_FEATURES 启动期白名单 + FEATURE_DISABLED",
+    "platform/editions.json 社区/企业 feature 清单 + 校验",
+    "构建期 tree-shaking 已实现但**冻结未启用**（2026-11-18，L145）：机制保留、缺省 enterprise=历史产物，禁止构建 dist-community 对外交付；verify:edition-build 转按需（改 seam/常量时手动跑）",
+    "modu-mcp 二进制不裁（scaffold/prompt 与工具面纠缠，follow-up）；npm 包分版待商业发布立项"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.datafetch",
+   "kind": "view",
+   "title": "自取数组件的取数克制（filter 未就绪即跳过）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#resource.list"
+   ],
+   "limitations": [
+    "空数组/空串/undefined filter → 跳过整次查询，不退化成全表"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.cache",
+   "kind": "view",
+   "title": "写后读缓存失效（写动作成功 → 同资源查询标脏）",
+   "status": "available",
+   "layer": "C4",
+   "since": "0.1.0",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#command.invoke"
+   ],
+   "limitations": [
+    "命令成功后默认全量失效读缓存（v1）；按 affectedResources 精确失效未做"
+   ],
+   "gap": null
+  },
+  {
+   "id": "query.filter-operators",
+   "kind": "action",
+   "title": "结构化查询算子（where: eq/neq/gt/gte/lt/lte/in/contains/startsWith）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts",
+    "packages/core/src/datasources/proxyProvider.ts",
+    "modu-server/src/pgliteQuery.ts"
+   ],
+   "limitations": [
+    "跨表投影未做；in 值不能含逗号/双引号；关系过滤/排序见 query.relation-*"
+   ]
+  },
+  {
+   "id": "query.relation-filter",
+   "kind": "action",
+   "title": "关系过滤（join filter v1：FK/M2M EXISTS，目标权限/范围/字段策略生效）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/dataProxy.ts",
+    "modu-server/src/pgliteQuery.ts",
+    "packages/core/src/datasources/proxyProvider.ts"
+   ],
+   "limitations": [
+    "只做过滤，不做跨表投影；排序见 query.relation-sort；只在本机项目库通道；HTTP 上游拒绝"
+   ]
+  },
+  {
+   "id": "query.relation-sort",
+   "kind": "action",
+   "title": "关系排序（join sort v1：FK/M2M 标量/聚合子查询排序，目标权限/范围/字段策略生效）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/dataProxy.ts",
+    "modu-server/src/pgliteQuery.ts",
+    "packages/core/src/datasources/proxyProvider.ts"
+   ],
+   "limitations": [
+    "只做排序，不改变行形状；M2M 用 min/max 保证确定序；与键集游标互斥；只在本机项目库通道"
+   ]
+  },
+  {
+   "id": "logic.today",
+   "kind": "logic",
+   "title": "执行器盖章的 $today（YYYY-MM-DD，可复现）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/logic/command.ts#localDateString"
+   ],
+   "limitations": [
+    "取服务器本地日期；测试/回放可用 options.today 覆盖；HTTP 请求体不接受，防伪造"
+   ]
+  },
+  {
+   "id": "view.saved-views",
+   "kind": "view",
+   "title": "保存视图（个人筛选/列集/排序记忆 v1）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/prefs.ts#PrefsAdapter",
+    "packages/core/src/server/prefs.ts#createServerPrefs",
+    "modu-server/src/store.ts#loadPref"
+   ],
+   "limitations": [
+    "按 actor 存 modu_pref，跨设备可用；服务端不可达时退回 localStorage",
+    "未做团队共享视图与列集自动绑定"
+   ],
+   "gap": null
+  },
+  {
+   "id": "field.ui-metadata",
+   "kind": "field",
+   "title": "字段 UI 元数据（label/widget/placeholder/format/width）",
+   "status": "available",
+   "layer": "C1",
+   "since": "0.1.3",
+   "evidence": [
+    "scripts/modu.mjs#cmdScaffold",
+    "packages/core/src/spec/recipes.ts#RecipeField"
+   ],
+   "limitations": [
+    "modu scaffold 从模型 label/ui 生成 list-detail（label/placeholder/widget/required/width）",
+    "既有页面不自动回填；运行时物料不会动态读模型"
+   ],
+   "gap": null
+  },
+  {
+   "id": "query.relation-project",
+   "kind": "action",
+   "title": "关系投影展平（derive + $row，嵌套关系 → 平铺列）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/pgliteQuery.ts#FlatJoin",
+    "modu-server/src/dataProxy.ts#planFlatJoins"
+   ],
+   "limitations": [
+    "FK 单值关系 left join 平铺已可用（目标先投影成 join_key/as，避免撞名）",
+    "N:M 会复制主行，明确拒绝；平铺列不能过滤/排序；只在本机项目库通道"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.recipes",
+   "kind": "view",
+   "title": "页面配方编译器（list-detail v1）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/recipes.ts#compileRecipe",
+    "packages/core/src/spec/recipes.ts#compileWizard"
+   ],
+   "limitations": [
+    "list-detail/master-detail/dashboard/settings/wizard v1",
+    "dashboard 只做统计卡，图表/筛选器未做",
+    "导入/导出映射与 i18n 不在配方内"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.field-render",
+   "kind": "view",
+   "title": "字段渲染词表（tag/tags/avatar/link/number/currency/progress/date/datetime）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/contracts/data.ts#columnStyleSchema",
+    "packages/core/src/spec/materials/data.tsx#renderStyledCell"
+   ],
+   "limitations": [
+    "列级配置，不是模型级自动消费",
+    "自定义 renderer 需新增词表值（C4）"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.refresh",
+   "kind": "view",
+   "title": "写后刷新（同资源自动失效 + resource.invalidate）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/runtime.ts#invalidateResource"
+   ],
+   "limitations": [
+    "同资源 list/one 失效；命令写的外部资源需页面显式 resource.invalidate",
+    "无 refreshOn 状态路径自动声明"
+   ],
+   "gap": null
+  },
+  {
+   "id": "view.summary",
+   "kind": "view",
+   "title": "表尾汇总（sum/count/avg/min/max）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/spec/summary.ts#aggregateRows",
+    "packages/core/src/spec/materials/data.tsx#formatSummaryValue"
+   ],
+   "limitations": [
+    "客户端当前行集口径；全量汇总用 resource.list.rollup"
+   ],
+   "gap": null
+  },
+  {
+   "id": "logic.recurrence",
+   "kind": "logic",
+   "title": "重复任务模板（cron/everyMinutes + 模板输入）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/logic/recurrences.ts#parseRecurrenceFile",
+    "modu-server/src/logicService.ts#recurrence"
+   ],
+   "limitations": [
+    "编译成 ScheduleEntry；写入走命令管道",
+    "仅 cron/间隔，不是 RRULE 引擎；模板变量只有 today/date/iso"
+   ],
+   "gap": null
+  },
+  {
+   "id": "data.soft-delete",
+   "kind": "field",
+   "title": "软删除/恢复（deleted_at + restore=1）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "packages/core/src/models/types.ts#MODEL_SOFT_DELETE_COLUMN",
+    "modu-server/src/dataProxy.ts#isSoftDeleteResource"
+   ],
+   "limitations": [
+    "项目库数据代理读写；命令 delete 仍物理删",
+    "无回收站页面；外部数据源不支持"
+   ],
+   "gap": null
+  },
+  {
+   "id": "product.license",
+   "kind": "product",
+   "title": "离线 license（Ed25519 + 严格模式）",
+   "status": "available",
+   "layer": "C0",
+   "since": "0.1.3",
+   "evidence": [
+    "modu-server/src/main.ts#licenseFile",
+    "scripts/verify-license-strict.mjs#run"
+   ],
+   "limitations": [
+    "离线 Ed25519 基线：有效放行、无效/过期 STRICT 拒启",
+    "在线激活/吊销列表/到期提醒未做"
+   ],
+   "gap": null
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.create"
+ },
+ "tier": "④",
+ "note": "无权建档（casbin 在服务端；harness 用 setup.permission=deny 桩）：权限判定先于任何读写，审计照记 rejected。",
+ "setup": {
+  "permission": "deny",
+  "store": {
+   "modu_app.assets": [
+    {
+     "id": "a-1",
+     "code": "A-1001",
+     "name": "冲击电钻",
+     "category": "工具",
+     "status": "在库",
+     "owner_id": "u-ops"
+    },
+    {
+     "id": "a-2",
+     "code": "A-1002",
+     "name": "备用笔记本",
+     "category": "IT",
+     "status": "领用",
+     "owner_id": "u-it"
+    }
+   ],
+   "modu_app.asset_borrows": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "员工没有 asset.manage：PERMISSION_DENIED，零副作用",
+   "input": {
+    "code": "A-1006",
+    "name": "无权限",
+    "category": "工具"
+   },
+   "actor": "u-staff",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "PERMISSION_DENIED"
+    },
+    "storeUnchanged": true,
+    "events": [],
+    "newCalls": 0,
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+{
+  "target": {
+    "kind": "scenario",
+    "id": "order-print-loop"
+  },
+  "tier": "④",
+  "note": "打印闭环对账：建单（服务端算合计与行小计）→ 打印（print 桩收到 order 单行 + items 数组 + total）→ 同单号重放（幂等零新打印）。最终库态逐行核对——头表 1 行、明细 2 行、金额全部是命令算出来的；审计 ok 恰 2 次（重放计 replay）。",
+  "setup": {
+    "store": {
+      "modu_app.products": [
+        {
+          "id": "p-1",
+          "sku": "P-1001",
+          "name": "瓶装水 550ml",
+          "sale_price": 2,
+          "cost_price": 1.2,
+          "org_id": "o-sh1"
+        },
+        {
+          "id": "p-2",
+          "sku": "P-1002",
+          "name": "袋装奶 250ml",
+          "sale_price": 3.5,
+          "cost_price": 2.2,
+          "org_id": "o-sh1"
+        }
+      ],
+      "modu_app.sales_orders": [],
+      "modu_app.sales_order_items": []
+    },
+    "print": {},
+    "params": {},
+    "clock": "2026-11-15T00:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "order.create",
+      "input": {
+        "orderNo": "SO-2026-11-0105",
+        "customer": "园区食堂集采",
+        "orderDate": "2026-11-15",
+        "status": "draft",
+        "remark": "",
+        "orgId": "o-sh1",
+        "items": [
+          {
+            "sku": "P-1001",
+            "product_name": "瓶装水 550ml",
+            "qty": 10,
+            "unit_price": 2,
+            "line_no": 1
+          },
+          {
+            "sku": "P-1002",
+            "product_name": "袋装奶 250ml",
+            "qty": 5,
+            "unit_price": 3.5,
+            "line_no": 2
+          }
+        ]
+      },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "order.print",
+      "input": {
+        "orderNo": "SO-2026-11-0105"
+      },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "order.print",
+      "input": {
+        "orderNo": "SO-2026-11-0105"
+      },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true
+      }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.sales_orders": [
+        {
+          "order_no": "SO-2026-11-0105",
+          "customer": "园区食堂集采",
+          "status": "draft",
+          "total_amount": 37.5,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        }
+      ],
+      "modu_app.sales_order_items": [
+        {
+          "order_no": "SO-2026-11-0105",
+          "sku": "P-1001",
+          "qty": 10,
+          "unit_price": 2,
+          "amount": 20,
+          "line_no": 1
+        },
+        {
+          "order_no": "SO-2026-11-0105",
+          "sku": "P-1002",
+          "qty": 5,
+          "unit_price": 3.5,
+          "amount": 17.5,
+          "line_no": 2
+        }
+      ]
+    },
+    "audit": {
+      "ok": 2,
+      "replay": 1
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "target": { "kind": "rule", "id": "task.late-flag" },
+  "tier": "①",
+  "note": "任务延期标记：有截止日、没做完、截止早于基准日。today_ns 是 epoch-ns（date(\"YYYY-MM-DD\") 与 now() 同基可比，v0.5.0）。compute 规则的 expect 直接是数值。",
+  "cases": [
+    {
+      "name": "逾期 + 未完成 → true",
+      "env": { "row": { "status": "doing", "due_date": "2026-10-15" }, "today_ns": 1794873600000000000 },
+      "expect": true
+    },
+    {
+      "name": "没到截止 → false",
+      "env": { "row": { "status": "doing", "due_date": "2026-12-20" }, "today_ns": 1794873600000000000 },
+      "expect": false
+    },
+    {
+      "name": "做完了不算延期（哪怕做得晚）",
+      "env": { "row": { "status": "done", "due_date": "2026-10-15" }, "today_ns": 1794873600000000000 },
+      "expect": false
+    },
+    {
+      "name": "没有截止日 → false（不猜）",
+      "env": { "row": { "status": "doing", "due_date": null }, "today_ns": 1794873600000000000 },
+      "expect": false
+    },
+    {
+      "name": "当天临界：截止日 = 基准日（today_ns = date(\"2026-11-17\") = 1794873600000000000）不算逾期",
+      "env": { "row": { "status": "doing", "due_date": "2026-11-17" }, "today_ns": 1794873600000000000 },
+      "expect": false
+    }
+  ]
+}

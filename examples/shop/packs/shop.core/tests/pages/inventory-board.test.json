@@ -1,0 +1,200 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "inventory-board"
+  },
+  "tier": "④",
+  "note": "调账页：读走 provider（GET），写走命令 inventory.adjust。成功分支里再发一次 resource.list 刷新表格（不是 resource.update 直写）。⚠️ 测试里 provider 的行集与命令的内存库是两套夹具，所以断言盯通知文案与请求序列，而不是盯刷新后的数字——那条链路的真值由服务端门禁 verify:runtime 守。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.inventories": [
+          {
+            "id": "inv-1",
+            "sku": "P-1001",
+            "warehouse_id": "w-sh1",
+            "qty": 100,
+            "avg_cost": 1.2,
+            "version": 1,
+            "org_id": "o-sh1"
+          },
+          {
+            "id": "inv-2",
+            "sku": "P-2001",
+            "warehouse_id": "w-sh1",
+            "qty": 500,
+            "avg_cost": 10,
+            "version": 1,
+            "org_id": "o-sh1"
+          }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.inventories": [
+          {
+            "id": "inv-1",
+            "sku": "P-1001",
+            "warehouse_id": "w-sh1",
+            "qty": 100,
+            "avg_cost": 1.2,
+            "org_id": "o-sh1"
+          },
+          {
+            "id": "inv-2",
+            "sku": "P-2001",
+            "warehouse_id": "w-sh1",
+            "qty": 500,
+            "avg_cost": 10,
+            "org_id": "o-sh1"
+          }
+        ],
+        "modu_app.stock_rejects": []
+      },
+      "params": {
+        "max_adjust": 200
+      },
+      "clock": "2026-11-05T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载读到台账两行（含 version 列）",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.inventories"
+          }
+        ],
+        "state": {
+          "/rows": [
+            {
+              "id": "inv-1",
+              "sku": "P-1001",
+              "warehouse_id": "w-sh1",
+              "qty": 100,
+              "avg_cost": 1.2,
+              "version": 1,
+              "org_id": "o-sh1"
+            },
+            {
+              "id": "inv-2",
+              "sku": "P-2001",
+              "warehouse_id": "w-sh1",
+              "qty": 500,
+              "avg_cost": 10,
+              "version": 1,
+              "org_id": "o-sh1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "带当前版本调整成功 → 通知 + 表格重新取数",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "new_qty": 96,
+                "expectedVersion": 1,
+                "reqId": "ADJ-UI-0001",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已调整"
+          }
+        ],
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.inventories"
+          }
+        ]
+      }
+    },
+    {
+      "name": "抄了旧版本 → 规则判版本不符，页面把话说完",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "new_qty": 88,
+                "expectedVersion": 9,
+                "reqId": "ADJ-UI-0002",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "notified": [
+          {
+            "type": "error",
+            "message": "版本不符"
+          }
+        ]
+      }
+    },
+    {
+      "name": "调增超参数上限 → 拒绝理由点名是参数闸门（改参数不发版）",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "new_qty": 5000,
+                "expectedVersion": 1,
+                "reqId": "ADJ-UI-0003",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "notified": [
+          {
+            "type": "error",
+            "message": "单次调增超过上限"
+          }
+        ]
+      }
+    }
+  ]
+}

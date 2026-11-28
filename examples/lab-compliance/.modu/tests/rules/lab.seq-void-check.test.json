@@ -1,0 +1,38 @@
+{
+  "target": { "kind": "rule", "id": "lab.seq-void-check" },
+  "tier": "①",
+  "note": "作废闸门：号必须存在、不能是已作废、必须给原因。作废不释放号——这里只判「能不能打这个标」，计数器归 sequence 步骤管，作废命令根本不碰它。",
+  "cases": [
+    {
+      "name": "已发号码 + 有原因 → 走 default 放行",
+      "env": {
+        "input": { "no": "ZL-0001", "reason": "持证人离职" },
+        "entity": { "no": "ZL-0001", "status": "issued" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "号码不存在 → 拒绝",
+      "env": {
+        "input": { "no": "ZL-9999", "reason": "查无此号" }
+      },
+      "expect": { "allow": false, "reason": "号码不存在（按 no 定位）" }
+    },
+    {
+      "name": "已作废的号再作废 → 拒绝",
+      "env": {
+        "input": { "no": "ZL-0003", "reason": "重复提交" },
+        "entity": { "no": "ZL-0003", "status": "void" }
+      },
+      "expect": { "allow": false, "reason": "该号码已作废，不能重复作废" }
+    },
+    {
+      "name": "不填原因 → 拒绝（作废必须留痕）",
+      "env": {
+        "input": { "no": "ZL-0002", "reason": "" },
+        "entity": { "no": "ZL-0002", "status": "issued" }
+      },
+      "expect": { "allow": false, "reason": "作废必须填原因（留痕要求）" }
+    }
+  ]
+}

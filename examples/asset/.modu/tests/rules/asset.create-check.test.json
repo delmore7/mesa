@@ -1,0 +1,51 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "asset.create-check"
+ },
+ "tier": "①",
+ "note": "建档闸门：编码必填 + 查重（entity = 同编码首行，来自 beforeLoad 受控读）。",
+ "cases": [
+  {
+   "name": "新编码放行",
+   "env": {
+    "input": {
+     "code": "A-1005",
+     "name": "新资产"
+    },
+    "entity": null
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "编码重复被拒",
+   "env": {
+    "input": {
+     "code": "A-1001",
+     "name": "重复"
+    },
+    "entity": {
+     "id": "a-1",
+     "code": "A-1001"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产编码已存在，请走编辑而不是再建一条"
+   }
+  },
+  {
+   "name": "编码缺失被拒",
+   "env": {
+    "input": {
+     "name": "无编码"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产编码必填"
+   }
+  }
+ ]
+}

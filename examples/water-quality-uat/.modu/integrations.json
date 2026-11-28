@@ -1,0 +1,24 @@
+[
+  {
+    "id": "erp.contract-price",
+    "kind": "http",
+    "method": "GET",
+    "endpoint": "https://erp.example.com/api/contract-items/{itemId}",
+    "auth": { "type": "bearer", "tokenRef": "ERP_TOKEN" },
+    "timeoutMs": 3000,
+    "retry": { "times": 2, "backoffMs": 500 },
+    "response": { "unitPrice": "$.data.price" },
+    "cache": { "ttlSeconds": 300 },
+    "effect": "read",
+    "note": "测试里用桩响应，永不发真实请求"
+  },
+  {
+    "id": "workflow.push",
+    "kind": "http",
+    "method": "POST",
+    "endpoint": "https://flow.example.com/api/hooks/measurement",
+    "auth": { "type": "none" },
+    "effect": "write",
+    "note": "写副作用只能出现在 afterCommit（决策五）；测试里不声明桩 → 零网络跳过"
+  }
+]

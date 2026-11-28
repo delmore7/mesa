@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "id": "asset",
+ "title": "资产借还与盘点",
+ "auth": "org",
+ "features": [
+  "dashboard",
+  "pages",
+  "datasources",
+  "system"
+ ],
+ "resources": {
+  "include": [
+   "^modu_app\\..*$"
+  ]
+ },
+ "logo": "📦"
+}

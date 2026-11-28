@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "id": "bi-board",
+  "title": "销售看板",
+  "group": "BI 只读",
+  "description": "外部只读数据源的看板页：指标卡（DataStat，count/sum 一律服务端聚合，客户端 reduce 求和已删——任务 G）+ 走势表（DataTable，total 绑 totalInto——截断可见性是 G 主张 3）。外部通道不支持服务端聚合时把边界说出口（statFailureText），绝不折叠成 0。",
+  "state": {
+    "/trend": [],
+    "/trendTotal": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "loader",
+        "statRow",
+        "trendTable"
+      ]
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "bi-external",
+          "resource": "bi_sales_daily",
+          "pageSize": 50,
+          "into": "/trend",
+          "totalInto": "/trendTotal"
+        }
+      ]
+    },
+    "statRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 12
+      },
+      "children": [
+        "statCount",
+        "statAmount"
+      ]
+    },
+    "statCount": {
+      "type": "DataStat",
+      "props": {
+        "title": "销售记录数",
+        "data": {
+          "dataSource": "bi-external",
+          "resource": "bi_sales_daily"
+        },
+        "aggregate": "count"
+      }
+    },
+    "statAmount": {
+      "type": "DataStat",
+      "props": {
+        "title": "销售额合计",
+        "data": {
+          "dataSource": "bi-external",
+          "resource": "bi_sales_daily"
+        },
+        "aggregate": "sum",
+        "field": "amount",
+        "precision": 2
+      }
+    },
+    "trendTable": {
+      "type": "DataTable",
+      "props": {
+        "resource": "bi_sales_daily",
+        "columns": ["stat_date", "region", "amount", "orders"],
+        "pageSize": 50,
+        "total": {
+          "$state": "/trendTotal"
+        },
+        "emptyText": "外部网关未返回数据（占位地址，部署后出数）"
+      }
+    }
+  }
+}

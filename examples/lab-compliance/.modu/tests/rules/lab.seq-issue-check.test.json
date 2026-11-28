@@ -1,0 +1,46 @@
+{
+  "target": { "kind": "rule", "id": "lab.seq-issue-check" },
+  "tier": "①",
+  "note": "发号闸门：规则必须存在且启用、模板不能空、必须带去重票据。ticket 是「一次发号意图」的幂等键，缺了它双击就会扣两个号。",
+  "cases": [
+    {
+      "name": "规则存在且启用 → 走 default 放行",
+      "env": {
+        "input": { "ruleCode": "SP", "ticket": "t-1" },
+        "entity": { "code": "SP", "doc": "采样单", "format": "SP-YYYYMMDD-###", "enabled": true }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "规则不存在 → 拒绝（先配规则再发号）",
+      "env": {
+        "input": { "ruleCode": "ZZ", "ticket": "t-2" }
+      },
+      "expect": { "allow": false, "reason": "编号规则不存在：先到「编号规则」页配好模板再发号（beforeLoad 按 ruleCode 读 lab_seq_rule）" }
+    },
+    {
+      "name": "规则已停用 → 拒绝（历史号仍有效，只是不再发新号）",
+      "env": {
+        "input": { "ruleCode": "EQ", "ticket": "t-3" },
+        "entity": { "code": "EQ", "format": "EQ-##", "enabled": false }
+      },
+      "expect": { "allow": false, "reason": "该编号规则已停用：停用规则不参与发号，历史号仍有效" }
+    },
+    {
+      "name": "规则模板为空 → 拒绝（没法格式化）",
+      "env": {
+        "input": { "ruleCode": "SP", "ticket": "t-4" },
+        "entity": { "code": "SP", "format": "", "enabled": true }
+      },
+      "expect": { "allow": false, "reason": "规则缺号码模板，无法格式化" }
+    },
+    {
+      "name": "缺去重票据 → 拒绝（防一次点击扣两个号）",
+      "env": {
+        "input": { "ruleCode": "SP", "ticket": "" },
+        "entity": { "code": "SP", "format": "SP-###", "enabled": true }
+      },
+      "expect": { "allow": false, "reason": "缺去重票据：同一次发号意图重复提交必须合并，不能一次点击扣两个号" }
+    }
+  ]
+}

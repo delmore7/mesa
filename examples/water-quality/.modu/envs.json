@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "envs": [
+    {
+      "name": "uat",
+      "dir": "/Users/dexter/workspace/modu/examples/water-quality-uat",
+      "appId": "water-quality-uat",
+      "createdAt": "2026-11-05T17:21:49.323Z"
+    }
+  ]
+}

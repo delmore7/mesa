@@ -1,0 +1,39 @@
+{
+  "target": { "kind": "page", "id": "measurement-form" },
+  "tier": "④",
+  "note": "表单提交 → 命令 → if 分支反馈：写通道只在命令管道里，页面零直接写",
+  "setup": {
+    "providers": { "mock": {} },
+    "commands": {
+      "store": {
+        "contract_item": [{ "id": "c1", "name": "混凝土", "unitPrice": 100, "totalQty": 10 }],
+        "measurement": []
+      },
+      "params": { "taxRate": 0.06, "allowOverPct": 0, "closedPeriod": "2026-09" },
+      "integrations": { "erp.contract-price": { "response": { "data": { "price": 100 } } } },
+      "clock": "2026-10-30T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "提交成功 → 通知 + 结果写状态",
+      "steps": [
+        { "event": { "element": "form", "name": "submit", "payload": { "values": { "itemId": "c1", "qty": 6, "period": "2026-10" } } } }
+      ],
+      "expect": {
+        "state": { "/cmdResult/ok": true, "/saving": false },
+        "notified": [{ "type": "success", "message": "已录入" }]
+      }
+    },
+    {
+      "name": "提交被拒 → 错误通知（含拒绝理由）",
+      "steps": [
+        { "event": { "element": "form", "name": "submit", "payload": { "values": { "itemId": "c1", "qty": 99, "period": "2026-11" } } } }
+      ],
+      "expect": {
+        "state": { "/cmdResult/ok": false },
+        "notified": [{ "type": "error", "message": "录入被拒绝" }]
+      }
+    }
+  ]
+}

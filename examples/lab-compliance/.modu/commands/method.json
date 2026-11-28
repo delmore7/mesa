@@ -1,0 +1,59 @@
+[
+  {
+    "id": "lab.method.create",
+    "permission": "lab.method.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "检验方法建档（FF-###）：因子上的 method_no/method_std/method_name 快照在因子建档/编辑时写入，本档案是方法文本与附件的家。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_method",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.std_no",
+          "expr": "input.stdNo == nil ? nil : input.stdNo"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.attachment_id",
+          "expr": "input.attachmentId == nil ? nil : input.attachmentId"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.method-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_method",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "std_no": "$derived.std_no",
+          "note": "$derived.note",
+          "attachment_id": "$derived.attachment_id",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  }
+]

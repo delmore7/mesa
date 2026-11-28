@@ -1,0 +1,52 @@
+{
+  "target": {
+    "kind": "rule",
+    "id": "customer.update-check"
+  },
+  "tier": "①",
+  "note": "编辑闸门：编码是业务主键不在本路；名称留空拒绝。",
+  "cases": [
+    {
+      "name": "正常编辑走 default",
+      "env": {
+        "input": {
+          "code": "C-1001",
+          "contact": "王总"
+        },
+        "entity": {
+          "id": "c-1",
+          "code": "C-1001"
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "客户不存在",
+      "env": {
+        "input": {
+          "code": "C-9999"
+        },
+        "entity": null
+      },
+      "expect": {
+        "allow": false,
+        "reason": "客户不存在"
+      }
+    },
+    {
+      "name": "名称空串被拒",
+      "env": {
+        "input": {
+          "name": ""
+        },
+        "entity": {
+          "id": "c-1"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "客户名称不能为空"
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "target": {
+    "kind": "scenario",
+    "id": "leave-loop"
+  },
+  "tier": "④",
+  "note": "业务闭环对账：提交（员工）→ 审批通过（事件落 outbox）→ 提交第二张 → 驳回（事件带理由）→ 同单号重复提交 → 幂等重放（零新写）。最终库态与审计逐行核对——状态列的两次写入都来自状态机流转，persist 从头到尾没碰状态列；重复审批的流转拒绝（TRANSITION_ILLEGAL）由 commands/leave.approve.test.json 首案专测（同 id 再审批会被幂等重放先行接管，这是幂等语义的正确行为）。",
+  "setup": {
+    "store": {
+      "modu_app.leave_requests": []
+    },
+    "params": {
+      "annual_left_total": 5,
+      "max_single_days": 15
+    },
+    "clock": "2026-11-06T00:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "leave.submit",
+      "input": {
+        "ref": "LV-2026-11-0200",
+        "applicantId": "u-alice",
+        "type": "annual",
+        "startDate": "2026-11-10",
+        "endDate": "2026-11-12",
+        "days": 3,
+        "reason": "家里有事"
+      },
+      "actor": "u-alice",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "leave.approve",
+      "input": {
+        "id": "LV-2026-11-0200",
+        "approverId": "u-boss",
+        "comment": "准了"
+      },
+      "actor": "u-boss",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "leave.submit",
+      "input": {
+        "ref": "LV-2026-11-0201",
+        "applicantId": "u-bob",
+        "type": "sick",
+        "startDate": "2026-11-06",
+        "endDate": "2026-11-07",
+        "days": 2,
+        "reason": "感冒发烧"
+      },
+      "actor": "u-bob",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "leave.reject",
+      "input": {
+        "id": "LV-2026-11-0201",
+        "approverId": "u-boss",
+        "comment": "病假条补交后再来"
+      },
+      "actor": "u-boss",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "command": "leave.submit",
+      "input": {
+        "ref": "LV-2026-11-0200",
+        "applicantId": "u-alice",
+        "type": "annual",
+        "startDate": "2026-11-10",
+        "endDate": "2026-11-12",
+        "days": 3,
+        "reason": "家里有事"
+      },
+      "actor": "u-alice",
+      "expect": {
+        "ok": true
+      }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.leave_requests": [
+        {
+          "ref": "LV-2026-11-0200",
+          "applicant_id": "u-alice",
+          "status": "approved",
+          "approver_id": "u-boss",
+          "comment": "准了"
+        },
+        {
+          "ref": "LV-2026-11-0201",
+          "applicant_id": "u-bob",
+          "status": "rejected",
+          "approver_id": "u-boss",
+          "comment": "病假条补交后再来"
+        }
+      ]
+    },
+    "audit": {
+      "ok": 4,
+      "replay": 1
+    }
+  }
+}

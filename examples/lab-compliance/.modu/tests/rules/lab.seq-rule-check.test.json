@@ -1,0 +1,104 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "lab.seq-rule-check"
+ },
+ "tier": "①",
+ "note": "编号规则闸门只判「人填的字段在不在」：规则标识、单据名、模板。模板能不能渲染不在这里判——那要解析器，交给持久化前的 numbering 步骤，非法模板整条命令失败（命令测试里覆盖）。",
+ "cases": [
+  {
+   "name": "字段齐备 → 走 default 放行",
+   "env": {
+    "input": {
+     "code": "SP",
+     "doc": "采样单",
+     "format": "SP-YYYYMMDD-###",
+     "enabled": true,
+     "remark": "",
+     "prefix": "SP",
+     "kind": "datetime",
+     "timePart": "YYYYMMDD",
+     "digits": 3,
+     "startValue": 1
+    }
+   },
+   "expect": "auto",
+   "input": {}
+  },
+  {
+   "name": "缺规则标识 → 拒绝（发号按它分桶）",
+   "env": {
+    "input": {
+     "code": "",
+     "doc": "采样单",
+     "format": "SP-###",
+     "prefix": "SP",
+     "kind": "seq",
+     "timePart": "",
+     "digits": 3,
+     "startValue": 1
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "缺规则标识（发号按它分桶，改模板不重置序列）"
+   },
+   "input": {}
+  },
+  {
+   "name": "规则标识只有 1 个字符 → 拒绝",
+   "env": {
+    "input": {
+     "code": "S",
+     "doc": "采样单",
+     "format": "S-###",
+     "prefix": "S",
+     "kind": "seq",
+     "timePart": "",
+     "digits": 3,
+     "startValue": 1
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "规则标识至少 2 个字符（如 SP / CY / BG）"
+   },
+   "input": {}
+  },
+  {
+   "name": "缺单据名称 → 拒绝",
+   "env": {
+    "input": {
+     "code": "SP",
+     "doc": "",
+     "format": "SP-###",
+     "prefix": "SP",
+     "kind": "seq",
+     "timePart": "",
+     "digits": 3,
+     "startValue": 1
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "缺单据名称"
+   },
+   "input": {}
+  },
+  {
+   "name": "缺号码模板 → 拒绝",
+   "env": {
+    "input": {
+     "code": "SP",
+     "doc": "采样单",
+     "format": ""
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "缺号码模板（如 SP-YYYYMMDD-###）"
+   },
+   "input": {}
+  }
+ ]
+}

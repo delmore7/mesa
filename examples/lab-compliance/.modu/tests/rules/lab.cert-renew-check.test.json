@@ -1,0 +1,44 @@
+{
+  "target": { "kind": "rule", "id": "lab.cert-renew-check" },
+  "tier": "①",
+  "note": "续期闸门：原型「续期后状态即时恢复」落成硬校验（newStatus 只能是 normal/soon）；新有效期必须晚于原有效期，长期有效证照跳过先后比较。",
+  "cases": [
+    {
+      "name": "正常续期走 default（放行）",
+      "env": {
+        "input": { "no": "ZL-0001", "newValidUntil": "2028-07-01", "newStatus": "normal" },
+        "entity": { "no": "ZL-0001", "valid_until": "2026-10-16", "status": "expired" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "证照不存在被拒",
+      "env": { "input": { "no": "ZL-9999", "newValidUntil": "2028-07-01", "newStatus": "normal" } },
+      "expect": { "allow": false, "reason": "证照不存在（按 no 定位）" }
+    },
+    {
+      "name": "续期后仍是 expired 被拒（状态必须即时恢复）",
+      "env": {
+        "input": { "no": "ZL-0001", "newValidUntil": "2028-07-01", "newStatus": "expired" },
+        "entity": { "no": "ZL-0001", "valid_until": "2026-10-16" }
+      },
+      "expect": { "allow": false, "reason": "续期后状态必须即时恢复为 normal / soon，不允许仍是 expired" }
+    },
+    {
+      "name": "新有效期不晚于原有效期被拒",
+      "env": {
+        "input": { "no": "ZL-0001", "newValidUntil": "2026-10-16", "newStatus": "normal" },
+        "entity": { "no": "ZL-0001", "valid_until": "2026-10-16" }
+      },
+      "expect": { "allow": false, "reason": "新有效期必须晚于原有效期" }
+    },
+    {
+      "name": "长期有效证照（valid_until 空）不做先后比较",
+      "env": {
+        "input": { "no": "ZL-0002", "newValidUntil": "2028-07-01", "newStatus": "normal" },
+        "entity": { "no": "ZL-0002", "valid_until": null }
+      },
+      "expect": "auto"
+    }
+  ]
+}

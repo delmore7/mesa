@@ -1,0 +1,65 @@
+{
+ "target": { "kind": "command", "id": "lab.factor.create" },
+ "tier": "④",
+ "note": "因子建档：方法指向必填且存在（受控读）；代码查重；七类枚举；修约位数 0-6。decimal 入参走 float() 比较。",
+ "setup": {
+  "store": {
+   "modu_app.lab_factor": [
+    { "id": "f-1", "code": "YZ-001", "name": "化学需氧量", "short_name": "COD", "category": "理化综合", "method_no": "FF-001", "method_std": "HJ 828-2017", "unit": "mg/L", "detection_limit": "4", "rounding_decimals": 0, "enabled": true, "org_id": "o-lab" }
+   ],
+   "modu_app.lab_method": [
+    { "id": "m-1", "no": "FF-001", "name": "HJ 828-2017 水质 化学需氧量的测定 重铬酸盐法", "std_no": "HJ 828-2017", "org_id": "o-lab" }
+   ],
+   "modu_app.lab_person": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "建档成功：方法快照从档案带出（method_std = 档案 std_no）",
+   "input": { "no": "YZ-045", "name": "总α放射性", "category": "理化综合", "unit": "Bq/L", "methodNo": "FF-001", "roundingDecimals": 3, "enabled": true },
+   "actor": "u-0142",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_factor": [
+      { "code": "YZ-001", "rounding_decimals": 0 },
+      { "code": "YZ-045", "method_no": "FF-001", "method_std": "HJ 828-2017", "rounding_decimals": 3, "enabled": true }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "代码已存在被拒",
+   "input": { "no": "YZ-001", "name": "重复因子", "category": "理化综合", "unit": "mg/L", "methodNo": "FF-001", "roundingDecimals": 2, "enabled": true },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" }, "audit": { "rejected": 1 } }
+  },
+  {
+   "name": "方法不存在被拒",
+   "input": { "no": "YZ-046", "name": "无方法因子", "category": "金属", "unit": "mg/L", "methodNo": "FF-999", "roundingDecimals": 2, "enabled": true },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "类别不在枚举被拒",
+   "input": { "no": "YZ-047", "name": "乱类别", "category": "放射性", "unit": "Bq/L", "methodNo": "FF-001", "roundingDecimals": 2, "enabled": true },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "修约位数越界被拒",
+   "input": { "no": "YZ-048", "name": "怪精度", "category": "理化综合", "unit": "mg/L", "methodNo": "FF-001", "roundingDecimals": 9, "enabled": true },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "重放幂等（同输入 newCalls=0）",
+   "input": { "no": "YZ-045", "name": "总α放射性", "category": "理化综合", "unit": "Bq/L", "methodNo": "FF-001", "roundingDecimals": 3, "enabled": true },
+   "actor": "u-0142",
+   "expect": { "ok": true, "replay": true, "newCalls": 0, "audit": { "replay": 1 } }
+  }
+ ]
+}

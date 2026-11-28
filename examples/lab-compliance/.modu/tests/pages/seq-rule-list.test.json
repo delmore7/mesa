@@ -1,0 +1,434 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "seq-rule-list"
+ },
+ "tier": "④",
+ "note": "★ 序号管理页面级对账：行内「编辑」把规则带进编辑抽屉并调 lab.seq.update（周期与示例由 numbering 回填）；行内「发号」调 lab.seq.issue，结果号回显在抽屉里。发号失败（停用规则）必须给出规则理由，不能悄悄成功。每个 flow 独立建运行时，故「打开抽屉 → 提交」必须写在同一个 flow 里。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.lab_seq_rule": [
+     {
+      "id": "r-sp",
+      "code": "SP",
+      "doc": "采样单",
+      "format": "SP-YYYYMMDD-###",
+      "period": "day",
+      "sample": "SP-20261112-001",
+      "enabled": true,
+      "remark": null,
+      "prefix": "SP",
+      "kind": "datetime",
+      "time_part": "YYYYMMDD",
+      "digits": 3,
+      "start_value": 1
+     },
+     {
+      "id": "r-zl",
+      "code": "ZL",
+      "doc": "证照",
+      "format": "ZL-####",
+      "period": "none",
+      "sample": "ZL-0001",
+      "enabled": true,
+      "remark": "永续递增",
+      "prefix": "ZL",
+      "kind": "seq",
+      "time_part": "",
+      "digits": 4,
+      "start_value": 1
+     },
+     {
+      "id": "r-eq",
+      "code": "EQ",
+      "doc": "计量器具",
+      "format": "EQ-##",
+      "period": "none",
+      "sample": "EQ-01",
+      "enabled": false,
+      "remark": "暂停使用",
+      "prefix": "EQ",
+      "kind": "seq",
+      "time_part": "",
+      "digits": 2,
+      "start_value": 1
+     }
+    ],
+    "modu_app.lab_seq_issue": [
+     {
+      "id": "i-1",
+      "no": "ZL-0001",
+      "rule_code": "ZL",
+      "doc": "证照",
+      "period_key": "all",
+      "seq": 1,
+      "biz_date": "2023-07-01",
+      "status": "issued",
+      "operator": "u-lab"
+     },
+     {
+      "id": "i-2",
+      "no": "ZL-0002",
+      "rule_code": "ZL",
+      "doc": "证照",
+      "period_key": "all",
+      "seq": 2,
+      "biz_date": "2023-07-01",
+      "status": "issued",
+      "operator": "u-lab"
+     }
+    ]
+   }
+  },
+  "commands": {
+   "store": {
+    "modu_app.lab_seq_rule": [
+     {
+      "id": "r-sp",
+      "code": "SP",
+      "doc": "采样单",
+      "format": "SP-YYYYMMDD-###",
+      "period": "day",
+      "sample": "SP-20261112-001",
+      "enabled": true,
+      "remark": null,
+      "prefix": "SP",
+      "kind": "datetime",
+      "time_part": "YYYYMMDD",
+      "digits": 3,
+      "start_value": 1
+     },
+     {
+      "id": "r-eq",
+      "code": "EQ",
+      "doc": "计量器具",
+      "format": "EQ-##",
+      "period": "none",
+      "sample": "EQ-01",
+      "enabled": false,
+      "remark": null,
+      "prefix": "EQ",
+      "kind": "seq",
+      "time_part": "",
+      "digits": 2,
+      "start_value": 1
+     }
+    ],
+    "modu_app.lab_seq_counter": [],
+    "modu_app.lab_seq_issue": [
+     {
+      "id": "i-9",
+      "no": "ZL-0009",
+      "rule_code": "ZL",
+      "doc": "证照",
+      "period_key": "all",
+      "seq": 9,
+      "biz_date": "2026-01-01",
+      "status": "issued",
+      "operator": "u-lab",
+      "note": null
+     }
+    ]
+   },
+   "params": {},
+   "clock": "2026-11-12T00:00:00Z"
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 规则表与发号台账各就位",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "state": {
+     "/total": 3,
+     "/ledgerTotal": 2,
+     "/rows/0/code": "SP",
+     "/ledger/0/no": "ZL-0001"
+    },
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_seq_rule"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.lab_seq_issue"
+     }
+    ]
+   }
+  },
+  {
+   "name": "行内「编辑」→ 规则带进抽屉，布尔状态转成下拉能认的字符串",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "edit",
+       "row": {
+        "code": "SP",
+        "doc": "采样单",
+        "format": "SP-YYYYMMDD-###",
+        "period": "day",
+        "sample": "SP-20261112-001",
+        "enabled": true,
+        "remark": null,
+        "prefix": "SP",
+        "kind": "datetime",
+        "time_part": "YYYYMMDD",
+        "digits": 3,
+        "start_value": 1
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/editOpen": true,
+     "/editRow/code": "SP",
+     "/form/doc": "采样单",
+     "/form/enabled": "true",
+     "/form/remark": "",
+     "/form/prefix": "SP",
+     "/form/kind": "datetime",
+     "/form/timePart": "YYYYMMDD",
+     "/form/digits": 3,
+     "/form/startValue": 1
+    }
+   }
+  },
+  {
+   "name": "改模板保存 → 周期与示例号由解析器回填，列表刷新",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "edit",
+       "row": {
+        "code": "SP",
+        "doc": "采样单",
+        "format": "SP-YYYYMMDD-###",
+        "period": "day",
+        "sample": "SP-20261112-001",
+        "enabled": true,
+        "remark": null,
+        "prefix": "SP",
+        "kind": "datetime",
+        "time_part": "YYYYMMDD",
+        "digits": 3,
+        "start_value": 1
+       }
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "editForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "doc": "采样单（平行样）",
+        "format": "SP-YYYYMM-####",
+        "enabled": "true",
+        "remark": "改按月",
+        "prefix": "SP",
+        "kind": "datetime",
+        "timePart": "YYYYMM",
+        "digits": 4,
+        "startValue": 1
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/editResult/ok": true,
+     "/editResult/data/derived/fmt/period": "month",
+     "/editResult/data/derived/fmt/sample": "SP-202611-0001",
+     "/editOpen": false
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "规则已保存：新模板只影响新建单据，已发出的号不变"
+     }
+    ],
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_seq_rule"
+     }
+    ]
+   }
+  },
+  {
+   "name": "发号 → 拿到 001，结果回显，台账刷新",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "issue",
+       "row": {
+        "code": "SP",
+        "doc": "采样单",
+        "format": "SP-YYYYMMDD-###",
+        "period": "day",
+        "sample": "SP-20261112-001",
+        "enabled": true,
+        "prefix": "SP",
+        "kind": "datetime",
+        "time_part": "YYYYMMDD",
+        "digits": 3,
+        "start_value": 1
+       }
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "issueForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "bizDate": "2026-11-12",
+        "note": "演示发号"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/issueOpen": true,
+     "/issueResult/ok": true,
+     "/issueResult/data/derived/no/no": "SP-20261112-001",
+     "/issueResult/data/derived/no/seq": 1,
+     "/issueResult/data/derived/no/period": "20261112"
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "已发号 SP-20261112-001"
+     }
+    ],
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_seq_issue"
+     }
+    ]
+   }
+  },
+  {
+   "name": "停用规则发号 → 拒绝并说明「停用不参与发号」",
+   "steps": [
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "key": "issue",
+       "row": {
+        "code": "EQ",
+        "doc": "计量器具",
+        "format": "EQ-##",
+        "period": "none",
+        "sample": "EQ-01",
+        "enabled": false,
+        "prefix": "EQ",
+        "kind": "seq",
+        "time_part": "",
+        "digits": 2,
+        "start_value": 1
+       }
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "issueForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "bizDate": "2026-11-12",
+        "note": ""
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/issueResult/ok": false
+    },
+    "notified": [
+     {
+      "type": "error",
+      "message": "发号被拒：该编号规则已停用：停用规则不参与发号，历史号仍有效"
+     }
+    ]
+   }
+  },
+  {
+   "name": "台账作废 → 只打标不释放号，台账刷新",
+   "steps": [
+    {
+     "event": {
+      "element": "ledgerTable",
+      "name": "rowAction",
+      "payload": {
+       "key": "void",
+       "row": {
+        "no": "ZL-0009",
+        "rule_code": "ZL",
+        "doc": "证照",
+        "status": "issued"
+       }
+      }
+     }
+    },
+    {
+     "event": {
+      "element": "voidForm",
+      "name": "submit",
+      "payload": {
+       "values": {
+        "reason": "重复开具，作废重开"
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/voidOpen": false,
+     "/voidResult/ok": true
+    },
+    "notified": [
+     {
+      "type": "success",
+      "message": "已作废：号码仍被占用，不会被下一张单据复用"
+     }
+    ],
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.lab_seq_issue"
+     }
+    ]
+   }
+  }
+ ]
+}

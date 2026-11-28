@@ -1,0 +1,334 @@
+{
+  "version": 2,
+  "id": "reagent-list",
+  "title": "药剂台账",
+  "group": "药剂管理",
+  "description": "药剂档案 + 库存：账面 stock_qty / 暂扣 held_qty 由命令族唯一写入；可用 = 账面 − 暂扣；管制品（易制毒/易制爆）必须有备案批准量；SDS 附件通道。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/inOpen": false,
+    "/inRow": null,
+    "/inForm": {},
+    "/inResult": null,
+    "/lossOpen": false,
+    "/lossRow": null,
+    "/lossForm": {},
+    "/lossResult": null,
+    "/files": null,
+    "/ticket": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "inDrawer", "lossDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "药剂台账", "subTitle": "账面 / 暂扣由命令唯一写入（页面只读）· 可用 = 账面 − 暂扣 · 领用出库与盘点在各自页", "divider": true },
+      "slots": { "extra": ["addReagent"] }
+    },
+    "addReagent": {
+      "type": "Button",
+      "props": { "label": "+ 药剂建档", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/files", "value": null },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "asc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "过期批次禁领、发放 ≠ 领用、任务因子 ∈ use_for、可用量足够——四硬拦截在领用命令里；SDS 未传由页面打待补标识。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "普通", "label": "普通" },
+        { "label": "危化品", "key": "危化品" },
+        { "label": "易制毒", "key": "易制毒" },
+        { "label": "易制爆", "key": "易制爆" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "ctrl", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "name", "grade", "ctrl", "loc", "unit", "stock_qty", "held_qty", "min_stock", "approved_qty", "use_for", "enabled"],
+        "resource": "modu_app.lab_reagent",
+        "columnStyle": {
+          "no": { "title": "编码", "width": 90 },
+          "name": { "title": "名称", "width": 150 },
+          "grade": { "title": "级别规格", "width": 120 },
+          "ctrl": { "title": "管控", "render": "tag", "width": 80, "colorMap": { "普通": "default", "危化品": "orange", "易制毒": "red", "易制爆": "red" } },
+          "loc": { "title": "库位", "width": 110 },
+          "unit": { "title": "单位", "width": 60 },
+          "stock_qty": { "title": "账面", "width": 90 },
+          "held_qty": { "title": "暂扣", "width": 90, "emptyText": "0" },
+          "min_stock": { "title": "安全库存", "width": 90, "emptyText": "0" },
+          "approved_qty": { "title": "备案批准量", "width": 100, "emptyText": "—" },
+          "use_for": { "title": "适用因子", "render": "tags", "width": 140 },
+          "enabled": { "title": "状态", "render": "tag", "width": 70, "valueMap": { "true": "启用", "false": "停用" } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "in", "label": "入库登记" },
+          { "key": "loss", "label": "报损" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无药剂",
+        "scrollX": 1240
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"in\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/inRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/inForm", "value": { "reagentNo": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "inDate": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/inResult", "value": null },
+              { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+              { "kind": "state.set", "path": "/inOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"loss\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/lossRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/lossForm", "value": { "reagentNo": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/lossResult", "value": null },
+              { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+              { "kind": "state.set", "path": "/lossOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "药剂建档（库存初始 0）", "width": 720, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["upload", "form"]
+    },
+    "upload": {
+      "type": "Upload",
+      "props": { "label": "SDS 安全说明书（可选，未传打待补）", "mode": "server", "accept": ".pdf", "multiple": false, "maxCount": 1, "dragger": true },
+      "events": { "change": [ { "kind": "state.set", "path": "/files", "value": { "$event": "." } } ] }
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建档",
+        "fields": [
+          { "name": "no", "label": "药剂编码", "required": true, "placeholder": "如 RJ-0901" },
+          { "name": "name", "label": "名称", "required": true },
+          { "name": "grade", "label": "级别规格", "placeholder": "如 AR 500mL" },
+          { "name": "hazard", "label": "危险性分类", "placeholder": "如 氧化性 / 腐蚀性" },
+          { "name": "ctrl", "label": "管控级别", "type": "select", "required": true, "options": [
+            { "label": "普通", "value": "普通" },
+            { "label": "危化品", "value": "危化品" },
+            { "label": "易制毒", "value": "易制毒" },
+            { "label": "易制爆", "value": "易制爆" }
+          ] },
+          { "name": "loc", "label": "库位", "placeholder": "如 危化品柜-B1" },
+          { "name": "unit", "label": "单位", "required": true, "placeholder": "mL / g / L / kg" },
+          { "name": "minStock", "label": "安全库存", "type": "number" },
+          { "name": "approvedQty", "label": "备案批准量（管制品必填）", "type": "number" },
+          { "name": "keepers", "label": "保管人工号（回车多选）", "type": "tags" },
+          { "name": "useFor", "label": "适用因子（领用校验用）", "type": "tags", "placeholder": "如 YZ-001" },
+          { "name": "cond", "label": "储存条件" },
+          { "name": "incompat", "label": "禁忌物" },
+          { "name": "enabled", "label": "启用", "type": "switch", "required": true },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.create",
+            "input": {
+              "no": { "$state": "/form/no" },
+              "name": { "$state": "/form/name" },
+              "grade": { "$state": "/form/grade", "$default": null },
+              "hazard": { "$state": "/form/hazard", "$default": null },
+              "ctrl": { "$state": "/form/ctrl" },
+              "loc": { "$state": "/form/loc", "$default": null },
+              "unit": { "$state": "/form/unit" },
+              "minStock": { "$state": "/form/minStock", "$default": null },
+              "approvedQty": { "$state": "/form/approvedQty", "$default": null },
+              "keepers": { "$state": "/form/keepers", "$default": null },
+              "useFor": { "$state": "/form/useFor", "$default": null },
+              "cond": { "$state": "/form/cond", "$default": null },
+              "incompat": { "$state": "/form/incompat", "$default": null },
+              "enabled": { "$state": "/form/enabled", "$default": true },
+              "sdsAttachmentId": { "$state": "/files/files/0/id", "$default": null },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "药剂已建档（库存 0，入库后记账）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "建档被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "inDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/inOpen" }, "title": "入库登记（RK 发号 + 账面 +=）", "width": 600, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/inOpen", "value": false } ] },
+      "children": ["inForm"]
+    },
+    "inForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "入库",
+        "fields": [
+          { "name": "reagentNo", "label": "药剂编码（不可改）" },
+          { "name": "lot", "label": "批号（同药剂唯一）", "required": true, "placeholder": "如 R-2026-11C" },
+          { "name": "qtyIn", "label": "入库量", "type": "number", "required": true },
+          { "name": "inDate", "label": "到货日期", "type": "date", "required": true },
+          { "name": "validUntil", "label": "有效期至（须晚于今天）", "type": "date", "required": true },
+          { "name": "supplier", "label": "供应商" },
+          { "name": "certNo", "label": "合格证号", "placeholder": "如 HG-20261120" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/inForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.batch-in",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "reagentNo": { "$state": "/inForm/reagentNo" },
+              "lot": { "$state": "/inForm/lot" },
+              "qtyIn": { "$state": "/inForm/qtyIn" },
+              "inDate": { "$state": "/inForm/inDate" },
+              "validUntil": { "$state": "/inForm/validUntil" },
+              "supplier": { "$state": "/inForm/supplier", "$default": null },
+              "certNo": { "$state": "/inForm/certNo", "$default": null }
+            },
+            "into": "/inResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/inResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "入库完成（批次 + 流水 + 账面同步）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/inOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "入库被拒：${/inResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "lossDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/lossOpen" }, "title": "报损（BS 发号 + 账面 −=）", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/lossOpen", "value": false } ] },
+      "children": ["lossForm"]
+    },
+    "lossForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "报损",
+        "fields": [
+          { "name": "reagentNo", "label": "药剂编码（不可改）" },
+          { "name": "batchNo", "label": "批次（报损限定批次）", "required": true, "placeholder": "如 RK-20261110-01" },
+          { "name": "qty", "label": "报损量", "type": "number", "required": true },
+          { "name": "reason", "label": "原因（必填）", "type": "textarea", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/lossForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.reagent.loss",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "reagentNo": { "$state": "/lossForm/reagentNo" },
+              "batchNo": { "$state": "/lossForm/batchNo" },
+              "qty": { "$state": "/lossForm/qty" },
+              "reason": { "$state": "/lossForm/reason" }
+            },
+            "into": "/lossResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/lossResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "报损完成（流水只增不改）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/lossOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "报损被拒：${/lossResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "药剂详情", "width": 760, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_reagent",
+        "columns": ["no", "name", "grade", "hazard", "ctrl", "loc", "unit", "stock_qty", "held_qty", "min_stock", "approved_qty", "keepers", "use_for", "cond", "incompat", "enabled", "sds_attachment_id", "note"],
+        "columnStyle": {
+          "no": { "title": "编码" },
+          "name": { "title": "名称" },
+          "grade": { "title": "级别规格" },
+          "hazard": { "title": "危险性" },
+          "ctrl": { "title": "管控", "render": "tag" },
+          "loc": { "title": "库位" },
+          "unit": { "title": "单位" },
+          "stock_qty": { "title": "账面库存" },
+          "held_qty": { "title": "暂扣量" },
+          "min_stock": { "title": "安全库存" },
+          "approved_qty": { "title": "备案批准量", "emptyText": "—" },
+          "keepers": { "title": "保管人" },
+          "use_for": { "title": "适用因子" },
+          "cond": { "title": "储存条件" },
+          "incompat": { "title": "禁忌物", "emptyText": "—" },
+          "enabled": { "title": "状态", "render": "tag" },
+          "sds_attachment_id": { "title": "SDS 附件 id", "emptyText": "待补" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "id": "shop.core",
+ "title": "库存与订单核心包（模型/规则/命令/调度/菜单/7 页/种子/测试）",
+ "packVersion": "0.1.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "description": "templates/（打印模板）v1 无 contributions 键，留在项目本地——包 v1 已知边界，不是拆分选择。",
+ "contributions": {
+  "models": "models.json",
+  "rules": "rules.json",
+  "commands": "commands.json",
+  "schedules": "schedules.json",
+  "menus": "menus.json",
+  "specs": [
+   "specs/inventory-board.json",
+   "specs/order-create.json",
+   "specs/order-list.json",
+   "specs/product-list.json",
+   "specs/replenish-list.json",
+   "specs/stock-in-form.json",
+   "specs/stock-out-form.json"
+  ],
+  "seeds": [
+   "seeds/inventories.json",
+   "seeds/products.json",
+   "seeds/replenish_tasks.json",
+   "seeds/sales_order_items.json",
+   "seeds/sales_orders.json",
+   "seeds/stock_moves.json",
+   "seeds/suppliers.json"
+  ],
+  "tests": [
+   "tests/commands/inventory.adjust.test.json",
+   "tests/commands/order.create.test.json",
+   "tests/commands/order.print.test.json",
+   "tests/commands/replenish.confirm.test.json",
+   "tests/commands/replenish.scan.test.json",
+   "tests/commands/stock.in.create.test.json",
+   "tests/commands/stock.out.create.permission.test.json",
+   "tests/commands/stock.out.create.test.json",
+   "tests/pages/inventory-board.test.json",
+   "tests/pages/order-create.test.json",
+   "tests/pages/order-list.test.json",
+   "tests/pages/product-list.test.json",
+   "tests/pages/replenish-list.test.json",
+   "tests/pages/stock-in-form.test.json",
+   "tests/pages/stock-out-form.test.json",
+   "tests/rules/inventory.adjust-check.test.json",
+   "tests/rules/order.create-check.test.json",
+   "tests/rules/replenish.confirm-check.test.json",
+   "tests/rules/replenish.suggest-qty.test.json",
+   "tests/rules/stock.in-check.test.json",
+   "tests/rules/stock.out-check.test.json",
+   "tests/scenarios/order-print-loop.test.json",
+   "tests/scenarios/shop-stock-loop.test.json"
+  ]
+ }
+}

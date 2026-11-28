@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "id": "measurement-form",
+  "title": "计量录入（示例）",
+  "group": "示例",
+  "description": "DataForm 采集 → command.invoke → if 分支反馈（写走命令管道，页面不拼写动作）",
+  "state": { "/cmdResult": null, "/saving": false },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["form", "result"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          { "name": "itemId", "label": "合同子项", "required": true },
+          { "name": "qty", "label": "数量", "required": true },
+          { "name": "period", "label": "期次", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "measurement.create",
+            "input": { "$event": "values" },
+            "into": "/cmdResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": { "$state": "/cmdResult/ok" },
+            "then": [{ "kind": "notify", "type": "success", "message": "已录入" }],
+            "else": [
+              { "kind": "notify", "type": "error", "message": { "$template": "录入被拒绝：${/cmdResult/error/message}" } }
+            ]
+          }
+        ]
+      }
+    },
+    "result": {
+      "type": "Text",
+      "props": { "text": { "$template": "结果：${/cmdResult}" } }
+    }
+  }
+}

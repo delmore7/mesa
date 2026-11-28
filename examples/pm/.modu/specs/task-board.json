@@ -1,0 +1,1176 @@
+{
+  "version": 2,
+  "id": "task-board",
+  "title": "任务跟踪",
+  "group": "项目管理",
+  "description": "选中项目后，看板 / 列表 / 甘特三视图一起过滤；右上角「新建任务」打开任务抽屉，点任务行编辑，行操作更新进度或标记完成。",
+  "signals": {
+    "projectCode": {
+      "description": "当前选中项目编码（DataSelect 广播）",
+      "initial": null,
+      "from": {
+        "elementId": "picker",
+        "field": "value"
+      }
+    }
+  },
+  "state": {
+    "/projects": [],
+    "/rows": [],
+    "/actRow": null,
+    "/actKey": null,
+    "/newOpen": false,
+    "/newPick": null,
+    "/newExtra": {},
+    "/newVals": null,
+    "/newResult": null,
+    "/editOpen": false,
+    "/editVals": null,
+    "/editResult": null,
+    "/progressOpen": false,
+    "/progressVals": null,
+    "/result": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loaderProjects",
+        "loaderTasks",
+        "picker",
+        "hint",
+        "tabs",
+        "newDrawer",
+        "editDrawer",
+        "progressDrawer"
+      ]
+    },
+    "loaderProjects": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "pageSize": 50,
+          "into": "/projects",
+          "refresh": true
+        }
+      ]
+    },
+    "loaderTasks": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "note": "列表视图的数据源：信号为空时 filter 求值 null → 本次取数跳过（不查全表）；选中项目后 watch 信号路径重新取数",
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "filter": {
+            "project_code": {
+              "$signal": "projectCode"
+            }
+          },
+          "sort": [
+            {
+              "field": "due_date",
+              "order": "asc"
+            }
+          ],
+          "pageSize": 100,
+          "into": "/rows",
+          "refresh": true
+        }
+      ],
+      "watch": {
+        "/__signals/projectCode": [
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.tasks",
+            "filter": {
+              "project_code": {
+                "$signal": "projectCode"
+              }
+            },
+            "sort": [
+              {
+                "field": "due_date",
+                "order": "asc"
+              }
+            ],
+            "pageSize": 100,
+            "into": "/rows",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "picker": {
+      "type": "DataSelect",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "labelField": "name",
+          "valueField": "code",
+          "pageSize": 50
+        },
+        "labelField": "name",
+        "valueField": "code",
+        "broadcast": "projectCode",
+        "placeholder": "选择项目（看板 / 列表 / 甘特随它过滤）"
+      }
+    },
+    "hint": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": "先选一个项目：看板 / 列表 / 甘特都只加载该项目的任务（未选时不查全表）"
+      },
+      "when": {
+        "$expr": "p == nil || p == \"\"",
+        "env": {
+          "p": {
+            "$signal": "projectCode"
+          }
+        }
+      }
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": {
+        "items": [
+          {
+            "key": "kanban",
+            "label": "看板"
+          },
+          {
+            "key": "list",
+            "label": "列表"
+          },
+          {
+            "key": "gantt",
+            "label": "甘特"
+          }
+        ],
+        "defaultActiveKey": "kanban"
+      },
+      "children": [
+        "kanban",
+        "listWrap",
+        "gantt"
+      ]
+    },
+    "kanban": {
+      "type": "Kanban",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "filter": {
+            "project_code": {
+              "$signal": "projectCode"
+            }
+          },
+          "pageSize": 200
+        },
+        "groupField": "status",
+        "titleField": "title",
+        "descField": "assignee",
+        "groups": [
+          {
+            "value": "todo",
+            "label": "未开始"
+          },
+          {
+            "value": "doing",
+            "label": "进行中"
+          },
+          {
+            "value": "done",
+            "label": "已完成"
+          }
+        ],
+        "height": 420
+      },
+      "when": {
+        "$signal": "projectCode"
+      },
+      "note": "未选项目时整块不渲染：v2 自取数物料对空信号不会跳取，会拉全表（与列表视图不一致）。拖拽 move {id, from, to} 落库绑 task.progress。",
+      "events": {
+        "move": [
+          {
+            "kind": "command.invoke",
+            "command": "task.progress",
+            "input": {
+              "taskId": {
+                "$event": "id"
+              },
+              "status": {
+                "$event": "to"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "状态已更新（重进页面刷新列位）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "listWrap": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "taskTable"
+      ]
+    },
+    "taskTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "title",
+          "description",
+          "assignee",
+          "priority",
+          "status",
+          "progress",
+          "start_date",
+          "due_date",
+          "late"
+        ],
+        "columnStyle": {
+          "title": {
+            "title": "任务",
+            "width": 160
+          },
+          "description": {
+            "title": "故事描述",
+            "width": 220
+          },
+          "assignee": {
+            "title": "负责人",
+            "width": 100
+          },
+          "priority": {
+            "title": "优先级",
+            "width": 80,
+            "render": "tag",
+            "valueMap": {
+              "high": "高",
+              "normal": "中",
+              "low": "低"
+            },
+            "colorMap": {
+              "high": "error",
+              "normal": "processing",
+              "low": "default"
+            }
+          },
+          "status": {
+            "title": "状态",
+            "width": 80,
+            "render": "tag",
+            "valueMap": {
+              "todo": "未开始",
+              "doing": "进行中",
+              "done": "已完成"
+            },
+            "colorMap": {
+              "todo": "default",
+              "doing": "processing",
+              "done": "success"
+            }
+          },
+          "progress": {
+            "title": "进度",
+            "width": 110,
+            "render": "progress"
+          },
+          "start_date": {
+            "title": "开始",
+            "width": 100,
+            "render": "date"
+          },
+          "due_date": {
+            "title": "截止",
+            "width": 100,
+            "render": "date"
+          },
+          "late": {
+            "title": "延期",
+            "width": 70,
+            "render": "tag",
+            "valueMap": {
+              "true": "延期",
+              "false": "正常"
+            },
+            "colorMap": {
+              "true": "error",
+              "false": "success"
+            }
+          }
+        },
+        "rowActions": [
+          {
+            "key": "progress",
+            "label": "更新进度"
+          },
+          {
+            "key": "edit",
+            "label": "编辑"
+          },
+          {
+            "key": "done",
+            "label": "标记完成"
+          }
+        ],
+        "emptyText": "未选中项目或该项目暂无任务",
+        "scrollX": 1200
+      },
+      "events": {
+        "rowClick": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": true
+          }
+        ],
+        "rowAction": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/actKey",
+            "value": {
+              "$event": "key"
+            }
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "k == \"edit\"",
+              "env": {
+                "k": {
+                  "$state": "/actKey"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "if",
+                "when": {
+                  "$expr": "k == \"progress\"",
+                  "env": {
+                    "k": {
+                      "$state": "/actKey"
+                    }
+                  }
+                },
+                "then": [
+                  {
+                    "kind": "state.set",
+                    "path": "/progressOpen",
+                    "value": true
+                  }
+                ],
+                "else": [
+                  {
+                    "kind": "command.invoke",
+                    "command": "task.progress",
+                    "input": {
+                      "taskId": {
+                        "$state": "/actRow/id"
+                      },
+                      "progress": 100,
+                      "status": "done",
+                      "reqId": {
+                        "$expr": "string(now())",
+                        "env": {}
+                      }
+                    },
+                    "into": "/result",
+                    "loadingInto": "/saving"
+                  },
+                  {
+                    "kind": "if",
+                    "when": {
+                      "$state": "/result/ok"
+                    },
+                    "then": [
+                      {
+                        "kind": "notify",
+                        "type": "success",
+                        "message": "已标记完成"
+                      },
+                      {
+                        "kind": "resource.list",
+                        "dataSource": "pglite",
+                        "resource": "modu_app.tasks",
+                        "filter": {
+                          "project_code": {
+                            "$signal": "projectCode"
+                          }
+                        },
+                        "sort": [
+                          {
+                            "field": "due_date",
+                            "order": "asc"
+                          }
+                        ],
+                        "pageSize": 100,
+                        "into": "/rows",
+                        "refresh": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gantt": {
+      "type": "Gantt",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.tasks",
+          "filter": {
+            "project_code": {
+              "$signal": "projectCode"
+            }
+          },
+          "pageSize": 200,
+          "sort": [
+            {
+              "field": "due_date",
+              "order": "asc"
+            }
+          ]
+        },
+        "labelField": "title",
+        "startField": "start_date",
+        "endField": "due_date",
+        "groupField": "assignee",
+        "scale": "week",
+        "readonly": true,
+        "height": 420,
+        "progressField": "progress"
+      },
+      "when": {
+        "$signal": "projectCode"
+      },
+      "note": "甘特只读（拖拽改期落库缺日期格式化，README G2）。悬停进度条看负责人与起止日期。"
+    },
+    "progressDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/progressOpen"
+        },
+        "title": {
+          "$template": "更新进度：${/actRow/title}"
+        },
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/progressOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "progressForm"
+      ]
+    },
+    "progressForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "更新",
+        "initialValues": {
+          "progress": {
+            "$state": "/actRow/progress"
+          },
+          "status": {
+            "$state": "/actRow/status"
+          }
+        },
+        "fields": [
+          {
+            "name": "progress",
+            "label": "进度（0-100）",
+            "type": "number",
+            "min": 0,
+            "max": 100,
+            "precision": 0
+          },
+          {
+            "name": "status",
+            "label": "状态（留空按进度推：≥100 即完成）",
+            "type": "select",
+            "options": [
+              {
+                "label": "未开始",
+                "value": "todo"
+              },
+              {
+                "label": "进行中",
+                "value": "doing"
+              },
+              {
+                "label": "已完成",
+                "value": "done"
+              }
+            ]
+          },
+          {
+            "name": "today",
+            "label": "延期判定基准日（留空 = 现在时点）",
+            "type": "date"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/progressVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "task.progress",
+            "input": {
+              "taskId": {
+                "$state": "/actRow/id"
+              },
+              "progress": {
+                "$state": "/progressVals/progress"
+              },
+              "status": {
+                "$state": "/progressVals/status"
+              },
+              "today": {
+                "$state": "/progressVals/today"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "进度已更新（≥100 自动折成「已完成」，延期标记同步重算）"
+              },
+              {
+                "kind": "state.set",
+                "path": "/progressOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.tasks",
+                "filter": {
+                  "project_code": {
+                    "$signal": "projectCode"
+                  }
+                },
+                "sort": [
+                  {
+                    "field": "due_date",
+                    "order": "asc"
+                  }
+                ],
+                "pageSize": 100,
+                "into": "/rows",
+                "refresh": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "任务跟踪",
+        "subTitle": "点任务行编辑；行操作更新进度 / 标记完成；右上角新建任务"
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "addTask"
+      ]
+    },
+    "addTask": {
+      "type": "Button",
+      "props": {
+        "label": "新建任务",
+        "type": "primary"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/newPick",
+            "value": null
+          },
+          {
+            "kind": "state.set",
+            "path": "/newExtra",
+            "value": {}
+          },
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "newDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/newOpen"
+        },
+        "title": "新建任务",
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "newProjectPicker",
+        "newProjectHint",
+        "newProjectPicked",
+        "newForm"
+      ]
+    },
+    "newProjectPicker": {
+      "type": "DataSelect",
+      "props": {
+        "data": {
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "labelField": "name",
+          "valueField": "code",
+          "pageSize": 50
+        },
+        "labelField": "name",
+        "valueField": "code",
+        "allowClear": true,
+        "placeholder": "选择所属项目（必选）"
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/newPick",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/newExtra/projectCode",
+            "value": {
+              "$event": "value"
+            }
+          }
+        ]
+      }
+    },
+    "newProjectHint": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": "请选择所属项目（必选）"
+      },
+      "when": {
+        "$expr": "p == nil",
+        "env": {
+          "p": {
+            "$state": "/newPick"
+          }
+        }
+      }
+    },
+    "newForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "创建任务",
+        "fields": [
+          {
+            "name": "title",
+            "label": "任务标题",
+            "required": true
+          },
+          {
+            "name": "description",
+            "label": "故事描述（需求背景 / 验收口径）",
+            "type": "textarea"
+          },
+          {
+            "name": "assignee",
+            "label": "负责人员",
+            "type": "select",
+            "options": [
+              {
+                "label": "陈经理（pm.chen）",
+                "value": "pm.chen"
+              },
+              {
+                "label": "刘工（dev.liu）",
+                "value": "dev.liu"
+              },
+              {
+                "label": "赵工（qa.zhao）",
+                "value": "qa.zhao"
+              }
+            ]
+          },
+          {
+            "name": "priority",
+            "label": "优先级",
+            "type": "select",
+            "options": [
+              {
+                "label": "高",
+                "value": "high"
+              },
+              {
+                "label": "中",
+                "value": "normal"
+              },
+              {
+                "label": "低",
+                "value": "low"
+              }
+            ]
+          },
+          {
+            "name": "startDate",
+            "label": "开始日期",
+            "type": "date"
+          },
+          {
+            "name": "dueDate",
+            "label": "截止日期",
+            "type": "date"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/newVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "task.create",
+            "input": {
+              "projectCode": {
+                "$state": "/newExtra/projectCode"
+              },
+              "title": {
+                "$state": "/newVals/title"
+              },
+              "description": {
+                "$state": "/newVals/description"
+              },
+              "assignee": {
+                "$state": "/newVals/assignee"
+              },
+              "priority": {
+                "$state": "/newVals/priority"
+              },
+              "startDate": {
+                "$state": "/newVals/startDate"
+              },
+              "dueDate": {
+                "$state": "/newVals/dueDate"
+              },
+              "note": {
+                "$state": "/newVals/note"
+              }
+            },
+            "into": "/newResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/newResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "任务已创建"
+              },
+              {
+                "kind": "state.set",
+                "path": "/newOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.tasks",
+                "filter": {
+                  "project_code": {
+                    "$signal": "projectCode"
+                  }
+                },
+                "sort": [
+                  {
+                    "field": "due_date",
+                    "order": "asc"
+                  }
+                ],
+                "pageSize": 100,
+                "into": "/rows",
+                "refresh": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": {
+          "$template": "编辑任务：${/actRow/title}"
+        },
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editProject",
+        "editForm"
+      ]
+    },
+    "editProject": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": {
+          "$template": "所属项目：${/actRow/project_code}（项目归属不可改）"
+        }
+      }
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存修改",
+        "initialValues": {
+          "title": {
+            "$state": "/actRow/title"
+          },
+          "description": {
+            "$state": "/actRow/description"
+          },
+          "assignee": {
+            "$state": "/actRow/assignee"
+          },
+          "priority": {
+            "$state": "/actRow/priority"
+          },
+          "startDate": {
+            "$state": "/actRow/start_date"
+          },
+          "dueDate": {
+            "$state": "/actRow/due_date"
+          },
+          "note": {
+            "$state": "/actRow/note"
+          }
+        },
+        "fields": [
+          {
+            "name": "title",
+            "label": "任务标题",
+            "required": true
+          },
+          {
+            "name": "description",
+            "label": "故事描述（需求背景 / 验收口径）",
+            "type": "textarea"
+          },
+          {
+            "name": "assignee",
+            "label": "负责人员",
+            "type": "select",
+            "options": [
+              {
+                "label": "陈经理（pm.chen）",
+                "value": "pm.chen"
+              },
+              {
+                "label": "刘工（dev.liu）",
+                "value": "dev.liu"
+              },
+              {
+                "label": "赵工（qa.zhao）",
+                "value": "qa.zhao"
+              }
+            ]
+          },
+          {
+            "name": "priority",
+            "label": "优先级",
+            "type": "select",
+            "options": [
+              {
+                "label": "高",
+                "value": "high"
+              },
+              {
+                "label": "中",
+                "value": "normal"
+              },
+              {
+                "label": "低",
+                "value": "low"
+              }
+            ]
+          },
+          {
+            "name": "startDate",
+            "label": "开始日期",
+            "type": "date"
+          },
+          {
+            "name": "dueDate",
+            "label": "截止日期",
+            "type": "date"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/editVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "task.update",
+            "input": {
+              "taskId": {
+                "$state": "/actRow/id"
+              },
+              "title": {
+                "$state": "/editVals/title"
+              },
+              "description": {
+                "$state": "/editVals/description"
+              },
+              "assignee": {
+                "$state": "/editVals/assignee"
+              },
+              "priority": {
+                "$state": "/editVals/priority"
+              },
+              "startDate": {
+                "$state": "/editVals/startDate"
+              },
+              "dueDate": {
+                "$state": "/editVals/dueDate"
+              },
+              "note": {
+                "$state": "/editVals/note"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/editResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已保存"
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.tasks",
+                "filter": {
+                  "project_code": {
+                    "$signal": "projectCode"
+                  }
+                },
+                "sort": [
+                  {
+                    "field": "due_date",
+                    "order": "asc"
+                  }
+                ],
+                "pageSize": 100,
+                "into": "/rows",
+                "refresh": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "newProjectPicked": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": {
+          "$template": "所属项目：${/newPick/name}（${/newPick/code}）"
+        }
+      },
+      "when": {
+        "$expr": "p != nil",
+        "env": {
+          "p": {
+            "$state": "/newPick"
+          }
+        }
+      }
+    }
+  }
+}

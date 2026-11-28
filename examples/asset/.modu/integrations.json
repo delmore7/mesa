@@ -1,0 +1,19 @@
+[
+ {
+  "id": "asset-events-webhook",
+  "kind": "http",
+  "method": "POST",
+  "endpoint": "http://127.0.0.1:5199/api/app/asset/hooks/asset-events",
+  "effect": "write",
+  "auth": {
+   "type": "bearer",
+   "tokenRef": "MODU_HOOK_ASSET_TOKEN"
+  },
+  "events": [
+   "asset.borrowed",
+   "asset.returned",
+   "asset.retired"
+  ],
+  "note": "借还/报废事件的外发订阅（第二波新增，第一波三个命令 emit 的事件此前无订阅者——check EVENT_NO_SUBSCRIBER 提示由此关闭）：OutboxWorker 按事件名投递，至少一次 + 指数退避 + 死信告警。endpoint 形态与 leave→notify 联邦同款（入向 webhook：POST /api/app/<app>/hooks/<name>，投递信封 { name, payload, createdAt }）；当前指向本机 5199 的联调 receiver，生产部署替换为实际地址。凭据走引用名（MODU_HOOK_ASSET_TOKEN），值不进配置。命令执行内不调它（emit 走 outbox，插槽零 I/O）——DSL 测试因此无需桩声明。"
+ }
+]

@@ -1,0 +1,111 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "notify-list"
+  },
+  "tier": "④",
+  "note": "列表管道对账：resource.list 的 into/totalInto 双通道落状态（providers 喂页面取数），确认走命令管道（setup.commands.store 喂命令执行器——两条通道各自独立，和真实部署一样：页面读走数据代理、命令写走命令管道）。种子行模拟 hook 已投递的形态（event/source_app/received_at 由端点固定写的列已在行上）。每条 flow 独立 harness。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.notifications": [
+          {
+            "id": "n-1",
+            "ref": "LV-2026-11-0100",
+            "event": "leave.approved",
+            "source_app": "leave",
+            "title": "请假审批通过",
+            "level": "info",
+            "status": "unread",
+            "received_at": "2026-11-06T01:00:00Z"
+          },
+          {
+            "id": "n-2",
+            "ref": "LV-2026-11-0101",
+            "event": "leave.rejected",
+            "source_app": "leave",
+            "title": "请假被驳回",
+            "level": "warn",
+            "status": "unread",
+            "received_at": "2026-11-06T01:05:00Z"
+          }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.notifications": [
+          {
+            "id": "n-1",
+            "ref": "LV-2026-11-0100",
+            "event": "leave.approved",
+            "source_app": "leave",
+            "title": "请假审批通过",
+            "level": "info",
+            "target_user": "u-alice",
+            "owner_id": "u-alice",
+            "received_at": "2026-11-06T01:00:00Z",
+            "status": "unread"
+          },
+          {
+            "id": "n-2",
+            "ref": "LV-2026-11-0101",
+            "event": "leave.rejected",
+            "source_app": "leave",
+            "title": "请假被驳回",
+            "level": "warn",
+            "target_user": "u-alice",
+            "owner_id": "u-alice",
+            "received_at": "2026-11-06T01:05:00Z",
+            "status": "unread"
+          }
+        ]
+      },
+      "params": {},
+      "clock": "2026-11-06T02:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 行与总数各就各位（hook 已投递的形态在列表可达）",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "state": {
+          "/total": 2
+        }
+      }
+    },
+    {
+      "name": "确认一条 → success 通知",
+      "steps": [
+        {
+          "event": {
+            "element": "ackForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "id": "n-1",
+                "ackBy": "u-alice"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/ackResult/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已确认（status → read）"
+          }
+        ]
+      }
+    }
+  ]
+}

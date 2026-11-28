@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "id": "pm.visuals",
+ "title": "项目管理视图包（看板/甘特/燃尽页）",
+ "packVersion": "0.1.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "requires": {
+  "packs": [
+   "pm.core"
+  ]
+ },
+ "description": "task-board 依赖 Kanban/Gantt/Burndown 物料（平台 ≥0.1.5 已内置）。menus 链接随 pm.core 落地（v1 根文件不能多包共享）。",
+ "contributions": {
+  "specs": [
+   "specs/task-board.json"
+  ],
+  "tests": [
+   "tests/pages/task-board.test.json"
+  ]
+ }
+}

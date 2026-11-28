@@ -1,0 +1,57 @@
+{
+  "target": { "kind": "rule", "id": "lab.cert-check" },
+  "tier": "①",
+  "note": "★ 对象存储链路的闸门：attachmentId 为空直接拒绝落库。持证人存在性由命令 beforeLoad 读人员台账注入 entity。过期证照允许登记（不阻断业务分派）。",
+  "cases": [
+    {
+      "name": "证照 + 扫描件齐备走 default（放行）",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "0103", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "validUntil": "2027-11-11", "status": "normal", "attachmentId": "att-0001" },
+        "entity": { "no": "0103", "name": "张三" },
+        "params": { "today": "2026-11-11" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "持证人不在人员台账被拒（先建档）",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "9999", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "status": "normal", "attachmentId": "att-0001" }
+      },
+      "expect": { "allow": false, "reason": "持证人不在人员台账：先建档再登记证照（beforeLoad 按 personNo 读 lab_person）" }
+    },
+    {
+      "name": "缺扫描件被拒（对象存储 id 是硬要求）",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "0103", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "status": "normal" },
+        "entity": { "no": "0103" }
+      },
+      "expect": { "allow": false, "reason": "缺证照扫描件：请先上传扫描件再提交" }
+    },
+    {
+      "name": "长期有效证照却标 expired 被拒",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "0103", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "status": "expired", "attachmentId": "att-0001" },
+        "entity": { "no": "0103" }
+      },
+      "expect": { "allow": false, "reason": "长期有效证照状态只能是 normal" }
+    },
+    {
+      "name": "有效期已过却标 normal 被拒",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "0103", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "validUntil": "2026-01-01", "status": "normal", "attachmentId": "att-0001" },
+        "entity": { "no": "0103" },
+        "params": { "today": "2026-11-11" }
+      },
+      "expect": { "allow": false, "reason": "有效期已过却标 normal" }
+    },
+    {
+      "name": "过期证照允许登记（只提醒不阻断业务分派）",
+      "env": {
+        "input": { "no": "ZL-0010", "personNo": "0103", "certType": "上岗证", "certNo": "SG-2026-0188", "issuingOrg": "本厂化验室", "issueDate": "2026-11-11", "validUntil": "2026-01-01", "status": "expired", "attachmentId": "att-0001" },
+        "entity": { "no": "0103" },
+        "params": { "today": "2026-11-11" }
+      },
+      "expect": "auto"
+    }
+  ]
+}

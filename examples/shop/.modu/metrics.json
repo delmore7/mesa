@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "note": "交付范围按 examples/shop/README.md 的五页 + 订单/打印 + 库存闸门 + 补货扫描 + org 档权限；同交付范围并入测试与种子",
+ "requirements": [
+  {
+   "id": "product-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "stock-in-form-page",
+   "layer": "C0"
+  },
+  {
+   "id": "stock-out-form-page",
+   "layer": "C0"
+  },
+  {
+   "id": "inventory-board-page",
+   "layer": "C0"
+  },
+  {
+   "id": "replenish-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "order-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "stock-gates-and-adjust",
+   "layer": "C0"
+  },
+  {
+   "id": "replenish-scan",
+   "layer": "C0"
+  },
+  {
+   "id": "print-templates",
+   "layer": "C0"
+  },
+  {
+   "id": "org-tier-scope",
+   "layer": "C0"
+  },
+  {
+   "id": "seeds-and-tests",
+   "layer": "C0"
+  }
+ ]
+}

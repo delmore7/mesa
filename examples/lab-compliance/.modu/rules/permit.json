@@ -1,0 +1,169 @@
+[
+  {
+    "id": "lab.permit-check",
+    "resource": "modu_app.lab_permit",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "本生产经营场所已有现行许可证：请用「变更 / 换版」命令，不要重复首次登记"
+        }
+      },
+      {
+        "when": "input.siteCode == nil || input.siteCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺生产经营场所编码（一个场所一张证）"
+        }
+      },
+      {
+        "when": "input.licNo == nil || input.licNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证书编号"
+        }
+      },
+      {
+        "when": "input.manageCategory != \"重点管理\" && input.manageCategory != \"简化管理\"",
+        "then": {
+          "allow": false,
+          "reason": "管理类别必须是重点管理 / 简化管理"
+        }
+      },
+      {
+        "when": "input.scale == nil || input.scale == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺处理规模"
+        }
+      },
+      {
+        "when": "input.issuingOrg == nil || input.issuingOrg == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺发证机关"
+        }
+      },
+      {
+        "when": "input.validFrom == nil || input.validFrom == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期起"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期止"
+        }
+      },
+      {
+        "when": "input.validUntil < input.validFrom",
+        "then": {
+          "allow": false,
+          "reason": "有效期止早于有效期起"
+        }
+      },
+      {
+        "when": "input.attachmentId == nil || input.attachmentId == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺许可证正本扫描件：请先上传正本扫描件再提交"
+        }
+      },
+      {
+        "when": "input.monitorItems == nil || len(input.monitorItems) == 0",
+        "then": {
+          "allow": false,
+          "reason": "自行监测要求至少一条（采样计划与执行核对的地基）"
+        }
+      },
+      {
+        "when": "input.status != \"normal\" && input.status != \"soon\" && input.status != \"expired\"",
+        "then": {
+          "allow": false,
+          "reason": "许可证状态必须是 normal / soon / expired"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "首次登记闸门。entity != nil 把「一个场所一张证」做成命令级硬约束（也由 site_code unique 在库层兜底）。★ attachmentId 与 monitorItems 两条是本案例的对象存储 + 监测要求核心校验。"
+  },
+  {
+    "id": "lab.permit-revise-check",
+    "resource": "modu_app.lab_permit",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "没有现行许可证：请先走 lab.permit.register 首次登记"
+        }
+      },
+      {
+        "when": "input.action != \"变更\" && input.action != \"延续\" && input.action != \"换版\"",
+        "then": {
+          "allow": false,
+          "reason": "本次动作必须是变更 / 延续 / 换版"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "变更 / 换版必须填说明（留痕要求）"
+        }
+      },
+      {
+        "when": "input.licNo == nil || input.licNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证书编号"
+        }
+      },
+      {
+        "when": "input.validFrom == nil || input.validFrom == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期起"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期止"
+        }
+      },
+      {
+        "when": "input.validUntil < input.validFrom",
+        "then": {
+          "allow": false,
+          "reason": "有效期止早于有效期起"
+        }
+      },
+      {
+        "when": "input.monitorItems == nil || len(input.monitorItems) == 0",
+        "then": {
+          "allow": false,
+          "reason": "换版后自行监测要求至少一条"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "换版闸门。连续动作在同一条命令里完成「旧证归档快照 → 现行证更新」，规则先确认现行证存在与动作合法，避免空快照。"
+  }
+]

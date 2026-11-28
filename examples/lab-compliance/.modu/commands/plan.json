@@ -1,0 +1,357 @@
+[
+  {
+    "id": "lab.plan.create",
+    "permission": "lab.plan.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "采样计划建档：计划号 CY-## 由 sequence 发号（编号规则页可改模板）；负责人必须在人员台账；检测项目 = 因子代码数组（因子口径统一）。ticket 幂等：新建单据类命令统一「同一次意图合并成一次」，双击/网络重试安全。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.ownerNo"
+          },
+          "into": "owner"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "CY"
+          },
+          "into": "seqRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.owner_name",
+          "expr": "owner == nil ? nil : owner.name"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.seq_format",
+          "expr": "seqRule == nil ? nil : seqRule.format"
+        },
+        {
+          "into": "derived.seq_start",
+          "expr": "seqRule == nil ? nil : seqRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.plan-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "CY",
+        "format": "$derived.seq_format",
+        "at": "$today",
+        "into": "derived.planNo",
+        "start": "$derived.seq_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_sample_plan",
+        "values": {
+          "no": "$derived.planNo.no",
+          "name": "$input.name",
+          "point_code": "$input.pointCode",
+          "way": "$input.way",
+          "freq": "$input.freq",
+          "items": "$input.items",
+          "plan_from": "$input.planFrom",
+          "plan_to": "$input.planTo",
+          "owner_no": "$input.ownerNo",
+          "owner_name": "$derived.owner_name",
+          "enabled": "$input.enabled",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.plan.update",
+    "permission": "lab.plan.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "采样计划编辑：计划号不可改；负责人可换（重新受控读校验）。停用/启用走 lab.plan.toggle。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_plan",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.ownerNo"
+          },
+          "into": "owner"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.owner_name",
+          "expr": "owner == nil ? entity.owner_name : owner.name"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? entity.note : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.plan-update-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_plan",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "name": "$input.name",
+          "point_code": "$input.pointCode",
+          "way": "$input.way",
+          "freq": "$input.freq",
+          "items": "$input.items",
+          "plan_from": "$input.planFrom",
+          "plan_to": "$input.planTo",
+          "owner_no": "$input.ownerNo",
+          "owner_name": "$derived.owner_name",
+          "note": "$derived.note"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.plan.toggle",
+    "permission": "lab.plan.manage",
+    "idempotentBy": [
+      "no",
+      "enabled"
+    ],
+    "note": "采样计划启停：停用计划不再生成新采样单（「按计划生成采样单」入口按 enabled 过滤），已生成的单据与关联任务不受影响（原型口径）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_sample_plan",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.plan-toggle-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_sample_plan",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "enabled": "$input.enabled"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.plan.gen-mark",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "SP"
+          },
+          "into": "spRule"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "YP"
+          },
+          "into": "ypRule"
+        }
+      ]
+    },
+    "persist": [],
+    "note": "计划自动建单·mark（batch over 启用计划）：header 受控读当日台账（many）+ groupBy 去重；行级规则 lab.plan-gen-mark 构造台账行数组（停用/过截止/无项目/当日已生成 → 空数组 = 跳过）；insertMany keyColumns=[gen_key] 落台账（唯一索引兜底）。编号规则 SP/YP 的模板与起始值在 mark 时刻快照进行内（dispatch 的 sequence 逐行执行，无法再读规则行）。业务日源 = input.today（测试/手动）或 params.today（调度口径），都缺省整批空转。",
+    "batch": {
+      "model": "lab_sample_plan",
+      "orderBy": "no",
+      "limit": 500,
+      "header": [
+        {
+          "from": "modu_app.lab_plan_gen",
+          "by": {
+            "gen_date": "$input.today"
+          },
+          "into": "ledgerRows",
+          "many": true,
+          "when": "input.today != nil"
+        },
+        {
+          "expr": "groupBy(ledgerRows, .plan_no)",
+          "into": "derived.byPlan"
+        },
+        {
+          "expr": "input.today != nil ? input.today : (params.today ?? \"\")",
+          "into": "derived.today"
+        }
+      ],
+      "shape": {
+        "row": {
+          "no": "$item.no",
+          "name": "$item.name",
+          "stype": "$item.stype",
+          "point_code": "$item.point_code",
+          "way": "$item.way",
+          "items": "$item.items",
+          "plan_to": "$item.plan_to",
+          "owner_no": "$item.owner_no",
+          "owner_name": "$item.owner_name",
+          "org_id": "$item.org_id",
+          "enabled": "$item.enabled"
+        }
+      },
+      "steps": [
+        {
+          "rule": "lab.plan-gen-mark",
+          "with": {
+            "row": "$row",
+            "today": "$derived.today",
+            "byPlan": "$derived.byPlan"
+          },
+          "into": "derived.genRows"
+        }
+      ],
+      "persist": [
+        {
+          "kind": "insertMany",
+          "resource": "modu_app.lab_plan_gen",
+          "rows": "$derived.genRows",
+          "values": {
+            "gen_key": "$item.gen_key",
+            "plan_no": "$item.plan_no",
+            "gen_date": "$item.gen_date",
+            "stype": "$item.stype",
+            "point_code": "$item.point_code",
+            "way": "$item.way",
+            "items": "$item.items",
+            "owner_no": "$item.owner_no",
+            "owner_name": "$item.owner_name",
+            "org_id": "$item.org_id",
+            "sp_format": "$item.sp_format",
+            "sp_start": "$item.sp_start",
+            "yp_format": "$item.yp_format",
+            "yp_start": "$item.yp_start",
+            "status": "$item.status"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  },
+  {
+    "id": "lab.plan.gen-dispatch",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "slots": {},
+    "persist": [],
+    "note": "计划自动建单·dispatch（batch over 台账 filter status=待生成——跳过逻辑在 filter，sequence 只对真待建行发号）：逐行 sequence SP + sequence YP（batch.persist 复用 applyPersistSteps，sequence 逐行执行、号在事务前确定）→ insert 采样单（sampler=计划负责人、sample_date=业务日、gen_key 唯一索引兜底）→ update 台账 已生成 + 回写单号。",
+    "batch": {
+      "model": "lab_plan_gen",
+      "filter": {
+        "status": "待生成"
+      },
+      "orderBy": "gen_key",
+      "limit": 500,
+      "shape": {},
+      "steps": [],
+      "persist": [
+        {
+          "kind": "sequence",
+          "resource": "modu_app.lab_seq_counter",
+          "rule": "SP",
+          "format": "$item.sp_format",
+          "at": "$item.gen_date",
+          "into": "derived.spNo",
+          "start": "$item.sp_start"
+        },
+        {
+          "kind": "sequence",
+          "resource": "modu_app.lab_seq_counter",
+          "rule": "YP",
+          "format": "$item.yp_format",
+          "at": "$item.gen_date",
+          "into": "derived.ypNo",
+          "start": "$item.yp_start"
+        },
+        {
+          "kind": "insert",
+          "resource": "modu_app.lab_sample_order",
+          "values": {
+            "no": "$derived.spNo.no",
+            "sample_no": "$derived.ypNo.no",
+            "plan_no": "$item.plan_no",
+            "stype": "$item.stype",
+            "point_code": "$item.point_code",
+            "way": "$item.way",
+            "sampler_no": "$item.owner_no",
+            "sampler_name": "$item.owner_name",
+            "sample_date": "$item.gen_date",
+            "items": "$item.items",
+            "spot_test": false,
+            "status": "待采样",
+            "gen_key": "$item.gen_key",
+            "note": "计划自动生成",
+            "owner_id": "$item.owner_no",
+            "org_id": "$item.org_id"
+          }
+        },
+        {
+          "kind": "update",
+          "resource": "modu_app.lab_plan_gen",
+          "id": "$item.id",
+          "values": {
+            "status": "已生成",
+            "order_no": "$derived.spNo.no"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  }
+]

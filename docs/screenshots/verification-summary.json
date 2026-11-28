@@ -1,0 +1,11 @@
+{
+  "verifiedAt": "2026-10-13T19:04:42.043Z",
+  "base": "http://127.0.0.1:4188/",
+  "passed": 111,
+  "failed": 0,
+  "requestMethods": {
+    "GET": 17
+  },
+  "postgrestRequests": 7,
+  "consoleErrors": []
+}

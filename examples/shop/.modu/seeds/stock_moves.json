@@ -1,0 +1,8 @@
+[
+  { "sku": "P-1001", "direction": "in", "qty": 240, "unit_price": 1.1, "amount": 264.0, "ref": "PO-2026-10-0001", "period": "2026-10", "status": "ok", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1002", "direction": "in", "qty": 100, "unit_price": 2.2, "amount": 220.0, "ref": "PO-2026-10-0002", "period": "2026-10", "status": "ok", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1002", "direction": "out", "qty": 42, "unit_price": 2.2, "amount": 92.4, "ref": "SO-2026-11-0117", "period": "2026-11", "status": "ok", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1003", "direction": "out", "qty": 28, "unit_price": 5.4, "amount": 151.2, "ref": "SO-2026-11-0118", "period": "2026-11", "status": "ok", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "sku": "P-1001", "direction": "in", "qty": 130, "unit_price": 1.15, "amount": 149.5, "ref": "PO-2026-10-0009", "period": "2026-10", "status": "ok", "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "sku": "P-2001", "direction": "in", "qty": 48, "unit_price": 33.0, "amount": 1584.0, "ref": "PO-2026-10-0010", "period": "2026-10", "status": "ok", "org_id": "o-hz2", "owner_id": "u-hz2-manager" }
+]

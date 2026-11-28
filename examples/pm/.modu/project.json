@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pm",
+  "title": "项目管理（案例）",
+  "logo": "🗂",
+  "accentColor": "#4f46e5",
+  "defaultRoute": "/",
+  "features": [
+    "dashboard",
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "password",
+  "description": "modu 案例：password 档（账号口令，无组织树）× 项目管理业务闭环（立项 → 拆任务 → 跟踪 → 延期预警 → 结项）× M7 看板/甘特物料 × 定时批量延期扫描 × 存在性探针结项闸门。业务数据写在项目自有库 modu_app.*，不接任何外部库。对标 NocoBase「一站式项目管理」方案已交付范围。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

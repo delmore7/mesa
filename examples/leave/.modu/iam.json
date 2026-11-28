@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "orgs": [],
+  "roles": [
+    { "id": "r-super", "code": "super_admin", "name": "超级管理员", "description": "案例里的兜底超管：不可删除、不可自我降权（403 LAST_SUPER_ADMIN）", "isBuiltin": true, "isProtected": true, "sort": 1 },
+    { "id": "r-employee", "code": "employee", "name": "员工", "description": "提交请假单；只看自己的单（self 档：owner_id = 自己）", "isBuiltin": false, "isProtected": false, "sort": 10 },
+    { "id": "r-approver", "code": "approver", "name": "审批人", "description": "看全部请假单（tenant），审批/驳回走命令权限码", "isBuiltin": false, "isProtected": false, "sort": 20 }
+  ],
+  "users": [
+    { "id": "u-admin", "username": "admin", "nickname": "管理员", "email": "admin@example.invalid", "status": "active", "createdAt": 1730000000000, "updatedAt": 1730000000000 },
+    { "id": "u-alice", "username": "alice", "nickname": "张小爱（员工）", "status": "active", "createdAt": 1730000000000, "updatedAt": 1730000000000 },
+    { "id": "u-bob", "username": "bob", "nickname": "李伯（员工）", "status": "active", "createdAt": 1730000000000, "updatedAt": 1730000000000 },
+    { "id": "u-boss", "username": "boss", "nickname": "王总（审批人）", "status": "active", "createdAt": 1730000000000, "updatedAt": 1730000000000 }
+  ],
+  "userRoles": [
+    { "userId": "u-admin", "roleId": "r-super" },
+    { "userId": "u-alice", "roleId": "r-employee" },
+    { "userId": "u-bob", "roleId": "r-employee" },
+    { "userId": "u-boss", "roleId": "r-approver" }
+  ],
+  "rolePermissions": [
+    { "roleId": "r-super", "permissionCode": "modu.system.user.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.system.user.write", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.system.role.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.system.menu.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.system.dict.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.system.audit.read", "dataScope": "tenant" },
+
+    { "roleId": "r-super", "permissionCode": "modu.page.leave-form.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.page.leave-list.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.page.leave-approve.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.resource.modu_app.leave_requests.read", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "modu.resource.modu_app.leave_requests.update", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "leave.request.submit", "dataScope": "tenant" },
+    { "roleId": "r-super", "permissionCode": "leave.request.approve", "dataScope": "tenant" },
+
+    { "roleId": "r-employee", "permissionCode": "modu.page.leave-form.read", "dataScope": "tenant" },
+    { "roleId": "r-employee", "permissionCode": "modu.page.leave-list.read", "dataScope": "self" },
+    { "roleId": "r-employee", "permissionCode": "modu.resource.modu_app.leave_requests.read", "dataScope": "self" },
+    { "roleId": "r-employee", "permissionCode": "leave.request.submit", "dataScope": "self" },
+
+    { "roleId": "r-approver", "permissionCode": "modu.page.leave-form.read", "dataScope": "tenant" },
+    { "roleId": "r-approver", "permissionCode": "modu.page.leave-list.read", "dataScope": "tenant" },
+    { "roleId": "r-approver", "permissionCode": "modu.page.leave-approve.read", "dataScope": "tenant" },
+    { "roleId": "r-approver", "permissionCode": "modu.resource.modu_app.leave_requests.read", "dataScope": "tenant" },
+    { "roleId": "r-approver", "permissionCode": "modu.resource.modu_app.leave_requests.update", "dataScope": "tenant" },
+    { "roleId": "r-approver", "permissionCode": "leave.request.submit", "dataScope": "self" },
+    { "roleId": "r-approver", "permissionCode": "leave.request.approve", "dataScope": "tenant" }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "version": 2,
+  "id": "notify-channels",
+  "title": "通知渠道",
+  "app": "notify",
+  "group": "通知",
+  "description": "出向渠道：谁收、走哪个地址。凭据只存引用名（token_ref），值从环境进。",
+  "state": {},
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "head",
+        "loader",
+        "table"
+      ]
+    },
+    "head": {
+      "type": "PageHeader",
+      "props": {
+        "title": "通知渠道",
+        "subTitle": "凭据只引用环境变量名，不进配置"
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.notification_channels",
+          "pageSize": 100,
+          "into": "/rows",
+          "totalInto": "/total"
+        }
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "title": "渠道",
+        "data": {
+          "from": "$rows"
+        },
+        "rowKey": "id",
+        "columns": [
+          {
+            "title": "名称",
+            "dataIndex": "name"
+          },
+          {
+            "title": "类型",
+            "dataIndex": "kind"
+          },
+          {
+            "title": "地址",
+            "dataIndex": "endpoint"
+          },
+          {
+            "title": "凭据引用",
+            "dataIndex": "token_ref"
+          },
+          {
+            "title": "启用",
+            "dataIndex": "enabled"
+          }
+        ]
+      }
+    }
+  }
+}

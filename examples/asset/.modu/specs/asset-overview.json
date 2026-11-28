@@ -1,0 +1,296 @@
+{
+ "version": 2,
+ "id": "asset-overview",
+ "title": "资产总览",
+ "group": "资产管理",
+ "description": "总览只读：计数卡 + 服务端聚合分布图（group by 经 resource.list 下推；全程 GET，写动作零个）。",
+ "state": {
+  "/assetRows": [],
+  "/byStatus": [],
+  "/byCategory": [],
+  "/borrowRows": []
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "statRow",
+    "chartsRow"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "资产总览",
+    "subTitle": "分布图聚合在服务端完成（status/category group by）；逾期数来自每日扫描标记"
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.assets",
+     "pageSize": 200,
+     "into": "/assetRows",
+     "refresh": true
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.assets",
+     "select": "status(group),id(count)",
+     "group": "status",
+     "pageSize": 50,
+     "into": "/byStatus",
+     "refresh": true
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.assets",
+     "select": "category(group),id(count)",
+     "group": "category",
+     "pageSize": 50,
+     "into": "/byCategory",
+     "refresh": true
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.asset_borrows",
+     "pageSize": 200,
+     "into": "/borrowRows",
+     "refresh": true
+    }
+   ]
+  },
+  "statRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 16
+   },
+   "children": [
+    "cTotal",
+    "cInStock",
+    "cLeased",
+    "cOverdue"
+   ]
+  },
+  "cTotal": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statTotal"
+   ]
+  },
+  "statTotal": {
+   "type": "Card",
+   "children": [
+    "statTotalValue"
+   ]
+  },
+  "statTotalValue": {
+   "type": "Stat",
+   "props": {
+    "title": "资产总数",
+    "value": {
+     "$computed": "count",
+     "args": {
+      "value": {
+       "$state": "/assetRows"
+      }
+     }
+    },
+    "suffix": "台"
+   }
+  },
+  "cInStock": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statInStock"
+   ]
+  },
+  "statInStock": {
+   "type": "Card",
+   "children": [
+    "statInStockValue"
+   ]
+  },
+  "statInStockValue": {
+   "type": "Stat",
+   "props": {
+    "title": "在库",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/assetRows"
+      },
+      "field": "status",
+      "value": "在库"
+     }
+    },
+    "suffix": "台"
+   }
+  },
+  "cLeased": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statLeased"
+   ]
+  },
+  "statLeased": {
+   "type": "Card",
+   "children": [
+    "statLeasedValue"
+   ]
+  },
+  "statLeasedValue": {
+   "type": "Stat",
+   "props": {
+    "title": "领用中（借出）",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/assetRows"
+      },
+      "field": "status",
+      "value": "领用"
+     }
+    },
+    "suffix": "台"
+   }
+  },
+  "cOverdue": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statOverdue"
+   ]
+  },
+  "statOverdue": {
+   "type": "Card",
+   "children": [
+    "statOverdueValue"
+   ]
+  },
+  "statOverdueValue": {
+   "type": "Stat",
+   "props": {
+    "title": "逾期借用",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/borrowRows"
+      },
+      "field": "overdue",
+      "value": true
+     }
+    },
+    "suffix": "笔"
+   }
+  },
+  "chartsRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 16
+   },
+   "children": [
+    "cStatus",
+    "cCategory"
+   ]
+  },
+  "cStatus": {
+   "type": "Col",
+   "props": {
+    "span": 12
+   },
+   "children": [
+    "cardStatus"
+   ]
+  },
+  "cardStatus": {
+   "type": "Card",
+   "props": {
+    "title": "状态分布"
+   },
+   "children": [
+    "chartStatus"
+   ]
+  },
+  "chartStatus": {
+   "type": "Chart",
+   "props": {
+    "type": "bar",
+    "rows": {
+     "$state": "/byStatus"
+    },
+    "xField": "status",
+    "yFields": [
+     "id_count"
+    ],
+    "height": 280,
+    "name": "资产数"
+   }
+  },
+  "cCategory": {
+   "type": "Col",
+   "props": {
+    "span": 12
+   },
+   "children": [
+    "cardCategory"
+   ]
+  },
+  "cardCategory": {
+   "type": "Card",
+   "props": {
+    "title": "分类分布"
+   },
+   "children": [
+    "chartCategory"
+   ]
+  },
+  "chartCategory": {
+   "type": "Chart",
+   "props": {
+    "type": "pie",
+    "rows": {
+     "$state": "/byCategory"
+    },
+    "xField": "category",
+    "yFields": [
+     "id_count"
+    ],
+    "height": 280,
+    "name": "资产数"
+   }
+  }
+ }
+}

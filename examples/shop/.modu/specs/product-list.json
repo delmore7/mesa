@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "id": "product-list",
+  "title": "商品档案",
+  "group": "进销存",
+  "description": "真表只读列表：mount 一次 resource.list 打 modu_app.products（pglite 项目自有库），行集由服务端按角色的 data_scope 下推——同一个页面，超管看全量、店长只看本组织链。",
+  "state": { "/rows": [], "/count": "0" },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loader", "summary", "table"]
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.products",
+          "pageSize": 50,
+          "into": "/rows"
+        }
+      ]
+    },
+    "summary": {
+      "type": "Text",
+      "props": { "text": { "$template": "可见商品 ${/count} 条（不可见的行不是被藏起来了，是 data_scope 在服务端把它们从结果集里排除了）" } },
+      "watch": {
+        "/rows": {
+          "kind": "state.set",
+          "path": "/count",
+          "value": { "$expr": "len(rows)", "env": { "rows": { "$state": "/rows" } } }
+        }
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/rows" },
+        "columns": ["sku", "name", "unit", "sale_price", "cost_price", "reorder_point", "status", "org_id"]
+      }
+    }
+  }
+}

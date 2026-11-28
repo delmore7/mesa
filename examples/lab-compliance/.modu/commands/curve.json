@@ -1,0 +1,136 @@
+[
+  {
+    "id": "lab.curve.create",
+    "permission": "lab.curve.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "标准曲线登记：因子必须存在且启用、制作人必须在人员台账；有效期必须晚于制作日期。std_batch 记录标准溶液批号——任务绑定时规则会拒绝「曲线与质控样同源批号」。旧曲线退役走 lab.curve.supersede 打标（superseded=true）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.factorCode"
+          },
+          "into": "factor",
+          "when": "input.factorCode != nil && input.factorCode != \"\""
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.madeByNo"
+          },
+          "into": "maker",
+          "when": "input.madeByNo != nil && input.madeByNo != \"\""
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.made_by_name",
+          "expr": "maker == nil ? nil : maker.name"
+        },
+        {
+          "into": "derived.std_batch",
+          "expr": "input.stdBatch == nil ? nil : input.stdBatch"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.curve-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_curve",
+        "values": {
+          "no": "$input.no",
+          "factor_code": "$input.factorCode",
+          "made_date": "$input.madeDate",
+          "valid_until": "$input.validUntil",
+          "made_by_no": "$input.madeByNo",
+          "made_by_name": "$derived.made_by_name",
+          "std_batch": "$derived.std_batch",
+          "superseded": false,
+          "attachments": "$derived.attachments",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.curve.supersede",
+    "permission": "lab.curve.manage",
+    "idempotentBy": [
+      "no",
+      "replacedBy"
+    ],
+    "note": "曲线替代打标：新曲线登记后，把旧曲线 superseded 置 true——过期与已替代的曲线都禁被新任务引用（lab.task-create-check 硬拦截）。替代原因必填（留痕）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_curve",
+          "by": {
+            "no": "$input.replacedBy"
+          },
+          "into": "newCurve"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.curve-supersede-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_curve",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "superseded": true,
+          "note": "$input.reason"
+        }
+      }
+    ]
+  }
+]

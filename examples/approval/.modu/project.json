@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "approval",
+  "title": "采购审批（案例）",
+  "logo": "🧾",
+  "accentColor": "#0e7490",
+  "defaultRoute": "/",
+  "features": [
+    "dashboard",
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "org",
+  "description": "modu 案例：第二业务域对照（审批）——org 档 × 采购申请审批闭环（建档 → 提交 → 条件审批链（主管 → ≥1000 财务 → ≥5000 总经理，SLA 升级）→ 审批回调落账 → 财务登记）× logic.approval C0 引擎 × 站内信通知 × 发票附件 × 数据包起步包。业务数据写在项目自有库 modu_app.*，不接任何外部库。全程只用能力目录 C0/C1 层原语（对照纪律，见 README）。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

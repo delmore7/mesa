@@ -1,0 +1,5 @@
+[
+  { "ref": "LV-2026-11-0100", "event": "leave.approved", "source_app": "leave", "title": "请假审批通过", "body": "LV-2026-11-0100 已通过", "level": "info", "target_user": "u-alice", "owner_id": "u-alice", "received_at": "2026-11-06T01:00:00Z", "status": "unread" },
+  { "ref": "LV-2026-11-0101", "event": "leave.rejected", "source_app": "leave", "title": "请假被驳回", "body": "LV-2026-11-0101 被驳回：年底封账期", "level": "warn", "target_user": "u-alice", "owner_id": "u-alice", "received_at": "2026-11-06T01:05:00Z", "status": "unread" },
+  { "ref": "LV-2026-11-0099", "event": "leave.approved", "source_app": "leave", "title": "请假审批通过", "body": "LV-2026-11-0099 已通过", "level": "info", "target_user": "u-bob", "owner_id": "u-bob", "received_at": "2026-11-05T09:00:00Z", "status": "read", "ack_by": "u-bob" }
+]

@@ -1,0 +1,129 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.plan.gen-dispatch"
+ },
+ "tier": "③",
+ "note": "计划自动建单·dispatch：batch over 台账 filter status=待生成（跳过逻辑在 filter）；逐行 sequence SP + YP（batch.persist 逐行执行）→ insert 采样单（sampler=计划负责人、gen_key 兜底）→ 台账回写 已生成 + 单号。已生成行不再进批。",
+ "setup": {
+  "store": {
+   "modu_app.lab_plan_gen": [
+    {
+     "id": "g-1",
+     "gen_key": "CY-01|2026-11-20",
+     "plan_no": "CY-01",
+     "gen_date": "2026-11-20",
+     "stype": "液体",
+     "point_code": "P-06",
+     "way": "瞬时样",
+     "items": [
+      "YZ-001",
+      "YZ-011"
+     ],
+     "owner_no": "0117",
+     "owner_name": "李四",
+     "sp_format": "SP-YYYYMMDD-###",
+     "sp_start": 1,
+     "yp_format": "YP-YYYYMMDD-###",
+     "yp_start": 1,
+     "status": "待生成",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "g-2",
+     "gen_key": "CY-01|2026-11-19",
+     "plan_no": "CY-01",
+     "gen_date": "2026-11-19",
+     "sp_format": "SP-YYYYMMDD-###",
+     "sp_start": 1,
+     "yp_format": "YP-YYYYMMDD-###",
+     "yp_start": 1,
+     "status": "已生成",
+     "order_no": "SP-20261119-005",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_sample_order": [],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "dispatch：待生成行发 SP/YP 双号建单 + 台账回写已生成（已生成行不进批）",
+   "input": {},
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001",
+       "sample_no": "YP-20261120-001",
+       "plan_no": "CY-01",
+       "sampler_no": "0117",
+       "sample_date": "2026-11-20",
+       "status": "待采样",
+       "gen_key": "CY-01|2026-11-20",
+       "owner_id": "0117"
+      }
+     ],
+     "modu_app.lab_plan_gen": [
+      {
+       "gen_key": "CY-01|2026-11-20",
+       "status": "已生成",
+       "order_no": "SP-20261120-001"
+      },
+      {
+       "gen_key": "CY-01|2026-11-19",
+       "status": "已生成"
+      }
+     ],
+     "modu_app.lab_seq_counter": [
+      {
+       "counter_key": "SP|20261120",
+       "last_value": 1
+      },
+      {
+       "counter_key": "YP|20261120",
+       "last_value": 1
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "重跑：无待生成行，空转（不重号不重建）",
+   "input": {},
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001",
+       "status": "待采样"
+      }
+     ],
+     "modu_app.lab_seq_counter": [
+      {
+       "counter_key": "SP|20261120",
+       "last_value": 1
+      },
+      {
+       "counter_key": "YP|20261120",
+       "last_value": 1
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  }
+ ]
+}

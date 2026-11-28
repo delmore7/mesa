@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>销售订单</title>
+<!--
+  销售订单打印模板（examples/shop 打印案例）。
+  数据形状（shop.order.print 的 print 步骤 data）：
+    { order: {订单头}, items: [明细行, 按 line_no 排序], total: 合计 }
+  占位符只有三条（print-templates.md §4.2，刻意不做模板语言）：
+    {{path}} / {{#each rows}}…{{/each}} / {{#if cond}}…{{/if}}
+  分页纪律：thead 用 table-header-group 让表头跨页重复（验收 2）；tr 禁止内部撕裂。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    color: #1f2329;
+    margin: 0;
+  }
+  .doc-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1f2329; padding-bottom: 10px; }
+  .doc-title { font-size: 22px; font-weight: 700; letter-spacing: 2px; }
+  .doc-no { font-size: 13px; color: #555; }
+  .meta { width: 100%; border-collapse: collapse; margin: 14px 0 18px; }
+  .meta td { padding: 4px 8px 4px 0; vertical-align: top; }
+  .meta .label { color: #646a73; width: 70px; white-space: nowrap; }
+  .items { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .items th, .items td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; }
+  .items th { background: #f2f3f5; font-weight: 600; white-space: nowrap; }
+  .items thead { display: table-header-group; }
+  .items tr { break-inside: avoid; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .totals { margin-top: 12px; display: flex; justify-content: flex-end; }
+  .totals .grand { font-size: 14px; font-weight: 700; padding: 6px 12px; border: 1px solid #1f2329; background: #f2f3f5; }
+  .remark { margin-top: 14px; color: #555; }
+  .doc-foot { margin-top: 28px; display: flex; justify-content: space-between; color: #646a73; }
+</style>
+</head>
+<body>
+  <div class="doc-head">
+    <div class="doc-title">销售订单</div>
+    <div class="doc-no">单号：{{order.order_no}}</div>
+  </div>
+
+  <table class="meta">
+    <tr>
+      <td class="label">客户</td><td>{{order.customer}}</td>
+      <td class="label">订单日期</td><td>{{order.order_date}}</td>
+      <td class="label">状态</td><td>{{order.status}}</td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:36px">行</th>
+        <th style="width:110px">商品编码</th>
+        <th>商品名称</th>
+        <th class="num" style="width:64px">数量</th>
+        <th class="num" style="width:88px">单价</th>
+        <th class="num" style="width:96px">小计</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each items}}
+      <tr>
+        <td>{{line_no}}</td>
+        <td>{{sku}}</td>
+        <td>{{product_name}}</td>
+        <td class="num">{{qty}}</td>
+        <td class="num">{{unit_price}}</td>
+        <td class="num">{{amount}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <span class="grand">合计：{{total}}</span>
+  </div>
+
+  {{#if order.remark}}
+  <div class="remark">备注：{{order.remark}}</div>
+  {{/if}}
+
+  <div class="doc-foot">
+    <span>制单：{{order.owner_id}}</span>
+    <span>客户签字：____________________</span>
+  </div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+{
+  "target": { "kind": "rule", "id": "project.close-check" },
+  "tier": "①",
+  "note": "结项闸门：probeTodo/probeDoing/probeMs 是命令 beforeLoad 的存在性探针（等值读首行，绑定有值 = 存在跨行事实），经 with 注入。内核没有「计数读」插槽形态，这是「全部完成才能结项」在受控读词汇内的表达。",
+  "cases": [
+    {
+      "name": "任务全 done、里程碑全 reached 走 default",
+      "env": {
+        "input": { "code": "P-2604", "closedOn": "2026-11-25", "summary": "治理完成" },
+        "entity": { "id": "p-4", "code": "P-2604", "status": "active" },
+        "probeTodo": null,
+        "probeDoing": null,
+        "probeMs": null
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "项目不存在",
+      "env": {
+        "input": { "code": "P-9999", "closedOn": "2026-11-25" },
+        "entity": null,
+        "probeTodo": null,
+        "probeDoing": null,
+        "probeMs": null
+      },
+      "expect": { "allow": false, "reason": "项目不存在" }
+    },
+    {
+      "name": "已结项的项目不能再结",
+      "env": {
+        "input": { "code": "P-2509", "closedOn": "2026-11-25" },
+        "entity": { "id": "p-5", "code": "P-2509", "status": "closed" },
+        "probeTodo": null,
+        "probeDoing": null,
+        "probeMs": null
+      },
+      "expect": { "allow": false, "reason": "只有进行中的项目可以结项" }
+    },
+    {
+      "name": "结项日期没传（时间必须显式传参）",
+      "env": {
+        "input": { "code": "P-2604" },
+        "entity": { "id": "p-4", "code": "P-2604", "status": "active" },
+        "probeTodo": null,
+        "probeDoing": null,
+        "probeMs": null
+      },
+      "expect": { "allow": false, "reason": "结项日期必填（配置里取不到「今天」，时间一律显式传参——见案例 README 缺口 G1）" }
+    },
+    {
+      "name": "还有未开始的任务",
+      "env": {
+        "input": { "code": "P-2604", "closedOn": "2026-11-25" },
+        "entity": { "id": "p-4", "code": "P-2604", "status": "active" },
+        "probeTodo": { "id": "t-014", "status": "todo" },
+        "probeDoing": null,
+        "probeMs": null
+      },
+      "expect": { "allow": false, "reason": "尚有未开始（todo）的任务，不能结项" }
+    },
+    {
+      "name": "还有进行中的任务",
+      "env": {
+        "input": { "code": "P-2604", "closedOn": "2026-11-25" },
+        "entity": { "id": "p-4", "code": "P-2604", "status": "active" },
+        "probeTodo": null,
+        "probeDoing": { "id": "t-014", "status": "doing" },
+        "probeMs": null
+      },
+      "expect": { "allow": false, "reason": "尚有进行中（doing）的任务，不能结项" }
+    },
+    {
+      "name": "还有未达成的里程碑",
+      "env": {
+        "input": { "code": "P-2604", "closedOn": "2026-11-25" },
+        "entity": { "id": "p-4", "code": "P-2604", "status": "active" },
+        "probeTodo": null,
+        "probeDoing": null,
+        "probeMs": { "id": "ms-08", "status": "pending" }
+      },
+      "expect": { "allow": false, "reason": "尚有未达成（pending）的里程碑，不能结项" }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "target": { "kind": "rule", "id": "stock.in-check" },
+  "tier": "①",
+  "note": "入库闸门：数量 / 归属组织 / 主数据存在性 / 台账存在性 / 关账期。第二条是 org 档的口径——服务端写业务表不会自动盖 org_id，所以「没声明归属」必须拒（缺口见案例 README）。",
+  "cases": [
+    {
+      "name": "正常入库走 default（放行）",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11", "orgId": "o-sh1" },
+        "product": { "id": "p-1", "sku": "P-1001", "cost_price": 1.2 },
+        "entity": { "id": "inv-1", "qty": 100 },
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "数量为 0 被拒",
+      "env": {
+        "input": { "qty": 0, "period": "2026-11", "orgId": "o-sh1" },
+        "product": { "id": "p-1" },
+        "entity": { "id": "inv-1", "qty": 100 },
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "未声明归属组织被拒（org 档不许写出无主的数据）",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11" },
+        "product": { "id": "p-1" },
+        "entity": { "id": "inv-1", "qty": 100 },
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "商品主数据不存在",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11", "orgId": "o-sh1" },
+        "product": null,
+        "entity": { "id": "inv-1", "qty": 100 },
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "该仓没有台账行（先建账）",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11", "orgId": "o-sh1" },
+        "product": { "id": "p-1" },
+        "entity": null,
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": { "allow": false }
+    },
+    {
+      "name": "关账期拒绝",
+      "env": {
+        "input": { "qty": 20, "period": "2026-10", "orgId": "o-sh1" },
+        "product": { "id": "p-1" },
+        "entity": { "id": "inv-1", "qty": 100 },
+        "params": { "closed_period": "2026-10" }
+      },
+      "expect": { "allow": false }
+    }
+  ]
+}

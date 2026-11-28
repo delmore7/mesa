@@ -1,0 +1,111 @@
+[
+  {
+    "id": "lab.dict.item.create",
+    "permission": "lab.dict.manage",
+    "idempotentBy": [
+      "dictType",
+      "code"
+    ],
+    "note": "字典项建档：dict_type + code 唯一（库层复合唯一索引兜底）。点位/方式/场所等枚举口径的统一落点——原型里散落的 POINTS/POSTS/TEAMS 常量进表管理，改文案不改代码。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_dict_item",
+          "by": {
+            "dict_type": "$input.dictType",
+            "code": "$input.code"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.sort",
+          "expr": "input.sort == nil ? 0 : input.sort"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.dict-item-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_dict_item",
+        "values": {
+          "dict_type": "$input.dictType",
+          "code": "$input.code",
+          "label": "$input.label",
+          "sort": "$derived.sort",
+          "enabled": "$input.enabled",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.dict.item.update",
+    "permission": "lab.dict.manage",
+    "idempotentBy": [
+      "dictType",
+      "code"
+    ],
+    "note": "字典项编辑：按 dict_type+code 定位，类型与码不可改（被业务表引用的键），可改显示名/排序/启停。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_dict_item",
+          "by": {
+            "dict_type": "$input.dictType",
+            "code": "$input.code"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.sort",
+          "expr": "input.sort == nil ? entity.sort : input.sort"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.dict-item-update-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_dict_item",
+        "where": {
+          "dict_type": "$input.dictType",
+          "code": "$input.code"
+        },
+        "values": {
+          "label": "$input.label",
+          "sort": "$derived.sort",
+          "enabled": "$input.enabled",
+          "note": "$derived.note"
+        }
+      }
+    ]
+  }
+]

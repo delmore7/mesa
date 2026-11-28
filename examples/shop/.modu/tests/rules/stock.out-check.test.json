@@ -1,0 +1,87 @@
+{
+  "target": { "kind": "rule", "id": "stock.out-check" },
+  "tier": "①",
+  "note": "出库闸门：负库存是第一杀手。阈值（关账期、单笔金额闸门）读参数表，改参数不改这份用例；参数没配时靠 != nil 短路，绝不因「没配」误拦。",
+  "cases": [
+    {
+      "name": "余额够走 default（放行）",
+      "env": {
+        "input": { "qty": 10, "period": "2026-11" },
+        "entity": { "id": "inv-1", "qty": 30 },
+        "derived": { "amount": 25 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "数量为 0 被拒",
+      "env": {
+        "input": { "qty": 0, "period": "2026-11" },
+        "entity": { "id": "inv-1", "qty": 30 },
+        "derived": { "amount": 0 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": { "allow": false, "reason": "出库数量必须是正整数" }
+    },
+    {
+      "name": "台账没有这一行（先建账）",
+      "env": {
+        "input": { "qty": 1, "period": "2026-11" },
+        "entity": null,
+        "derived": { "amount": 2.5 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": { "allow": false, "reason": "库存台账没有这一行，无从扣减" }
+    },
+    {
+      "name": "库存不足",
+      "env": {
+        "input": { "qty": 999, "period": "2026-11" },
+        "entity": { "id": "inv-1", "qty": 30 },
+        "derived": { "amount": 2497.5 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": { "allow": false, "reason": "库存不足，无法出库" }
+    },
+    {
+      "name": "关账期拒绝",
+      "env": {
+        "input": { "qty": 1, "period": "2026-10" },
+        "entity": { "id": "inv-1", "qty": 30 },
+        "derived": { "amount": 2.5 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": { "allow": false, "reason": "账期已关账，禁止出账" }
+    },
+    {
+      "name": "单笔金额超过闸门（参数）",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11" },
+        "entity": { "id": "inv-2", "qty": 500 },
+        "derived": { "amount": 200 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 100 }
+      },
+      "expect": { "allow": false, "reason": "单笔出库金额超过闸门（参数 max_out_amount）" }
+    },
+    {
+      "name": "参数未配置时不误拦（!= nil 短路的意义）",
+      "env": {
+        "input": { "qty": 999, "period": "2026-11" },
+        "entity": { "id": "inv-1", "qty": 1000 },
+        "derived": { "amount": 99900 },
+        "params": {}
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "改参数表阈值后结论随之改变（同一入参，闸门从 100 调到 300）",
+      "env": {
+        "input": { "qty": 20, "period": "2026-11" },
+        "entity": { "id": "inv-2", "qty": 500 },
+        "derived": { "amount": 200 },
+        "params": { "closed_period": "2026-10", "max_out_amount": 300 }
+      },
+      "expect": "auto"
+    }
+  ]
+}

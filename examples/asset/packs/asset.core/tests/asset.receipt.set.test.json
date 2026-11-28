@@ -1,0 +1,88 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.receipt.set"
+ },
+ "tier": "③",
+ "note": "凭证落引用：附件 id 由 Upload(mode:server) 经 /api/attachments 产生（上传本身不经命令），命令只把 id 写进 receipt 列。记录不存在被闸门拒。",
+ "setup": {
+  "store": {
+   "modu_app.asset_borrows": [
+    {
+     "id": "B-1001",
+     "code": "B-1001",
+     "asset_code": "A-1001",
+     "borrower_id": "u-staff",
+     "state": "借出"
+    }
+   ],
+   "modu_app.assets": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "凭证保存成功（id 落 receipt 列）",
+   "input": {
+    "code": "B-1001",
+    "receiptId": "att-9f2c"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_borrows": [
+      {
+       "code": "B-1001",
+       "receipt": "att-9f2c"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "替换凭证（新附件 id 覆盖旧值）",
+   "input": {
+    "code": "B-1001",
+    "receiptId": "att-new556"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_borrows": [
+      {
+       "code": "B-1001",
+       "receipt": "att-new556"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "记录不存在被拒",
+   "input": {
+    "code": "B-9999",
+    "receiptId": "att-0000"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,210 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "project.update"
+  },
+  "tier": "④",
+  "note": "编辑项目：编码/状态不在本命令（编码是业务主键、状态只认 project.close）；可选字段缺省回填当前值；日期闸门用 derived 比较（只改一个日期也能判出倒挂）；幂等键 reqId。",
+  "setup": {
+    "store": {
+      "modu_app.projects": [
+        {
+          "id": "p-1",
+          "code": "P-2601",
+          "name": "MES 二期实施",
+          "customer_code": "C-1001",
+          "type": "delivery",
+          "status": "active",
+          "manager": "pm.chen",
+          "start_date": "2026-10-12",
+          "due_date": "2026-12-20",
+          "late": false,
+          "owner_id": "u-chen",
+          "note": ""
+        },
+        {
+          "id": "p-2",
+          "code": "P-2509",
+          "name": "ERP 接口一期",
+          "customer_code": "C-1001",
+          "type": "delivery",
+          "status": "closed",
+          "manager": "pm.chen",
+          "start_date": "2026-06-01",
+          "due_date": "2026-09-30",
+          "late": false,
+          "owner_id": "u-chen",
+          "note": ""
+        }
+      ],
+      "modu_app.customers": [],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "改名称与计划完成：未传字段回填当前值（type/manager/客户不变）",
+      "input": {
+        "code": "P-2601",
+        "name": "MES 二期（含仓储）",
+        "dueDate": "2027-01-15",
+        "reqId": "edit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601",
+              "name": "MES 二期（含仓储）",
+              "customer_code": "C-1001",
+              "type": "delivery",
+              "status": "active",
+              "manager": "pm.chen",
+              "start_date": "2026-10-12",
+              "due_date": "2027-01-15"
+            },
+            {
+              "id": "p-2",
+              "code": "P-2509",
+              "status": "closed"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "只改经理：其余字段不动",
+      "input": {
+        "code": "P-2601",
+        "manager": "dev.liu",
+        "reqId": "edit-002"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "name": "MES 二期（含仓储）",
+              "manager": "dev.liu",
+              "due_date": "2027-01-15"
+            },
+            {
+              "id": "p-2",
+              "code": "P-2509"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "日期倒挂（只改启动日到计划完成之后）：derived 比较拦下",
+      "input": {
+        "code": "P-2601",
+        "startDate": "2027-02-01",
+        "reqId": "edit-003"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "start_date": "2026-10-12"
+            },
+            {
+              "id": "p-2"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "项目不存在 → 拒",
+      "input": {
+        "code": "P-9999",
+        "name": "幽灵",
+        "reqId": "edit-004"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "名称空串 → 拒",
+      "input": {
+        "code": "P-2601",
+        "name": "",
+        "reqId": "edit-005"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同 reqId 重放幂等",
+      "input": {
+        "code": "P-2601",
+        "name": "MES 二期（含仓储）",
+        "dueDate": "2027-01-15",
+        "reqId": "edit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "manager": "dev.liu"
+            },
+            {
+              "id": "p-2",
+              "code": "P-2509"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    }
+  ]
+}

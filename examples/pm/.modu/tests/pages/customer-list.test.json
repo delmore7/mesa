@@ -1,0 +1,198 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "customer-list"
+  },
+  "tier": "④",
+  "note": "客户档案（Drawer 形态）：点行开详情抽屉并 watch 重取关联项目；行操作「编辑」开编辑抽屉；新建按钮开新建抽屉。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.customers": [
+          {
+            "id": "c-1",
+            "code": "C-1001",
+            "name": "华信制造",
+            "industry": "制造业",
+            "contact": "王经理",
+            "phone": "138-0000-1001"
+          },
+          {
+            "id": "c-2",
+            "code": "C-1003",
+            "name": "星辰科技",
+            "industry": "互联网",
+            "contact": "陈总",
+            "phone": "138-0000-1003"
+          }
+        ],
+        "modu_app.projects": [
+          {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "active",
+            "due_date": "2026-12-20"
+          },
+          {
+            "id": "p-3",
+            "code": "P-2603",
+            "name": "数据平台搭建",
+            "customer_code": "C-1003",
+            "type": "rnd",
+            "status": "active",
+            "due_date": "2027-01-30"
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 客户行集进状态",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.customers"
+          }
+        ],
+        "state": {
+          "/rows": [
+            {
+              "id": "c-1",
+              "code": "C-1001",
+              "name": "华信制造",
+              "industry": "制造业",
+              "contact": "王经理",
+              "phone": "138-0000-1001"
+            },
+            {
+              "id": "c-2",
+              "code": "C-1003",
+              "name": "星辰科技",
+              "industry": "互联网",
+              "contact": "陈总",
+              "phone": "138-0000-1003"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "点行 → 详情抽屉打开 + 关联项目按 customer_code 过滤",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowClick",
+            "payload": {
+              "row": {
+                "id": "c-1",
+                "code": "C-1001",
+                "name": "华信制造",
+                "industry": "制造业",
+                "contact": "王经理",
+                "phone": "138-0000-1001"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.customers"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          }
+        ],
+        "state": {
+          "/detailOpen": true,
+          "/theirProjects": [
+            {
+              "id": "p-1",
+              "code": "P-2601",
+              "name": "MES 二期实施",
+              "customer_code": "C-1001",
+              "type": "delivery",
+              "status": "active",
+              "due_date": "2026-12-20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "行操作「编辑」→ 打开编辑抽屉；新建按钮 → 打开新建抽屉",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowAction",
+            "payload": {
+              "row": {
+                "id": "c-2",
+                "code": "C-1003",
+                "name": "星辰科技",
+                "industry": "互联网",
+                "contact": "陈总",
+                "phone": "138-0000-1003"
+              },
+              "key": "edit"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/actRow": {
+            "id": "c-2",
+            "code": "C-1003",
+            "name": "星辰科技",
+            "industry": "互联网",
+            "contact": "陈总",
+            "phone": "138-0000-1003"
+          },
+          "/editOpen": true
+        }
+      }
+    },
+    {
+      "name": "新建按钮 → 新建抽屉打开",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "addCustomer",
+            "name": "press",
+            "payload": {}
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/newOpen": true
+        }
+      }
+    }
+  ]
+}

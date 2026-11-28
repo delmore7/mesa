@@ -1,0 +1,188 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "overdue-board"
+  },
+  "tier": "④",
+  "note": "延期预警页：两张表按 late=true 等值过滤取数（标记由扫描命令落库，页面只读）。「手动扫描」按钮触发的命令执行由命令用例（task.scan / project.scan）与场景用例守，这里守取数装配。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.tasks": [
+          {
+            "id": "t-006",
+            "project_code": "P-2602",
+            "title": "会员体系迁移",
+            "assignee": "dev.liu",
+            "status": "doing",
+            "progress": 70,
+            "due_date": "2026-10-15",
+            "late": true
+          },
+          {
+            "id": "t-008",
+            "project_code": "P-2602",
+            "title": "门店灰度切换",
+            "assignee": "dev.liu",
+            "status": "todo",
+            "progress": 0,
+            "due_date": "2026-11-05",
+            "late": true
+          },
+          {
+            "id": "t-002",
+            "project_code": "P-2601",
+            "title": "采购模块配置",
+            "assignee": "dev.liu",
+            "status": "doing",
+            "progress": 60,
+            "due_date": "2026-11-30",
+            "late": false
+          }
+        ],
+        "modu_app.projects": [
+          {
+            "id": "p-2",
+            "code": "P-2602",
+            "name": "门店中台改造",
+            "customer_code": "C-1002",
+            "manager": "pm.chen",
+            "due_date": "2026-11-10",
+            "late": true
+          },
+          {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "manager": "pm.chen",
+            "due_date": "2026-12-20",
+            "late": false
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载：两张延期表只拉回 late=true 的行",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          }
+        ],
+        "state": {
+          "/lateTasks": [
+            {
+              "id": "t-006",
+              "project_code": "P-2602",
+              "title": "会员体系迁移",
+              "assignee": "dev.liu",
+              "status": "doing",
+              "progress": 70,
+              "due_date": "2026-10-15",
+              "late": true
+            },
+            {
+              "id": "t-008",
+              "project_code": "P-2602",
+              "title": "门店灰度切换",
+              "assignee": "dev.liu",
+              "status": "todo",
+              "progress": 0,
+              "due_date": "2026-11-05",
+              "late": true
+            }
+          ],
+          "/lateProjects": [
+            {
+              "id": "p-2",
+              "code": "P-2602",
+              "name": "门店中台改造",
+              "customer_code": "C-1002",
+              "manager": "pm.chen",
+              "due_date": "2026-11-10",
+              "late": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "手动扫描表单提交：基准日进状态（命令执行见 task.scan / project.scan 用例）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "scanForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "today": "2026-11-17"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/scanVals": {
+            "today": "2026-11-17"
+          }
+        }
+      }
+    },
+    {
+      "name": "扫描提交 → watch /scanResult2 触发重取两张延期表（写后刷新链路）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "scanForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "today": "2026-11-17"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          }
+        ]
+      }
+    }
+  ]
+}

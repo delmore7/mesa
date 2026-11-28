@@ -1,0 +1,127 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "milestone-list"
+  },
+  "tier": "④",
+  "note": "里程碑（Drawer 形态）：点行开编辑抽屉；挂里程碑按钮开新建抽屉；行操作「标记达成」把行写进 /actRow 后走命令（命令结果由命令用例守）。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.milestones": [
+          {
+            "id": "ms-01",
+            "project_code": "P-2601",
+            "name": "原型评审",
+            "plan_date": "2026-10-20",
+            "status": "reached",
+            "deliverable": "原型包"
+          },
+          {
+            "id": "ms-02",
+            "project_code": "P-2601",
+            "name": "开发完成",
+            "plan_date": "2026-12-05",
+            "status": "pending",
+            "deliverable": ""
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 行集进状态",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.milestones"
+          }
+        ],
+        "state": {
+          "/rows": [
+            {
+              "id": "ms-01",
+              "project_code": "P-2601",
+              "name": "原型评审",
+              "plan_date": "2026-10-20",
+              "status": "reached",
+              "deliverable": "原型包"
+            },
+            {
+              "id": "ms-02",
+              "project_code": "P-2601",
+              "name": "开发完成",
+              "plan_date": "2026-12-05",
+              "status": "pending",
+              "deliverable": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "点行 → 编辑抽屉打开",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowClick",
+            "payload": {
+              "row": {
+                "id": "ms-02",
+                "project_code": "P-2601",
+                "name": "开发完成",
+                "plan_date": "2026-12-05",
+                "status": "pending",
+                "deliverable": ""
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/actRow": {
+            "id": "ms-02",
+            "project_code": "P-2601",
+            "name": "开发完成",
+            "plan_date": "2026-12-05",
+            "status": "pending",
+            "deliverable": ""
+          },
+          "/editOpen": true
+        }
+      }
+    },
+    {
+      "name": "挂里程碑按钮 → 新建抽屉打开",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "addMilestone",
+            "name": "press",
+            "payload": {}
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/newOpen": true
+        }
+      }
+    }
+  ]
+}

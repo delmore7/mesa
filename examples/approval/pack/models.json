@@ -1,0 +1,185 @@
+[
+ {
+  "version": 1,
+  "id": "request",
+  "table": "purchase_requests",
+  "title": "采购申请",
+  "columns": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "unique": true,
+    "label": "申请单号",
+    "note": "业务主键：登记表外键指向它；审批发起用行 id（引擎收 resourceId），单号给人看"
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "required": true,
+    "label": "采购事由标题"
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "enumValues": [
+     "office",
+     "travel",
+     "it",
+     "other"
+    ],
+    "default": "office",
+    "label": "品类",
+    "note": "办公用品 / 差旅 / IT 设备 / 其他"
+   },
+   {
+    "name": "amount",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "required": true,
+    "label": "申请金额",
+    "note": "decimal(precision/scale)：钱不用浮点（shop 同款）。审批链的条件分支按它走（≥1000 加财务、≥5000 加总经理）"
+   },
+   {
+    "name": "vendor",
+    "type": "string",
+    "label": "意向供应商"
+   },
+   {
+    "name": "reason",
+    "type": "text",
+    "label": "采购说明"
+   },
+   {
+    "name": "invoice",
+    "type": "file",
+    "label": "报价单/发票附件",
+    "note": "file 列落 attachment id（Upload mode:server 上传到 /api/attachments，modu 自有存储）；≥1000 的单提交审批必须有附件（规则闸门）"
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "enumValues": [
+     "draft",
+     "in_review",
+     "approved",
+     "rejected",
+     "purchased",
+     "cancelled"
+    ],
+    "default": "draft",
+    "label": "单据状态",
+    "note": "状态只有一个写入口集：create 写 draft、submit 写 in_review、审批回调写 approved/rejected、register 写 purchased、cancel 写 cancelled——每个入口一条独立命令 + 规则闸门。**故意不声明 machines.json**：审批回调以提交人身份执行（见 README G1），machine transition 的 permission 会把状态推进权错授给申请人本人；状态纪律由规则闸门承担，这是本轮对照的记录之一"
+   },
+   {
+    "name": "approved_ref",
+    "type": "string",
+    "label": "审批实例 id",
+    "note": "回调回填 modu_approval_instance.id：审批人/审批时间的真章在实例的 steps 里（回调 input 不带 decidedBy，见 README G4），凭它反查"
+   },
+   {
+    "name": "decided_comment",
+    "type": "text",
+    "label": "审批意见"
+   },
+   {
+    "name": "approved_by",
+    "type": "string",
+    "label": "审批人",
+    "note": "审批结论回调回填（G4：decidedBy 随回调下发，2026-11-18 起业务表可落真章）"
+   },
+   {
+    "name": "decided_at",
+    "type": "datetime",
+    "label": "审批时间",
+    "note": "回调 decidedAt 回填"
+   },
+   {
+    "name": "owner_id",
+    "type": "text",
+    "label": "申请人",
+    "note": "self 档的属主列（缺省字段名 owner_id）；由执行器 $actor 盖章，不由前端自报"
+   },
+   {
+    "name": "org_id",
+    "type": "text",
+    "label": "归属组织",
+    "note": "orgIn 条件按本列过滤（own_org/own_org_subtree 数据范围）；由命令 compute 从执行器盖章的 $org 兜底写入（org == nil ? nil : org.id）。**初版没建这一列：lead.li 的 own_org_subtree 静默匹配 0 行**——orgIn 对无 org_id 列的表不加告警，表现就是「空列表」，已记 README G7。"
+   }
+  ],
+  "optimisticLock": true,
+  "note": "采购申请单：本案例的主表。审批人/时间的真章现在直接落业务表（decidedBy/decidedAt 随回调下发），approved_ref 保留作实例反查。回调命令只认引擎路径（APPROVAL_CALLBACK_SYSTEM_ONLY），提交人不能再伪造「已批」。"
+ },
+ {
+  "version": 1,
+  "id": "record",
+  "table": "purchase_records",
+  "title": "采购登记",
+  "columns": [
+   {
+    "name": "request_code",
+    "type": "string",
+    "required": true,
+    "label": "申请单号"
+   },
+   {
+    "name": "registered_amount",
+    "type": "decimal",
+    "precision": 12,
+    "scale": 2,
+    "required": true,
+    "label": "登记金额",
+    "note": "实采金额：可以低于申请金额（规则只拦「超过」）"
+   },
+   {
+    "name": "buyer",
+    "type": "string",
+    "label": "经办采购人"
+   },
+   {
+    "name": "purchased_at",
+    "type": "date",
+    "label": "采购完成日",
+    "note": "日期由表单显式传入——配置里取不到「今天」（平台口径：时间规则显式传参，pm G1 同源）"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "label": "登记备注"
+   },
+   {
+    "name": "owner_id",
+    "type": "text",
+    "label": "登记人"
+   },
+   {
+    "name": "org_id",
+    "type": "text",
+    "label": "归属组织",
+    "note": "orgIn 条件按本列过滤（own_org/own_org_subtree 数据范围）；由命令 compute 从执行器盖章的 $org 兜底写入（org == nil ? nil : org.id）。**初版没建这一列：lead.li 的 own_org_subtree 静默匹配 0 行**——orgIn 对无 org_id 列的表不加告警，表现就是「空列表」，已记 README G7。"
+   }
+  ],
+  "relations": [
+   {
+    "column": "request_code",
+    "references": {
+     "model": "request",
+     "column": "code"
+    }
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uq_record_request",
+    "columns": [
+     "request_code"
+    ],
+    "unique": true,
+    "note": "一申请单只登记一次（配命令幂等键同向）"
+   }
+  ],
+  "optimisticLock": true,
+  "note": "审批通过后的采购登记台账：财务写，申请人只读（经申请单详情看关联登记）。"
+ }
+]

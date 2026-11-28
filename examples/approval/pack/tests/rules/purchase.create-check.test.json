@@ -1,0 +1,85 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.create-check"
+ },
+ "tier": "①",
+ "note": "建档闸门：单号/标题/金额 + 受控读查重。",
+ "cases": [
+  {
+   "name": "正常建档走 default",
+   "env": {
+    "input": {
+     "code": "PR-3001",
+     "title": "台式机补货",
+     "amount": 120
+    },
+    "entity": null
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "缺单号",
+   "env": {
+    "input": {
+     "code": "",
+     "title": "x",
+     "amount": 1
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单号必填"
+   }
+  },
+  {
+   "name": "缺标题",
+   "env": {
+    "input": {
+     "code": "PR-3002",
+     "title": "",
+     "amount": 1
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "采购事由标题必填"
+   }
+  },
+  {
+   "name": "金额为 0",
+   "env": {
+    "input": {
+     "code": "PR-3003",
+     "title": "x",
+     "amount": 0
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请金额必须大于 0"
+   }
+  },
+  {
+   "name": "单号已存在",
+   "env": {
+    "input": {
+     "code": "PR-2590",
+     "title": "x",
+     "amount": 1
+    },
+    "entity": {
+     "id": "r-1",
+     "code": "PR-2590"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单号已存在：单号唯一，重复提交请走编辑而不是再建一条"
+   }
+  }
+ ]
+}

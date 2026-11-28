@@ -1,0 +1,51 @@
+{
+  "target": { "kind": "rule", "id": "lab.permit-check" },
+  "tier": "①",
+  "note": "首次登记闸门：entity != nil 把「一个场所一张证」做成命令级硬约束；attachmentId 与 monitorItems 是本案例的对象存储 + 监测要求两条核心校验。",
+  "cases": [
+    {
+      "name": "首次登记齐备走 default（放行）",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "91320000MA1XXXXX1X001P", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "attachmentId": "att-permit-1", "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"] },
+        "params": {}
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "已有现行证：必须走变更/换版",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "attachmentId": "att-permit-1", "monitorItems": ["x"] },
+        "entity": { "site_code": "PLANT-01", "lic_no": "OLD" }
+      },
+      "expect": { "allow": false, "reason": "本生产经营场所已有现行许可证：请用「变更 / 换版」命令，不要重复首次登记" }
+    },
+    {
+      "name": "缺许可证正本扫描件被拒",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "monitorItems": ["x"] }
+      },
+      "expect": { "allow": false, "reason": "缺许可证正本扫描件：请先上传正本扫描件再提交" }
+    },
+    {
+      "name": "自行监测要求为空被拒",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-01-01", "status": "normal", "attachmentId": "att-permit-1", "monitorItems": [] }
+      },
+      "expect": { "allow": false, "reason": "自行监测要求至少一条（采样计划与执行核对的地基）" }
+    },
+    {
+      "name": "有效期止早于起被拒",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2027-01-01", "validUntil": "2026-01-01", "status": "normal", "attachmentId": "att-permit-1", "monitorItems": ["x"] }
+      },
+      "expect": { "allow": false, "reason": "有效期止早于有效期起" }
+    },
+    {
+      "name": "临期 / 过期状态允许登记（只提醒）",
+      "env": {
+        "input": { "siteCode": "PLANT-01", "licNo": "X", "manageCategory": "简化管理", "scale": "1 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2025-01-01", "validUntil": "2026-01-01", "status": "expired", "attachmentId": "att-permit-1", "monitorItems": ["x"] }
+      },
+      "expect": "auto"
+    }
+  ]
+}

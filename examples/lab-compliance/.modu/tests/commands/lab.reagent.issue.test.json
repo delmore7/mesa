@@ -1,0 +1,297 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.reagent.issue"
+ },
+ "tier": "④",
+ "note": "领用闸门四硬拦截：可用量不足 / 批次过期 / 发放=领用 / 任务因子不适用；建单即暂扣（held_qty += qty，统一口径）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_reagent": [
+    {
+     "id": "rj-1",
+     "no": "RJ-0901",
+     "name": "重铬酸钾",
+     "ctrl": "危化品",
+     "unit": "mL",
+     "stock_qty": 1000,
+     "held_qty": 600,
+     "approved_qty": 2000,
+     "use_for": [
+      "YZ-001"
+     ],
+     "enabled": true,
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "rj-2",
+     "no": "RJ-0902",
+     "name": "停用药剂",
+     "ctrl": "普通",
+     "unit": "mL",
+     "stock_qty": 500,
+     "held_qty": 0,
+     "enabled": false,
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_reagent_batch": [
+    {
+     "id": "rk-1",
+     "no": "RK-20261101-01",
+     "reagent_no": "RJ-0901",
+     "lot": "R-2026-11A",
+     "qty_in": 1000,
+     "in_date": "2026-11-01",
+     "valid_until": "2026-11-15",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "rk-2",
+     "no": "RK-20261118-01",
+     "reagent_no": "RJ-0901",
+     "lot": "R-2026-11B",
+     "qty_in": 1000,
+     "in_date": "2026-11-18",
+     "valid_until": "2027-11-18",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "rk-3",
+     "no": "RK-20261118-02",
+     "reagent_no": "RJ-0902",
+     "lot": "R-2026-11C",
+     "qty_in": 500,
+     "in_date": "2026-11-18",
+     "valid_until": "2027-11-18",
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_task": [
+    {
+     "id": "t-1",
+     "no": "RW-2026-0201",
+     "factor_code": "YZ-001",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-2",
+     "no": "RW-2026-0202",
+     "factor_code": "YZ-011",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-3",
+     "no": "RW-2026-0203",
+     "factor_code": "YZ-001",
+     "status": "已完成",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_reagent_issue": [],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-ck",
+     "code": "CK",
+     "doc": "领用单",
+     "format": "CK-YYYYMMDD-##",
+     "prefix": "CK",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {
+   "today": "2026-11-20"
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "领用成功：可用 400 ≥ 300（建单即暂扣）",
+   "input": {
+    "ticket": "i-1",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261118-01",
+    "qty": 300,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 1000,
+       "held_qty": 900
+      },
+      {
+       "no": "RJ-0902",
+       "enabled": false
+      }
+     ],
+     "modu_app.lab_reagent_issue": [
+      {
+       "no": "CK-20261120-01",
+       "status": "待双人签核",
+       "qty": 300
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "可用量不足被拒（400−300=100 < 200）",
+   "input": {
+    "ticket": "i-2",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261118-01",
+    "qty": 200,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "held_qty": 900
+      },
+      {
+       "no": "RJ-0902",
+       "enabled": false
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "过期批次被拒（RK-20261101-01 效期 11-15 < today 11-20）",
+   "input": {
+    "ticket": "i-3",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261101-01",
+    "qty": 50,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "发放 = 领用被拒",
+   "input": {
+    "ticket": "i-4",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261118-01",
+    "qty": 50,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0130",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "任务因子不适用被拒（YZ-011 ∉ use_for[YZ-001]）",
+   "input": {
+    "ticket": "i-5",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261118-01",
+    "qty": 50,
+    "taskNo": "RW-2026-0202",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "任务已完成被拒",
+   "input": {
+    "ticket": "i-6",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261118-01",
+    "qty": 50,
+    "taskNo": "RW-2026-0203",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "停用药剂被拒",
+   "input": {
+    "ticket": "i-7",
+    "reagentNo": "RJ-0902",
+    "batchNo": "RK-20261118-02",
+    "qty": 50,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ]
+}

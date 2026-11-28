@@ -1,0 +1,167 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "stock-in-form"
+  },
+  "tier": "④",
+  "note": "页面不拼写动作：submit → command.invoke（stock.in.create）→ if 分支反馈。跑的是生产 runtime + 生产命令执行器（内存库），不是页面自己写的假 handler。",
+  "setup": {
+    "commands": {
+      "store": {
+        "modu_app.products": [
+          {
+            "id": "p-1",
+            "sku": "P-1001",
+            "name": "瓶装水 550ml",
+            "cost_price": 1.2,
+            "org_id": "o-sh1"
+          }
+        ],
+        "modu_app.inventories": [
+          {
+            "id": "inv-1",
+            "sku": "P-1001",
+            "warehouse_id": "w-sh1",
+            "qty": 100,
+            "avg_cost": 1.2,
+            "org_id": "o-sh1"
+          }
+        ],
+        "modu_app.stock_moves": [],
+        "modu_app.stock_rejects": []
+      },
+      "params": {
+        "closed_period": "2026-10"
+      },
+      "clock": "2026-11-05T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "提交成功 → success 通知、/result.ok = true、loading 位回落",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 20,
+                "ref": "PO-UI-0001",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true,
+          "/saving": false
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已入库"
+          }
+        ]
+      }
+    },
+    {
+      "name": "关账期被拒 → error 通知把规则的理由说出口（不是「提交失败」这种废话）",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 20,
+                "ref": "PO-UI-0002",
+                "period": "2026-10",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": false
+        },
+        "notified": [
+          {
+            "type": "error",
+            "message": "账期已关账"
+          }
+        ]
+      }
+    },
+    {
+      "name": "缺归属组织被拒：org 档不给匿名归属的数据开门",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 20,
+                "ref": "PO-UI-0003",
+                "period": "2026-11"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "notified": [
+          {
+            "type": "error",
+            "message": "入库必须声明归属组织"
+          }
+        ]
+      }
+    },
+    {
+      "name": "表单里没有属主字段，照样写得进去：属主由执行器用 $actor 盖章",
+      "note": "这条原来断言的是「属主留空 → 整条命令失败」（G4 平台缺口：DSL 拿不到当前操作者）。2026-11-11 补上 $actor 后，同一份不携带属主的提交必须成功——表单少一个可伪造的输入框，落库的属主反而是可信的。落库值由命令用例（stock.in.create.test.json）断言。",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 20,
+                "ref": "PO-UI-0004",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已入库"
+          }
+        ]
+      }
+    }
+  ]
+}

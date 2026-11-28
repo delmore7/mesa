@@ -1,0 +1,197 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.register"
+ },
+ "tier": "④",
+ "note": "采购登记（财务）：approved 限定 + 金额上限 + 一单一登记 + 双写（记录行 + 申请单推 purchased）。幂等键 requestCode。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2591",
+     "status": "approved",
+     "amount": "620.00",
+     "owner_id": "u-wang"
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2601",
+     "status": "in_review",
+     "amount": "320.00",
+     "owner_id": "u-zhang"
+    },
+    {
+     "id": "r-3",
+     "code": "PR-2599",
+     "status": "approved",
+     "amount": "850.00",
+     "owner_id": "u-zhang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "正常登记：记录行 + 申请单推 purchased（同事务）",
+   "input": {
+    "code": "PR-2591",
+    "registeredAmount": 600,
+    "buyer": "钱会计",
+    "purchasedAt": "2026-11-18",
+    "note": "按报价成交"
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2591",
+       "status": "purchased"
+      },
+      {
+       "id": "r-2",
+       "status": "in_review"
+      },
+      {
+       "id": "r-3",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": [
+      {
+       "request_code": "PR-2591",
+       "buyer": "钱会计",
+       "owner_id": "u-cai"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "未通过不能登记",
+   "input": {
+    "code": "PR-2601",
+    "registeredAmount": 100
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "purchased"
+      },
+      {
+       "id": "r-2",
+       "status": "in_review"
+      },
+      {
+       "id": "r-3",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": [
+      {
+       "request_code": "PR-2591"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "登记超过申请金额",
+   "input": {
+    "code": "PR-2599",
+    "registeredAmount": 900
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "purchased"
+      },
+      {
+       "id": "r-2",
+       "status": "in_review"
+      },
+      {
+       "id": "r-3",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": [
+      {
+       "request_code": "PR-2591"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "同码重放走幂等：返回首次结果、零新写",
+   "input": {
+    "code": "PR-2591",
+    "registeredAmount": 600,
+    "buyer": "钱会计",
+    "purchasedAt": "2026-11-18",
+    "note": "按报价成交"
+   },
+   "actor": "u-cai",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "purchased"
+      },
+      {
+       "id": "r-2",
+       "status": "in_review"
+      },
+      {
+       "id": "r-3",
+       "status": "approved"
+      }
+     ],
+     "modu_app.purchase_records": [
+      {
+       "request_code": "PR-2591"
+      }
+     ]
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  }
+ ]
+}

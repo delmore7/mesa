@@ -1,0 +1,123 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.create"
+ },
+ "tier": "④",
+ "note": "建档：查重闸门 + owner_id $actor 盖章 + 幂等键 code。被规则拒绝的提交不进幂等索引，同码重放返回首次结果。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2590",
+     "status": "approved",
+     "owner_id": "u-zhang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "正常建档：owner_id = actor",
+   "input": {
+    "code": "PR-2801",
+    "title": "台式机补货",
+    "category": "it",
+    "amount": 1500,
+    "vendor": "联想授权商",
+    "reason": "测试机位",
+    "invoice": "att-9"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2590"
+      },
+      {
+       "code": "PR-2801",
+       "status": "draft",
+       "category": "it",
+       "owner_id": "u-zhang",
+       "invoice": "att-9"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "单号撞既有行：规则拒绝",
+   "input": {
+    "code": "PR-2590",
+    "title": "重复",
+    "amount": 1
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2590"
+      },
+      {
+       "code": "PR-2801"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "同码重放走幂等：返回首次结果、零新写",
+   "input": {
+    "code": "PR-2801",
+    "title": "台式机补货",
+    "category": "it",
+    "amount": 1500,
+    "vendor": "联想授权商",
+    "reason": "测试机位",
+    "invoice": "att-9"
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2590"
+      },
+      {
+       "code": "PR-2801"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  }
+ ]
+}

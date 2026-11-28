@@ -1,0 +1,81 @@
+{
+  "target": { "kind": "command", "id": "milestone.reach" },
+  "tier": "④",
+  "note": "标记达成：pending → reached 单向。重复标记已 reached 的里程碑走规则拒绝（不是幂等缓存——幂等只缓存成功过的一次调用）。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        { "id": "p-1", "code": "P-2601", "name": "MES 二期实施", "status": "active", "owner_id": "u-chen" }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [
+        { "id": "ms-01", "project_code": "P-2601", "name": "原型评审", "plan_date": "2026-10-20", "status": "reached", "owner_id": "u-chen" },
+        { "id": "ms-02", "project_code": "P-2601", "name": "开发完成", "plan_date": "2026-12-05", "status": "pending", "owner_id": "u-chen" }
+      ],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常标记达成",
+      "input": { "milestoneId": "ms-02" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.milestones": [
+            { "id": "ms-01", "status": "reached" },
+            { "id": "ms-02", "status": "reached" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "已是 reached 的里程碑被规则拒（不是重放）",
+      "input": { "milestoneId": "ms-01" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "modu_app.milestones": [
+            { "id": "ms-01", "status": "reached" },
+            { "id": "ms-02", "status": "reached" }
+          ]
+        },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "里程碑不存在被拒",
+      "input": { "milestoneId": "ms-99" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "同里程碑重复调用走幂等重放",
+      "input": { "milestoneId": "ms-02" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.milestones": [
+            { "id": "ms-01", "status": "reached" },
+            { "id": "ms-02", "status": "reached" }
+          ]
+        },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

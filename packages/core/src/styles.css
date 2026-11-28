@@ -1,0 +1,54 @@
+:root {
+  font-family: var(--modu-font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
+  font-size: var(--modu-base-size, 14px);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+.ant-typography h1,
+.ant-typography h2,
+.ant-typography h3 {
+  font-family: var(--modu-font-display, var(--modu-font-ui));
+}
+
+/* 页面/品牌位的显示字体（不改变正文与卡片内的小标题） */
+.modu-display {
+  font-family: var(--modu-font-display, var(--modu-font-ui));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+code,
+pre {
+  font-family: var(--modu-font-mono, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace);
+}
+
+pre {
+  background: var(--modu-code-bg);
+  border: 1px solid var(--modu-code-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.ant-layout-header {
+  height: auto;
+  min-height: 56px;
+  line-height: 1.5;
+  padding-block: 8px;
+}
+
+.ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}

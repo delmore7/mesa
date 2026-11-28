@@ -1,0 +1,98 @@
+[
+ {
+  "no": "RK-20261020-01",
+  "reagent_no": "RJ-0012",
+  "lot": "R-2026-10A",
+  "qty_in": 5000,
+  "in_date": "2026-10-20",
+  "valid_until": "2027-10-20",
+  "supplier": "国药化学",
+  "cert_no": "HG-20261020",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261110-01",
+  "reagent_no": "RJ-0012",
+  "lot": "R-2026-11A",
+  "qty_in": 3000,
+  "in_date": "2026-11-10",
+  "valid_until": "2027-11-10",
+  "supplier": "国药化学",
+  "cert_no": "HG-20261110",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261021-01",
+  "reagent_no": "RJ-0031",
+  "lot": "R-2026-10B",
+  "qty_in": 10000,
+  "in_date": "2026-10-21",
+  "valid_until": "2027-10-21",
+  "supplier": "西陇科学",
+  "cert_no": "HG-20261021",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261021-02",
+  "reagent_no": "RJ-0045",
+  "lot": "R-2026-10C",
+  "qty_in": 5000,
+  "in_date": "2026-10-21",
+  "valid_until": "2027-04-21",
+  "supplier": "西陇科学",
+  "cert_no": "HG-20261021B",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261022-01",
+  "reagent_no": "RJ-0052",
+  "lot": "R-2026-10D",
+  "qty_in": 6000,
+  "in_date": "2026-10-22",
+  "valid_until": "2027-10-22",
+  "supplier": "沪试",
+  "cert_no": "HG-20261022",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261022-02",
+  "reagent_no": "RJ-0063",
+  "lot": "R-2026-10E",
+  "qty_in": 3000,
+  "in_date": "2026-10-22",
+  "valid_until": "2027-10-22",
+  "supplier": "沪试",
+  "cert_no": "HG-20261022B",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261101-01",
+  "reagent_no": "RJ-0071",
+  "lot": "BN-2026-081",
+  "qty_in": 400,
+  "in_date": "2026-11-01",
+  "valid_until": "2027-06-30",
+  "supplier": "环境标准样品研究所",
+  "cert_no": "GSB 04-2837",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RK-20261102-01",
+  "reagent_no": "RJ-0031",
+  "lot": "R-2026-11B",
+  "qty_in": 2500,
+  "in_date": "2026-11-02",
+  "valid_until": "2027-11-02",
+  "supplier": "西陇科学",
+  "cert_no": "HG-20261102",
+  "in_by_no": "0172",
+  "org_id": "o-lab-2"
+ }
+]

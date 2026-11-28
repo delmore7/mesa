@@ -1,0 +1,22 @@
+{
+  "target": { "kind": "rule", "id": "customer.create-check" },
+  "tier": "①",
+  "note": "客户建档闸门：查重靠 beforeLoad 受控读的 entity（同编码首行），不信前端自报。",
+  "cases": [
+    {
+      "name": "正常建档走 default",
+      "env": { "input": { "code": "C-1005", "name": "新客户" }, "entity": null },
+      "expect": "auto"
+    },
+    {
+      "name": "编码为空被拒",
+      "env": { "input": { "code": "", "name": "新客户" }, "entity": null },
+      "expect": { "allow": false, "reason": "客户编码必填" }
+    },
+    {
+      "name": "编码已存在被拒（探针/受控读命中）",
+      "env": { "input": { "code": "C-1001", "name": "华信制造" }, "entity": { "id": "c-1", "code": "C-1001" } },
+      "expect": { "allow": false, "reason": "客户编码已存在：档案编码唯一，重复提交请走编辑而不是再建一条" }
+    }
+  ]
+}

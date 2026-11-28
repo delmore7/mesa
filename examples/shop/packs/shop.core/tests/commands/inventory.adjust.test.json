@@ -1,0 +1,279 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "inventory.adjust"
+  },
+  "tier": "④",
+  "note": "人工调库存（盘点/纠错）。幂等键用唯一 reqId 而不是业务字段——业务字段相同的两次调整可能是两次真实操作。并发保护由规则判 expectedVersion（业务表的 ifVersion 在命令通道不校验，见规则 note / businessTables.ts:126）。内存 harness 里 seed 行版本从 1 起、每次 update +1，所以「第一次调到 96 之后版本变 2」是可断言的。",
+  "setup": {
+    "store": {
+      "modu_app.inventories": [
+        {
+          "id": "inv-1",
+          "sku": "P-1001",
+          "warehouse_id": "w-sh1",
+          "qty": 100,
+          "avg_cost": 1.2,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        },
+        {
+          "id": "inv-2",
+          "sku": "P-2001",
+          "warehouse_id": "w-sh1",
+          "qty": 500,
+          "avg_cost": 10,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        }
+      ],
+      "modu_app.stock_rejects": []
+    },
+    "params": {
+      "max_adjust": 200
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "盘点纠错：带着当前版本 1 调到 96",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 96,
+        "expectedVersion": 1,
+        "reqId": "ADJ-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "actor": "u-sh1-keeper",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 96
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ],
+          "modu_app.stock_rejects": []
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "拿旧版本再提交一次：规则判版本不符（并发保护说出口）+ 留痕",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 88,
+        "expectedVersion": 1,
+        "reqId": "ADJ-0002",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 96
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ],
+          "modu_app.stock_rejects": [
+            {
+              "sku": "P-1001",
+              "qty": 88,
+              "reason": "数据已被他人修改（版本不符），请刷新后重试",
+              "ref": "ADJ-0002",
+              "org_id": "o-sh1",
+              "owner_id": "u-sh1-keeper"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      },
+      "actor": "u-sh1-keeper"
+    },
+    {
+      "name": "调整后为负：拒绝",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": -5,
+        "expectedVersion": 2,
+        "reqId": "ADJ-0003",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 96
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ],
+          "modu_app.stock_rejects": [
+            {
+              "ref": "ADJ-0002"
+            },
+            {
+              "qty": -5,
+              "reason": "调整后库存不能为负",
+              "ref": "ADJ-0003"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      },
+      "actor": "u-sh1-keeper"
+    },
+    {
+      "name": "调增超过参数上限（96→400，闸门 200）：拒绝",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 400,
+        "expectedVersion": 2,
+        "reqId": "ADJ-0004",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 96
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      },
+      "actor": "u-sh1-keeper"
+    },
+    {
+      "name": "同一 reqId 重复提交走幂等：库存不动、留痕不补",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 96,
+        "expectedVersion": 1,
+        "reqId": "ADJ-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 96
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ],
+          "modu_app.stock_rejects": [
+            {
+              "ref": "ADJ-0002"
+            },
+            {
+              "ref": "ADJ-0003"
+            },
+            {
+              "ref": "ADJ-0004"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      },
+      "actor": "u-sh1-keeper"
+    },
+    {
+      "name": "带上最新版本 2 正常调到 90",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "new_qty": 90,
+        "expectedVersion": 2,
+        "reqId": "ADJ-0005",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.inventories": [
+            {
+              "id": "inv-1",
+              "qty": 90
+            },
+            {
+              "id": "inv-2",
+              "qty": 500
+            }
+          ],
+          "modu_app.stock_rejects": [
+            {
+              "ref": "ADJ-0002"
+            },
+            {
+              "ref": "ADJ-0003"
+            },
+            {
+              "ref": "ADJ-0004"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      },
+      "actor": "u-sh1-keeper"
+    }
+  ]
+}

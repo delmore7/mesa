@@ -1,0 +1,83 @@
+{
+  "target": {
+    "kind": "rule",
+    "id": "project.update-check"
+  },
+  "tier": "①",
+  "note": "编辑闸门：日期比较用 derived（已回填当前值）——只改一个日期也能判出倒挂；名称留空拒绝。",
+  "cases": [
+    {
+      "name": "正常编辑走 default",
+      "env": {
+        "input": {
+          "code": "P-2601",
+          "name": "MES 二期"
+        },
+        "entity": {
+          "id": "p-1",
+          "code": "P-2601"
+        },
+        "derived": {
+          "start_date": "2026-10-12",
+          "due_date": "2026-12-20"
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "项目不存在",
+      "env": {
+        "input": {
+          "code": "P-9999"
+        },
+        "entity": null,
+        "derived": {
+          "start_date": null,
+          "due_date": null
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "项目不存在"
+      }
+    },
+    {
+      "name": "名称空串被拒",
+      "env": {
+        "input": {
+          "name": ""
+        },
+        "entity": {
+          "id": "p-1"
+        },
+        "derived": {
+          "start_date": "2026-10-12",
+          "due_date": "2026-12-20"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "项目名称不能为空"
+      }
+    },
+    {
+      "name": "只改开始日期到截止之后：derived 回填值判出倒挂",
+      "env": {
+        "input": {
+          "startDate": "2027-02-01"
+        },
+        "entity": {
+          "id": "p-1"
+        },
+        "derived": {
+          "start_date": "2027-02-01",
+          "due_date": "2026-12-20"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "计划完成日期不能早于启动日期"
+      }
+    }
+  ]
+}

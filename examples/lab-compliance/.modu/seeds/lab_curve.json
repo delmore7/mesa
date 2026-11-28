@@ -1,0 +1,80 @@
+[
+ {
+  "no": "QX-2026-001",
+  "factor_code": "YZ-001",
+  "made_date": "2026-09-01",
+  "valid_until": "2027-09-01",
+  "made_by_no": "0130",
+  "made_by_name": "赵六",
+  "std_batch": "SB-2026-08",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QX-2026-002",
+  "factor_code": "YZ-011",
+  "made_date": "2026-09-01",
+  "valid_until": "2027-09-01",
+  "made_by_no": "0130",
+  "made_by_name": "赵六",
+  "std_batch": "SB-2026-08",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QX-2026-003",
+  "factor_code": "YZ-012",
+  "made_date": "2026-09-02",
+  "valid_until": "2027-09-02",
+  "made_by_no": "0136",
+  "made_by_name": "钱七",
+  "std_batch": "SB-2026-08",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QX-2026-004",
+  "factor_code": "YZ-013",
+  "made_date": "2026-09-02",
+  "valid_until": "2027-09-02",
+  "made_by_no": "0136",
+  "made_by_name": "钱七",
+  "std_batch": "SB-2026-09",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QX-2026-005",
+  "factor_code": "YZ-002",
+  "made_date": "2026-09-05",
+  "valid_until": "2027-09-05",
+  "made_by_no": "0168",
+  "made_by_name": "吴十",
+  "std_batch": "SB-2026-09",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "QX-2026-006",
+  "factor_code": "YZ-001",
+  "made_date": "2025-09-01",
+  "valid_until": "2026-09-01",
+  "made_by_no": "0130",
+  "made_by_name": "赵六",
+  "std_batch": "SB-2025-08",
+  "superseded": false,
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab"
+ }
+]

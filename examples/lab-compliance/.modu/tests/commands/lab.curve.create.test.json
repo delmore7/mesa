@@ -1,0 +1,55 @@
+{
+ "target": { "kind": "command", "id": "lab.curve.create" },
+ "tier": "④",
+ "note": "曲线登记：因子存在且启用 + 制作人在台账 + 有效期晚于制作日。maker 姓名快照从人员行带出。",
+ "setup": {
+  "store": {
+   "modu_app.lab_curve": [],
+   "modu_app.lab_factor": [
+    { "id": "f-1", "code": "YZ-001", "name": "化学需氧量", "category": "理化综合", "unit": "mg/L", "enabled": true, "org_id": "o-lab" },
+    { "id": "f-2", "code": "YZ-045", "name": "总α放射性", "category": "理化综合", "unit": "Bq/L", "enabled": false, "org_id": "o-lab" }
+   ],
+   "modu_app.lab_person": [
+    { "id": "p-1", "no": "0103", "name": "张三", "dept": "化验室", "team": "一组", "org_id": "o-lab-1" }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "登记成功：制作人姓名快照落列",
+   "input": { "no": "QX-2026-101", "factorCode": "YZ-001", "madeDate": "2026-11-01", "validUntil": "2027-11-01", "madeByNo": "0103", "stdBatch": "SB-2026-08" },
+   "actor": "u-0142",
+   "expect": {
+    "ok": true,
+    "store": { "modu_app.lab_curve": [{ "no": "QX-2026-101", "factor_code": "YZ-001", "made_by_no": "0103", "made_by_name": "张三", "superseded": false }] },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "因子停用被拒",
+   "input": { "no": "QX-2026-102", "factorCode": "YZ-045", "madeDate": "2026-11-01", "validUntil": "2027-11-01", "madeByNo": "0103" },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "有效期早于制作日被拒",
+   "input": { "no": "QX-2026-103", "factorCode": "YZ-001", "madeDate": "2026-11-01", "validUntil": "2026-10-01", "madeByNo": "0103" },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "制作人不在台账被拒",
+   "input": { "no": "QX-2026-104", "factorCode": "YZ-001", "madeDate": "2026-11-01", "validUntil": "2027-11-01", "madeByNo": "9999" },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  },
+  {
+   "name": "缺因子代码被拒（必填先拦，不靠受控读兜底）",
+   "input": { "no": "QX-2026-105", "madeDate": "2026-11-01", "validUntil": "2027-11-01", "madeByNo": "0103" },
+   "actor": "u-0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  }
+ ]
+}

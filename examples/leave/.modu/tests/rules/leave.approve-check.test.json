@@ -1,0 +1,92 @@
+{
+  "target": {
+    "kind": "rule",
+    "id": "leave.approve-check"
+  },
+  "tier": "①",
+  "note": "审批闸门：存在性 / 待审批 / 不能自审。entity 由 beforeLoad 从真表读；与状态机流转是两道独立防线——规则给人话理由，流转保证图合法（TRANSITION_ILLEGAL 是机器话）。",
+  "cases": [
+    {
+      "name": "待审批单 + 非本人审批 → 放行",
+      "env": {
+        "input": {
+          "id": "lr-1",
+          "approverId": "u-boss"
+        },
+        "entity": {
+          "id": "lr-1",
+          "ref": "LV-1",
+          "applicant_id": "u-alice",
+          "status": "pending"
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "不能审批自己的请假单",
+      "env": {
+        "input": {
+          "id": "lr-1",
+          "approverId": "u-alice"
+        },
+        "entity": {
+          "id": "lr-1",
+          "ref": "LV-1",
+          "applicant_id": "u-alice",
+          "status": "pending"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "不能审批自己的请假单"
+      }
+    },
+    {
+      "name": "已审批的单：规则放行（状态合法性是流转的专属职责，TRANSITION_ILLEGAL 才是权威判定）",
+      "env": {
+        "input": {
+          "id": "lr-2",
+          "approverId": "u-boss"
+        },
+        "entity": {
+          "id": "lr-2",
+          "ref": "LV-2",
+          "applicant_id": "u-bob",
+          "status": "approved"
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "单不存在被拒",
+      "env": {
+        "input": {
+          "id": "nope",
+          "approverId": "u-boss"
+        },
+        "entity": null
+      },
+      "expect": {
+        "allow": false,
+        "reason": "请假单不存在"
+      }
+    },
+    {
+      "name": "缺审批人被拒",
+      "env": {
+        "input": {
+          "id": "lr-1"
+        },
+        "entity": {
+          "id": "lr-1",
+          "applicant_id": "u-alice",
+          "status": "pending"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "缺审批人（同 $actor 缺口，见 README）"
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "target": { "kind": "command", "id": "project.close" },
+  "tier": "④",
+  "note": "结项：三个存在性探针（todo 任务 / doing 任务 / pending 里程碑）拦截未收尾的项目；通过后 update 项目 status=closed + insert 结项记录（closed_by = $actor 盖章）。P-2608 是全程干净的靶子（无未收尾任务、无未达成里程碑）：先被「没传日期」拦，传齐后结成功，再重放走幂等。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        { "id": "p-3", "code": "P-2603", "name": "数据平台搭建", "status": "active", "owner_id": "u-liu" },
+        { "id": "p-4", "code": "P-2604", "name": "内网权限治理", "status": "active", "owner_id": "u-liu" },
+        { "id": "p-5", "code": "P-2509", "name": "ERP 接口一期", "status": "closed", "owner_id": "u-chen" },
+        { "id": "p-8", "code": "P-2608", "name": "快闪活动支持", "status": "active", "owner_id": "u-chen" }
+      ],
+      "modu_app.tasks": [
+        { "id": "t-014", "project_code": "P-2604", "title": "权限收敛", "assignee": "dev.liu", "status": "doing", "progress": 45, "due_date": "2026-11-22", "late": false, "owner_id": "u-liu" }
+      ],
+      "modu_app.milestones": [
+        { "id": "ms-08", "project_code": "P-2603", "name": "里程碑评审", "plan_date": "2026-11-28", "status": "pending", "owner_id": "u-liu" }
+      ],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "P-2603 有 pending 里程碑：被探针拦下",
+      "input": { "code": "P-2603", "closedOn": "2026-11-17", "summary": "想提前结" },
+      "actor": "u-liu",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "modu_app.projects": [
+            { "id": "p-3", "status": "active" },
+            { "id": "p-4", "status": "active" },
+            { "id": "p-5", "status": "closed" },
+            { "id": "p-8", "status": "active" }
+          ],
+          "modu_app.closures": []
+        },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "P-2604 有 doing 任务：被探针拦下（todo/doing/pending 三探针按序判定，doing 命中即停）",
+      "input": { "code": "P-2604", "closedOn": "2026-11-17", "summary": "任务还没收尾" },
+      "actor": "u-liu",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "modu_app.tasks": [
+            { "id": "t-014", "status": "doing" }
+          ]
+        },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "已结项的项目再结：规则拒",
+      "input": { "code": "P-2509", "closedOn": "2026-11-17", "summary": "重复结项" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "结项日期没传：显式传参口径被规则拒",
+      "input": { "code": "P-2608", "summary": "忘了填日期" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "P-2608 全部收尾后结项成功：项目 closed + 结项记录 closed_by = actor",
+      "input": { "code": "P-2608", "closedOn": "2026-11-17", "summary": "活动结束，现场支持收尾" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            { "id": "p-3", "status": "active" },
+            { "id": "p-4", "status": "active" },
+            { "id": "p-5", "status": "closed" },
+            { "id": "p-8", "code": "P-2608", "status": "closed" }
+          ],
+          "modu_app.closures": [
+            { "project_code": "P-2608", "summary": "活动结束，现场支持收尾", "closed_on": "2026-11-17", "closed_by": "u-chen", "owner_id": "u-chen" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "同项目重复结项走幂等重放（缓存的是成功那次，不再写第二条结项记录）",
+      "input": { "code": "P-2608", "closedOn": "2026-11-17", "summary": "活动结束，现场支持收尾" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.closures": [
+            { "project_code": "P-2608" }
+          ]
+        },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

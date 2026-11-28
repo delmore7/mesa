@@ -1,0 +1,183 @@
+[
+  {
+    "id": "lab.qc.batch.create",
+    "permission": "lab.qc.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "质控样登记：有证标准物质入库。cert_value（证书值）与 u_percent（±%）是质控样偏差判定的基准；valid_until 必填——过期质控样禁被任务引用。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_qc_batch",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.factorCode"
+          },
+          "into": "factor"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.std_batch",
+          "expr": "input.stdBatch == nil ? nil : input.stdBatch"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.qc-batch-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_qc_batch",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "factor_code": "$input.factorCode",
+          "std_batch": "$derived.std_batch",
+          "cert_value": "$input.certValue",
+          "u_percent": "$input.uPercent",
+          "valid_until": "$input.validUntil",
+          "attachments": "$derived.attachments",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.qc.plan.create",
+    "permission": "lab.qc.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "质控计划登记：factorCode 空 = 通用计划（适用所有因子）；因子专项计划的因子存在性不在登记时校验（可选受控读有 undefined 绑首行的引擎语义，登记缺口），真正的闸门在 lab.task.create 绑定时——计划要么通用要么因子一致。parallel_max_pct 是平行样 RPD 判定上限；spike 区间两个都给才判加标（给一个等于不判，规则拒绝单边区间）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_qc_plan",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.factor_code",
+          "expr": "input.factorCode == nil ? nil : input.factorCode"
+        },
+        {
+          "into": "derived.spike_min",
+          "expr": "input.spikeMinPct == nil ? nil : input.spikeMinPct"
+        },
+        {
+          "into": "derived.spike_max",
+          "expr": "input.spikeMaxPct == nil ? nil : input.spikeMaxPct"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.qc-plan-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_qc_plan",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "factor_code": "$derived.factor_code",
+          "parallel_max_pct": "$input.parallelMaxPct",
+          "spike_min_pct": "$derived.spike_min",
+          "spike_max_pct": "$derived.spike_max",
+          "freq_text": "$input.freqText",
+          "enabled": "$input.enabled",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.qc.chart.create",
+    "permission": "lab.qc.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "质控图登记：中心线 CL + 标准差 σ（>0）；警告线/控制线按 CL±2σ/±3σ 派生展示不落列。review_due 到期只软提醒（原型口径：待复核不阻断）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_qc_chart",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.factorCode"
+          },
+          "into": "factor"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.qc-chart-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_qc_chart",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "factor_code": "$input.factorCode",
+          "cl": "$input.cl",
+          "sigma": "$input.sigma",
+          "review_due": "$input.reviewDue",
+          "attachments": "$derived.attachments",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "shop.replenish.scan",
+    "everyMinutes": 360,
+    "command": "replenish.scan",
+    "actor": "scheduler",
+    "input": { "scannedAt": null, "source": "timer" },
+    "note": "每 6 小时重算一次补货建议（零网络、零外部调用：只读库存表并把结果写回同一行）。actor 必须是 iam.json 里存在的用户 id——调度身份同样要过命令权限判定，replenish.scan 的 permission 显式写 null（公开命令）才跑得动，缺省拒绝是 v2.11 ④ 的口径。"
+  },
+  {
+    "id": "shop.replenish.weekly-refresh",
+    "cron": "5 7 * * 1",
+    "timeZone": "Asia/Shanghai",
+    "runMissed": true,
+    "command": "replenish.scan",
+    "actor": "scheduler",
+    "input": { "scannedAt": "weekly-refresh", "source": "timer" },
+    "note": "cron 形态示范（与上面的 everyMinutes 对照）：每周一 07:05  Asia/Shanghai 做一次「标记为周刷新」的重算，runMissed = 进程停机错过的那次补跑一次。为什么 scannedAt 是字符串而不是「现在」：调度的 input 是静态 JSON，取不到动态时间，而 MBEL 的 now() 与 date() 不同基、官方口径是「时间规则请显式传参」（scripts/verify-logic.ts:141）——要真实时间戳由页面「重算」按钮带值，这条只证明 cron/timeZone/runMissed 三个字段能用。"
+  }
+]

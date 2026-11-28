@@ -1,0 +1,92 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.retire"
+ },
+ "tier": "③",
+ "note": "报废：状态机 retire 流转（在库→报废）；persist 只写备注；幂等键 = 资产编码。",
+ "setup": {
+  "store": {
+   "modu_app.assets": [
+    {
+     "id": "a-1",
+     "code": "A-1001",
+     "name": "冲击电钻",
+     "category": "工具",
+     "status": "在库",
+     "note": "旧"
+    },
+    {
+     "id": "a-2",
+     "code": "A-1002",
+     "name": "备用笔记本",
+     "category": "IT",
+     "status": "领用"
+    }
+   ],
+   "modu_app.asset_borrows": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "在库资产报废成功（状态由流转写，备注更新）",
+   "input": {
+    "assetCode": "A-1001",
+    "note": "电机烧毁"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-1001",
+       "status": "报废",
+       "note": "电机烧毁"
+      },
+      {
+       "code": "A-1002",
+       "status": "领用"
+      }
+     ]
+    },
+    "events": [
+     {
+      "name": "asset.retired"
+     }
+    ],
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "领用中资产不能报废",
+   "input": {
+    "assetCode": "A-1002"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.assets": [
+      {
+       "code": "A-1001",
+       "status": "报废"
+      },
+      {
+       "code": "A-1002",
+       "status": "领用"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

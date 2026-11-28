@@ -1,0 +1,156 @@
+[
+ {
+  "no": "0103",
+  "name": "张三",
+  "dept": "化验室",
+  "team": "一组",
+  "posts": [
+   "检测人",
+   "授权签字人"
+  ],
+  "title": "工程师",
+  "hire_date": "2015-07-01",
+  "qual_until": "2027-07-01",
+  "qual_status": "normal",
+  "remark": "室内质控与签发备份",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "0117",
+  "name": "李四",
+  "dept": "化验室",
+  "team": "一组",
+  "posts": [
+   "采样员"
+  ],
+  "title": "助理工程师",
+  "hire_date": "2018-03-12",
+  "qual_until": "2027-03-16",
+  "qual_status": "normal",
+  "remark": "进出水点位采样",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "0121",
+  "name": "王五",
+  "dept": "化验室",
+  "team": "二组",
+  "posts": [
+   "样品管理员"
+  ],
+  "title": "技术员",
+  "hire_date": "2016-09-01",
+  "qual_until": null,
+  "qual_status": "normal",
+  "remark": "样品接收与留样 · 资格长期有效",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "0130",
+  "name": "赵六",
+  "dept": "化验室",
+  "team": "一组",
+  "posts": [
+   "检测人"
+  ],
+  "title": "工程师",
+  "hire_date": "2019-05-20",
+  "qual_until": "2026-12-03",
+  "qual_status": "soon",
+  "remark": "",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "0136",
+  "name": "钱七",
+  "dept": "化验室",
+  "team": "二组",
+  "posts": [
+   "检测人",
+   "复核人"
+  ],
+  "title": "工程师",
+  "hire_date": "2017-11-20",
+  "qual_until": "2026-10-16",
+  "qual_status": "expired",
+  "remark": "资格复训安排中 · 过期仅标识，不阻断业务",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "0142",
+  "name": "孙八",
+  "dept": "化验室",
+  "team": "管理组",
+  "posts": [
+   "技术负责人",
+   "复核人"
+  ],
+  "title": "高级工程师",
+  "hire_date": "2012-04-01",
+  "qual_until": "2027-09-30",
+  "qual_status": "normal",
+  "remark": "",
+  "org_id": "o-lab-mg"
+ },
+ {
+  "no": "0155",
+  "name": "周九",
+  "dept": "化验室",
+  "team": "管理组",
+  "posts": [
+   "授权签字人",
+   "质量负责人"
+  ],
+  "title": "高级工程师",
+  "hire_date": "2010-08-15",
+  "qual_until": "2027-04-01",
+  "qual_status": "normal",
+  "remark": "",
+  "org_id": "o-lab-mg"
+ },
+ {
+  "no": "0168",
+  "name": "吴十",
+  "dept": "化验室",
+  "team": "二组",
+  "posts": [
+   "检测人"
+  ],
+  "title": "助理工程师",
+  "hire_date": "2020-06-15",
+  "qual_until": "2026-11-26",
+  "qual_status": "soon",
+  "remark": "",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "0172",
+  "name": "郑十一",
+  "dept": "化验室",
+  "team": "二组",
+  "posts": [
+   "试剂管理员"
+  ],
+  "title": "工程师",
+  "hire_date": "2014-05-06",
+  "qual_until": "2027-08-11",
+  "qual_status": "normal",
+  "remark": "管制化学品双人收发",
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "0180",
+  "name": "冯十二",
+  "dept": "化验室",
+  "team": "一组",
+  "posts": [
+   "设备管理员"
+  ],
+  "title": "技术员",
+  "hire_date": "2021-02-01",
+  "qual_until": "2026-11-08",
+  "qual_status": "expired",
+  "remark": "检定证书换发中",
+  "org_id": "o-lab-1"
+ }
+]

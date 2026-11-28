@@ -1,0 +1,317 @@
+[
+  {
+    "id": "lab.equip.create",
+    "permission": "lab.equip.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "器具建档：EQ-## 手工编号（台账类低频）；责任人必须在台账；周期 ≥1 月。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_equip",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.ownerNo"
+          },
+          "into": "owner"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.owner_name",
+          "expr": "owner == nil ? nil : owner.name"
+        },
+        {
+          "into": "derived.model",
+          "expr": "input.model == nil ? nil : input.model"
+        },
+        {
+          "into": "derived.spec",
+          "expr": "input.spec == nil ? nil : input.spec"
+        },
+        {
+          "into": "derived.loc",
+          "expr": "input.loc == nil ? nil : input.loc"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.equip-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_equip",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "model": "$derived.model",
+          "spec": "$derived.spec",
+          "loc": "$derived.loc",
+          "owner_no": "$input.ownerNo",
+          "owner_name": "$derived.owner_name",
+          "mode": "$input.mode",
+          "cycle_months": "$input.cycleMonths",
+          "status": "在用",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.equip.toggle",
+    "permission": "lab.equip.manage",
+    "idempotentBy": [
+      "no",
+      "status"
+    ],
+    "note": "器具启停：在用↔停用开关（停用器具不可选用于任务）。恢复使用须先有合格记录（规则不拦手动启用——修好即启用是运维动作，校验状态看 valid_until）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_equip",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.equip-toggle-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_equip",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "$input.status"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.equip-rec.pass",
+    "permission": "lab.equip.manage",
+    "idempotentBy": [
+      "certNo"
+    ],
+    "note": "登记合格校验：JL 发号 + 记录落表（幂等键 = certNo：证书号唯一即自然幂等）（结论=合格）+ 回写台账（last_date/valid_until/在用）——「合格回写有效期并恢复在用」的落点。有效期合格必填。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_equip_rec",
+          "by": {
+            "cert_no": "$input.certNo"
+          },
+          "into": "dupRec"
+        },
+        {
+          "from": "modu_app.lab_equip",
+          "by": {
+            "no": "$input.equipNo"
+          },
+          "into": "equip"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "JL"
+          },
+          "into": "jlRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.jl_format",
+          "expr": "jlRule == nil ? nil : jlRule.format"
+        },
+        {
+          "into": "derived.jl_start",
+          "expr": "jlRule == nil ? nil : jlRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.equip-rec-pass-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "JL",
+        "format": "$derived.jl_format",
+        "at": "$today",
+        "into": "derived.jlNo",
+        "start": "$derived.jl_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_equip_rec",
+        "values": {
+          "no": "$derived.jlNo.no",
+          "equip_no": "$input.equipNo",
+          "rec_type": "$input.recType",
+          "rec_date": "$input.recDate",
+          "org_or_person": "$input.orgOrPerson",
+          "cert_no": "$input.certNo",
+          "result": "合格",
+          "valid_until": "$input.validUntil",
+          "attachments": "$derived.attachments",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_equip",
+        "where": {
+          "no": "$input.equipNo"
+        },
+        "values": {
+          "last_date": "$input.recDate",
+          "valid_until": "$input.validUntil",
+          "status": "在用"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.equip-rec.fail",
+    "permission": "lab.equip.manage",
+    "idempotentBy": [
+      "certNo"
+    ],
+    "note": "登记不合格校验：JL 发号 + 记录落表（幂等键 = certNo：证书号唯一即自然幂等）（结论=不合格，有效期禁填）+ 台账停用——「不合格停用，恢复须再登记合格」的落点。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_equip_rec",
+          "by": {
+            "cert_no": "$input.certNo"
+          },
+          "into": "dupRec"
+        },
+        {
+          "from": "modu_app.lab_equip",
+          "by": {
+            "no": "$input.equipNo"
+          },
+          "into": "equip"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "JL"
+          },
+          "into": "jlRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.jl_format",
+          "expr": "jlRule == nil ? nil : jlRule.format"
+        },
+        {
+          "into": "derived.jl_start",
+          "expr": "jlRule == nil ? nil : jlRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.equip-rec-fail-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "JL",
+        "format": "$derived.jl_format",
+        "at": "$today",
+        "into": "derived.jlNo",
+        "start": "$derived.jl_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_equip_rec",
+        "values": {
+          "no": "$derived.jlNo.no",
+          "equip_no": "$input.equipNo",
+          "rec_type": "$input.recType",
+          "rec_date": "$input.recDate",
+          "org_or_person": "$input.orgOrPerson",
+          "cert_no": "$input.certNo",
+          "result": "不合格",
+          "attachments": "$derived.attachments",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_equip",
+        "where": {
+          "no": "$input.equipNo"
+        },
+        "values": {
+          "status": "停用"
+        }
+      }
+    ]
+  }
+]

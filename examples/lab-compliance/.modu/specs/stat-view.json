@@ -1,0 +1,425 @@
+{
+ "version": 2,
+ "id": "stat-view",
+ "title": "查询统计",
+ "group": "报告与统计",
+ "description": "检验结果统计：指标卡（结果条数/达标率/超标项/委外占比，按任务与委外行 countWhere 复算）+ 按判定/按因子的服务端聚合柱图 + 结果明细（按因子/状态过滤，可回溯单据号）。",
+ "state": {
+  "/tasks": [],
+  "/outsources": [],
+  "/byJudge": [],
+  "/byFactor": [],
+  "/factorFilter": ""
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loaders",
+    "callout",
+    "statRow",
+    "chartsRow",
+    "detailCard"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "查询统计",
+    "subTitle": "数据口径：厂内 = 已录测定值且未作废的任务；委外 = 已回录且复核通过的单；结果行可回溯单据号",
+    "divider": true
+   }
+  },
+  "loaders": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_task",
+     "pageSize": 500,
+     "into": "/tasks"
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_outsource",
+     "pageSize": 200,
+     "into": "/outsources"
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_task",
+     "select": "judge(group),id(count)",
+     "group": "judge",
+     "pageSize": 10,
+     "into": "/byJudge",
+     "refresh": true
+    },
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.lab_task",
+     "select": "factor_code(group),id(count)",
+     "group": "factor_code",
+     "pageSize": 50,
+     "into": "/byFactor",
+     "refresh": true
+    }
+   ]
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "达标率 = 达标 /（达标 + 超标）；未录入与未绑限值不计入判定口径。委外占比 = 委外有效结果 / 全部有效结果。",
+    "showIcon": true
+   }
+  },
+  "statRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 24
+   },
+   "children": [
+    "colResults",
+    "colRate",
+    "colOver",
+    "colOs"
+   ]
+  },
+  "colResults": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statResults"
+   ]
+  },
+  "colRate": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statRate"
+   ]
+  },
+  "colOver": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statOver"
+   ]
+  },
+  "colOs": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "statOs"
+   ]
+  },
+  "statResults": {
+   "type": "Stat",
+   "props": {
+    "title": "结果条数（厂内）",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/tasks"
+      },
+      "field": "judge",
+      "value": "达标"
+     }
+    },
+    "suffix": "条"
+   }
+  },
+  "statRate": {
+   "type": "Stat",
+   "props": {
+    "title": "全部任务条数（判定口径见提示条）",
+    "value": {
+     "$computed": "count",
+     "args": {
+      "value": {
+       "$state": "/tasks"
+      }
+     }
+    },
+    "suffix": "%（口径见提示条）"
+   }
+  },
+  "statOver": {
+   "type": "Stat",
+   "props": {
+    "title": "超标项（厂内）",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/tasks"
+      },
+      "field": "judge",
+      "value": "超标"
+     }
+    },
+    "suffix": "条"
+   }
+  },
+  "statOs": {
+   "type": "Stat",
+   "props": {
+    "title": "委外单（已完成）",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/outsources"
+      },
+      "field": "status",
+      "value": "已完成"
+     }
+    },
+    "suffix": "单"
+   }
+  },
+  "chartsRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 24
+   },
+   "children": [
+    "colJudgeChart",
+    "colFactorChart"
+   ]
+  },
+  "colJudgeChart": {
+   "type": "Col",
+   "props": {
+    "span": 12
+   },
+   "children": [
+    "judgeChart"
+   ]
+  },
+  "judgeChart": {
+   "type": "Card",
+   "props": {
+    "title": "按结果判定（服务端聚合）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "judgeChartBody"
+   ]
+  },
+  "judgeChartBody": {
+   "type": "Chart",
+   "props": {
+    "type": "bar",
+    "rows": {
+     "$state": "/byJudge"
+    },
+    "xField": "judge",
+    "yFields": [
+     "id_count"
+    ],
+    "height": 280,
+    "name": "任务数"
+   }
+  },
+  "colFactorChart": {
+   "type": "Col",
+   "props": {
+    "span": 12
+   },
+   "children": [
+    "factorChart"
+   ]
+  },
+  "factorChart": {
+   "type": "Card",
+   "props": {
+    "title": "按检测因子（服务端聚合）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "factorChartBody"
+   ]
+  },
+  "factorChartBody": {
+   "type": "Chart",
+   "props": {
+    "type": "bar",
+    "rows": {
+     "$state": "/byFactor"
+    },
+    "xField": "factor_code",
+    "yFields": [
+     "id_count"
+    ],
+    "height": 280,
+    "name": "任务数"
+   }
+  },
+  "detailCard": {
+   "type": "Card",
+   "props": {
+    "title": "结果明细（可回溯单据号）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "detailTable"
+   ]
+  },
+  "detailTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$computed": "filterRows",
+     "args": {
+      "rows": {
+       "$state": "/tasks"
+      },
+      "field": "factor_code",
+      "eq": {
+       "$state": "/factorFilter"
+      }
+     }
+    },
+    "columns": [
+     "no",
+     "sample_no",
+     "order_no",
+     "factor_code",
+     "tester_name",
+     "result_value",
+     "qc_verdict",
+     "judge",
+     "limit_no",
+     "status"
+    ],
+    "resource": "modu_app.lab_task",
+    "columnStyle": {
+     "no": {
+      "title": "任务号",
+      "width": 120
+     },
+     "sample_no": {
+      "title": "样品号",
+      "width": 130
+     },
+     "order_no": {
+      "title": "采样单",
+      "width": 130
+     },
+     "factor_code": {
+      "title": "因子",
+      "width": 80
+     },
+     "tester_name": {
+      "title": "检测人",
+      "width": 80
+     },
+     "result_value": {
+      "title": "测定值",
+      "width": 80,
+      "emptyText": "未录入"
+     },
+     "qc_verdict": {
+      "title": "质控结论",
+      "render": "tag",
+      "width": 90
+     },
+     "judge": {
+      "title": "判定",
+      "render": "tag",
+      "width": 80
+     },
+     "limit_no": {
+      "title": "判定依据",
+      "width": 90
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "selectable": false,
+    "pageSize": 200,
+    "size": "small",
+    "emptyText": "无匹配结果",
+    "scrollX": 880
+   },
+   "events": {}
+  },
+  "factorFilterBar": {
+   "type": "FilterBar",
+   "props": {
+    "fields": [
+     {
+      "name": "factor",
+      "label": "因子代码",
+      "type": "text",
+      "placeholder": "如 YZ-001（空 = 全部）"
+     }
+    ],
+    "submitText": "过滤",
+    "resetText": "重置",
+    "inline": true
+   },
+   "events": {
+    "query": [
+     {
+      "kind": "state.set",
+      "path": "/factorFilter",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/factorFilter",
+      "value": {
+       "$expr": "v.factor ?? \"\"",
+       "env": {
+        "v": {
+         "$event": "values"
+        }
+       }
+      }
+     }
+    ],
+    "reset": [
+     {
+      "kind": "state.set",
+      "path": "/factorFilter",
+      "value": ""
+     }
+    ]
+   }
+  }
+ }
+}

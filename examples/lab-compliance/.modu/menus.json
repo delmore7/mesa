@@ -1,0 +1,439 @@
+[
+ {
+  "id": "m-lab-compliance",
+  "parentId": null,
+  "label": "化验合规台账",
+  "icon": "🧪",
+  "order": 40,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-overview",
+  "parentId": "m-lab-compliance",
+  "label": "合规总览",
+  "kind": "link",
+  "path": "/pages/overview",
+  "order": 41,
+  "enabled": true,
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000,
+  "permission": {
+   "obj": "modu.page.overview.read",
+   "act": "read"
+  }
+ },
+ {
+  "id": "m-lab-person",
+  "parentId": "m-lab-compliance",
+  "label": "化验人员台账",
+  "kind": "link",
+  "path": "/pages/person-list",
+  "order": 42,
+  "enabled": true,
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000,
+  "permission": {
+   "obj": "modu.page.person-list.read",
+   "act": "read"
+  }
+ },
+ {
+  "id": "m-lab-cert",
+  "parentId": "m-lab-compliance",
+  "label": "人员证照",
+  "kind": "link",
+  "path": "/pages/cert-list",
+  "order": 43,
+  "enabled": true,
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000,
+  "permission": {
+   "obj": "modu.page.cert-list.read",
+   "act": "read"
+  }
+ },
+ {
+  "id": "m-lab-permit",
+  "parentId": "m-lab-compliance",
+  "label": "排污许可证",
+  "kind": "link",
+  "path": "/pages/permit-detail",
+  "order": 44,
+  "enabled": true,
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000,
+  "permission": {
+   "obj": "modu.page.permit-detail.read",
+   "act": "read"
+  }
+ },
+ {
+  "id": "m-lab-config",
+  "parentId": null,
+  "label": "基础配置",
+  "icon": "⚙️",
+  "order": 50,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-seq",
+  "parentId": "m-lab-config",
+  "label": "编号规则",
+  "kind": "link",
+  "path": "/pages/seq-rule-list",
+  "order": 51,
+  "enabled": true,
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000,
+  "permission": {
+   "obj": "modu.page.seq-rule-list.read",
+   "act": "read"
+  }
+ },
+ {
+  "id": "m-lab-sampling",
+  "parentId": null,
+  "label": "采样管理",
+  "icon": "💧",
+  "order": 55,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-plan",
+  "parentId": "m-lab-sampling",
+  "label": "采样计划",
+  "kind": "link",
+  "path": "/pages/plan-list",
+  "order": 56,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.plan-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-sample",
+  "parentId": "m-lab-sampling",
+  "label": "采样单",
+  "kind": "link",
+  "path": "/pages/sample-list",
+  "order": 57,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.sample-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-mobile",
+  "parentId": "m-lab-sampling",
+  "label": "现场采样（移动端）",
+  "kind": "link",
+  "path": "/pages/mobile-sampling",
+  "order": 58,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.mobile-sampling.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-testing",
+  "parentId": null,
+  "label": "检测管理",
+  "icon": "🧫",
+  "order": 60,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-factor",
+  "parentId": "m-lab-testing",
+  "label": "检测因子",
+  "kind": "link",
+  "path": "/pages/factor-list",
+  "order": 61,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.factor-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-method",
+  "parentId": "m-lab-testing",
+  "label": "检验方法",
+  "kind": "link",
+  "path": "/pages/method-list",
+  "order": 62,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.method-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-curve",
+  "parentId": "m-lab-testing",
+  "label": "标准曲线",
+  "kind": "link",
+  "path": "/pages/curve-list",
+  "order": 63,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.curve-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-qc",
+  "parentId": "m-lab-testing",
+  "label": "质控图管理",
+  "kind": "link",
+  "path": "/pages/qc-chart-list",
+  "order": 64,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.qc-chart-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-limit",
+  "parentId": "m-lab-testing",
+  "label": "排放限值",
+  "kind": "link",
+  "path": "/pages/limit-list",
+  "order": 65,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.limit-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-task",
+  "parentId": "m-lab-testing",
+  "label": "检测任务",
+  "kind": "link",
+  "path": "/pages/task-list",
+  "order": 66,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.task-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-os",
+  "parentId": "m-lab-testing",
+  "label": "委外检验",
+  "kind": "link",
+  "path": "/pages/outsource-list",
+  "order": 67,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.outsource-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-reporting",
+  "parentId": null,
+  "label": "报告与统计",
+  "icon": "📊",
+  "order": 70,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-report",
+  "parentId": "m-lab-reporting",
+  "label": "报告编制",
+  "kind": "link",
+  "path": "/pages/report-list",
+  "order": 71,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.report-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-stat",
+  "parentId": "m-lab-reporting",
+  "label": "查询统计",
+  "kind": "link",
+  "path": "/pages/stat-view",
+  "order": 72,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.stat-view.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-trace",
+  "parentId": "m-lab-reporting",
+  "label": "数据溯源",
+  "kind": "link",
+  "path": "/pages/trace-view",
+  "order": 73,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.trace-view.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-reagent",
+  "parentId": null,
+  "label": "药剂管理",
+  "icon": "⚗️",
+  "order": 75,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-reagent-list",
+  "parentId": "m-lab-reagent",
+  "label": "药剂台账",
+  "kind": "link",
+  "path": "/pages/reagent-list",
+  "order": 76,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.reagent-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-issue",
+  "parentId": "m-lab-reagent",
+  "label": "领用出库",
+  "kind": "link",
+  "path": "/pages/issue-list",
+  "order": 77,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.issue-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-flow",
+  "parentId": "m-lab-reagent",
+  "label": "库存流水",
+  "kind": "link",
+  "path": "/pages/flow-list",
+  "order": 78,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.flow-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-check",
+  "parentId": "m-lab-reagent",
+  "label": "库存盘点",
+  "kind": "link",
+  "path": "/pages/check-list",
+  "order": 79,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.check-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-metering",
+  "parentId": null,
+  "label": "计量管理",
+  "icon": "🔧",
+  "order": 80,
+  "enabled": true,
+  "kind": "group",
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-equip",
+  "parentId": "m-lab-metering",
+  "label": "器具台账",
+  "kind": "link",
+  "path": "/pages/equip-list",
+  "order": 81,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.equip-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ },
+ {
+  "id": "m-lab-eqrec",
+  "parentId": "m-lab-metering",
+  "label": "校验检验记录",
+  "kind": "link",
+  "path": "/pages/eqrec-list",
+  "order": 82,
+  "enabled": true,
+  "permission": {
+   "obj": "modu.page.eqrec-list.read",
+   "act": "read"
+  },
+  "createdAt": 1730000000000,
+  "updatedAt": 1730000000000
+ }
+]

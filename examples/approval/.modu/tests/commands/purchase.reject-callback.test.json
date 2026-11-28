@@ -1,0 +1,82 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.reject-callback"
+ },
+ "tier": "④",
+ "note": "审批拒绝回调（onReject）：与通过回调同构，落 rejected + 实例 id + 意见。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2803",
+     "status": "in_review",
+     "owner_id": "u-wang"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "回调拒绝：status rejected + 意见落单",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-9",
+    "comment": "预算冻结",
+    "decidedBy": "u-cai",
+    "decidedAt": "2026-11-18T08:05:00Z"
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2803",
+       "status": "rejected",
+       "approved_ref": "appr-9",
+       "decided_comment": "预算冻结",
+       "approved_by": "u-cai"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "已终结单再回调（新实例）：规则拒",
+   "input": {
+    "resourceId": "r-1",
+    "instanceId": "appr-10"
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "status": "rejected",
+       "approved_ref": "appr-9"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

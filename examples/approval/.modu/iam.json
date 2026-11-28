@@ -1,0 +1,296 @@
+{
+ "version": 1,
+ "orgs": [
+  {
+   "id": "o-coy",
+   "parentId": null,
+   "code": "COY",
+   "name": "示例公司",
+   "orgType": "company",
+   "path": "/o-coy/",
+   "sort": 1,
+   "status": "active"
+  },
+  {
+   "id": "o-proc",
+   "parentId": "o-coy",
+   "code": "PROC",
+   "name": "采购部",
+   "orgType": "department",
+   "path": "/o-coy/o-proc/",
+   "sort": 2,
+   "status": "active"
+  },
+  {
+   "id": "o-fin",
+   "parentId": "o-coy",
+   "code": "FIN",
+   "name": "财务部",
+   "orgType": "department",
+   "path": "/o-coy/o-fin/",
+   "sort": 3,
+   "status": "active"
+  }
+ ],
+ "roles": [
+  {
+   "id": "r-super",
+   "code": "super_admin",
+   "name": "超级管理员",
+   "description": "兜底超管：不可删除、不可自我降权（403 LAST_SUPER_ADMIN / SELF_DEMOTION）；兼任审批链的大额终审人（总经理步显式 approver=u-admin）",
+   "isBuiltin": true,
+   "isProtected": true,
+   "sort": 1
+  },
+  {
+   "id": "r-applicant",
+   "code": "purchase_applicant",
+   "name": "采购专员",
+   "description": "建单/编辑/提交/撤回自己的申请单（purchase_requests 走 self：owner_id 由 $actor 盖章），在审批收件箱发起审批并看自己单据的进展",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 10
+  },
+  {
+   "id": "r-lead",
+   "code": "purchase_lead",
+   "name": "采购主管",
+   "description": "审批链第一环（role 快照解析）：审批收件箱里通过/拒绝/转交；业务数据只读本组织及下级（own_org_subtree）的申请单",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 20
+  },
+  {
+   "id": "r-fin",
+   "code": "finance_lead",
+   "name": "财务",
+   "description": "审批链第二环（≥1000 条件步）+ 采购登记（purchase.register）；申请单与登记台账全量只读（tenant）",
+   "isBuiltin": false,
+   "isProtected": false,
+   "sort": 30
+  }
+ ],
+ "users": [
+  {
+   "id": "u-admin",
+   "username": "admin",
+   "nickname": "管理员（兼总经理终审）",
+   "email": "admin@example.invalid",
+   "status": "active",
+   "orgId": "o-coy",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-zhang",
+   "username": "proc.zhang",
+   "nickname": "张专员（采购部）",
+   "status": "active",
+   "orgId": "o-proc",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-wang",
+   "username": "proc.wang",
+   "nickname": "王专员（采购部）",
+   "status": "active",
+   "orgId": "o-proc",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-li",
+   "username": "lead.li",
+   "nickname": "李主管（采购部）",
+   "status": "active",
+   "orgId": "o-proc",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  },
+  {
+   "id": "u-cai",
+   "username": "fin.cai",
+   "nickname": "钱会计（财务部）",
+   "status": "active",
+   "orgId": "o-fin",
+   "createdAt": 1730000000000,
+   "updatedAt": 1730000000000
+  }
+ ],
+ "userRoles": [
+  {
+   "userId": "u-admin",
+   "roleId": "r-super"
+  },
+  {
+   "userId": "u-zhang",
+   "roleId": "r-applicant"
+  },
+  {
+   "userId": "u-wang",
+   "roleId": "r-applicant"
+  },
+  {
+   "userId": "u-li",
+   "roleId": "r-lead"
+  },
+  {
+   "userId": "u-cai",
+   "roleId": "r-fin"
+  }
+ ],
+ "rolePermissions": [
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.user.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.user.write",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.role.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.menu.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.dict.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.system.audit.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.purchase-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.purchase-records.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.page.approvals.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "purchase.request.create",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "purchase.request.submit",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "purchase.register",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.purchase_requests.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-super",
+   "permissionCode": "modu.resource.modu_app.purchase_records.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "modu.page.purchase-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "modu.page.approvals.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "purchase.request.create",
+   "dataScope": "self"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "purchase.request.submit",
+   "dataScope": "self"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "modu.resource.modu_app.purchase_requests.read",
+   "dataScope": "self"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "modu.resource.modu_app.purchase_requests.update",
+   "dataScope": "self"
+  },
+  {
+   "roleId": "r-lead",
+   "permissionCode": "modu.page.purchase-list.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-lead",
+   "permissionCode": "modu.page.approvals.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-lead",
+   "permissionCode": "modu.resource.modu_app.purchase_requests.read",
+   "dataScope": "own_org_subtree"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "modu.page.purchase-records.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "modu.page.approvals.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "purchase.register",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "modu.resource.modu_app.purchase_requests.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "modu.resource.modu_app.purchase_records.read",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-applicant",
+   "permissionCode": "modu.attachment.write",
+   "dataScope": "tenant"
+  },
+  {
+   "roleId": "r-fin",
+   "permissionCode": "modu.attachment.write",
+   "dataScope": "tenant"
+  }
+ ],
+ "note": "org 档：审批链的审批人解析走 role 快照（purchase_lead / finance_lead），大额终审走显式 approver。审批通过/拒绝端点不查 casbin 码，查的是「操作者是否在当前步审批人快照里」（含代理），所以主管/财务没有审批类命令码——审批权不在权限矩阵里重复表达。回调命令（approve/reject-callback）以提交人身份执行，permission 是提交人的 submit 码——这个信任边界见 README G1。 附件上传要 modu.attachment.write（初版漏配，Upload mode:server 对申请人 403——上传是申请流程的一部分，已补给申请人/财务；iam.json 惰性 mtime 热加载，不用重启）。"
+}

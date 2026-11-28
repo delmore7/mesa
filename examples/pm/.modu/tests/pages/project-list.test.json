@@ -1,0 +1,286 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "project-list"
+  },
+  "tier": "④",
+  "note": "项目台账（Drawer 形态）：mount 取数；行操作按 key 分流（编辑开编辑抽屉 / 结项开结项抽屉）；点行开详情抽屉并 watch 重取关联任务（命令执行由命令用例与场景用例守，这里守装配与状态）。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.projects": [
+          {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "active",
+            "manager": "pm.chen",
+            "start_date": "2026-10-12",
+            "due_date": "2026-12-20",
+            "late": false
+          },
+          {
+            "id": "p-2",
+            "code": "P-2509",
+            "name": "ERP 接口一期",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "closed",
+            "manager": "pm.chen",
+            "start_date": "2026-06-01",
+            "due_date": "2026-09-30",
+            "late": false
+          }
+        ],
+        "modu_app.tasks": [
+          {
+            "id": "t-1",
+            "project_code": "P-2601",
+            "title": "需求确认会",
+            "assignee": "dev.liu",
+            "status": "done",
+            "progress": 100,
+            "due_date": "2026-10-20",
+            "late": false
+          },
+          {
+            "id": "t-2",
+            "project_code": "P-2509",
+            "title": "联调验收",
+            "assignee": "qa.zhao",
+            "status": "done",
+            "progress": 100,
+            "due_date": "2026-09-20",
+            "late": false
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 行集进状态",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          }
+        ],
+        "state": {
+          "/rows": [
+            {
+              "id": "p-1",
+              "code": "P-2601",
+              "name": "MES 二期实施",
+              "customer_code": "C-1001",
+              "type": "delivery",
+              "status": "active",
+              "manager": "pm.chen",
+              "start_date": "2026-10-12",
+              "due_date": "2026-12-20",
+              "late": false
+            },
+            {
+              "id": "p-2",
+              "code": "P-2509",
+              "name": "ERP 接口一期",
+              "customer_code": "C-1001",
+              "type": "delivery",
+              "status": "closed",
+              "manager": "pm.chen",
+              "start_date": "2026-06-01",
+              "due_date": "2026-09-30",
+              "late": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "行操作「编辑」→ 行写进 /actRow 并打开编辑抽屉",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowAction",
+            "payload": {
+              "row": {
+                "id": "p-1",
+                "code": "P-2601",
+                "name": "MES 二期实施",
+                "customer_code": "C-1001",
+                "type": "delivery",
+                "status": "active",
+                "manager": "pm.chen",
+                "start_date": "2026-10-12",
+                "due_date": "2026-12-20",
+                "late": false
+              },
+              "key": "edit"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/actRow": {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "active",
+            "manager": "pm.chen",
+            "start_date": "2026-10-12",
+            "due_date": "2026-12-20",
+            "late": false
+          },
+          "/editOpen": true
+        }
+      }
+    },
+    {
+      "name": "行操作「结项」→ 打开结项抽屉（同一行操作入口按 key 分流）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowAction",
+            "payload": {
+              "row": {
+                "id": "p-1",
+                "code": "P-2601",
+                "name": "MES 二期实施",
+                "customer_code": "C-1001",
+                "type": "delivery",
+                "status": "active",
+                "manager": "pm.chen",
+                "start_date": "2026-10-12",
+                "due_date": "2026-12-20",
+                "late": false
+              },
+              "key": "close"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/actRow": {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "active",
+            "manager": "pm.chen",
+            "start_date": "2026-10-12",
+            "due_date": "2026-12-20",
+            "late": false
+          }
+        }
+      }
+    },
+    {
+      "name": "点行 → 详情抽屉打开 + watch 按项目编码重取关联任务",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "table",
+            "name": "rowClick",
+            "payload": {
+              "row": {
+                "id": "p-1",
+                "code": "P-2601",
+                "name": "MES 二期实施",
+                "customer_code": "C-1001",
+                "type": "delivery",
+                "status": "active",
+                "manager": "pm.chen",
+                "start_date": "2026-10-12",
+                "due_date": "2026-12-20",
+                "late": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          }
+        ],
+        "state": {
+          "/detailOpen": true,
+          "/detailRow": {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "customer_code": "C-1001",
+            "type": "delivery",
+            "status": "active",
+            "manager": "pm.chen",
+            "start_date": "2026-10-12",
+            "due_date": "2026-12-20",
+            "late": false
+          },
+          "/detailTasks": [
+            {
+              "id": "t-1",
+              "project_code": "P-2601",
+              "title": "需求确认会",
+              "assignee": "dev.liu",
+              "status": "done",
+              "progress": 100,
+              "due_date": "2026-10-20",
+              "late": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "新建按钮 → 新建抽屉打开（表单提交走命令，由命令用例守）",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "event": {
+            "element": "addProject",
+            "name": "press",
+            "payload": {}
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/newOpen": true
+        }
+      }
+    }
+  ]
+}

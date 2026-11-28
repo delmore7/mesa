@@ -1,0 +1,382 @@
+[
+ {
+  "id": "purchase.create",
+  "permission": "purchase.request.create",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "建档（draft）。幂等键 = 单号：重复提交返回首次结果（与单号唯一同向）；被规则拒绝的提交不进幂等索引。owner_id 由执行器盖章（$actor）——申请人 self 数据范围靠它。\n可选字段（品类缺省 office，供应商/说明/附件）走 compute 兜底成 nil 再落库：声明式 persist 里直写 `$input.x`，表单留空时整条命令 STEP_REF_DANGLING（shop G6 / pm G6 同款，已按现行绕行处理）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.create-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.category",
+     "expr": "input.category == nil ? \"office\" : input.category"
+    },
+    {
+     "into": "derived.vendor",
+     "expr": "input.vendor == nil ? nil : input.vendor"
+    },
+    {
+     "into": "derived.reason",
+     "expr": "input.reason == nil ? nil : input.reason"
+    },
+    {
+     "into": "derived.invoice",
+     "expr": "input.invoice == nil ? nil : input.invoice"
+    },
+    {
+     "into": "derived.org_id",
+     "expr": "org == nil ? nil : org.id"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.purchase_requests",
+    "values": {
+     "code": "$input.code",
+     "title": "$input.title",
+     "category": "$derived.category",
+     "amount": "$input.amount",
+     "vendor": "$derived.vendor",
+     "reason": "$derived.reason",
+     "invoice": "$derived.invoice",
+     "status": "draft",
+     "owner_id": "$actor",
+     "org_id": "$derived.org_id"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.update",
+  "permission": "purchase.request.create",
+  "idempotentBy": [
+   "reqId"
+  ],
+  "note": "编辑草稿单（规则限定 draft；单号是业务主键不改）。可选字段 compute 兜底回填当前值；幂等键 reqId 由页面现算。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.title",
+     "expr": "input.title == nil ? (entity == nil ? nil : entity.title) : input.title"
+    },
+    {
+     "into": "derived.category",
+     "expr": "input.category == nil ? (entity == nil ? nil : entity.category) : input.category"
+    },
+    {
+     "into": "derived.amount",
+     "expr": "input.amount == nil ? (entity == nil ? nil : entity.amount) : input.amount"
+    },
+    {
+     "into": "derived.vendor",
+     "expr": "input.vendor == nil ? (entity == nil ? nil : entity.vendor) : input.vendor"
+    },
+    {
+     "into": "derived.reason",
+     "expr": "input.reason == nil ? (entity == nil ? nil : entity.reason) : input.reason"
+    },
+    {
+     "into": "derived.invoice",
+     "expr": "input.invoice == nil ? (entity == nil ? nil : entity.invoice) : input.invoice"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.update-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "title": "$derived.title",
+     "category": "$derived.category",
+     "amount": "$derived.amount",
+     "vendor": "$derived.vendor",
+     "reason": "$derived.reason",
+     "invoice": "$derived.invoice"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.submit",
+  "permission": "purchase.request.submit",
+  "idempotentBy": [
+   "reqId"
+  ],
+  "note": "提交审批（draft → in_review）。幂等键 reqId 由页面按次现算（幂等机制焊死必填）：撤回后再次提交是新 reqId，照常执行；同 reqId 重放返回首次结果。重复提交（同单再点）由规则拒（entity.status != draft）。提交只推业务状态，审批实例由申请人在「审批收件箱」对同一行发起（resourceId = 行 id）——两个动作不同源是本轮对照的记录之一（README G5）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.submit-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "status": "in_review"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.approve-callback",
+  "permission": "purchase.request.submit",
+  "idempotentBy": [
+   "instanceId"
+  ],
+  "note": "审批通过回调（approvals.json onApprove）。outbox 的 approval.callback 事件以**提交人身份**触发本命令（引擎路径专属：/api/cmd 直呼 422 APPROVAL_CALLBACK_SYSTEM_ONLY——G1 已修），所以 permission 必须是提交人也持有的码。幂等键 = 审批实例 id：outbox 重试安全，且天然拦截「同一实例二次落账」；换一个实例的重复回调由 approve-callback-check 的 in_review 闸门拒。\napproved_ref 回填实例 id（审批人/时间真章在实例 steps 里，decidedBy/decidedAt 随回调下发——G4 已修）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "id": "$input.resourceId"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.approve-callback-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.comment",
+     "expr": "input.comment == nil ? nil : input.comment"
+    },
+    {
+     "into": "derived.decided_by",
+     "expr": "input.decidedBy == nil ? nil : input.decidedBy"
+    },
+    {
+     "into": "derived.decided_at",
+     "expr": "input.decidedAt == nil ? nil : input.decidedAt"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "status": "approved",
+     "approved_ref": "$input.instanceId",
+     "decided_comment": "$derived.comment",
+     "approved_by": "$derived.decided_by",
+     "decided_at": "$derived.decided_at"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.reject-callback",
+  "permission": "purchase.request.submit",
+  "idempotentBy": [
+   "instanceId"
+  ],
+  "note": "审批拒绝回调（approvals.json onReject）：与通过回调同构，落 rejected + 实例 id + 意见。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "id": "$input.resourceId"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.reject-callback-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.comment",
+     "expr": "input.comment == nil ? nil : input.comment"
+    },
+    {
+     "into": "derived.decided_by",
+     "expr": "input.decidedBy == nil ? nil : input.decidedBy"
+    },
+    {
+     "into": "derived.decided_at",
+     "expr": "input.decidedAt == nil ? nil : input.decidedAt"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "status": "rejected",
+     "approved_ref": "$input.instanceId",
+     "decided_comment": "$derived.comment",
+     "approved_by": "$derived.decided_by",
+     "decided_at": "$derived.decided_at"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.register",
+  "permission": "purchase.register",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "采购登记（财务）。幂等键 = 申请单号（input.code），与「一单一登记」唯一索引同向。初版误写 requestCode（input 里没有这个键）——幂等键引用缺位不报错、所有调用共享同一个 undefined 缓存键，表现为「不同的单都返回第一次登记的结果」，已修并记入 README G8。beforeLoad 同时载申请单（状态/金额上限）与已登记行（查重）。登记金额可低于申请金额（实采价），超过即拒。persist 两写：插入登记行 + 申请单状态推 purchased（同一条命令、同一事务）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    },
+    {
+     "from": "modu_app.purchase_records",
+     "by": {
+      "request_code": "$input.code"
+     },
+     "into": "record"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.register-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.buyer",
+     "expr": "input.buyer == nil ? nil : input.buyer"
+    },
+    {
+     "into": "derived.purchased_at",
+     "expr": "input.purchasedAt == nil ? nil : input.purchasedAt"
+    },
+    {
+     "into": "derived.note",
+     "expr": "input.note == nil ? nil : input.note"
+    },
+    {
+     "into": "derived.org_id",
+     "expr": "org == nil ? nil : org.id"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.purchase_records",
+    "values": {
+     "request_code": "$input.code",
+     "registered_amount": "$input.registeredAmount",
+     "buyer": "$derived.buyer",
+     "purchased_at": "$derived.purchased_at",
+     "note": "$derived.note",
+     "owner_id": "$actor",
+     "org_id": "$derived.org_id"
+    }
+   },
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "status": "purchased"
+    }
+   }
+  ]
+ },
+ {
+  "id": "purchase.cancel",
+  "permission": "purchase.request.create",
+  "idempotentBy": [
+   "reqId"
+  ],
+  "note": "撤回申请（draft/in_review → cancelled）。幂等键 reqId 页面按次现算（幂等机制焊死必填；撤回后可重新编辑再提交，新 reqId 照常执行）。**审批中撤回只推业务状态，审批实例不联动**——实例仍挂在审批人收件箱，需要申请人再走收件箱的「撤回」（README G7）。已通过/已登记的单不可撤（规则拒）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.purchase_requests",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "purchase.cancel-check",
+     "into": "decision"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.purchase_requests",
+    "id": "$entity.id",
+    "values": {
+     "status": "cancelled"
+    }
+   }
+  ]
+ }
+]

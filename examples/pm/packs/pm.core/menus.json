@@ -1,0 +1,85 @@
+[
+  {
+    "id": "m-pm",
+    "parentId": null,
+    "label": "项目管理",
+    "icon": "🗂",
+    "order": 30,
+    "enabled": true,
+    "kind": "group",
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-overview",
+    "parentId": "m-pm",
+    "label": "项目总览",
+    "kind": "link",
+    "path": "/pages/pm-overview",
+    "order": 31,
+    "enabled": true,
+    "permission": { "obj": "modu.page.pm-overview.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-projects",
+    "parentId": "m-pm",
+    "label": "项目台账",
+    "kind": "link",
+    "path": "/pages/project-list",
+    "order": 32,
+    "enabled": true,
+    "permission": { "obj": "modu.page.project-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-tasks",
+    "parentId": "m-pm",
+    "label": "任务跟踪",
+    "kind": "link",
+    "path": "/pages/task-board",
+    "order": 33,
+    "enabled": true,
+    "permission": { "obj": "modu.page.task-board.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-milestones",
+    "parentId": "m-pm",
+    "label": "里程碑",
+    "kind": "link",
+    "path": "/pages/milestone-list",
+    "order": 34,
+    "enabled": true,
+    "permission": { "obj": "modu.page.milestone-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-customers",
+    "parentId": "m-pm",
+    "label": "客户档案",
+    "kind": "link",
+    "path": "/pages/customer-list",
+    "order": 35,
+    "enabled": true,
+    "permission": { "obj": "modu.page.customer-list.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-pm-overdue",
+    "parentId": "m-pm",
+    "label": "延期预警",
+    "kind": "link",
+    "path": "/pages/overdue-board",
+    "order": 36,
+    "enabled": true,
+    "permission": { "obj": "modu.page.overdue-board.read", "act": "read" },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  }
+]

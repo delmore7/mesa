@@ -1,0 +1,65 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.cancel-check"
+ },
+ "tier": "①",
+ "note": "撤回闸门：draft/in_review 可撤，已终结不撤。",
+ "cases": [
+  {
+   "name": "草稿可撤",
+   "env": {
+    "input": {
+     "code": "PR-2601"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "draft"
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "审批中可撤",
+   "env": {
+    "input": {
+     "code": "PR-2601"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "in_review"
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "已通过不撤",
+   "env": {
+    "input": {
+     "code": "PR-2591"
+    },
+    "entity": {
+     "id": "r-2",
+     "status": "approved"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "只有草稿或审批中的单可撤回（已通过/已登记的单不撤）"
+   }
+  },
+  {
+   "name": "单不存在",
+   "env": {
+    "input": {
+     "code": "PR-9999"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单不存在"
+   }
+  }
+ ]
+}

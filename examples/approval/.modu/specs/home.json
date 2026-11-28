@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "id": "home",
+  "title": "首页",
+  "app": "approval",
+  "group": "业务页面",
+  "description": "项目初始页面：由「创建工程」生成，可直接在页面编排里改。",
+  "state": {
+    "/count": 0
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 16,
+        "fullWidth": true
+      },
+      "children": [
+        "title",
+        "card"
+      ]
+    },
+    "title": {
+      "type": "Text",
+      "props": {
+        "text": "欢迎使用本项目",
+        "level": 3,
+        "strong": true
+      }
+    },
+    "card": {
+      "type": "Card",
+      "props": {
+        "title": "下一步"
+      },
+      "children": [
+        "hint"
+      ]
+    },
+    "hint": {
+      "type": "Text",
+      "props": {
+        "text": "在 studio 的「页面编排」里增删物料；配置会同步回 .modu/ 目录。",
+        "type": "secondary"
+      }
+    }
+  }
+}

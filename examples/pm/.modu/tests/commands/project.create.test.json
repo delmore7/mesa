@@ -1,0 +1,227 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "project.create"
+  },
+  "tier": "④",
+  "note": "立项：客户存在性 + 编码查重 + 日期次序三个闸门全在规则里；status 由 persist 写 active 初始值。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [
+        {
+          "id": "c-1",
+          "code": "C-1001",
+          "name": "华信制造",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.projects": [
+        {
+          "id": "p-1",
+          "code": "P-2601",
+          "name": "MES 二期实施",
+          "customer_code": "C-1001",
+          "status": "active",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常立项",
+      "input": {
+        "code": "P-2605",
+        "name": "仓储 WMS 实施",
+        "customerCode": "C-1001",
+        "type": "delivery",
+        "manager": "pm.chen",
+        "startDate": "2026-11-20",
+        "dueDate": "2027-01-31",
+        "note": ""
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601"
+            },
+            {
+              "code": "P-2605",
+              "name": "仓储 WMS 实施",
+              "customer_code": "C-1001",
+              "status": "active",
+              "start_date": "2026-11-20",
+              "due_date": "2027-01-31",
+              "late": false,
+              "owner_id": "u-chen"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "客户不存在被拒",
+      "input": {
+        "code": "P-2606",
+        "name": "无主项目",
+        "customerCode": "C-9999",
+        "type": "delivery"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601"
+            },
+            {
+              "code": "P-2605"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "项目编码撞既有项目被拒",
+      "input": {
+        "code": "P-2601",
+        "name": "重复编码",
+        "customerCode": "C-1001",
+        "type": "delivery"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601"
+            },
+            {
+              "code": "P-2605"
+            }
+          ]
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "计划完成早于启动被拒",
+      "input": {
+        "code": "P-2607",
+        "name": "日期倒挂",
+        "customerCode": "C-1001",
+        "type": "internal",
+        "startDate": "2026-12-01",
+        "dueDate": "2026-11-01"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同编码重放幂等",
+      "input": {
+        "code": "P-2605",
+        "name": "仓储 WMS 实施",
+        "customerCode": "C-1001",
+        "type": "delivery",
+        "manager": "pm.chen",
+        "startDate": "2026-11-20",
+        "dueDate": "2027-01-31",
+        "note": ""
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601"
+            },
+            {
+              "code": "P-2605"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    },
+    {
+      "name": "只填必填项：type 缺省 delivery，其余可选项落 null（可选字段 compute 兜底）",
+      "input": {
+        "code": "P-2610",
+        "name": "最小立项",
+        "customerCode": "C-1001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601"
+            },
+            {
+              "code": "P-2605"
+            },
+            {
+              "code": "P-2610",
+              "name": "最小立项",
+              "customer_code": "C-1001",
+              "type": "delivery",
+              "status": "active",
+              "manager": null,
+              "start_date": null,
+              "due_date": null,
+              "late": false,
+              "owner_id": "u-chen"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@modu/providers",
+  "version": "0.1.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "modu 目录/身份 Provider：local/http 混合目录树（收编自 workflow-server @workflow/providers，见 src 头注与 docs/requirements/deployment.md）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modu/persistence": "*",
+    "kysely": "^0.28.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "notify.ack-check",
+    "resource": "modu_app.notifications",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "通知不存在"
+        }
+      },
+      {
+        "when": "entity.status == \"read\"",
+        "then": {
+          "allow": false,
+          "reason": "该通知已确认过（幂等拒绝，不产生第二次写）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "确认闸门：存在性 + 未确认。entity 由 beforeLoad 从真表读；幂等拒绝给人话理由（同单号重放走命令幂等缓存，是另一层）。"
+  },
+  {
+    "id": "notify.send-check",
+    "resource": "modu_app.notifications",
+    "kind": "judge",
+    "inputs": [
+      "input"
+    ],
+    "rules": [
+      {
+        "when": "input.ref == nil or input.ref == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "ref 必填（投递幂等键）"
+        }
+      },
+      {
+        "when": "input.title == nil or input.title == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "title 必填"
+        }
+      },
+      {
+        "when": "input.body == nil or input.body == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "body 必填"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "出向通知的入参闸门：ref/title/body 三件套。渠道可用性不在这里判（渠道在 notification_channel 行里，缺了就等重试告警）。"
+  }
+]

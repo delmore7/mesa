@@ -1,0 +1,65 @@
+{
+  "target": {
+    "kind": "rule",
+    "id": "leave.submit-check"
+  },
+  "tier": "①",
+  "note": "提交闸门：单号/类型/日期/天数/事由 + 参数表上限。阈值读 params（annual_left_total / max_single_days）——params 缺失时比较为假即放行，绝不因为「没配」就误拦。",
+  "cases": [
+    {
+      "name": "正常年假走 default（放行）",
+      "env": {
+        "input": { "ref": "LV-1", "applicantId": "u-alice", "type": "annual", "startDate": "2026-11-10", "endDate": "2026-11-12", "days": 3, "reason": "家里有事" },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "年假超出台账上限被拒",
+      "env": {
+        "input": { "ref": "LV-2", "applicantId": "u-alice", "type": "annual", "startDate": "2026-11-10", "endDate": "2026-12-10", "days": 22, "reason": "长假" },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": { "allow": false, "reason": "年假天数超出台账上限（params.annual_left_total，改阈值不发版）" }
+    },
+    {
+      "name": "单次天数超上限被拒（病假不受年假台账约束但受单次上限）",
+      "env": {
+        "input": { "ref": "LV-3", "applicantId": "u-bob", "type": "sick", "startDate": "2026-11-10", "endDate": "2026-12-10", "days": 20, "reason": "手术休养" },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": { "allow": false, "reason": "单次请假超过上限（params.max_single_days），请分单提交或走线下备案" }
+    },
+    {
+      "name": "结束日期早于开始日期被拒",
+      "env": {
+        "input": { "ref": "LV-4", "applicantId": "u-alice", "type": "annual", "startDate": "2026-11-12", "endDate": "2026-11-10", "days": 1, "reason": "x" },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": { "allow": false, "reason": "结束日期早于开始日期" }
+    },
+    {
+      "name": "未知类型被拒",
+      "env": {
+        "input": { "ref": "LV-5", "applicantId": "u-alice", "type": "remote", "startDate": "2026-11-10", "endDate": "2026-11-10", "days": 1, "reason": "x" },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": { "allow": false, "reason": "请假类型必须是 annual / sick / personal" }
+    },
+    {
+      "name": "缺事由被拒",
+      "env": {
+        "input": { "ref": "LV-6", "applicantId": "u-alice", "type": "personal", "startDate": "2026-11-10", "endDate": "2026-11-10", "days": 1 },
+        "params": { "annual_left_total": 5, "max_single_days": 15 }
+      },
+      "expect": { "allow": false, "reason": "请假事由必填" }
+    },
+    {
+      "name": "参数表没配阈值时不误拦（params 为 nil，比较为假）",
+      "env": {
+        "input": { "ref": "LV-7", "applicantId": "u-alice", "type": "annual", "startDate": "2026-11-10", "endDate": "2026-11-10", "days": 99, "reason": "x" }
+      },
+      "expect": "auto"
+    }
+  ]
+}

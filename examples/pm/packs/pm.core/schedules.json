@@ -1,0 +1,22 @@
+[
+  {
+    "id": "pm.task.overdue-scan",
+    "cron": "30 8 * * *",
+    "timeZone": "Asia/Shanghai",
+    "runMissed": true,
+    "command": "task.scan",
+    "actor": "u-scheduler",
+    "input": { "source": "timer" },
+    "note": "每天 08:30 扫一遍任务延期标记。input 不带 today：调度 input 是静态 JSON 取不到动态时间（shop 案例 G6 缺口），task.scan 的 compute 槽回退 now() 墙钟，调度路径照样算对。runMissed = 进程停机错过的那次补跑一次。actor 必须是 iam.json 里存在的用户——调度身份同样要过命令权限判定（r-sched 角色只有两个扫描命令码）。"
+  },
+  {
+    "id": "pm.project.overdue-scan",
+    "cron": "45 8 * * *",
+    "timeZone": "Asia/Shanghai",
+    "runMissed": true,
+    "command": "project.scan",
+    "actor": "u-scheduler",
+    "input": { "source": "timer" },
+    "note": "项目级延期扫描，与任务扫描错开 15 分钟，避免同窗口两个 batch 抢同一把调度锁。"
+  }
+]

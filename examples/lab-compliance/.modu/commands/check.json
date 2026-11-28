@@ -1,0 +1,274 @@
+[
+  {
+    "id": "lab.check.create",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "盘点开单：PD 发号 + 按范围冻结账面快照（受控读 many:true 拉范围内药剂行 → insertMany 落盘点行，book_qty = 当时的 stock_qty）。scope=全部药剂 → allRows；其余范围 → ctrlRows（scopeCtrl 必填且等于 scope，规则拦）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "enabled": true
+          },
+          "into": "allRows",
+          "many": true
+        },
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "ctrl": "$input.scopeCtrl"
+          },
+          "into": "ctrlRows",
+          "many": true,
+          "when": "input.scopeCtrl != nil && input.scopeCtrl != \"\""
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "PD"
+          },
+          "into": "pdRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.scope_rows",
+          "expr": "input.scope == \"全部药剂\" ? allRows : ctrlRows"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.pd_format",
+          "expr": "pdRule == nil ? nil : pdRule.format"
+        },
+        {
+          "into": "derived.pd_start",
+          "expr": "pdRule == nil ? nil : pdRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.check-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "PD",
+        "format": "$derived.pd_format",
+        "at": "$today",
+        "into": "derived.pdNo",
+        "start": "$derived.pd_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_check",
+        "values": {
+          "no": "$derived.pdNo.no",
+          "period": "$input.period",
+          "scope": "$input.scope",
+          "check_date": "$input.checkDate",
+          "by_no": "$actor",
+          "status": "待录入",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "insertMany",
+        "resource": "modu_app.lab_reagent_check_row",
+        "rows": "$derived.scope_rows",
+        "values": {
+          "check_no": "$derived.pdNo.no",
+          "reagent_no": "$item.no",
+          "reagent_id": "$item.id",
+          "book_qty": "$item.stock_qty",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.check.record",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "保存实盘：insertMany keyColumns=[check_no, reagent_no] upsert 落实盘/差异/结转后账面/差异原因（diff 与 stock_after = 快照+差异 由页面按冻结快照算，服务端可对账）；盘点单 待录入→待确认。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent_check",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.check_rows",
+          "expr": "type(input.rows) == \"string\" ? fromJSON(input.rows) : input.rows"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.check-record-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insertMany",
+        "resource": "modu_app.lab_reagent_check_row",
+        "rows": "$derived.check_rows",
+        "keyColumns": [
+          "check_no",
+          "reagent_no"
+        ],
+        "values": {
+          "check_no": "$input.no",
+          "reagent_no": "$item.reagentNo",
+          "reagent_id": "$item.reagentId",
+          "book_qty": "$item.bookQty",
+          "actual_qty": "$item.actualQty",
+          "diff": "$item.diff",
+          "stock_after": "$item.stockAfter",
+          "reason": "$item.reason",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent_check",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "待确认"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.check.close",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "结转差异并关闭：确认人 ≠ 盘点人（硬拦截，第二人确认）+ 差异行（filter diff≠0）分两束 insertMany 落 盘盈/盘亏 流水（no=盘点单号）+ updateMany 按 reagent_id 绝对值写回 stock_qty + 盘点单锁定已结转。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent_check",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent_check_row",
+          "by": {
+            "check_no": "$input.no"
+          },
+          "into": "checkRows",
+          "many": true
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.gain_rows",
+          "expr": "filter(checkRows, .diff > 0)"
+        },
+        {
+          "into": "derived.loss_rows",
+          "expr": "filter(checkRows, .diff < 0)"
+        },
+        {
+          "into": "derived.diff_rows",
+          "expr": "filter(checkRows, .diff != 0)"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.check-close-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insertMany",
+        "resource": "modu_app.lab_reagent_flow",
+        "rows": "$derived.gain_rows",
+        "values": {
+          "no": "$input.no",
+          "flow_date": "$input.closeDate",
+          "reagent_no": "$item.reagent_no",
+          "type": "盘盈",
+          "qty": "$item.diff",
+          "check_no": "$input.no",
+          "person_no": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "insertMany",
+        "resource": "modu_app.lab_reagent_flow",
+        "rows": "$derived.loss_rows",
+        "values": {
+          "no": "$input.no",
+          "flow_date": "$input.closeDate",
+          "reagent_no": "$item.reagent_no",
+          "type": "盘亏",
+          "qty": "$item.diff",
+          "check_no": "$input.no",
+          "person_no": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "updateMany",
+        "resource": "modu_app.lab_reagent",
+        "rows": "$derived.diff_rows",
+        "key": "reagent_id",
+        "values": {
+          "stock_qty": "$item.stock_after"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent_check",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "已结转",
+          "checker_no": "$actor",
+          "closed_at": "$input.closeAt"
+        }
+      }
+    ]
+  }
+]

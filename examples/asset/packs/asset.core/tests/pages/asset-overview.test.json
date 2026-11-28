@@ -1,0 +1,120 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "asset-overview"
+ },
+ "tier": "③",
+ "note": "资产总览：四路 mount 取数（明细 + 两组服务端聚合 + 借还明细）；图表/计数卡由状态装配，这里守接线。全程 GET。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.assets": [
+     {
+      "id": "a-1",
+      "code": "A-1001",
+      "category": "工具",
+      "status": "在库"
+     },
+     {
+      "id": "a-2",
+      "code": "A-1002",
+      "category": "IT",
+      "status": "领用"
+     },
+     {
+      "id": "a-3",
+      "code": "A-1003",
+      "category": "工具",
+      "status": "领用"
+     }
+    ],
+    "modu_app.asset_borrows": [
+     {
+      "id": "B-1001",
+      "code": "B-1001",
+      "asset_code": "A-1002",
+      "state": "借出",
+      "overdue": true
+     },
+     {
+      "id": "B-1002",
+      "code": "B-1002",
+      "asset_code": "A-1003",
+      "state": "借出",
+      "overdue": false
+     }
+    ]
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 明细与聚合进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.assets"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.assets",
+      "group": "status"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.assets",
+      "group": "category"
+     },
+     {
+      "op": "list",
+      "resource": "modu_app.asset_borrows"
+     }
+    ],
+    "state": {
+     "/assetRows": [
+      {
+       "id": "a-1",
+       "code": "A-1001",
+       "category": "工具",
+       "status": "在库"
+      },
+      {
+       "id": "a-2",
+       "code": "A-1002",
+       "category": "IT",
+       "status": "领用"
+      },
+      {
+       "id": "a-3",
+       "code": "A-1003",
+       "category": "工具",
+       "status": "领用"
+      }
+     ],
+     "/borrowRows": [
+      {
+       "id": "B-1001",
+       "code": "B-1001",
+       "asset_code": "A-1002",
+       "state": "借出",
+       "overdue": true
+      },
+      {
+       "id": "B-1002",
+       "code": "B-1002",
+       "asset_code": "A-1003",
+       "state": "借出",
+       "overdue": false
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+[
+ {
+  "id": "pglite",
+  "kind": "pglite",
+  "label": "项目自有库",
+  "enabled": true,
+  "readOnly": false
+ }
+]

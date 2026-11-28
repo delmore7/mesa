@@ -1,0 +1,106 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.sub-status.scan"
+ },
+ "tier": "③",
+ "note": "留样到期扫描（batch）：过期硬标 + 临期（UDF add_days_ns 做「今天+N 天」，阈值 params.lab_sub_keep_warn_days 守卫式）——params 未配置只判过期。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_sub": [
+    {
+     "id": "s-1",
+     "no": "LY-20261105-01",
+     "parent_no": "SP-20261105-01",
+     "kind": "留样",
+     "qty": 1000,
+     "unit": "mL",
+     "loc": "留样柜-L1",
+     "keep_until": "2026-11-10",
+     "keep_soon": false,
+     "keep_expired": false,
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "s-2",
+     "no": "LY-20261105-02",
+     "parent_no": "SP-20261105-01",
+     "kind": "留样",
+     "qty": 1000,
+     "unit": "mL",
+     "loc": "留样柜-L1",
+     "keep_until": "2026-11-24",
+     "keep_soon": false,
+     "keep_expired": false,
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "s-3",
+     "no": "LY-20261105-03",
+     "parent_no": "SP-20261105-01",
+     "kind": "留样",
+     "qty": 1000,
+     "unit": "mL",
+     "loc": "留样柜-L1",
+     "keep_until": "2027-01-04",
+     "keep_soon": false,
+     "keep_expired": false,
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "s-4",
+     "no": "FZ-20261105-01",
+     "parent_no": "SP-20261105-01",
+     "kind": "分装",
+     "qty": 500,
+     "unit": "mL",
+     "loc": "A-01-01",
+     "status": "在库",
+     "org_id": "o-lab-2"
+    }
+   ]
+  },
+  "params": {
+   "lab_sub_keep_warn_days": 7
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "扫描：过期(11-10)/临期(11-24, 4天后)/正常(明年)/分装不扫",
+   "input": {
+    "today": "2026-11-20"
+   },
+   "actor": "u-scheduler",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_sub": [
+      {
+       "no": "LY-20261105-01",
+       "keep_expired": true,
+       "keep_soon": false
+      },
+      {
+       "no": "LY-20261105-02",
+       "keep_expired": false,
+       "keep_soon": true
+      },
+      {
+       "no": "LY-20261105-03",
+       "keep_expired": false,
+       "keep_soon": false
+      },
+      {
+       "no": "FZ-20261105-01",
+       "kind": "分装"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  }
+ ]
+}

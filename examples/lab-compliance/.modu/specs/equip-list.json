@@ -1,0 +1,241 @@
+{
+  "version": 2,
+  "id": "equip-list",
+  "title": "器具台账",
+  "group": "计量管理",
+  "description": "计量器具：在用/停用状态 + 校验有效期；合格记录回写有效期并恢复在用，不合格停用（恢复须再登记合格）；停用器具不可用于任务。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/toggleOpen": false,
+    "/toggleRow": null,
+    "/toggleForm": {},
+    "/toggleResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "toggleDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "器具台账", "subTitle": "外部检验预警 60 天 / 内部调较 30 天（参数 lab_equip_warn_*）· 合格回写 / 不合格停用在校验记录页", "divider": true },
+      "slots": { "extra": ["addEquip"] }
+    },
+    "addEquip": {
+      "type": "Button",
+      "props": { "label": "+ 器具建档", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_equip", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "asc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "校验记录（JL-YYYY-###）在「校验检验记录」页登记：合格回写 last_date / valid_until 并恢复在用，不合格自动停用；证书/报告号唯一。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "在用", "label": "在用" },
+        { "key": "停用", "label": "停用" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "status", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "name", "model", "spec", "loc", "owner_name", "mode", "cycle_months", "last_date", "valid_until", "status"],
+        "resource": "modu_app.lab_equip",
+        "columnStyle": {
+          "no": { "title": "编号", "width": 80 },
+          "name": { "title": "名称", "width": 160 },
+          "model": { "title": "型号", "width": 100, "emptyText": "—" },
+          "spec": { "title": "精度", "width": 90, "emptyText": "—" },
+          "loc": { "title": "位置", "width": 90 },
+          "owner_name": { "title": "责任人", "width": 90 },
+          "mode": { "title": "校验方式", "width": 90 },
+          "cycle_months": { "title": "周期(月)", "width": 80 },
+          "last_date": { "title": "上次校验", "render": "date", "width": 100, "emptyText": "未校验" },
+          "valid_until": { "title": "有效期至", "render": "date", "width": 100, "emptyText": "未校验" },
+          "status": { "title": "状态", "render": "tag", "width": 70, "colorMap": { "在用": "success", "停用": "default" } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "toggle", "label": "停用", "when": "row.status == \"在用\"" },
+          { "key": "toggle", "label": "启用", "when": "row.status == \"停用\"" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无器具",
+        "scrollX": 1000
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"toggle\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/toggleRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/toggleForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "status": { "$expr": "r.status == \"在用\" ? \"停用\" : \"在用\"", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/toggleResult", "value": null },
+              { "kind": "state.set", "path": "/toggleOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "器具建档", "width": 640, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建档（在用）",
+        "fields": [
+          { "name": "no", "label": "器具编号", "required": true, "placeholder": "如 EQ-12" },
+          { "name": "name", "label": "名称", "required": true },
+          { "name": "model", "label": "型号" },
+          { "name": "spec", "label": "精度 / 分度值" },
+          { "name": "loc", "label": "位置" },
+          { "name": "ownerNo", "label": "责任人", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_person", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "mode", "label": "校验方式", "type": "select", "required": true, "options": [
+            { "label": "外部检验", "value": "外部检验" },
+            { "label": "内部调较", "value": "内部调较" }
+          ] },
+          { "name": "cycleMonths", "label": "校验周期（月，1-120）", "type": "number", "required": true },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.equip.create",
+            "input": {
+              "no": { "$state": "/form/no" },
+              "name": { "$state": "/form/name" },
+              "model": { "$state": "/form/model", "$default": null },
+              "spec": { "$state": "/form/spec", "$default": null },
+              "loc": { "$state": "/form/loc", "$default": null },
+              "ownerNo": { "$state": "/form/ownerNo" },
+              "mode": { "$state": "/form/mode" },
+              "cycleMonths": { "$state": "/form/cycleMonths" },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "器具已建档" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_equip", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "建档被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "toggleDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/toggleOpen" }, "title": "器具启停", "width": 520, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/toggleOpen", "value": false } ] },
+      "children": ["toggleForm"]
+    },
+    "toggleForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "切换状态",
+        "fields": [
+          { "name": "no", "label": "器具编号（不可改）" },
+          { "name": "status", "label": "目标状态", "type": "select", "required": true, "options": [
+            { "label": "在用", "value": "在用" },
+            { "label": "停用", "value": "停用" }
+          ] }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/toggleForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.equip.toggle",
+            "input": { "no": { "$state": "/toggleForm/no" }, "status": { "$state": "/toggleForm/status" } },
+            "into": "/toggleResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/toggleResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "状态已切换" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_equip", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/toggleOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "切换被拒：${/toggleResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "器具详情", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_equip",
+        "columns": ["no", "name", "model", "spec", "loc", "owner_no", "owner_name", "mode", "cycle_months", "last_date", "valid_until", "status", "note"],
+        "columnStyle": {
+          "no": { "title": "编号" },
+          "name": { "title": "名称" },
+          "model": { "title": "型号", "emptyText": "—" },
+          "spec": { "title": "精度", "emptyText": "—" },
+          "loc": { "title": "位置" },
+          "owner_no": { "title": "责任人工号" },
+          "owner_name": { "title": "责任人" },
+          "mode": { "title": "校验方式" },
+          "cycle_months": { "title": "周期(月)" },
+          "last_date": { "title": "上次校验", "render": "date", "emptyText": "未校验" },
+          "valid_until": { "title": "有效期至", "render": "date", "emptyText": "未校验" },
+          "status": { "title": "状态", "render": "tag" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    }
+  }
+}

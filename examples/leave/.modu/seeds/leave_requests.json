@@ -1,0 +1,5 @@
+[
+  { "ref": "LV-2026-11-0001", "applicant_id": "u-alice", "owner_id": "u-alice", "type": "annual", "start_date": "2026-11-10", "end_date": "2026-11-12", "days": 3, "reason": "家里有事", "status": "pending" },
+  { "ref": "LV-2026-11-0002", "applicant_id": "u-bob", "owner_id": "u-bob", "type": "sick", "start_date": "2026-11-06", "end_date": "2026-11-07", "days": 2, "reason": "感冒发烧", "status": "pending" },
+  { "ref": "LV-2026-10-0099", "applicant_id": "u-alice", "owner_id": "u-alice", "type": "personal", "start_date": "2026-10-20", "end_date": "2026-10-20", "days": 1, "reason": "办证件", "status": "approved", "approver_id": "u-boss", "comment": "准了" }
+]

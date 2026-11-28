@@ -1,0 +1,307 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.order.create"
+ },
+ "tier": "④",
+ "note": "采样单建档：一次命令发两个号（SP 单号 + YP 样品号，计数器按 规则|周期 分桶）；计划分支全部以 planNo 先拦（计划外采样留空）；ticket 幂等。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_plan": [
+    {
+     "id": "pl-1",
+     "no": "CY-01",
+     "name": "总排口日采",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "freq": "每日 1 次",
+     "items": [
+      "YZ-001",
+      "YZ-011"
+     ],
+     "plan_from": "2026-11-01",
+     "plan_to": "2026-12-31",
+     "owner_no": "0117",
+     "owner_name": "李四",
+     "enabled": true,
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "pl-2",
+     "no": "CY-02",
+     "name": "停用计划",
+     "point_code": "P-IN",
+     "way": "瞬时样",
+     "freq": "每日 1 次",
+     "items": [
+      "YZ-001"
+     ],
+     "plan_from": "2026-11-01",
+     "plan_to": "2026-12-31",
+     "owner_no": "0117",
+     "enabled": false,
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_person": [
+    {
+     "id": "p-1",
+     "no": "0117",
+     "name": "李四",
+     "dept": "化验室",
+     "team": "一组",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-sp",
+     "code": "SP",
+     "doc": "采样单",
+     "format": "SP-YYYYMMDD-###",
+     "prefix": "SP",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 3,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-yp",
+     "code": "YP",
+     "doc": "样品",
+     "format": "YP-YYYYMMDD-###",
+     "prefix": "YP",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 3,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": [],
+   "modu_app.lab_sample_order": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "带计划建档成功：SP/YP 双发号 + 计划号落列 + 状态待采样",
+   "input": {
+    "ticket": "t-1",
+    "planNo": "CY-01",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "items": [
+     "YZ-001",
+     "YZ-011"
+    ],
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001",
+       "sample_no": "YP-20261120-001",
+       "plan_no": "CY-01",
+       "sampler_no": "0117",
+       "status": "待采样"
+      }
+     ],
+     "modu_app.lab_seq_counter": [
+      {
+       "counter_key": "SP|20261120",
+       "last_value": 1
+      },
+      {
+       "counter_key": "YP|20261120",
+       "last_value": 1
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "同 ticket 重放：零新调用，计数器不前进",
+   "input": {
+    "ticket": "t-1",
+    "planNo": "CY-01",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "items": [
+     "YZ-001",
+     "YZ-011"
+    ],
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "audit": {
+     "replay": 1
+    }
+   }
+  },
+  {
+   "name": "新 ticket 建第二单：号码顺延 002",
+   "input": {
+    "ticket": "t-2",
+    "planNo": "CY-01",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "items": [
+     "YZ-001"
+    ],
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001"
+      },
+      {
+       "no": "SP-20261120-002",
+       "sample_no": "YP-20261120-002"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "计划不存在被拒",
+   "input": {
+    "ticket": "t-3",
+    "planNo": "CY-99",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "计划已停用被拒",
+   "input": {
+    "ticket": "t-4",
+    "planNo": "CY-02",
+    "stype": "液体",
+    "pointCode": "P-IN",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "采样日期晚于计划截止被拒",
+   "input": {
+    "ticket": "t-5",
+    "planNo": "CY-01",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "0117",
+    "sampleDate": "2027-01-05",
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "采样人不在台账被拒",
+   "input": {
+    "ticket": "t-6",
+    "planNo": "CY-01",
+    "stype": "液体",
+    "pointCode": "P-OUT",
+    "way": "瞬时样",
+    "samplerNo": "9999",
+    "sampleDate": "2026-11-20",
+    "spotTest": false
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "计划外采样（planNo 空）成功",
+   "input": {
+    "ticket": "t-7",
+    "stype": "污泥",
+    "pointCode": "P-SLUDGE",
+    "way": "多点混合（梅花）",
+    "samplerNo": "0117",
+    "sampleDate": "2026-11-20",
+    "spotTest": true
+   },
+   "actor": "0117",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-001"
+      },
+      {
+       "no": "SP-20261120-002"
+      },
+      {
+       "no": "SP-20261120-003",
+       "plan_no": null,
+       "stype": "污泥"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

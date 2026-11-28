@@ -1,0 +1,12 @@
+[
+ {
+  "code": "ST-A-1003-2026-11",
+  "asset_code": "A-1003",
+  "expected_status": "维修",
+  "actual_status": "维修",
+  "state": "盘点完成",
+  "checked_by": "u-ops",
+  "checked_at": "2026-11-01T10:00:00Z",
+  "org_id": "o-root"
+ }
+]

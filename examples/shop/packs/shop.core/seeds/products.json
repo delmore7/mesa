@@ -1,0 +1,8 @@
+[
+  { "sku": "P-1001", "name": "农夫山泉 550ml", "unit": "瓶", "sale_price": 2.0, "cost_price": 1.1, "reorder_point": 120, "status": "on", "org_id": "o-group", "owner_id": "u-admin" },
+  { "sku": "P-1002", "name": "伊利纯牛奶 250ml", "unit": "盒", "sale_price": 3.5, "cost_price": 2.2, "reorder_point": 80, "status": "on", "org_id": "o-group", "owner_id": "u-admin" },
+  { "sku": "P-1003", "name": "心相印抽纸 3层", "unit": "包", "sale_price": 8.8, "cost_price": 5.4, "reorder_point": 40, "status": "on", "org_id": "o-group", "owner_id": "u-admin" },
+  { "sku": "P-1004", "name": "青岛啤酒 500ml", "unit": "罐", "sale_price": 6.5, "cost_price": 4.0, "reorder_point": 60, "status": "on", "org_id": "o-group", "owner_id": "u-admin" },
+  { "sku": "P-1005", "name": "雀巢速溶咖啡 30条", "unit": "盒", "sale_price": 39.9, "cost_price": 27.5, "reorder_point": 15, "status": "off", "org_id": "o-group", "owner_id": "u-admin" },
+  { "sku": "P-2001", "name": "区域自有品牌大米 5kg", "unit": "袋", "sale_price": 45.0, "cost_price": 33.0, "reorder_point": 25, "status": "on", "org_id": "o-east", "owner_id": "u-east-manager" }
+]

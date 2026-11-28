@@ -1,0 +1,120 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.register-check"
+ },
+ "tier": "①",
+ "note": "登记闸门：approved 限定 + 金额上限 + 一单一登记。",
+ "cases": [
+  {
+   "name": "正常登记（低于申请金额）",
+   "env": {
+    "input": {
+     "code": "PR-2591",
+     "registeredAmount": 600
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "approved",
+     "amount": "620.00"
+    },
+    "record": null
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "未通过不能登记",
+   "env": {
+    "input": {
+     "code": "PR-2601",
+     "registeredAmount": 100
+    },
+    "entity": {
+     "id": "r-2",
+     "status": "in_review",
+     "amount": "320.00"
+    },
+    "record": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "审批通过后才能登记采购结果"
+   }
+  },
+  {
+   "name": "登记超过申请金额",
+   "env": {
+    "input": {
+     "code": "PR-2599",
+     "registeredAmount": 900
+    },
+    "entity": {
+     "id": "r-3",
+     "status": "approved",
+     "amount": "850.00"
+    },
+    "record": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "登记金额不能超过申请金额（想超采请另走申请）"
+   }
+  },
+  {
+   "name": "已登记过",
+   "env": {
+    "input": {
+     "code": "PR-2591",
+     "registeredAmount": 600
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "approved",
+     "amount": "620.00"
+    },
+    "record": {
+     "id": "rec-1",
+     "request_code": "PR-2591"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "该申请单已登记过：一单一登记，要改请联系管理员走数据修正流程"
+   }
+  },
+  {
+   "name": "登记金额为 0",
+   "env": {
+    "input": {
+     "code": "PR-2591",
+     "registeredAmount": 0
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "approved",
+     "amount": "620.00"
+    },
+    "record": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "登记金额必须大于 0"
+   }
+  },
+  {
+   "name": "单不存在",
+   "env": {
+    "input": {
+     "code": "PR-9999",
+     "registeredAmount": 1
+    },
+    "entity": null,
+    "record": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "申请单不存在"
+   }
+  }
+ ]
+}

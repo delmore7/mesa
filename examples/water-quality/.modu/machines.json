@@ -1,0 +1,22 @@
+[
+  {
+    "id": "rectify-order",
+    "resource": "rectify_order",
+    "stateField": "status",
+    "states": ["draft", "pending", "approved", "rejected", "void"],
+    "initial": "draft",
+    "transitions": [
+      {
+        "from": ["draft"],
+        "event": "submit",
+        "to": "pending",
+        "permission": "biz.rectify.submit",
+        "guard": "row.completeness >= params.completeRequired"
+      },
+      { "from": ["pending"], "event": "approve", "to": "approved", "permission": "biz.rectify.approve" },
+      { "from": ["pending"], "event": "reject", "to": "rejected", "permission": "biz.rectify.approve" },
+      { "from": ["draft", "rejected"], "event": "void", "to": "void" }
+    ],
+    "note": "整改单生命周期；approved/void 是终态（无出边告警是预期的）"
+  }
+]

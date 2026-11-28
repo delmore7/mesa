@@ -1,0 +1,82 @@
+{
+  "target": { "kind": "command", "id": "task.scan" },
+  "tier": "④",
+  "note": "任务延期扫描（batch）：逐行算 late 写回同一行。today 显式传参（2026-11-17）保证用例可复现；调度路径不带 today 走 now() 墙钟回退，语义相同。覆盖四类行：逾期未完成 → true / 已完成 → false / 未到期 → false / 无截止日 → false。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [],
+      "modu_app.tasks": [
+        { "id": "tA", "project_code": "P-2602", "title": "逾期进行中", "assignee": "dev.liu", "status": "doing", "progress": 70, "due_date": "2026-10-15", "late": false, "owner_id": "u-liu" },
+        { "id": "tB", "project_code": "P-2602", "title": "做完了", "assignee": "qa.zhao", "status": "done", "progress": 100, "due_date": "2026-10-30", "late": false, "owner_id": "u-zhao" },
+        { "id": "tC", "project_code": "P-2602", "title": "逾期未开始", "assignee": "dev.liu", "status": "todo", "progress": 0, "due_date": "2026-11-05", "late": false, "owner_id": "u-liu" },
+        { "id": "tD", "project_code": "P-2601", "title": "没到期", "assignee": "dev.liu", "status": "doing", "progress": 40, "due_date": "2026-11-30", "late": false, "owner_id": "u-liu" },
+        { "id": "tE", "project_code": "P-2603", "title": "没有截止日", "assignee": "qa.zhao", "status": "doing", "progress": 10, "due_date": null, "late": false, "owner_id": "u-zhao" },
+        { "id": "tF", "project_code": "P-2604", "title": "截止日 = 基准日", "assignee": "qa.zhao", "status": "doing", "progress": 20, "due_date": "2026-11-17", "late": false, "owner_id": "u-zhao" }
+      ],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "扫描一次：只有逾期且未完成的行翻 true；截止日=基准日不算逾期",
+      "input": { "today": "2026-11-17" },
+      "actor": "u-scheduler",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.tasks": [
+            { "id": "tA", "late": true },
+            { "id": "tB", "late": false },
+            { "id": "tC", "late": true },
+            { "id": "tD", "late": false },
+            { "id": "tE", "late": false },
+            { "id": "tF", "late": false }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "基准日推进一个月：tD 翻 true——同一个数据集，换参数得新结论（改阈值不发版）",
+      "input": { "today": "2026-12-17" },
+      "actor": "u-scheduler",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.tasks": [
+            { "id": "tA", "late": true },
+            { "id": "tB", "late": false },
+            { "id": "tC", "late": true },
+            { "id": "tD", "late": true },
+            { "id": "tE", "late": false },
+            { "id": "tF", "late": true }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "标记可清除：基准日回拨到 2026-10-01，tA/tC/tF 全部翻回 false（扫描是全量重算，不是只增标志位）",
+      "input": { "today": "2026-10-01" },
+      "actor": "u-scheduler",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.tasks": [
+            { "id": "tA", "late": false },
+            { "id": "tB", "late": false },
+            { "id": "tC", "late": false },
+            { "id": "tD", "late": false },
+            { "id": "tE", "late": false },
+            { "id": "tF", "late": false }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    }
+  ]
+}

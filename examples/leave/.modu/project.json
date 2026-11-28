@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "leave",
+  "title": "请假审批（案例）",
+  "logo": "🏖️",
+  "accentColor": "#4338ca",
+  "defaultRoute": "/",
+  "features": [
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "password",
+  "description": "modu 案例：password 档（账号口令 + 角色，无组织树）× 状态机权威流转（command.transition，L12）× outbox 领域事件从零到一（命令级 emit，L10）。业务数据写在项目自有库 modu_app.*，不接任何外部库。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "target": { "kind": "scenario", "id": "notify-hook-loop" },
+  "tier": "④",
+  "note": "联邦闭环对账（入向 → 人)：种子行模拟 hook 投递后的形态（webhook 的 HTTP 层由 verify:iam-api 真 serve 实测——201/duplicate/401/404 + 审计），本场景对账人侧闭环：确认一条 → 状态 read；换 id 入口再确认已读行被规则拒绝。最终库态与审计逐行核对。",
+  "setup": {
+    "store": {
+      "modu_app.notifications": [
+        { "id": "n-1", "ref": "LV-2026-11-0100", "event": "leave.approved", "source_app": "leave", "title": "请假审批通过", "level": "info", "target_user": "u-alice", "owner_id": "u-alice", "received_at": "2026-11-06T01:00:00Z", "status": "unread" },
+        { "id": "n-2", "ref": "LV-2026-11-0101", "event": "leave.rejected", "source_app": "leave", "title": "请假被驳回", "level": "warn", "target_user": "u-alice", "owner_id": "u-alice", "received_at": "2026-11-06T01:05:00Z", "status": "unread" }
+      ]
+    },
+    "params": {},
+    "clock": "2026-11-06T02:00:00Z"
+  },
+  "steps": [
+    {
+      "command": "notify.ack",
+      "input": { "id": "n-1", "ackBy": "u-alice" },
+      "actor": "u-alice",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "notify.ack",
+      "input": { "id": "n-2", "ackBy": "u-alice" },
+      "actor": "u-alice",
+      "expect": { "ok": true }
+    },
+    {
+      "command": "notify.ack",
+      "input": { "id": "nope", "ackBy": "u-alice" },
+      "actor": "u-alice",
+      "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+    }
+  ],
+  "expect": {
+    "store": {
+      "modu_app.notifications": [
+        { "id": "n-1", "status": "read", "ack_by": "u-alice" },
+        { "id": "n-2", "status": "read", "ack_by": "u-alice" }
+      ]
+    },
+    "audit": { "ok": 2, "rejected": 1 }
+  }
+}

@@ -1,0 +1,140 @@
+[
+  {
+    "id": "leave.submit",
+    "permission": "leave.request.submit",
+    "idempotentBy": [
+      "ref"
+    ],
+    "note": "提交请假单：insert 写真表 modu_app.leave_requests（status 由 persist 写 pending 初始值——无 transition 的命令不受状态列唯一写入口约束）。幂等键 ref；行 id = ref（申请单号即主键，审批按单号引用）。不 emit：提交不是需要通知外部的领域事件（审批结论才是）。",
+    "slots": {
+      "validate": [
+        {
+          "rule": "leave.submit-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.leave_requests",
+        "values": {
+          "id": "$input.ref",
+          "ref": "$input.ref",
+          "applicant_id": "$input.applicantId",
+          "owner_id": "$input.applicantId",
+          "type": "$input.type",
+          "start_date": "$input.startDate",
+          "end_date": "$input.endDate",
+          "days": "$input.days",
+          "reason": "$input.reason",
+          "status": "pending"
+        }
+      }
+    ]
+  },
+  {
+    "id": "leave.approve",
+    "permission": "leave.request.approve",
+    "idempotentBy": [
+      "id"
+    ],
+    "note": "审批通过：transition 声明触发 leave-machine 的 approve 流转——状态列由流转写入（persist 不写 status，校验器 MACHINE_STATE_FIELD_IN_PERSIST 会拒绝）；emit leave.approved 与业务写同一条提交落 outbox（L10 的首个真实使用者）。业务字段（审批人/意见）persist 写。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.leave_requests",
+          "by": {
+            "id": "$input.id"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "leave.approve-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.leave_requests",
+        "id": "$input.id",
+        "values": {
+          "approver_id": "$input.approverId",
+          "comment": "$input.comment"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "leave-machine",
+      "event": "approve",
+      "id": "$input.id"
+    },
+    "emit": [
+      {
+        "name": "leave.approved",
+        "payload": {
+          "ref": "$entity.ref",
+          "applicantId": "$entity.applicant_id",
+          "approverId": "$input.approverId",
+          "days": "$entity.days"
+        }
+      }
+    ]
+  },
+  {
+    "id": "leave.reject",
+    "permission": "leave.request.approve",
+    "idempotentBy": [
+      "id"
+    ],
+    "note": "驳回：与 approve 同形，流转到 rejected；emit leave.rejected 带驳回理由（外部工作流/IM 通知的订阅源）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.leave_requests",
+          "by": {
+            "id": "$input.id"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "leave.approve-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.leave_requests",
+        "id": "$input.id",
+        "values": {
+          "approver_id": "$input.approverId",
+          "comment": "$input.comment"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "leave-machine",
+      "event": "reject",
+      "id": "$input.id"
+    },
+    "emit": [
+      {
+        "name": "leave.rejected",
+        "payload": {
+          "ref": "$entity.ref",
+          "applicantId": "$entity.applicant_id",
+          "approverId": "$input.approverId",
+          "reason": "$input.comment"
+        }
+      }
+    ]
+  }
+]

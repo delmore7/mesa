@@ -1,0 +1,11 @@
+[
+  {
+    "id": "pglite",
+    "kind": "pglite",
+    "label": "项目自有库（PGlite）",
+    "readOnly": false,
+    "enabled": true,
+    "isDefault": true,
+    "description": "modu 自有存储（铁律 1/2 v2.5）：业务表由 .modu/models.json 声明并经「校验 → diff → 应用」迁移生成，落在 modu_app schema。通知数据由入向 webhook 写入（modu 自有库，不是外部数据源）。"
+  }
+]

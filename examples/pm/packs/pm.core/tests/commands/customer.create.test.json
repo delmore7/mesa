@@ -1,0 +1,68 @@
+{
+  "target": { "kind": "command", "id": "customer.create" },
+  "tier": "④",
+  "note": "客户建档：查重闸门 + owner_id 由 $actor 盖章 + 幂等键 code。用例顺序即状态演进；重复编码的拒绝用「种子里的既有编码」打（同编码重放会被幂等缓存吞掉，走 replay 而不是规则拒绝——这是幂等语义的正确形态，不是坑）。",
+  "setup": {
+    "store": {
+      "modu_app.customers": [
+        { "id": "c-1", "code": "C-1001", "name": "华信制造", "owner_id": "u-chen" }
+      ],
+      "modu_app.projects": [],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常建档：owner_id = actor",
+      "input": { "code": "C-1005", "name": "新客户", "industry": "物流", "contact": "孙总", "phone": "138-0000-1005", "note": "" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.customers": [
+            { "id": "c-1", "code": "C-1001" },
+            { "code": "C-1005", "name": "新客户", "owner_id": "u-chen" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "编码撞种子里的既有客户：规则拒绝",
+      "input": { "code": "C-1001", "name": "华信制造（重复）" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": {
+          "modu_app.customers": [
+            { "id": "c-1", "code": "C-1001" },
+            { "code": "C-1005" }
+          ]
+        },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "同编码重复提交走幂等：返回首次结果、零新写",
+      "input": { "code": "C-1005", "name": "新客户", "industry": "物流", "contact": "孙总", "phone": "138-0000-1005", "note": "" },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.customers": [
+            { "id": "c-1", "code": "C-1001" },
+            { "code": "C-1005" }
+          ]
+        },
+        "audit": { "replay": 1 }
+      }
+    }
+  ]
+}

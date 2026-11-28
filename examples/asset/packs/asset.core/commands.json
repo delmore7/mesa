@@ -1,0 +1,427 @@
+[
+ {
+  "id": "asset.create",
+  "permission": "asset.manage",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "资产建档：insert 初值 在库（无 transition 的命令不受状态列唯一写入口约束）；org_id 由服务端 $org 盖章。可选字段走 compute 兜底（表单留空是 undefined，直通 persist 会 STEP_REF_DANGLING）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.assets",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.create-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.location",
+     "expr": "input.location == nil ? nil : input.location"
+    },
+    {
+     "into": "derived.purchase_date",
+     "expr": "input.purchaseDate == nil ? nil : input.purchaseDate"
+    },
+    {
+     "into": "derived.note",
+     "expr": "input.note == nil ? nil : input.note"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.assets",
+    "values": {
+     "code": "$input.code",
+     "name": "$input.name",
+     "category": "$input.category",
+     "status": "在库",
+     "location": "$derived.location",
+     "purchase_date": "$derived.purchase_date",
+     "note": "$derived.note",
+     "owner_id": "$actor"
+    }
+   }
+  ]
+ },
+ {
+  "id": "asset.borrow",
+  "permission": "asset.borrow",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "借出：闸门读真资产行（必须在库）；同一事务里写借还记录 + 状态机 borrow 流转（状态列只由 transition 写）。幂等键 = 借还记录号。主键 id 由隐式 uuid 生成（approval 同款纪律：insert 不写 id，业务键是 code）；borrow_at 收页面字符串（$computed now），now() 的 epoch-ns 不能进 timestamptz 列。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.assets",
+     "by": {
+      "code": "$input.assetCode"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.borrow-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.borrow_at",
+     "expr": "input.borrowAt == nil ? nil : input.borrowAt"
+    },
+    {
+     "into": "derived.due_at",
+     "expr": "input.dueAt == nil ? nil : input.dueAt"
+    },
+    {
+     "into": "derived.note",
+     "expr": "input.note == nil ? nil : input.note"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "insert",
+    "resource": "modu_app.asset_borrows",
+    "values": {
+     "code": "$input.code",
+     "asset_code": "$input.assetCode",
+     "borrower_id": "$input.borrowerId",
+     "borrow_at": "$derived.borrow_at",
+     "due_at": "$derived.due_at",
+     "state": "借出",
+     "note": "$derived.note"
+    }
+   }
+  ],
+  "transition": {
+   "machine": "asset-lifecycle",
+   "event": "borrow",
+   "id": "$entity.id"
+  },
+  "emit": [
+   {
+    "name": "asset.borrowed",
+    "payload": {
+     "code": "$input.code",
+     "assetCode": "$input.assetCode",
+     "borrowerId": "$input.borrowerId"
+    }
+   }
+  ]
+ },
+ {
+  "id": "asset.return",
+  "permission": "asset.borrow",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "归还：persist 按 beforeLoad 载入行的隐式 uuid 主键定位（$log.id，approval 同款——真库主键是 uuid，业务单号不是）；同时走资产状态机 return 流转。return_at 收页面字符串。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.asset_borrows",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "log"
+    },
+    {
+     "from": "modu_app.assets",
+     "by": {
+      "code": "$input.assetCode"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.return-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.return_at",
+     "expr": "input.returnAt == nil ? nil : input.returnAt"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.asset_borrows",
+    "values": {
+     "return_at": "$derived.return_at",
+     "state": "归还"
+    },
+    "where": {
+     "code": "$input.code"
+    }
+   }
+  ],
+  "transition": {
+   "machine": "asset-lifecycle",
+   "event": "return",
+   "id": "$entity.id"
+  },
+  "emit": [
+   {
+    "name": "asset.returned",
+    "payload": {
+     "code": "$input.code",
+     "assetCode": "$input.assetCode"
+    }
+   }
+  ]
+ },
+ {
+  "id": "asset.retire",
+  "permission": "asset.manage",
+  "idempotentBy": [
+   "assetCode"
+  ],
+  "note": "报废：状态机 retire 流转（在库/维修 → 报废）；persist 只写备注，状态列不手写。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.assets",
+     "by": {
+      "code": "$input.assetCode"
+     },
+     "into": "entity"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.retire-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.note",
+     "expr": "input.note != nil ? input.note : (entity != nil && entity.note != nil ? entity.note : nil)"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.assets",
+    "id": "$entity.id",
+    "values": {
+     "note": "$derived.note"
+    }
+   }
+  ],
+  "transition": {
+   "machine": "asset-lifecycle",
+   "event": "retire",
+   "id": "$entity.id"
+  },
+  "emit": [
+   {
+    "name": "asset.retired",
+    "payload": {
+     "assetCode": "$input.assetCode"
+    }
+   }
+  ]
+ },
+ {
+  "id": "asset.stocktake.scan",
+  "permission": "asset.manage",
+  "idempotentBy": [],
+  "note": "盘点扫描（batch）：为每台在库/领用资产生成一条待盘记录；记录号 = ST-资产编码-盘点批次（input.round），同批次重扫撞唯一键即提醒。主键 id 由隐式 uuid 生成（insert 不写 id）；checked_at 收页面字符串（$computed now）——now()/date() 的 epoch-ns 不能进 timestamptz 列。",
+  "slots": {},
+  "persist": [],
+  "batch": {
+   "model": "asset",
+   "orderBy": "code",
+   "limit": 2000,
+   "shape": {
+    "row": {
+     "code": "$item.code",
+     "status": "$item.status"
+    }
+   },
+   "steps": [
+    {
+     "expr": "input.today == nil ? nil : input.today",
+     "into": "derived.stamp"
+    },
+    {
+     "expr": "\"ST-\" + row.code + \"-\" + input.round",
+     "into": "derived.st_code"
+    }
+   ],
+   "persist": [
+    {
+     "kind": "insert",
+     "resource": "modu_app.asset_stocktakes",
+     "values": {
+      "code": "$derived.st_code",
+      "asset_code": "$row.code",
+      "expected_status": "$row.status",
+      "state": "待盘",
+      "checked_by": "$input.checkedBy",
+      "checked_at": "$derived.stamp"
+     }
+    }
+   ],
+   "whenEmpty": "skip"
+  }
+ },
+ {
+  "id": "asset.stocktake.confirm",
+  "permission": "asset.manage",
+  "idempotentBy": [
+   "code"
+  ],
+  "note": "盘点确认：写实盘状态 + 完成标记；实盘与账面不一致时状态机不动（差异留待人工处理，避免盘点直接改资产状态）。persist 按 beforeLoad 载入行的隐式 uuid 主键定位（$record.id）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.asset_stocktakes",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "record"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.stocktake-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.actual",
+     "expr": "input.actualStatus"
+    },
+    {
+     "into": "derived.note",
+     "expr": "input.note == nil ? nil : input.note"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.asset_stocktakes",
+    "values": {
+     "actual_status": "$derived.actual",
+     "state": "盘点完成",
+     "note": "$derived.note"
+    },
+    "where": {
+     "code": "$input.code"
+    }
+   }
+  ]
+ },
+ {
+  "id": "asset.overdue.scan",
+  "permission": "asset.scan",
+  "idempotentBy": [],
+  "slots": {},
+  "persist": [],
+  "note": "逾期扫描（batch）：逐行算 overdue 标记写回**同一行**（update by $item.id，pm task.scan 同款）。标记唯一写入口是扫描命令，页面只读。today 缺省回退 now() 墙钟：调度 input 是静态 JSON 传不了「今天」，回退让调度路径照样跑对；测试显式传 today（YYYY-MM-DD）可复现。",
+  "batch": {
+   "model": "asset_borrow",
+   "orderBy": "code",
+   "limit": 5000,
+   "shape": {
+    "row": {
+     "state": "$item.state",
+     "due_at": "$item.due_at",
+     "return_at": "$item.return_at"
+    }
+   },
+   "steps": [
+    {
+     "expr": "input.today != nil ? date(input.today) : now()",
+     "into": "derived.today_ns"
+    },
+    {
+     "rule": "asset.overdue-flag",
+     "with": {
+      "row": "$row",
+      "today_ns": "$derived.today_ns"
+     },
+     "into": "derived.overdue"
+    }
+   ],
+   "persist": [
+    {
+     "kind": "update",
+     "resource": "modu_app.asset_borrows",
+     "id": "$item.id",
+     "values": {
+      "overdue": "$derived.overdue"
+     }
+    }
+   ],
+   "whenEmpty": "skip"
+  }
+ },
+ {
+  "id": "asset.receipt.set",
+  "permission": "asset.borrow",
+  "idempotentBy": [
+   "code",
+   "receiptId"
+  ],
+  "note": "凭证落引用：Upload(mode:server) 先经 /api/attachments 拿附件 id，本命令把 id 写进借还记录 receipt 列（modu 自有存储的附件通道，不是数据源）。幂等键 = [code, receiptId]（dsl-guide §581 多键先例）：同记录同附件重放返回首次结果（网络重试安全），换新附件 = 新执行（替换凭证合法）。",
+  "slots": {
+   "beforeLoad": [
+    {
+     "from": "modu_app.asset_borrows",
+     "by": {
+      "code": "$input.code"
+     },
+     "into": "log"
+    }
+   ],
+   "validate": [
+    {
+     "rule": "asset.receipt-check",
+     "into": "decision"
+    }
+   ],
+   "compute": [
+    {
+     "into": "derived.receipt",
+     "expr": "input.receiptId == nil ? nil : input.receiptId"
+    }
+   ]
+  },
+  "persist": [
+   {
+    "kind": "update",
+    "resource": "modu_app.asset_borrows",
+    "values": {
+     "receipt": "$derived.receipt"
+    },
+    "where": {
+     "code": "$input.code"
+    }
+   }
+  ]
+ }
+]

@@ -1,0 +1,124 @@
+[
+  {
+    "id": "lab-compliance-equip-list",
+    "prompt": "按 lab-compliance 案例重做「器具台账」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "asset-asset-list",
+    "prompt": "按 asset 案例重做「资产台账」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable",
+        "Stat"
+      ]
+    }
+  },
+  {
+    "id": "approval-purchase-list",
+    "prompt": "按 approval 案例重做「采购申请」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "bi-readonly-bi-board",
+    "prompt": "按 bi-readonly 案例重做「销售看板」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataStat",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "lab-compliance-factor-list",
+    "prompt": "按 lab-compliance 案例重做「检测因子」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable",
+        "Stat"
+      ]
+    }
+  },
+  {
+    "id": "asset-borrow-list",
+    "prompt": "按 asset 案例重做「借还记录」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "approval-purchase-records",
+    "prompt": "按 approval 案例重做「采购登记」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "asset-stocktake-list",
+    "prompt": "按 asset 案例重做「资产盘点」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "lab-compliance-cert-list",
+    "prompt": "按 lab-compliance 案例重做「人员证照」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable",
+        "Stat"
+      ]
+    }
+  },
+  {
+    "id": "lab-compliance-check-list",
+    "prompt": "按 lab-compliance 案例重做「库存盘点」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "lab-compliance-method-list",
+    "prompt": "按 lab-compliance 案例重做「检验方法」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  },
+  {
+    "id": "lab-compliance-limit-list",
+    "prompt": "按 lab-compliance 案例重做「排放限值」页：业务动作与数据字段与该案例一致；至少做出该页面的核心数据面（列表/表单/看板/图表等），字段可用示例名。",
+    "expect": {
+      "materials": [
+        "DataForm",
+        "DataTable"
+      ]
+    }
+  }
+]

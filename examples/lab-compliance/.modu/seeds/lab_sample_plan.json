@@ -1,0 +1,84 @@
+[
+ {
+  "no": "CY-01",
+  "name": "总排口日采",
+  "point_code": "P-06",
+  "way": "瞬时样",
+  "freq": "每日 1 次",
+  "items": [
+   "YZ-001",
+   "YZ-011",
+   "YZ-012",
+   "YZ-013"
+  ],
+  "plan_from": "2026-11-01",
+  "plan_to": "2026-12-31",
+  "owner_no": "0117",
+  "owner_name": "李四",
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab-1",
+  "stype": "液体"
+ },
+ {
+  "no": "CY-03",
+  "name": "进水口日采",
+  "point_code": "P-01",
+  "way": "瞬时样",
+  "freq": "每日 1 次",
+  "items": [
+   "YZ-001",
+   "YZ-003",
+   "YZ-011"
+  ],
+  "plan_from": "2026-11-01",
+  "plan_to": "2026-12-31",
+  "owner_no": "0117",
+  "owner_name": "李四",
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab-1",
+  "stype": "液体"
+ },
+ {
+  "no": "CY-05",
+  "name": "生化池工艺巡检",
+  "point_code": "P-03",
+  "way": "池内多点混合",
+  "freq": "每周 2 次",
+  "items": [
+   "YZ-037",
+   "YZ-038",
+   "YZ-039",
+   "YZ-041"
+  ],
+  "plan_from": "2026-11-01",
+  "plan_to": "2026-12-31",
+  "owner_no": "0130",
+  "owner_name": "赵六",
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab-1",
+  "stype": "混合液"
+ },
+ {
+  "no": "CY-07",
+  "name": "污泥脱水间泥质",
+  "point_code": "P-08",
+  "way": "多点混合（梅花）",
+  "freq": "每月 1 次",
+  "items": [
+   "YZ-042",
+   "YZ-043",
+   "YZ-044"
+  ],
+  "plan_from": "2026-11-01",
+  "plan_to": "2026-12-31",
+  "owner_no": "0117",
+  "owner_name": "李四",
+  "enabled": true,
+  "note": null,
+  "org_id": "o-lab-1",
+  "stype": "污泥"
+ }
+]

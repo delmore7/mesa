@@ -1,0 +1,37 @@
+/**
+ * core 的**预编译产物**配置（`npm run build:core`）。
+ *
+ * 为什么需要它：npm 安装形态下，Node 拒绝对 `node_modules` 里的 `.ts` 做类型剥离
+ * （`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`，与 Node 版本无关），
+ * 所以发布包只能带 `.js`。见 docs/requirements/cli-surface.md §4.2 / §11.2。
+ *
+ * 两条关键设置，改之前先读：
+ *
+ * 1. `rewriteRelativeImportExtensions`：core 的相对导入**本来就带 `.ts` 后缀**
+ *    （`./expr.ts`），emit 时自动改写成 `./expr.js`。没有这条，产物的 import 会指向
+ *    发布包里不存在的 `.ts`。注意它**只改相对路径** —— 别名导入（`@modu/core/x.ts`）
+ *    不会被改写，所以 core 内不许用别名带 `.ts` 后缀（曾是 5 处 TS2877）。
+ * 2. **刻意不设 outDir**：产物与 `.ts` 并列写回 `src/`，这样 19 处
+ *    `import(path.join(root, "packages/core/src/xxx.ts"))` 只需换个扩展名即可，
+ *    helper 见 `scripts/core-loader.mjs`。产物不进版本库（见根 `.gitignore`）。
+ *
+ * `strict: true` 是刻意的：没有它，36 处联合类型 narrowing 会被静默放过
+ * （非 strict 下控制流分析不窄化），打开后这些错误消失，真正的错误才浮出来。
+ * `noEmitOnError: true` 让本命令同时充当 core 的类型闸门。
+ */
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true,
+    "noEmitOnError": true,
+    "declaration": false,
+    "sourceMap": false,
+    "allowJs": false
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

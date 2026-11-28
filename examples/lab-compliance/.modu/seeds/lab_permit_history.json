@@ -1,0 +1,32 @@
+[
+ {
+  "permit_no": "91320000MA1XXXXX1X001P",
+  "site_code": "PLANT-01",
+  "version_no": 1,
+  "action": "颁发",
+  "reason": "首次申领 · 取得排污许可证",
+  "operator": "张三",
+  "happened_at": "2025-12-26T09:00:00",
+  "lic_no": "91320000MA1XXXXX1X001P",
+  "manage_category": "重点管理",
+  "scale": "12 万 m³/d",
+  "issuing_org": "市生态环境局",
+  "valid_from": "2025-12-26",
+  "valid_until": "2026-12-26",
+  "status": "normal",
+  "monitor_items": [
+   "总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L",
+   "总排口 | 氨氮 | 每日 1 次 | 手工 | HJ 535-2009 | ≤ 0.025 mg/L",
+   "总排口 | 总磷 | 每日 1 次 | 手工 | GB 11893-1989 | ≤ 0.01 mg/L",
+   "总排口 | 悬浮物 | 每月 1 次 | 手工 | GB 11901-1989 | ≤ 4 mg/L",
+   "总排口 | 总氮 | 每月 1 次 | 委托 | HJ 636-2012 | ≤ 0.05 mg/L",
+   "总排口 | 石油类 | 每月 1 次 | 委托 | HJ 970-2018 | ≤ 0.01 mg/L",
+   "进水口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L",
+   "进水口 | 氨氮 | 每日 1 次 | 手工 | HJ 535-2009 | ≤ 0.025 mg/L"
+  ],
+  "attachment_id": null,
+  "attachment_name": "排污许可证正本扫描件.pdf",
+  "note": "排污许可证自行监测要求（颁发版）",
+  "org_id": "o-lab"
+ }
+]

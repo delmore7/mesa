@@ -1,0 +1,33 @@
+{
+  "target": { "kind": "machine", "id": "rectify-order" },
+  "tier": "③",
+  "note": "整改单生命周期：guard 挡资料不全，非法事件被拒",
+  "cases": [
+    {
+      "name": "资料齐全可提交",
+      "from": "draft",
+      "event": "submit",
+      "env": { "row": { "completeness": 100 }, "params": { "completeRequired": 100 } },
+      "expect": "pending"
+    },
+    {
+      "name": "资料不全 guard 拒绝",
+      "from": "draft",
+      "event": "submit",
+      "env": { "row": { "completeness": 40 }, "params": { "completeRequired": 100 } },
+      "expect": "reject"
+    },
+    {
+      "name": "draft 不能直接 approve（非法事件）",
+      "from": "draft",
+      "event": "approve",
+      "expect": "reject"
+    },
+    {
+      "name": "rejected 可作废",
+      "from": "rejected",
+      "event": "void",
+      "expect": "void"
+    }
+  ]
+}

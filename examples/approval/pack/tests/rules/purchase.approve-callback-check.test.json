@@ -1,0 +1,55 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "purchase.approve-callback-check"
+ },
+ "tier": "①",
+ "note": "审批回调闸门：in_review 限定（重复回调/已终结单拒重复落账——引擎不去重，这里是兜底，README G2）。",
+ "cases": [
+  {
+   "name": "审批中放行",
+   "env": {
+    "input": {
+     "resourceId": "r-1",
+     "instanceId": "appr-1"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "in_review"
+    }
+   },
+   "expect": "auto"
+  },
+  {
+   "name": "resourceId 对不上",
+   "env": {
+    "input": {
+     "resourceId": "r-9",
+     "instanceId": "appr-1"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "审批回调找不到申请单（resourceId 与业务行对不上）"
+   }
+  },
+  {
+   "name": "已终结单重复回调",
+   "env": {
+    "input": {
+     "resourceId": "r-1",
+     "instanceId": "appr-2"
+    },
+    "entity": {
+     "id": "r-1",
+     "status": "approved"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "单据不在审批中：重复回调或单据已终结，拒绝重复落账"
+   }
+  }
+ ]
+}

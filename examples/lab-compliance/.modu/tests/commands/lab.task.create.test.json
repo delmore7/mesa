@@ -1,0 +1,449 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.task.create"
+ },
+ "tier": "④",
+ "note": "建任务：绑定七件套受控读校验（样品已接收/因子在单内/曲线可用未替代/质控样未过期且不同源/计划适用/限值现行）+ RW 发号 + owner_id=$actor。曲线同源批号禁绑质控样。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_order": [
+    {
+     "id": "o-1",
+     "no": "SP-20261120-001",
+     "sample_no": "YP-20261120-001",
+     "stype": "液体",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "sampler_no": "0117",
+     "sample_date": "2026-11-20",
+     "items": [
+      "YZ-001",
+      "YZ-011"
+     ],
+     "spot_test": false,
+     "status": "已接收",
+     "owner_id": "0121",
+     "org_id": "o-lab-2"
+    },
+    {
+     "id": "o-2",
+     "no": "SP-20261120-002",
+     "sample_no": "YP-20261120-009",
+     "status": "已交接",
+     "owner_id": "0121",
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_sample_sub": [],
+   "modu_app.lab_factor": [
+    {
+     "id": "f-1",
+     "code": "YZ-001",
+     "name": "化学需氧量",
+     "unit": "mg/L",
+     "detection_limit": 4,
+     "rounding_decimals": 0,
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "f-2",
+     "code": "YZ-099",
+     "name": "停用因子",
+     "unit": "mg/L",
+     "enabled": false,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_curve": [
+    {
+     "id": "cv-1",
+     "no": "QX-2026-001",
+     "factor_code": "YZ-001",
+     "made_date": "2026-10-01",
+     "valid_until": "2027-10-01",
+     "made_by_no": "0103",
+     "std_batch": "SB-2026-08",
+     "superseded": false,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "cv-2",
+     "no": "QX-2026-002",
+     "factor_code": "YZ-001",
+     "made_date": "2026-10-01",
+     "valid_until": "2027-10-01",
+     "made_by_no": "0103",
+     "std_batch": "SB-2026-08",
+     "superseded": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "cv-3",
+     "no": "QX-2026-003",
+     "factor_code": "YZ-001",
+     "made_date": "2026-09-01",
+     "valid_until": "2026-10-01",
+     "made_by_no": "0103",
+     "superseded": false,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_qc_batch": [
+    {
+     "id": "qb-1",
+     "no": "QC-01",
+     "name": "COD 质控样",
+     "factor_code": "YZ-001",
+     "std_batch": "SB-2026-08",
+     "cert_value": 50,
+     "u_percent": 5,
+     "valid_until": "2027-06-30",
+     "org_id": "o-lab"
+    },
+    {
+     "id": "qb-2",
+     "no": "QC-02",
+     "name": "COD 质控样（异源）",
+     "factor_code": "YZ-001",
+     "std_batch": "BN-2026-099",
+     "cert_value": 50,
+     "u_percent": 5,
+     "valid_until": "2027-06-30",
+     "org_id": "o-lab"
+    },
+    {
+     "id": "qb-3",
+     "no": "QC-03",
+     "name": "过期质控样",
+     "factor_code": "YZ-001",
+     "cert_value": 50,
+     "u_percent": 5,
+     "valid_until": "2026-10-01",
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_qc_plan": [
+    {
+     "id": "kp-1",
+     "no": "KP-01",
+     "name": "COD 质控",
+     "factor_code": "YZ-001",
+     "parallel_max_pct": 10,
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "kp-2",
+     "no": "KP-02",
+     "name": "SS 专项（不适配 COD）",
+     "factor_code": "YZ-003",
+     "parallel_max_pct": 10,
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_limit": [
+    {
+     "id": "xz-1",
+     "no": "XZ-001",
+     "std_name": "GB 18918-2002 一级 A",
+     "factor_code": "YZ-001",
+     "level": "一级 A",
+     "mode": "日均值",
+     "bound_type": "max",
+     "bound_max": 50,
+     "limit_text": "≤ 50 mg/L",
+     "st": "现行",
+     "org_id": "o-lab"
+    },
+    {
+     "id": "xz-48",
+     "no": "XZ-048",
+     "std_name": "GB 8978-1996",
+     "factor_code": "YZ-001",
+     "level": "二级",
+     "mode": "单次值",
+     "bound_type": "max",
+     "bound_max": 100,
+     "limit_text": "≤ 100 mg/L",
+     "st": "已废止",
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_person": [
+    {
+     "id": "p-1",
+     "no": "0130",
+     "name": "赵六",
+     "dept": "化验室",
+     "team": "一组",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-rw",
+     "code": "RW",
+     "doc": "检测任务",
+     "format": "RW-YYYY-####",
+     "prefix": "RW",
+     "kind": "datetime",
+     "time_part": "YYYY",
+     "digits": 4,
+     "start_value": 1,
+     "period": "year",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": [],
+   "modu_app.lab_task": []
+  },
+  "params": {
+   "today": "2026-11-20"
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "建任务成功：RW-2026-0001 发号 + 全绑定落列",
+   "input": {
+    "ticket": "t-1",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001",
+    "equips": [
+     "EQ-03"
+    ]
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "sample_no": "YP-20261120-001",
+       "factor_code": "YZ-001",
+       "tester_no": "0130",
+       "curve_no": "QX-2026-001",
+       "qc_batch_no": "QC-02",
+       "limit_no": "XZ-001",
+       "status": "待检测",
+       "qc_verdict": "未录入",
+       "judge": "未录入",
+       "owner_id": "0130"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "样品未验收（已交接）被拒",
+   "input": {
+    "ticket": "t-2",
+    "sampleNo": "YP-20261120-009",
+    "orderNo": "SP-20261120-002",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "因子不在采样单项目内被拒",
+   "input": {
+    "ticket": "t-3",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-013",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "曲线已替代被拒",
+   "input": {
+    "ticket": "t-4",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-002",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "曲线过期被拒（params.today 判定）",
+   "input": {
+    "ticket": "t-5",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-003",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "质控样与曲线同源批号被拒（SB-2026-08 = SB-2026-08）",
+   "input": {
+    "ticket": "t-6",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-01",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "质控样过期被拒",
+   "input": {
+    "ticket": "t-7",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-03",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "质控计划不适用该因子被拒",
+   "input": {
+    "ticket": "t-8",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-02",
+    "limitNo": "XZ-001"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "限值已废止被拒",
+   "input": {
+    "ticket": "t-9",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-048"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "同 ticket 重放幂等（不重复发号）",
+   "input": {
+    "ticket": "t-1",
+    "sampleNo": "YP-20261120-001",
+    "orderNo": "SP-20261120-001",
+    "factorCode": "YZ-001",
+    "testerNo": "0130",
+    "curveNo": "QX-2026-001",
+    "qcBatchNo": "QC-02",
+    "qcPlanNo": "KP-01",
+    "limitNo": "XZ-001",
+    "equips": [
+     "EQ-03"
+    ]
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "newCalls": 0,
+    "audit": {
+     "replay": 1
+    }
+   }
+  }
+ ]
+}

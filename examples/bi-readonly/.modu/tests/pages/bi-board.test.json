@@ -1,0 +1,35 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "bi-board"
+  },
+  "tier": "④",
+  "note": "看板管道对账：resource.list 的 into/totalInto 两条都落状态（rows 进 /trend、总数进 /trendTotal → DataTable 的 total 绑定）。「按当前页」脚注的文案本体是纯函数 truncationNotice，由 verify:agg §9 G3 段断言；这里的职责是证明 total 的管道从取数到绑定不断。测试的 mock provider total=行数（≤ 页长，不出脚注）——真实网关返回 Content-Range 总数大于页长时脚注出现，行为口径见案例 README。",
+  "setup": {
+    "providers": {
+      "bi-external": {
+        "bi_sales_daily": [
+          { "id": "b1", "stat_date": "2026-11-04", "region": "east", "amount": "1200.50", "orders": 21 },
+          { "id": "b2", "stat_date": "2026-11-05", "region": "east", "amount": "980.00", "orders": 17 },
+          { "id": "b3", "stat_date": "2026-11-05", "region": "west", "amount": "430.20", "orders": 9 }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 外部资源只发 GET，行与总数各就各位",
+      "steps": [
+        { "mount": true }
+      ],
+      "expect": {
+        "state": {
+          "/trendTotal": 3
+        },
+        "requests": [
+          { "op": "list", "resource": "bi_sales_daily" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,473 @@
+{
+ "target": {
+  "kind": "scenario",
+  "id": "lab-reagent-loop"
+ },
+ "tier": "④",
+ "note": "药剂全链闭环：建档 → 入库（RK+流水+账面+） → 领用（CK+暂扣） → 双签（扣账+流水） → 报损 → 冲销报损（CX 等额反向） → 盘点开单（冻结快照） → 保存实盘 → 结转（盘盈/盘亏流水 + updateMany 写回库存 + 锁定）。最终库态逐行核对。",
+ "setup": {
+  "store": {
+   "modu_app.lab_reagent": [
+    {
+     "id": "rj-1",
+     "no": "RJ-0901",
+     "name": "重铬酸钾",
+     "grade": "AR 500mL",
+     "hazard": "氧化性",
+     "ctrl": "危化品",
+     "loc": "危化品柜-B2",
+     "unit": "mL",
+     "stock_qty": 0,
+     "held_qty": 0,
+     "min_stock": 500,
+     "approved_qty": 2000,
+     "use_for": [
+      "YZ-001"
+     ],
+     "enabled": true,
+     "org_id": "o-lab-2"
+    }
+   ],
+   "modu_app.lab_reagent_batch": [],
+   "modu_app.lab_reagent_issue": [],
+   "modu_app.lab_reagent_flow": [],
+   "modu_app.lab_reagent_check": [],
+   "modu_app.lab_reagent_check_row": [],
+   "modu_app.lab_task": [
+    {
+     "id": "t-1",
+     "no": "RW-2026-0201",
+     "sample_no": "YP-20261120-001",
+     "factor_code": "YZ-001",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_person": [],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-rk",
+     "code": "RK",
+     "doc": "药剂入库",
+     "format": "RK-YYYYMMDD-##",
+     "prefix": "RK",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-ck",
+     "code": "CK",
+     "doc": "领用单",
+     "format": "CK-YYYYMMDD-##",
+     "prefix": "CK",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-bs",
+     "code": "BS",
+     "doc": "报损",
+     "format": "BS-YYYYMMDD-##",
+     "prefix": "BS",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-cx",
+     "code": "CX",
+     "doc": "冲销",
+     "format": "CX-YYYYMMDD-##",
+     "prefix": "CX",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "r-pd",
+     "code": "PD",
+     "doc": "盘点单",
+     "format": "PD-YYYYMM-##",
+     "prefix": "PD",
+     "kind": "datetime",
+     "time_part": "YYYYMM",
+     "digits": 2,
+     "start_value": 1,
+     "period": "month",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {
+   "today": "2026-11-20"
+  },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "steps": [
+  {
+   "command": "lab.reagent.batch-in",
+   "input": {
+    "ticket": "k-1",
+    "reagentNo": "RJ-0901",
+    "lot": "R-2026-11",
+    "qtyIn": 5000,
+    "inDate": "2026-11-18",
+    "validUntil": "2027-11-18",
+    "supplier": "国药",
+    "certNo": "HG-20261118"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 5000,
+       "held_qty": 0
+      }
+     ],
+     "modu_app.lab_reagent_batch": [
+      {
+       "no": "RK-20261120-01",
+       "reagent_no": "RJ-0901",
+       "lot": "R-2026-11",
+       "qty_in": 5000
+      }
+     ],
+     "modu_app.lab_reagent_flow": [
+      {
+       "no": "RK-20261120-01",
+       "type": "入库",
+       "qty": 5000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.reagent.issue",
+   "input": {
+    "ticket": "k-2",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261120-01",
+    "qty": 800,
+    "taskNo": "RW-2026-0201",
+    "requesterNo": "0130",
+    "issuerNo": "0172",
+    "issueDate": "2026-11-20",
+    "place": "消解间",
+    "usePurpose": "COD 消解"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 5000,
+       "held_qty": 800
+      }
+     ],
+     "modu_app.lab_reagent_issue": [
+      {
+       "no": "CK-20261120-01",
+       "status": "待双人签核",
+       "qty": 800
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.reagent.sign",
+   "input": {
+    "no": "CK-20261120-01",
+    "signedAt": "2026-11-20T15:00:00+08:00"
+   },
+   "actor": "0155",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 4200,
+       "held_qty": 0
+      }
+     ],
+     "modu_app.lab_reagent_issue": [
+      {
+       "no": "CK-20261120-01",
+       "status": "已签核",
+       "second_no": "0155"
+      }
+     ],
+     "modu_app.lab_reagent_flow": [
+      {
+       "no": "RK-20261120-01",
+       "type": "入库",
+       "qty": 5000
+      },
+      {
+       "no": "CK-20261120-01",
+       "type": "领用",
+       "qty": -800,
+       "issue_no": "CK-20261120-01"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.reagent.loss",
+   "input": {
+    "ticket": "k-3",
+    "reagentNo": "RJ-0901",
+    "batchNo": "RK-20261120-01",
+    "qty": 200,
+    "reason": "瓶口渗漏，剩余部分无法保证纯度"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 4000
+      }
+     ],
+     "modu_app.lab_reagent_flow": [
+      {
+       "no": "RK-20261120-01",
+       "type": "入库"
+      },
+      {
+       "no": "CK-20261120-01",
+       "type": "领用"
+      },
+      {
+       "no": "BS-20261120-01",
+       "type": "报损",
+       "qty": -200
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.reagent.reverse",
+   "input": {
+    "no": "BS-20261120-01",
+    "reason": "报损单填错数量，更正重报"
+   },
+   "actor": "0155",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 4200
+      }
+     ],
+     "modu_app.lab_reagent_flow": [
+      {
+       "no": "BS-20261120-01",
+       "type": "报损",
+       "reversed": true
+      },
+      {
+       "no": "CX-20261120-01",
+       "type": "冲销",
+       "qty": 200,
+       "reverse_of_no": "BS-20261120-01"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.check.create",
+   "input": {
+    "ticket": "k-4",
+    "period": "2026-11",
+    "scope": "全部药剂",
+    "checkDate": "2026-11-20"
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent_check": [
+      {
+       "no": "PD-202611-01",
+       "status": "待录入",
+       "by_no": "0172"
+      }
+     ],
+     "modu_app.lab_reagent_check_row": [
+      {
+       "check_no": "PD-202611-01",
+       "reagent_no": "RJ-0901",
+       "book_qty": 4200,
+       "actual_qty": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.check.record",
+   "input": {
+    "no": "PD-202611-01",
+    "rows": [
+     {
+      "reagentNo": "RJ-0901",
+      "reagentId": "rj-1",
+      "bookQty": 4200,
+      "actualQty": 4185,
+      "diff": -15,
+      "stockAfter": 4185,
+      "reason": "滴定损耗未及时登记"
+     }
+    ]
+   },
+   "actor": "0172",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent_check": [
+      {
+       "no": "PD-202611-01",
+       "status": "待确认"
+      }
+     ],
+     "modu_app.lab_reagent_check_row": [
+      {
+       "reagent_no": "RJ-0901",
+       "diff": -15,
+       "stock_after": 4185
+      }
+     ]
+    }
+   }
+  },
+  {
+   "command": "lab.check.close",
+   "input": {
+    "no": "PD-202611-01",
+    "closeDate": "2026-11-21",
+    "closeAt": "2026-11-21T09:00:00+08:00"
+   },
+   "actor": "0155",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_reagent": [
+      {
+       "no": "RJ-0901",
+       "stock_qty": 4185
+      }
+     ],
+     "modu_app.lab_reagent_flow": [
+      {
+       "no": "PD-202611-01",
+       "type": "盘亏",
+       "qty": -15
+      }
+     ],
+     "modu_app.lab_reagent_check": [
+      {
+       "no": "PD-202611-01",
+       "status": "已结转",
+       "checker_no": "0155"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "expect": {
+  "finalStore": {
+   "modu_app.lab_reagent": [
+    {
+     "no": "RJ-0901",
+     "stock_qty": 4185,
+     "held_qty": 0,
+     "ctrl": "危化品"
+    }
+   ],
+   "modu_app.lab_reagent_issue": [
+    {
+     "no": "CK-20261120-01",
+     "status": "已签核"
+    }
+   ],
+   "modu_app.lab_reagent_flow": [
+    {
+     "no": "RK-20261120-01",
+     "type": "入库",
+     "qty": 5000,
+     "reversed": false
+    },
+    {
+     "no": "CK-20261120-01",
+     "type": "领用",
+     "qty": -800,
+     "reversed": false
+    },
+    {
+     "no": "BS-20261120-01",
+     "type": "报损",
+     "qty": -200,
+     "reversed": true
+    },
+    {
+     "no": "CX-20261120-01",
+     "type": "冲销",
+     "qty": 200,
+     "reversed": false
+    },
+    {
+     "no": "PD-202611-01",
+     "type": "盘亏",
+     "qty": -15,
+     "reversed": false
+    }
+   ],
+   "modu_app.lab_reagent_check": [
+    {
+     "no": "PD-202611-01",
+     "status": "已结转"
+    }
+   ],
+   "audit": {
+    "ok": 8
+   }
+  }
+ }
+}

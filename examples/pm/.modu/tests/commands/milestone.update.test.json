@@ -1,0 +1,136 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "milestone.update"
+  },
+  "tier": "④",
+  "note": "编辑里程碑：状态只认 milestone.reach；可选字段缺省回填；名称留空拒绝；幂等键 reqId。",
+  "setup": {
+    "store": {
+      "modu_app.milestones": [
+        {
+          "id": "ms-01",
+          "project_code": "P-2601",
+          "name": "原型评审",
+          "plan_date": "2026-10-20",
+          "status": "reached",
+          "deliverable": "原型包",
+          "owner_id": "u-chen"
+        },
+        {
+          "id": "ms-02",
+          "project_code": "P-2601",
+          "name": "开发完成",
+          "plan_date": "2026-12-05",
+          "status": "pending",
+          "deliverable": "",
+          "owner_id": "u-chen"
+        }
+      ],
+      "modu_app.projects": [],
+      "modu_app.tasks": [],
+      "modu_app.customers": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "改计划日期与交付物：名称回填",
+      "input": {
+        "milestoneId": "ms-02",
+        "planDate": "2026-12-12",
+        "deliverable": "开发报告",
+        "reqId": "medit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01",
+              "name": "原型评审"
+            },
+            {
+              "id": "ms-02",
+              "name": "开发完成",
+              "plan_date": "2026-12-12",
+              "deliverable": "开发报告",
+              "status": "pending"
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "里程碑不存在 → 拒",
+      "input": {
+        "milestoneId": "ms-99",
+        "name": "x",
+        "reqId": "medit-002"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "名称空串 → 拒",
+      "input": {
+        "milestoneId": "ms-02",
+        "name": "",
+        "reqId": "medit-003"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "audit": {
+          "rejected": 1
+        }
+      }
+    },
+    {
+      "name": "同 reqId 重放幂等",
+      "input": {
+        "milestoneId": "ms-02",
+        "planDate": "2026-12-12",
+        "deliverable": "开发报告",
+        "reqId": "medit-001"
+      },
+      "actor": "u-chen",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "newCalls": 0,
+        "store": {
+          "modu_app.milestones": [
+            {
+              "id": "ms-01"
+            },
+            {
+              "id": "ms-02",
+              "plan_date": "2026-12-12"
+            }
+          ]
+        },
+        "audit": {
+          "replay": 1
+        }
+      }
+    }
+  ]
+}

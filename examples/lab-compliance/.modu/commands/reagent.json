@@ -1,0 +1,737 @@
+[
+  {
+    "id": "lab.reagent.create",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "药剂建档：库存初始 0（stock_qty/held_qty 默认值）；管制品（易制毒/易制爆）必须给备案批准量（规则硬拦截）；SDS 引用可后补（页面打待补标识）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.grade",
+          "expr": "input.grade == nil ? nil : input.grade"
+        },
+        {
+          "into": "derived.hazard",
+          "expr": "input.hazard == nil ? nil : input.hazard"
+        },
+        {
+          "into": "derived.loc",
+          "expr": "input.loc == nil ? nil : input.loc"
+        },
+        {
+          "into": "derived.min_stock",
+          "expr": "input.minStock == nil ? 0 : input.minStock"
+        },
+        {
+          "into": "derived.approved_qty",
+          "expr": "input.approvedQty == nil ? nil : input.approvedQty"
+        },
+        {
+          "into": "derived.keepers",
+          "expr": "input.keepers == nil ? nil : input.keepers"
+        },
+        {
+          "into": "derived.cond",
+          "expr": "input.cond == nil ? nil : input.cond"
+        },
+        {
+          "into": "derived.incompat",
+          "expr": "input.incompat == nil ? nil : input.incompat"
+        },
+        {
+          "into": "derived.use_for",
+          "expr": "input.useFor == nil ? nil : input.useFor"
+        },
+        {
+          "into": "derived.sds",
+          "expr": "input.sdsAttachmentId == nil ? nil : input.sdsAttachmentId"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent",
+        "values": {
+          "no": "$input.no",
+          "name": "$input.name",
+          "grade": "$derived.grade",
+          "hazard": "$derived.hazard",
+          "ctrl": "$input.ctrl",
+          "loc": "$derived.loc",
+          "unit": "$input.unit",
+          "stock_qty": 0,
+          "held_qty": 0,
+          "min_stock": "$derived.min_stock",
+          "approved_qty": "$derived.approved_qty",
+          "keepers": "$derived.keepers",
+          "cond": "$derived.cond",
+          "incompat": "$derived.incompat",
+          "use_for": "$derived.use_for",
+          "enabled": "$input.enabled",
+          "sds_attachment_id": "$derived.sds",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.batch-in",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "入库登记：RK 发号 + 批次落表 + 药剂账面 += 入库量（compute 相加）。同药剂批号唯一（beforeLoad 查重 + 复合唯一索引兜底）；效期必须晚于今天。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$input.reagentNo"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent_batch",
+          "by": {
+            "reagent_no": "$input.reagentNo",
+            "lot": "$input.lot"
+          },
+          "into": "dupBatch"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "RK"
+          },
+          "into": "rkRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_stock",
+          "expr": "entity == nil ? nil : (entity.stock_qty == nil ? float(input.qtyIn) : float(entity.stock_qty) + float(input.qtyIn))"
+        },
+        {
+          "into": "derived.supplier",
+          "expr": "input.supplier == nil ? nil : input.supplier"
+        },
+        {
+          "into": "derived.cert_no",
+          "expr": "input.certNo == nil ? nil : input.certNo"
+        },
+        {
+          "into": "derived.rk_format",
+          "expr": "rkRule == nil ? nil : rkRule.format"
+        },
+        {
+          "into": "derived.rk_start",
+          "expr": "rkRule == nil ? nil : rkRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-batch-in-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "RK",
+        "format": "$derived.rk_format",
+        "at": "$today",
+        "into": "derived.rkNo",
+        "start": "$derived.rk_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_batch",
+        "values": {
+          "no": "$derived.rkNo.no",
+          "reagent_no": "$input.reagentNo",
+          "lot": "$input.lot",
+          "qty_in": "$input.qtyIn",
+          "in_date": "$input.inDate",
+          "valid_until": "$input.validUntil",
+          "supplier": "$derived.supplier",
+          "cert_no": "$derived.cert_no",
+          "in_by_no": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_flow",
+        "values": {
+          "no": "$derived.rkNo.no",
+          "flow_date": "$input.inDate",
+          "reagent_no": "$input.reagentNo",
+          "batch_no": "$derived.rkNo.no",
+          "type": "入库",
+          "qty": "$input.qtyIn",
+          "person_no": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$input.reagentNo"
+        },
+        "values": {
+          "stock_qty": "$derived.new_stock"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.issue",
+    "permission": "lab.reagent.issue",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "领用出库（建单）：可用 = 账面 − 暂扣 必须足够（规则判，读真列）；批次未过期；发放 ≠ 领用；必须挂未完成检测任务且任务因子 ∈ use_for。建单即暂扣（held_qty += qty），签核才扣账——管制品与普通试剂统一暂扣口径（原型只对管制品暂扣，建模取舍在 README 登记）。CK 发号。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$input.reagentNo"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent_batch",
+          "by": {
+            "no": "$input.batchNo"
+          },
+          "into": "batch"
+        },
+        {
+          "from": "modu_app.lab_task",
+          "by": {
+            "no": "$input.taskNo"
+          },
+          "into": "task"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "CK"
+          },
+          "into": "ckRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_held",
+          "expr": "entity == nil ? nil : (entity.held_qty == nil ? float(input.qty) : float(entity.held_qty) + float(input.qty))"
+        },
+        {
+          "into": "derived.place",
+          "expr": "input.place == nil ? nil : input.place"
+        },
+        {
+          "into": "derived.use_purpose",
+          "expr": "input.usePurpose == nil ? nil : input.usePurpose"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.ck_format",
+          "expr": "ckRule == nil ? nil : ckRule.format"
+        },
+        {
+          "into": "derived.ck_start",
+          "expr": "ckRule == nil ? nil : ckRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-issue-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "CK",
+        "format": "$derived.ck_format",
+        "at": "$today",
+        "into": "derived.ckNo",
+        "start": "$derived.ck_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_issue",
+        "values": {
+          "no": "$derived.ckNo.no",
+          "issue_date": "$input.issueDate",
+          "reagent_no": "$input.reagentNo",
+          "batch_no": "$input.batchNo",
+          "qty": "$input.qty",
+          "task_no": "$input.taskNo",
+          "requester_no": "$input.requesterNo",
+          "issuer_no": "$input.issuerNo",
+          "place": "$derived.place",
+          "use_purpose": "$derived.use_purpose",
+          "status": "待双人签核",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$input.reagentNo"
+        },
+        "values": {
+          "held_qty": "$derived.new_held"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.sign",
+    "permission": "lab.reagent.issue",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "第二人签核：领用单 待双人签核→已签核；账面 −= 领用量、暂扣 −= 领用量；落 领用 流水（负数）。第二签核人 ≠ 领用人/发放人（规则硬拦截）。签核人 = $actor。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent_issue",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$entity.reagent_no"
+          },
+          "into": "reagentRow",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_stock",
+          "expr": "reagentRow == nil ? nil : (reagentRow.stock_qty == nil ? 0 - float(entity.qty) : float(reagentRow.stock_qty) - float(entity.qty))"
+        },
+        {
+          "into": "derived.new_held",
+          "expr": "reagentRow == nil ? nil : (reagentRow.held_qty == nil ? 0 - float(entity.qty) : float(reagentRow.held_qty) - float(entity.qty))"
+        },
+        {
+          "into": "derived.flow_qty",
+          "expr": "entity == nil ? nil : (0 - float(entity.qty))"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-sign-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent_issue",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "已签核",
+          "second_no": "$actor",
+          "signed_at": "$input.signedAt"
+        }
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_flow",
+        "values": {
+          "no": "$entity.no",
+          "flow_date": "$entity.issue_date",
+          "reagent_no": "$entity.reagent_no",
+          "batch_no": "$entity.batch_no",
+          "type": "领用",
+          "qty": "$derived.flow_qty",
+          "task_no": "$entity.task_no",
+          "issue_no": "$entity.no",
+          "person_no": "$actor",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$entity.reagent_no"
+        },
+        "values": {
+          "stock_qty": "$derived.new_stock",
+          "held_qty": "$derived.new_held"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.void",
+    "permission": "lab.reagent.issue",
+    "idempotentBy": [
+      "no",
+      "reason"
+    ],
+    "note": "领用单作废：待双人签核→已作废，释放暂扣（held −= qty），不碰账面（还没扣过）。原因必填。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent_issue",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$entity.reagent_no"
+          },
+          "into": "reagentRow",
+          "when": "entity != nil"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_held",
+          "expr": "reagentRow == nil ? nil : (reagentRow.held_qty == nil ? 0 - float(entity.qty) : float(reagentRow.held_qty) - float(entity.qty))"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-void-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent_issue",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "status": "已作废",
+          "void_at": "$input.voidAt",
+          "void_by_no": "$actor",
+          "void_reason": "$input.reason"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$entity.reagent_no"
+        },
+        "values": {
+          "held_qty": "$derived.new_held"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.loss",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "报损：BS 发号 + 报损 流水（负数）+ 账面 −= 报损量。限定本药剂批次；原因必填；流水只增不改。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$input.reagentNo"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent_batch",
+          "by": {
+            "no": "$input.batchNo"
+          },
+          "into": "batch"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "BS"
+          },
+          "into": "bsRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_stock",
+          "expr": "entity == nil ? nil : (entity.stock_qty == nil ? 0 - float(input.qty) : float(entity.stock_qty) - float(input.qty))"
+        },
+        {
+          "into": "derived.flow_qty",
+          "expr": "0 - float(input.qty)"
+        },
+        {
+          "into": "derived.bs_format",
+          "expr": "bsRule == nil ? nil : bsRule.format"
+        },
+        {
+          "into": "derived.bs_start",
+          "expr": "bsRule == nil ? nil : bsRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-loss-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "BS",
+        "format": "$derived.bs_format",
+        "at": "$today",
+        "into": "derived.bsNo",
+        "start": "$derived.bs_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_flow",
+        "values": {
+          "no": "$derived.bsNo.no",
+          "flow_date": "$today",
+          "reagent_no": "$input.reagentNo",
+          "batch_no": "$input.batchNo",
+          "type": "报损",
+          "qty": "$derived.flow_qty",
+          "person_no": "$actor",
+          "note": "$input.reason",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$input.reagentNo"
+        },
+        "values": {
+          "stock_qty": "$derived.new_stock"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.reagent.reverse",
+    "permission": "lab.reagent.manage",
+    "idempotentBy": [
+      "no",
+      "reason"
+    ],
+    "note": "冲销（只增不改）：对 报损/盘盈/盘亏/领用 流水打标 reversed + 落等额反向 CX 流水 + 账面按原流水取反回补（stock −= 原流水 qty，四种类型统一公式）。领用流水冲销同时把已签核领用单置已作废（updateMany rows 空数组 = 非领用流水跳过）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_reagent_flow",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_reagent",
+          "by": {
+            "no": "$entity.reagent_no"
+          },
+          "into": "reagentRow",
+          "when": "entity != nil"
+        },
+        {
+          "from": "modu_app.lab_reagent_issue",
+          "by": {
+            "no": "$entity.issue_no"
+          },
+          "into": "issueRow",
+          "when": "entity != nil && entity.issue_no != nil"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "CX"
+          },
+          "into": "cxRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.new_stock",
+          "expr": "reagentRow == nil ? nil : (reagentRow.stock_qty == nil ? 0 - float(entity.qty) : float(reagentRow.stock_qty) - float(entity.qty))"
+        },
+        {
+          "into": "derived.flow_qty",
+          "expr": "entity == nil ? nil : (0 - float(entity.qty))"
+        },
+        {
+          "into": "derived.cx_format",
+          "expr": "cxRule == nil ? nil : cxRule.format"
+        },
+        {
+          "into": "derived.cx_start",
+          "expr": "cxRule == nil ? nil : cxRule.start_value"
+        },
+        {
+          "into": "derived.void_issue_rows",
+          "expr": "entity == nil ? nil : (entity.issue_no == nil ? [] : (issueRow == nil ? [] : [issueRow]))"
+        },
+        {
+          "into": "derived.rev_issue_no",
+          "expr": "entity == nil ? nil : (entity.issue_no ?? nil)"
+        },
+        {
+          "into": "derived.rev_task_no",
+          "expr": "entity == nil ? nil : (entity.task_no ?? nil)"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.reagent-reverse-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "CX",
+        "format": "$derived.cx_format",
+        "at": "$today",
+        "into": "derived.cxNo",
+        "start": "$derived.cx_start"
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent_flow",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reversed": true
+        }
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_reagent_flow",
+        "values": {
+          "no": "$derived.cxNo.no",
+          "flow_date": "$today",
+          "reagent_no": "$entity.reagent_no",
+          "batch_no": "$entity.batch_no",
+          "type": "冲销",
+          "qty": "$derived.flow_qty",
+          "task_no": "$derived.rev_task_no",
+          "issue_no": "$derived.rev_issue_no",
+          "person_no": "$actor",
+          "reverse_of_no": "$entity.no",
+          "note": "$input.reason",
+          "org_id": "$derived.org_id"
+        }
+      },
+      {
+        "kind": "updateMany",
+        "resource": "modu_app.lab_reagent_issue",
+        "rows": "$derived.void_issue_rows",
+        "key": "id",
+        "values": {
+          "status": "已作废",
+          "void_reason": "$input.reason"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_reagent",
+        "where": {
+          "no": "$entity.reagent_no"
+        },
+        "values": {
+          "stock_qty": "$derived.new_stock"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,211 @@
+[
+ {
+  "id": "lab-sample-flow",
+  "resource": "modu_app.lab_sample_order",
+  "stateField": "status",
+  "states": [
+   "待采样",
+   "已采样",
+   "已交接",
+   "已接收",
+   "已拒收",
+   "已超期"
+  ],
+  "initial": "待采样",
+  "transitions": [
+   {
+    "from": [
+     "待采样"
+    ],
+    "event": "register-sample",
+    "to": "已采样",
+    "permission": "lab.order.sampler"
+   },
+   {
+    "from": [
+     "已采样"
+    ],
+    "event": "handover",
+    "to": "已交接",
+    "permission": "lab.order.manage"
+   },
+   {
+    "from": [
+     "已交接"
+    ],
+    "event": "accept-pass",
+    "to": "已接收",
+    "permission": "lab.order.manage"
+   },
+   {
+    "from": [
+     "已交接"
+    ],
+    "event": "accept-reject",
+    "to": "已拒收",
+    "permission": "lab.order.manage"
+   },
+   {
+    "from": [
+     "待采样"
+    ],
+    "event": "mark-overdue",
+    "to": "已超期",
+    "permission": "lab.order.manage"
+   }
+  ],
+  "note": "采样单状态机（原型 SST 七态）：正常链 待采样→已采样→已交接→已接收；异常分支 已拒收/已超期 由 lab.order.reject / lab.order.mark-overdue 流转。「已重采」保留在 states 枚举但不做 transition——重采命令（lab.exc.resample）同一事务还要写新单初值，状态机不允许同命令既流转又写状态列，故该分支降为规则闸门直写（lab.exc-resample-check 拦前置状态）。状态列唯一写入口 = 本机 transitions + 重采分支的规则闸门命令。（已重采 不在 machine.states：状态机校验要求状态从 initial 可达，直写分支不满足该口径，枚举留在模型列上。）"
+ },
+ {
+  "id": "lab-task-flow",
+  "resource": "modu_app.lab_task",
+  "stateField": "status",
+  "states": [
+   "待检测",
+   "检测中",
+   "委外中",
+   "待复核",
+   "已完成"
+  ],
+  "initial": "待检测",
+  "transitions": [
+   {
+    "from": [
+     "待检测"
+    ],
+    "event": "start",
+    "to": "检测中",
+    "permission": "lab.task.test"
+   },
+   {
+    "from": [
+     "检测中"
+    ],
+    "event": "submit",
+    "to": "待复核",
+    "permission": "lab.task.test"
+   },
+   {
+    "from": [
+     "待检测",
+     "检测中"
+    ],
+    "event": "to-outsource",
+    "to": "委外中",
+    "permission": "lab.outsource.manage"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "approve",
+    "to": "已完成",
+    "permission": "lab.task.review"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "back",
+    "to": "检测中",
+    "permission": "lab.task.review"
+   }
+  ],
+  "note": "检测任务状态机（原型 TST 五态）。例外（规则闸门直写，不走 transition）：① lab.exc.resample 同款纪律——lab.outsource.record / lab.outsource.approve 在委外回录/通过时把任务 委外中→待复核/已完成 直写（同一命令不允许既流转委外单状态机又流转任务状态机）；② lab.task.value-revise 不改状态。"
+ },
+ {
+  "id": "lab-outsource-flow",
+  "resource": "modu_app.lab_outsource",
+  "stateField": "status",
+  "states": [
+   "待送样",
+   "已送样",
+   "待复核",
+   "已完成"
+  ],
+  "initial": "待送样",
+  "transitions": [
+   {
+    "from": [
+     "待送样"
+    ],
+    "event": "send",
+    "to": "已送样",
+    "permission": "lab.outsource.manage"
+   },
+   {
+    "from": [
+     "已送样"
+    ],
+    "event": "record",
+    "to": "待复核",
+    "permission": "lab.outsource.manage"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "approve",
+    "to": "已完成",
+    "permission": "lab.outsource.review"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "back",
+    "to": "已送样",
+    "permission": "lab.outsource.review"
+   }
+  ],
+  "note": "委外单状态机（原型 OST 四态）：送样→回录→复核通过/退回重报。"
+ },
+ {
+  "id": "lab-report-flow",
+  "resource": "modu_app.lab_report",
+  "stateField": "status",
+  "states": [
+   "草稿",
+   "待复核",
+   "已发布",
+   "已作废"
+  ],
+  "initial": "草稿",
+  "transitions": [
+   {
+    "from": [
+     "草稿"
+    ],
+    "event": "submit",
+    "to": "待复核",
+    "permission": "lab.report.compile"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "publish",
+    "to": "已发布",
+    "permission": "lab.report.issue"
+   },
+   {
+    "from": [
+     "待复核"
+    ],
+    "event": "reject",
+    "to": "草稿",
+    "permission": "lab.report.issue"
+   },
+   {
+    "from": [
+     "草稿",
+     "待复核"
+    ],
+    "event": "void",
+    "to": "已作废",
+    "permission": "lab.report.issue"
+   }
+  ],
+  "note": "报告状态机（原型 RPT 四态）：草稿→待复核→已发布；已发布不可作废（对外生效走修正报告），草稿/待复核可作废保留可查。"
+ }
+]

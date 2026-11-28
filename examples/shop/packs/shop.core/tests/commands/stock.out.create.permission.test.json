@@ -1,0 +1,56 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "stock.out.create"
+  },
+  "tier": "④",
+  "note": "无权执行（casbin 在服务端；harness 用 setup.permission=deny 桩）：权限判定先于任何读写，插槽一个不跑、库里一行不动，但审计照记 rejected——「谁试着出过库」本身是证据。",
+  "setup": {
+    "permission": "deny",
+    "store": {
+      "modu_app.inventories": [
+        {
+          "id": "inv-1",
+          "sku": "P-1001",
+          "warehouse_id": "w-sh1",
+          "qty": 30,
+          "avg_cost": 2.5,
+          "org_id": "o-sh1",
+          "owner_id": "u-sh1-manager"
+        }
+      ],
+      "modu_app.stock_moves": [],
+      "modu_app.stock_rejects": []
+    },
+    "params": {
+      "closed_period": "2026-10",
+      "max_out_amount": 100
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "库管员没有出库权限：PERMISSION_DENIED，零副作用",
+      "input": {
+        "sku": "P-1001",
+        "warehouseId": "w-sh1",
+        "qty": 10,
+        "ref": "SO-403-0001",
+        "period": "2026-11",
+        "orgId": "o-sh1"
+      },
+      "actor": "u-sh1-keeper",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "PERMISSION_DENIED"
+        },
+        "storeUnchanged": true,
+        "newCalls": 0,
+        "audit": {
+          "rejected": 1
+        }
+      }
+    }
+  ]
+}

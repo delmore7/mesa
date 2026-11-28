@@ -1,0 +1,87 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "measurement.update"
+  },
+  "tier": "④",
+  "note": "乐观锁 CAS：同快照并发双更新至多一次成功；stale → VERSION_CONFLICT 零写入（幂等键用唯一 reqId，防 replay 吃掉用例）",
+  "setup": {
+    "store": {
+      "measurement": [
+        {
+          "id": "m1",
+          "itemId": "c1",
+          "qty": 1
+        }
+      ]
+    },
+    "params": {},
+    "clock": "2026-10-30T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "CAS 成功：期望版本 1 → 落库、版本 2",
+      "input": {
+        "reqId": "r1",
+        "targetId": "m1",
+        "qty": 7,
+        "expectedVersion": 1
+      },
+      "expect": {
+        "ok": true,
+        "audit": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "stale：期望版本 1（当前 2）→ VERSION_CONFLICT 零写入",
+      "input": {
+        "reqId": "r2",
+        "targetId": "m1",
+        "qty": 99,
+        "expectedVersion": 1
+      },
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "VERSION_CONFLICT"
+        },
+        "store": {
+          "measurement": [
+            {
+              "id": "m1",
+              "qty": 7
+            }
+          ]
+        },
+        "audit": {
+          "failed": 1
+        }
+      }
+    },
+    {
+      "name": "正确版本重试成功：版本 3",
+      "input": {
+        "reqId": "r3",
+        "targetId": "m1",
+        "qty": 8,
+        "expectedVersion": 2
+      },
+      "expect": {
+        "ok": true,
+        "store": {
+          "measurement": [
+            {
+              "id": "m1",
+              "qty": 8
+            }
+          ]
+        },
+        "audit": {
+          "ok": 1
+        }
+      }
+    }
+  ]
+}

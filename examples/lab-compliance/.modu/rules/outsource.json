@@ -1,0 +1,358 @@
+[
+  {
+    "id": "lab.outsource-create-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "task",
+      "wwRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.orgName == nil || input.orgName == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外机构"
+        }
+      },
+      {
+        "when": "input.taskNo == nil || input.taskNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺关联任务号（散样委外走 lab.outsource.create-loose）"
+        }
+      },
+      {
+        "when": "task == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "task != nil && task.status != \"待检测\" && task.status != \"检测中\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待检测/检测中的任务能转委外"
+        }
+      },
+      {
+        "when": "input.dueAt == nil || input.dueAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺要求完成日（剩 ≤3 天提醒的基准）"
+        }
+      },
+      {
+        "when": "wwRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 WW 不存在（委外单号发号依赖）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "委外建单闸门（任务-bound）：任务前置状态 + 要求完成日必填。"
+  },
+  {
+    "id": "lab.outsource-create-loose-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "wwRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.orgName == nil || input.orgName == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外机构"
+        }
+      },
+      {
+        "when": "input.taskNo != nil && input.taskNo != \"\"",
+        "then": {
+          "allow": false,
+          "reason": "本命令只做散样委外：带任务号的走 lab.outsource.create"
+        }
+      },
+      {
+        "when": "input.sampleNo == nil || input.sampleNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "散样委外必须给样品标识（sampleNo）"
+        }
+      },
+      {
+        "when": "input.dueAt == nil || input.dueAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺要求完成日"
+        }
+      },
+      {
+        "when": "wwRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 WW 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "散样委外闸门：与任务-bound 互斥（两条命令一个口径）。"
+  },
+  {
+    "id": "lab.outsource-send-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "委外单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待送样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待送样的委外单能登记送样"
+        }
+      },
+      {
+        "when": "input.sendAt == nil || input.sendAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺送样时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "送样闸门。"
+  },
+  {
+    "id": "lab.outsource-record-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "task",
+      "derived"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "委外单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已送样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已送样的委外单能回录结果"
+        }
+      },
+      {
+        "when": "(input.items == nil || input.items == \"\" || derived.item_rows == nil || len(derived.item_rows) == 0)",
+        "then": {
+          "allow": false,
+          "reason": "外部检验结果至少一行（{factorCode, value, unit, dl, limitNo, judge}）"
+        }
+      },
+      {
+        "when": "input.reportAt == nil || input.reportAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告日期"
+        }
+      },
+      {
+        "when": "entity != nil && entity.task_no != nil && task == nil",
+        "then": {
+          "allow": false,
+          "reason": "关联任务不存在（悬空引用，先修数据）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.task_no != nil && task != nil && task.status != \"委外中\"",
+        "then": {
+          "allow": false,
+          "reason": "关联任务不在委外中（可能已被复核/完成），回录前先核对任务状态"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "回录闸门：items 非空 + 报告日期必填；任务-bound 时任务必须处于委外中。judge 在回录时持久化（修正原型存算两份）。"
+  },
+  {
+    "id": "lab.outsource-approve-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "task"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "委外单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的委外单能复核"
+        }
+      },
+      {
+        "when": "input.reviewerNo == nil || input.reviewerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核人"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核时间"
+        }
+      },
+      {
+        "when": "input.chkQual != true || input.chkReport != true || input.chkQc != true || input.chkLimit != true",
+        "then": {
+          "allow": false,
+          "reason": "四项核对（机构资质/报告一致/质控齐全/限值口径）必须全部勾选"
+        }
+      },
+      {
+        "when": "entity != nil && entity.task_no != nil && task == nil",
+        "then": {
+          "allow": false,
+          "reason": "关联任务不存在（悬空引用）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.task_no != nil && task != nil && task.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "关联任务不在待复核（回录未生效），不能直接完成"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "委外复核通过闸门（OSCHK 四项，扁平布尔入参 chkQual/chkReport/chkQc/chkLimit）。通过后外部结果才计入有效结果（统计口径）。"
+  },
+  {
+    "id": "lab.outsource-back-check",
+    "resource": "modu_app.lab_outsource",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "task"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺委外单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "委外单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的委外单能退回重报"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "退回必填原因"
+        }
+      },
+      {
+        "when": "input.reviewerNo == nil || input.reviewerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核人"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核时间"
+        }
+      },
+      {
+        "when": "entity != nil && entity.task_no != nil && task == nil",
+        "then": {
+          "allow": false,
+          "reason": "关联任务不存在（悬空引用）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "委外退回闸门：原因必填 + back_count 留痕；任务-bound 时任务回委外中。"
+  }
+]

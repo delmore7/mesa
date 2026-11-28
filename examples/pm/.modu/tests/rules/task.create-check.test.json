@@ -1,0 +1,39 @@
+{
+  "target": { "kind": "rule", "id": "task.create-check" },
+  "tier": "①",
+  "note": "拆任务闸门：挂在已结项目上的任务没有意义。",
+  "cases": [
+    {
+      "name": "正常拆任务走 default",
+      "env": {
+        "input": { "projectCode": "P-2601", "title": "新任务", "startDate": "2026-11-20", "dueDate": "2026-12-01" },
+        "entity": { "id": "p-1", "code": "P-2601", "status": "active" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "项目不存在",
+      "env": {
+        "input": { "projectCode": "P-9999", "title": "新任务" },
+        "entity": null
+      },
+      "expect": { "allow": false, "reason": "项目不存在：先立项再拆任务" }
+    },
+    {
+      "name": "项目已结项",
+      "env": {
+        "input": { "projectCode": "P-2509", "title": "新任务" },
+        "entity": { "id": "p-5", "code": "P-2509", "status": "closed" }
+      },
+      "expect": { "allow": false, "reason": "项目已结项，不能再拆任务" }
+    },
+    {
+      "name": "截止早于开始",
+      "env": {
+        "input": { "projectCode": "P-2601", "title": "新任务", "startDate": "2026-12-01", "dueDate": "2026-11-20" },
+        "entity": { "id": "p-1", "code": "P-2601", "status": "active" }
+      },
+      "expect": { "allow": false, "reason": "截止日期不能早于开始日期" }
+    }
+  ]
+}

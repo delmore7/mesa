@@ -1,0 +1,31 @@
+{
+  "target": { "kind": "rule", "id": "notify.ack-check" },
+  "tier": "①",
+  "note": "确认闸门：存在性 + 未确认。已确认的再确认被拒（幂等拒绝给人话理由；同 id 重放走命令幂等缓存，是另一层）。",
+  "cases": [
+    {
+      "name": "未读通知 + 确认人在场 → 放行",
+      "env": {
+        "input": { "id": "n-1", "ackBy": "u-alice" },
+        "entity": { "id": "n-1", "ref": "LV-1", "status": "unread" }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "已确认的再确认被拒",
+      "env": {
+        "input": { "id": "n-2", "ackBy": "u-alice" },
+        "entity": { "id": "n-2", "ref": "LV-2", "status": "read" }
+      },
+      "expect": { "allow": false, "reason": "该通知已确认过（幂等拒绝，不产生第二次写）" }
+    },
+    {
+      "name": "通知不存在被拒",
+      "env": {
+        "input": { "id": "nope", "ackBy": "u-alice" },
+        "entity": null
+      },
+      "expect": { "allow": false, "reason": "通知不存在" }
+    }
+  ]
+}

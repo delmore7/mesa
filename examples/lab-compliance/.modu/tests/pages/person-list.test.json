@@ -1,0 +1,119 @@
+{
+  "target": { "kind": "page", "id": "person-list" },
+  "tier": "④",
+  "note": "人员建档页面动作流：mount 取数（providers 喂页面代理），submit 走 command.invoke → lab.person.create（harness 喂命令执行器内存库）。两条通道各自独立，和真实部署一致；成功分支才刷新列表并给 success 通知，规则拒绝分支把 decision.reason 原样说出口。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.lab_person": [
+          { "id": "p-1", "no": "0103", "name": "张三", "dept": "化验室", "team": "一组", "posts": ["检测人", "授权签字人"], "title": "工程师", "hire_date": "2015-07-01", "qual_until": "2027-07-01", "qual_status": "normal" },
+          { "id": "p-2", "no": "0104", "name": "李四", "dept": "化验室", "team": "二组", "posts": ["复核人"], "hire_date": "2019-03-01", "qual_until": null, "qual_status": "normal" }
+        ]
+      }
+    },
+    "commands": {
+      "store": { "modu_app.lab_person": [] },
+      "params": {},
+      "clock": "2026-11-11T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → 列表与总数各就各位，json 列 posts 是数组不是字符串",
+      "steps": [{ "mount": true }],
+      "expect": {
+        "state": {
+          "/total": 2,
+          "/rows/0/no": "0103",
+          "/rows/0/posts/1": "授权签字人",
+          "/rows/1/qual_until": null
+        },
+        "requests": [{ "op": "list", "resource": "modu_app.lab_person" }]
+      }
+    },
+    {
+      "name": "填写表单 → 命令建档成功 → success 通知并刷新列表",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "no": "0188",
+                "name": "王五",
+                "team": "一组",
+                "posts": ["检测人", "采样人"],
+                "title": "助理工程师",
+                "hireDate": "2026-11-01",
+                "qualUntil": "2028-10-31",
+                "qualStatus": "normal",
+                "remark": "新入职"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/form/no": "0188",
+          "/form/posts/0": "检测人",
+          "/result/ok": true,
+          "/saving": false
+        },
+        "notified": [{ "type": "success", "message": "人员已建档（工号即业务键）" }],
+        "requests": [{ "op": "list", "resource": "modu_app.lab_person" }]
+      }
+    },
+    {
+      "name": "班组不在枚举内 → /result.ok=false，错误通知带出规则理由（不是泛泛的提交失败）",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "no": "0189",
+                "name": "赵六",
+                "team": "三组",
+                "posts": ["检测人"],
+                "hireDate": "2026-11-01",
+                "qualStatus": "normal"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/result/ok": false, "/saving": false },
+        "notified": [{ "type": "error", "message": "建档被拒：班组必须是一组 / 二组 / 管理组" }]
+      }
+    },
+    {
+      "name": "资格长期有效却标 soon → 一致性闸门拦下（状态只标识不阻断，但口径不许自相矛盾）",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "no": "0190",
+                "name": "钱七",
+                "team": "二组",
+                "posts": ["复核人"],
+                "hireDate": "2026-11-01",
+                "qualStatus": "soon"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": { "/result/ok": false },
+        "notified": [{ "type": "error", "message": "资格长期有效时状态只能是 normal" }]
+      }
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.cert.create"
+ },
+ "tier": "④",
+ "note": "★ 对象存储落库测试：attachmentId 是命令入参（来自 Upload mode:server 的返回），规则强制非空。beforeLoad 按 personNo 读人员台账，持证人不存在直接拒。用例共享内存库，故键错开。",
+ "setup": {
+  "store": {
+   "modu_app.lab_person": [
+    {
+     "id": "p1",
+     "no": "0103",
+     "name": "张三",
+     "team": "一组"
+    }
+   ],
+   "modu_app.lab_cert": [],
+   "modu_app.lab_cert_history": []
+  },
+  "params": {
+   "today": "2026-11-11"
+  },
+  "clock": "2026-11-11T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "证照 + 扫描件齐备 → 附件 id 随行落真表",
+   "input": {
+    "no": "ZL-0010",
+    "personNo": "0103",
+    "certType": "上岗证",
+    "certNo": "SG-2026-0188",
+    "issuingOrg": "本厂化验室",
+    "issueDate": "2026-11-11",
+    "validUntil": "2027-11-11",
+    "status": "normal",
+    "attachmentId": "att-0001",
+    "attachmentName": "SG-2026-0188.pdf",
+    "attachmentMime": "application/pdf",
+    "attachmentSize": 317440,
+    "remark": "",
+    "attachments": [
+     {
+      "id": "att-0001",
+      "filename": "SG-2026-0188.pdf",
+      "mime": "application/pdf",
+      "size": 317440
+     }
+    ]
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0010",
+       "person_no": "0103",
+       "attachment_id": "att-0001",
+       "attachment_name": "SG-2026-0188.pdf",
+       "status": "normal"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "缺扫描件被拒 → 业务表里不会出现悬空证照",
+   "input": {
+    "no": "ZL-0011",
+    "personNo": "0103",
+    "certType": "上岗证",
+    "certNo": "SG-2026-0189",
+    "issuingOrg": "本厂化验室",
+    "issueDate": "2026-11-11",
+    "status": "normal",
+    "attachments": []
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0010"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "持证人不在人员台账被拒（beforeLoad 读不到 entity）",
+   "input": {
+    "no": "ZL-0012",
+    "personNo": "9999",
+    "certType": "采样上岗证",
+    "certNo": "CY-2026-0001",
+    "issuingOrg": "市生态环境监测中心",
+    "issueDate": "2026-11-11",
+    "validUntil": "2027-11-11",
+    "status": "normal",
+    "attachmentId": "att-0002",
+    "attachments": [
+     {
+      "id": "att-0002",
+      "filename": "att-0002.pdf",
+      "mime": "application/pdf",
+      "size": 0
+     }
+    ]
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0010"
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "同证照号重放 → 零新增行",
+   "input": {
+    "no": "ZL-0010",
+    "personNo": "0103",
+    "certType": "上岗证",
+    "certNo": "SG-2026-0188",
+    "issuingOrg": "本厂化验室",
+    "issueDate": "2026-11-11",
+    "status": "normal",
+    "attachmentId": "att-0001",
+    "attachments": [
+     {
+      "id": "att-0001",
+      "filename": "att-0001.pdf",
+      "mime": "application/pdf",
+      "size": 0
+     }
+    ]
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "store": {
+     "modu_app.lab_cert": [
+      {
+       "no": "ZL-0010",
+       "attachment_id": "att-0001"
+      }
+     ]
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+  "target": { "kind": "command", "id": "lab.permit.revise" },
+  "tier": "④",
+  "note": "★ 版本化换版：同一事务先归档旧证快照（含当时的附件引用与监测要求），再更新现行证并 version_no +1（compute 插槽算）。快照只增不改；拒绝时两表零变化。",
+  "setup": {
+    "store": {
+      "modu_app.lab_permit": [
+        { "id": "permit-1", "site_code": "PLANT-01", "lic_no": "OLD-LIC", "manage_category": "重点管理", "scale": "12 万 m³/d", "issuing_org": "市生态环境局", "valid_from": "2025-01-01", "valid_until": "2026-12-26", "status": "normal", "monitor_items": ["总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"], "attachment_id": "att-old", "attachment_name": "旧正本.pdf", "note": "旧版", "version_no": 1 }
+      ],
+      "modu_app.lab_permit_history": []
+    },
+    "clock": "2026-11-11T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常变更 → 旧证归档为快照（v1 / 旧附件 id），现行证升到 v2",
+      "input": { "siteCode": "PLANT-01", "action": "变更", "reason": "总排口 COD 频次由每周 2 次调整为每日 1 次", "licNo": "NEW-LIC", "manageCategory": "简化管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "issueDate": "2026-11-11", "validFrom": "2026-01-01", "validUntil": "2027-12-26", "status": "normal", "monitorItems": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"], "note": "换版后", "operator": "周九", "happenedAt": "2026-11-11T10:30:00" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.lab_permit": [{ "site_code": "PLANT-01", "lic_no": "NEW-LIC", "version_no": 2, "attachment_id": "att-old", "monitor_items": ["总排口 | COD | 每日 1 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"] }],
+          "modu_app.lab_permit_history": [{ "site_code": "PLANT-01", "action": "变更", "version_no": 1, "permit_no": "OLD-LIC", "attachment_id": "att-old", "monitor_items": ["总排口 | COD | 每周 2 次 | 手工 | HJ 828-2017 | ≤ 4 mg/L"] }]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "缺变更说明被拒 → 快照与现行证都保持不变",
+      "input": { "siteCode": "PLANT-01", "action": "延续", "reason": "", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2028-01-01", "status": "normal", "monitorItems": ["x"] },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_permit": [{ "lic_no": "NEW-LIC", "version_no": 2 }], "modu_app.lab_permit_history": [{ "action": "变更" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "动作非法被拒",
+      "input": { "siteCode": "PLANT-01", "action": "作废", "reason": "x", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2029-01-01", "status": "normal", "monitorItems": ["x"] },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_permit": [{ "lic_no": "NEW-LIC", "version_no": 2 }], "modu_app.lab_permit_history": [{ "action": "变更" }] },
+        "audit": { "rejected": 1 }
+      }
+    },
+    {
+      "name": "同键重放 → 不再追加第二条快照",
+      "input": { "siteCode": "PLANT-01", "action": "变更", "reason": "总排口 COD 频次由每周 2 次调整为每日 1 次", "licNo": "NEW-LIC", "manageCategory": "简化管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2027-12-26", "status": "normal", "monitorItems": ["x"], "operator": "周九" },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true,
+        "store": { "modu_app.lab_permit": [{ "lic_no": "NEW-LIC", "version_no": 2 }], "modu_app.lab_permit_history": [{ "action": "变更" }] },
+        "audit": { "replay": 1 }
+      }
+    },
+    {
+      "name": "场所没有现行证 → compute 空实体短路，规则理由仍能说出口（不是 nil + int 求值错误）",
+      "input": { "siteCode": "PLANT-99", "action": "延续", "reason": "到期延续", "licNo": "X", "manageCategory": "重点管理", "scale": "12 万 m³/d", "issuingOrg": "市生态环境局", "validFrom": "2026-01-01", "validUntil": "2030-01-01", "status": "normal", "monitorItems": ["x"] },
+      "actor": "u-lab",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": { "code": "DECISION_REJECTED" },
+        "store": { "modu_app.lab_permit": [{ "lic_no": "NEW-LIC", "version_no": 2 }], "modu_app.lab_permit_history": [{ "action": "变更" }] },
+        "audit": { "rejected": 1 }
+      }
+    }
+  ]
+}

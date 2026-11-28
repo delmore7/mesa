@@ -1,0 +1,67 @@
+[
+ {
+  "no": "JL-2026-001",
+  "equip_no": "EQ-03",
+  "rec_type": "外部检验",
+  "rec_date": "2026-06-15",
+  "org_or_person": "市计量院",
+  "cert_no": "JD-2026-0331",
+  "result": "合格",
+  "valid_until": "2027-06-15",
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "JL-2026-002",
+  "equip_no": "UV-02",
+  "rec_type": "内部调较",
+  "rec_date": "2026-09-10",
+  "org_or_person": "0180（内部调较）",
+  "cert_no": "NB-2026-015",
+  "result": "合格",
+  "valid_until": "2027-03-10",
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "JL-2026-003",
+  "equip_no": "PH-01",
+  "rec_type": "外部检验",
+  "rec_date": "2026-04-20",
+  "org_or_person": "市计量院",
+  "cert_no": "JD-2026-0120",
+  "result": "合格",
+  "valid_until": "2027-04-20",
+  "attachments": null,
+  "note": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "JL-2026-004",
+  "equip_no": "DO-01",
+  "rec_type": "内部调较",
+  "rec_date": "2026-05-18",
+  "org_or_person": "0130（内部调较）",
+  "cert_no": "NB-2026-008",
+  "result": "合格",
+  "valid_until": "2026-11-18",
+  "attachments": null,
+  "note": "到期待安排",
+  "org_id": "o-lab-1"
+ },
+ {
+  "no": "JL-2026-005",
+  "equip_no": "EQ-05",
+  "rec_type": "外部检验",
+  "rec_date": "2025-11-19",
+  "org_or_person": "市计量院",
+  "cert_no": "JD-2025-0917",
+  "result": "不合格",
+  "valid_until": null,
+  "attachments": null,
+  "note": "偏载超差，停用送修",
+  "org_id": "o-lab-1"
+ }
+]

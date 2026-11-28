@@ -1,0 +1,89 @@
+# 依赖与构建产物
+node_modules/
+dist/
+# 社区版产物（MODU_EDITION=community；editions.md §5，verify:edition-build 每次重建）
+dist-community/
+.vite/
+*.tsbuildinfo
+
+# core 预编译产物（npm run build:core：与 .ts 并列写回的 .js，见 cli-surface.md §11.2）
+#
+# 为什么必须忽略：这些 .js 是 `packages/core/tsconfig.build.json` 的 emit 结果，297 个文件全部
+# 可由源码重建。提交它们会让「改了一个 .ts 忘了重编」表现为「仓库里能跑、装完就旧」。
+# 同理也**不要**手工在其中改逻辑——下一次 build:core 会覆盖。
+packages/core/src/**/*.js
+
+# 凭据与本地运行态（铁律：凭据只存引用名，值绝不进版本库）
+.env
+.env.local
+.env.*.local
+
+# 核心层下沉构建产物（cargo/napi-rs，build:native 重新生成）
+packages/native/rust/target/
+*.node
+
+# TLA+/TLC 运行产物（verify:formal 每次运行都会生成；源文件与 jar 才进版本库）
+#
+# 为什么必须忽略：TLC 把状态盘写进 `formal/states/`、把轨迹写成 `<model>_TTrace_<ts>.tla/.bin`。
+# 这些是**每次运行都不同**的临时产物（文件名带时间戳），提交它们等于每次跑门禁都改工作区，
+# 而且会把「谁在某天跑过模型检查」这种无意义信息写进历史。
+formal/states/
+formal/*_TTrace_*
+
+# 本地工具与会话状态（不进版本库）
+.DS_Store
+*.log
+/.zcode/
+/.trae/
+/.modu/
+/.worktrees/
+
+# 项目的**运行态**目录（`<项目>/.modu/` 下只有配置进版本库，见下）
+#
+# 为什么必须显式列：`/ .modu/`（行首斜杠）只忽略**仓库根**的 .modu，
+# 对 `examples/*/.modu/`、`trend/.modu/` 这类项目目录无效——而 `.data/` 是 PGlite
+# 的 dataDir，里面有 `modu_auth_credential`（口令摘要）与审计日志。
+# 把它们提交进仓库 = 凭据与审计数据进版本库，违反 AGENTS.md §八「凭据只存引用名」。
+# 可提交的只有配置：project.json / pages / models / menus / rules / commands /
+# integrations / schedules / datasources / theme / iam / system / tests。
+# 例外：提案台账（`.modu/proposals/{changes,gaps,requirements}`）是**交付证据**，
+# 必须进版本库——`proposalStore.ts` 的「提案本体随项目走」与缺口台账的「平台可汇总」
+# 都押在 git 上；`modu backup` 只备库，不备提案（见 agent-delivery-loop.md §3/§9）。
+**/.modu/.data/
+# 容器发布产物（scripts/modu-docker.mjs：构建上下文 + 生成的 compose）
+**/.modu/.release/
+**/.modu/.backup/
+**/.modu/audit/
+**/.modu/attachments/
+**/.modu/logs/
+**/.modu/apps.state.json
+# 提案 / 缺口 / 需求提案进版本库；git 的规则是「父目录被排除时，子项的反忽略无效」，
+# 所以必须先放行目录再逐层放行（少写一层，提案就静默留在本机、克隆后工作项全部退回「待提案」）。
+**/.modu/proposals/
+!**/.modu/proposals/
+**/.modu/proposals/*
+!**/.modu/proposals/changes/
+!**/.modu/proposals/changes/**
+!**/.modu/proposals/gaps/
+!**/.modu/proposals/gaps/**
+!**/.modu/proposals/requirements/
+!**/.modu/proposals/requirements/**
+# 应用记录是「本机发生过什么」：回滚依赖它，但它不进版本库（提案本体已经进了）。
+**/.modu/proposals/.applied/
+# 调度单活文件锁（多实例运行件；`MODU_SCHEDULER_LOCK` 缺省落在 <项目>/.modu/scheduler.lock，属运行态）
+**/.modu/scheduler.lock
+# 数据目录独占锁（dataLock.ts；缺省落在 <项目>/.modu/.data.lock）。它是**运行态凭据**：
+# 里面是持锁进程的 pid 与主机名，提交进去会让别人的下一个实例莫名其妙拒绝启动。
+**/.modu/.data.lock
+/.modu/verify-release/
+/.modu/verify-apps/
+/.modu/verify-install/
+
+# AI 工作记忆（.workbuddy/memory 是个人工作日志，不是产品代码；不随仓库分发）
+/.workbuddy/
+
+# npm 发布目录的平台二进制（scripts/build-npm.mjs 拷贝产物；package.json / wrapper / README 进版本库）
+npm/*/modu-*
+
+# 本地密钥文件（apps.json 的 *_FILE 引用；值绝不进版本库）
+.secrets/

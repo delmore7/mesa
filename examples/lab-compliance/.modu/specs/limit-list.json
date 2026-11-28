@@ -1,0 +1,299 @@
+{
+  "version": 2,
+  "id": "limit-list",
+  "title": "排放限值",
+  "group": "检测管理",
+  "description": "排放限值库（XZ-###）：bound_type 结构化（max/min/range/nd）——判定是纯数值比较，不解析限值文本；直接引用因子代码（修正原型简称双轨）。状态 现行/备查/已废止，任务只绑现行。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/editOpen": false,
+    "/editRow": null,
+    "/editForm": {},
+    "/editResult": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "detailDrawer", "editDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "排放限值", "subTitle": "限值原文只作展示与报告引用 · 判定走 bound_* 结构化数值 · 任务只允许绑定现行限值", "divider": true },
+      "slots": { "extra": ["addLimit"] }
+    },
+    "addLimit": {
+      "type": "Button",
+      "props": { "label": "+ 登记限值", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_limit", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "asc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "形态与数值一一对应：max=≤x / min=≥x / range=a~b / nd=不得检出（不带数值界限）；登记时规则校验形态成立，判定表达式因此是纯比较。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "现行", "label": "现行" },
+        { "key": "备查", "label": "备查" },
+        { "key": "已废止", "label": "已废止" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "st", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "std_name", "factor_code", "level", "mode", "bound_type", "bound_min", "bound_max", "limit_text", "cond", "since", "st"],
+        "resource": "modu_app.lab_limit",
+        "columnStyle": {
+          "no": { "title": "编号", "width": 80 },
+          "std_name": { "title": "执行标准", "width": 200 },
+          "factor_code": { "title": "因子", "width": 80 },
+          "level": { "title": "级别", "width": 110 },
+          "mode": { "title": "判定口径", "width": 80 },
+          "bound_type": { "title": "形态", "render": "tag", "width": 70, "valueMap": { "max": "≤x", "min": "≥x", "range": "a~b", "nd": "不得检出" }, "colorMap": { "max": "blue", "min": "cyan", "range": "purple", "nd": "orange" } },
+          "bound_min": { "title": "下限", "width": 70, "emptyText": "—" },
+          "bound_max": { "title": "上限", "width": 70, "emptyText": "—" },
+          "limit_text": { "title": "限值原文", "width": 120 },
+          "cond": { "title": "适用条件", "width": 180, "emptyText": "—" },
+          "since": { "title": "生效日期", "render": "date", "width": 100, "emptyText": "—" },
+          "st": { "title": "状态", "render": "tag", "width": 80, "colorMap": { "现行": "success", "备查": "default", "已废止": "error" } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "详情" },
+          { "key": "edit", "label": "编辑 / 状态迁移" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无排放限值",
+        "scrollX": 1300
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"edit\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/editRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/editForm", "value": {
+                "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } },
+                "stdName": { "$expr": "r.std_name", "env": { "r": { "$event": "row" } } },
+                "level": { "$expr": "r.level", "env": { "r": { "$event": "row" } } },
+                "mode": { "$expr": "r.mode", "env": { "r": { "$event": "row" } } },
+                "boundType": { "$expr": "r.bound_type", "env": { "r": { "$event": "row" } } },
+                "boundMin": { "$expr": "r.bound_min", "env": { "r": { "$event": "row" } } },
+                "boundMax": { "$expr": "r.bound_max", "env": { "r": { "$event": "row" } } },
+                "limitText": { "$expr": "r.limit_text", "env": { "r": { "$event": "row" } } },
+                "cond": { "$expr": "r.cond ?? \"\"", "env": { "r": { "$event": "row" } } },
+                "since": { "$expr": "r.since", "env": { "r": { "$event": "row" } } },
+                "st": { "$expr": "r.st", "env": { "r": { "$event": "row" } } }
+              } },
+              { "kind": "state.set", "path": "/editResult", "value": null },
+              { "kind": "state.set", "path": "/editOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "登记排放限值", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "登记",
+        "fields": [
+          { "name": "no", "label": "限值编号", "required": true, "placeholder": "如 XZ-049" },
+          { "name": "stdName", "label": "执行标准", "required": true, "placeholder": "如 GB 18918-2002 一级 A" },
+          { "name": "factorCode", "label": "因子代码（直接引用）", "required": true, "placeholder": "如 YZ-001" },
+          { "name": "level", "label": "级别", "required": true, "placeholder": "如 一级 A / 表 2（车间）" },
+          { "name": "mode", "label": "判定口径", "type": "select", "required": true, "options": [
+            { "label": "日均值", "value": "日均值" },
+            { "label": "瞬时值", "value": "瞬时值" },
+            { "label": "单次值", "value": "单次值" }
+          ] },
+          { "name": "boundType", "label": "限值形态", "type": "select", "required": true, "options": [
+            { "label": "max（≤x）", "value": "max" },
+            { "label": "min（≥x）", "value": "min" },
+            { "label": "range（a~b）", "value": "range" },
+            { "label": "nd（不得检出）", "value": "nd" }
+          ] },
+          { "name": "boundMin", "label": "下限（min / range 必填）", "type": "number" },
+          { "name": "boundMax", "label": "上限（max / range 必填）", "type": "number" },
+          { "name": "limitText", "label": "限值原文", "required": true, "placeholder": "如 ≤ 50 mg/L / 6 ~ 9 / 不得检出" },
+          { "name": "cond", "label": "适用条件", "placeholder": "如 水温 > 12℃ / 车间排放口" },
+          { "name": "since", "label": "生效日期", "type": "date" },
+          { "name": "st", "label": "状态", "type": "select", "required": true, "options": [
+            { "label": "现行", "value": "现行" },
+            { "label": "备查", "value": "备查" },
+            { "label": "已废止", "value": "已废止" }
+          ] }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.limit.create",
+            "input": {
+              "no": { "$state": "/form/no" },
+              "stdName": { "$state": "/form/stdName" },
+              "factorCode": { "$state": "/form/factorCode" },
+              "level": { "$state": "/form/level" },
+              "mode": { "$state": "/form/mode" },
+              "boundType": { "$state": "/form/boundType" },
+              "boundMin": { "$state": "/form/boundMin", "$default": null },
+              "boundMax": { "$state": "/form/boundMax", "$default": null },
+              "limitText": { "$state": "/form/limitText" },
+              "cond": { "$state": "/form/cond", "$default": null },
+              "since": { "$state": "/form/since", "$default": null },
+              "st": { "$state": "/form/st" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": { "$template": "限值已登记：（号码见命令响应 / 台账首行）" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_limit", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "登记被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "限值详情", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_limit",
+        "columns": ["no", "std_name", "factor_code", "level", "mode", "bound_type", "bound_min", "bound_max", "limit_text", "cond", "since", "st"],
+        "columnStyle": {
+          "no": { "title": "编号" },
+          "std_name": { "title": "执行标准" },
+          "factor_code": { "title": "因子" },
+          "level": { "title": "级别" },
+          "mode": { "title": "判定口径" },
+          "bound_type": { "title": "形态", "render": "tag", "valueMap": { "max": "≤x", "min": "≥x", "range": "a~b", "nd": "不得检出" } },
+          "bound_min": { "title": "下限", "emptyText": "—" },
+          "bound_max": { "title": "上限", "emptyText": "—" },
+          "limit_text": { "title": "限值原文" },
+          "cond": { "title": "适用条件", "emptyText": "—" },
+          "since": { "title": "生效日期", "render": "date", "emptyText": "—" },
+          "st": { "title": "状态", "render": "tag" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/editOpen" }, "title": "编辑 / 状态迁移（编号与因子不可改）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/editOpen", "value": false } ] },
+      "children": ["editForm"]
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存",
+        "fields": [
+          { "name": "no", "label": "限值编号（不可改）" },
+          { "name": "stdName", "label": "执行标准", "required": true },
+          { "name": "level", "label": "级别", "required": true },
+          { "name": "mode", "label": "判定口径", "type": "select", "required": true, "options": [
+            { "label": "日均值", "value": "日均值" },
+            { "label": "瞬时值", "value": "瞬时值" },
+            { "label": "单次值", "value": "单次值" }
+          ] },
+          { "name": "boundType", "label": "限值形态", "type": "select", "required": true, "options": [
+            { "label": "max（≤x）", "value": "max" },
+            { "label": "min（≥x）", "value": "min" },
+            { "label": "range（a~b）", "value": "range" },
+            { "label": "nd（不得检出）", "value": "nd" }
+          ] },
+          { "name": "boundMin", "label": "下限", "type": "number" },
+          { "name": "boundMax", "label": "上限", "type": "number" },
+          { "name": "limitText", "label": "限值原文", "required": true },
+          { "name": "cond", "label": "适用条件" },
+          { "name": "since", "label": "生效日期", "type": "date" },
+          { "name": "st", "label": "状态（现行→备查→已废止，单向退役）", "type": "select", "required": true, "options": [
+            { "label": "现行", "value": "现行" },
+            { "label": "备查", "value": "备查" },
+            { "label": "已废止", "value": "已废止" }
+          ] }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/editForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.limit.update",
+            "input": {
+              "no": { "$state": "/editForm/no" },
+              "stdName": { "$state": "/editForm/stdName" },
+              "level": { "$state": "/editForm/level" },
+              "mode": { "$state": "/editForm/mode" },
+              "boundType": { "$state": "/editForm/boundType" },
+              "boundMin": { "$state": "/editForm/boundMin", "$default": null },
+              "boundMax": { "$state": "/editForm/boundMax", "$default": null },
+              "limitText": { "$state": "/editForm/limitText" },
+              "cond": { "$state": "/editForm/cond", "$default": null },
+              "since": { "$state": "/editForm/since", "$default": null },
+              "st": { "$state": "/editForm/st" }
+            },
+            "into": "/editResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/editResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "限值已更新（历史任务的判定快照不受影响）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_limit", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/editOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "更新被拒：${/editResult/error/message}" } } ] }
+        ]
+      }
+    }
+  }
+}

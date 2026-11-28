@@ -1,0 +1,33 @@
+{
+  "target": { "kind": "command", "id": "project.close" },
+  "tier": "④",
+  "note": "无权执行（harness 用 setup.permission=deny 桩）：权限判定先于任何读写，探针一个不跑、库里一行不动，审计照记 rejected。",
+  "setup": {
+    "permission": "deny",
+    "store": {
+      "modu_app.customers": [],
+      "modu_app.projects": [
+        { "id": "p-4", "code": "P-2604", "name": "内网权限治理", "status": "active", "owner_id": "u-liu" }
+      ],
+      "modu_app.tasks": [],
+      "modu_app.milestones": [],
+      "modu_app.closures": []
+    },
+    "params": {},
+    "clock": "2026-11-17T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "项目成员没有结项权限：PERMISSION_DENIED，零副作用",
+      "input": { "code": "P-2604", "closedOn": "2026-11-17", "summary": "成员想结项" },
+      "actor": "u-zhao",
+      "expect": {
+        "ok": false,
+        "error": { "code": "PERMISSION_DENIED" },
+        "storeUnchanged": true,
+        "newCalls": 0,
+        "audit": { "rejected": 1 }
+      }
+    }
+  ]
+}

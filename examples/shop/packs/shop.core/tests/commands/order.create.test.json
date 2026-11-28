@@ -1,0 +1,198 @@
+{
+  "target": {
+    "kind": "command",
+    "id": "order.create"
+  },
+  "tier": "④",
+  "note": "建单全链路（同一 harness 顺序执行）。三条要害：① derived.total 与明细 amount 都在 compute 槽服务端算（input.items 的管道聚合），前端传多少都不算数；② insertMany 的 values 用 $input.orderNo 注入每行（MBEL map 投影闭包不捕获外层 env，order_no 只能在这里注入）、$item.* 取投影后的行字段；③ 行缺数量/负单价被规则拒（DECISION_REJECTED），落库零行——compute 先算但事务回滚，不留半张单。",
+  "setup": {
+    "store": {
+      "modu_app.products": [
+        {
+          "id": "p-1",
+          "sku": "P-1001",
+          "name": "瓶装水 550ml",
+          "sale_price": 2,
+          "cost_price": 1.2,
+          "org_id": "o-sh1"
+        },
+        {
+          "id": "p-2",
+          "sku": "P-1002",
+          "name": "袋装奶 250ml",
+          "sale_price": 3.5,
+          "cost_price": 2.2,
+          "org_id": "o-sh1"
+        }
+      ],
+      "modu_app.sales_orders": [],
+      "modu_app.sales_order_items": []
+    },
+    "params": {},
+    "clock": "2026-11-15T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "正常建单：服务端算行小计与合计（20+17.5=37.5），两行明细落库且带上 order_no",
+      "input": {
+        "orderNo": "SO-2026-11-0105",
+        "customer": "园区食堂集采",
+        "orderDate": "2026-11-15",
+        "status": "draft",
+        "remark": "周五前送达",
+        "orgId": "o-sh1",
+        "items": [
+          {
+            "sku": "P-1001",
+            "product_name": "瓶装水 550ml",
+            "qty": 10,
+            "unit_price": 2,
+            "line_no": 1
+          },
+          {
+            "sku": "P-1002",
+            "product_name": "袋装奶 250ml",
+            "qty": 5,
+            "unit_price": 3.5,
+            "line_no": 2
+          }
+        ]
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "derived": {
+          "total": 37.5
+        },
+        "store": {
+          "modu_app.sales_orders": [
+            {
+              "order_no": "SO-2026-11-0105",
+              "customer": "园区食堂集采",
+              "order_date": "2026-11-15",
+              "status": "draft",
+              "total_amount": 37.5,
+              "remark": "周五前送达",
+              "org_id": "o-sh1",
+              "owner_id": "u-sh1-manager"
+            }
+          ],
+          "modu_app.sales_order_items": [
+            {
+              "order_no": "SO-2026-11-0105",
+              "sku": "P-1001",
+              "product_name": "瓶装水 550ml",
+              "qty": 10,
+              "unit_price": 2,
+              "amount": 20,
+              "line_no": 1,
+              "org_id": "o-sh1",
+              "owner_id": "u-sh1-manager"
+            },
+            {
+              "order_no": "SO-2026-11-0105",
+              "sku": "P-1002",
+              "product_name": "袋装奶 250ml",
+              "qty": 5,
+              "unit_price": 3.5,
+              "amount": 17.5,
+              "line_no": 2,
+              "org_id": "o-sh1",
+              "owner_id": "u-sh1-manager"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "同单号重放：幂等返回首次结果，零新写（明细还是 2 行）",
+      "input": {
+        "orderNo": "SO-2026-11-0105",
+        "customer": "园区食堂集采",
+        "orderDate": "2026-11-15",
+        "status": "draft",
+        "orgId": "o-sh1",
+        "items": [
+          {
+            "sku": "P-1001",
+            "product_name": "瓶装水 550ml",
+            "qty": 10,
+            "unit_price": 2,
+            "line_no": 1
+          },
+          {
+            "sku": "P-1002",
+            "product_name": "袋装奶 250ml",
+            "qty": 5,
+            "unit_price": 3.5,
+            "line_no": 2
+          }
+        ]
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": true,
+        "replay": true
+      }
+    },
+    {
+      "name": "明细为空被拒：头表零写入（回滚，不留孤儿单）",
+      "input": {
+        "orderNo": "SO-2026-11-0106",
+        "customer": "客户",
+        "orderDate": "2026-11-15",
+        "orgId": "o-sh1",
+        "items": []
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        },
+        "store": {
+          "modu_app.sales_orders": [
+            {
+              "order_no": "SO-2026-11-0105"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "行缺数量被拒：规则给人话理由而不是 EXPR_TYPE_ERROR（compute 缺位记 0 短路兜住了）",
+      "input": {
+        "orderNo": "SO-2026-11-0107",
+        "customer": "客户",
+        "orderDate": "2026-11-15",
+        "orgId": "o-sh1",
+        "items": [
+          {
+            "sku": "P-1001",
+            "product_name": "瓶装水 550ml",
+            "qty": 2,
+            "unit_price": 2,
+            "line_no": 1
+          },
+          {
+            "sku": "P-1002",
+            "product_name": "袋装奶 250ml",
+            "unit_price": 3.5,
+            "line_no": 2
+          }
+        ]
+      },
+      "actor": "u-sh1-manager",
+      "source": "ui",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "DECISION_REJECTED"
+        }
+      }
+    }
+  ]
+}

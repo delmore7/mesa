@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "packs": {
+    "pm.core": {
+      "packVersion": "0.1.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T06:07:10.673Z",
+      "files": {
+        "models.json": "4d42d77368c2f4d701d8213758527bc1c6808506eb77a012925c3431b561c961",
+        "rules.json": "8062addad03a2c9ee2638c6f8062b80a358baeabde082672a672676b0632259e",
+        "commands.json": "1026aac82e233a6244bed29d70e255c5800c32e856516dca213b2b7ae114a7c6",
+        "schedules.json": "51615b83d99fa15b7cfca23deb99fd9e0588b585a0620bf65171cf6e787024a5",
+        "menus.json": "c2b1ffeedde9c960124766f3cc3c5bc4563d2bcdfa4939f7359dda6149a16f17",
+        "specs/pm-overview.json": "fa43c4a4f5a2447d2cb2cba6361500af066dbddd28ddc60b961f3790c7ed78d0",
+        "specs/project-list.json": "8a9bcedb95d68a7317ba8885740fcf9356d61fee36d09ff75aca154700367cc8",
+        "specs/milestone-list.json": "045e257df826183cd1cffcc9bf794dbd9bab67a3e54c8f98b32a00d9cf43350f",
+        "specs/customer-list.json": "f50e85652171a70d7bdc5acf26f601ca20af937acdc3b430de2690137c22ccdb",
+        "specs/overdue-board.json": "7a698225e9dd931053c3516c4609ba96a482926ee47668ef2fb8cd77654824f8",
+        "tests/commands/customer.create.test.json": "5013238df529d578bcfa404bb908425d874fa7adda6dce90caf2b1c65af3fb0c",
+        "tests/commands/customer.update.test.json": "6c9682aa73d18b374d5d6c140db75704f54fbe7fb725b60691abdcc15a1c43d7",
+        "tests/commands/milestone.create.test.json": "bdda0176c59d42fea43bb50a59d27b1fee8cfa473216694b439b75ce1bf1d5bc",
+        "tests/commands/milestone.reach.test.json": "d2edc3c2413d78bf6de40a2b1a01d4913436cbe81752ddc5fe4868ecf2a0079c",
+        "tests/commands/milestone.update.test.json": "a045804f609c6228addf0f8d593da4a3a72002212a0af9642b816dfac961233b",
+        "tests/commands/project.close.permission.test.json": "a8e2d13791c979f740c89332a563ce2b4dc04688635eebd05537bba201efc833",
+        "tests/commands/project.close.test.json": "7bfb6c2c7f4ade1f492bb6dfaef0409cebfcf13d0e82979b6659305a3c38d48c",
+        "tests/commands/project.create.test.json": "e8de49c5cf81fa4393817f12b38a786f2071bd6479042ca3cbaa623e7be06c5c",
+        "tests/commands/project.scan.test.json": "73cba85096d233881ba023dd6791b08fdc3847ea03975fb59b9964138fe38fad",
+        "tests/commands/project.update.test.json": "9e45a1bfef48798049fa9f66e479f22a27f2bb6f53e225c4993be6831986b2dc",
+        "tests/commands/task.create.test.json": "5a6d39b3c2e68df74c0f25083fb03ac117e3956ae7cbad03d2dd1656b35fbc81",
+        "tests/commands/task.progress.test.json": "d0a9bb1546a5e19524a1018f161409a95ea4a0780d76385924d8aebeead85112",
+        "tests/commands/task.scan.test.json": "62c543f56228c4eeb37ae476628b2aba783aca13435955e00f3709ce8657ac4f",
+        "tests/commands/task.update.test.json": "0f1bdef52821c6c73d3967db1542cdc6ec6d393b7ea74bb61ef0392096f65cc0",
+        "tests/pages/customer-list.test.json": "38aabe4ee9c43ff9cd8188abf6224eb7147ed227d6330f01720a59b73237f759",
+        "tests/pages/milestone-list.test.json": "7e27fd7b6bdf87bd495ec12efdae22400ba7114099be5d16a2e15460645ee662",
+        "tests/pages/overdue-board.test.json": "f68d0133e80e1aae89dbba171573866d01c0e351d62c12d13d51031a9dbf02d2",
+        "tests/pages/pm-overview.test.json": "0ee814bdaae1f07978febc760bfc4b329011ae8eeec6ab30e5a6907b7643dc25",
+        "tests/pages/project-list.test.json": "53232ae330ba4eb482998038de7159c8432b3ccef583dcf493a80025c4942512",
+        "tests/rules/customer.create-check.test.json": "1d7e320b7bef34205c4e6f2c9541bcf42621f6f00d3d288d59f2539dde5b9035",
+        "tests/rules/customer.update-check.test.json": "551f90a306c639d14adcec9941f2b224714f214bc18ffe013dd30d0ec702e15a",
+        "tests/rules/milestone.create-check.test.json": "9e169b9e326972719b90f078ef9c2b533d63bf840c9ff9a06e04115c113ff7f7",
+        "tests/rules/milestone.reach-check.test.json": "397ff3449f50939543090f5308bb8e4954e2cac41476e2bf6a5689191f179f83",
+        "tests/rules/milestone.update-check.test.json": "0dc9fd00614bc2be01b1805a862244901aa77c5c73cd18dbce5b5328a723fdec",
+        "tests/rules/project.close-check.test.json": "73a9b712f6988ff40b4378516c0ac6177e2dc7f46d00cb8e4fe1b11894172a03",
+        "tests/rules/project.create-check.test.json": "013a11676e074ade4231145dcc6bf6257e6e668b351e06c3dce29260ad773360",
+        "tests/rules/project.late-flag.test.json": "857b96cb78a23ece88508b2f10ed3521bf4f2b09850c020f0ffeca8bb375c7f4",
+        "tests/rules/project.update-check.test.json": "ad0c330349fda57d66864dc08deca86c5906172f3ea245efb52987e6b545c5d4",
+        "tests/rules/task.create-check.test.json": "bf0253d4d205f8c6a86b7c8474a24e2fa3c897797962b64a5b70ae3bbc7f53d8",
+        "tests/rules/task.late-flag.test.json": "7e856c665e17640ca3513db1b58fc42c6617b76f1d39cf14fe444b027157aeb2",
+        "tests/rules/task.progress-check.test.json": "3d8d055c3353fa81c6a0136067ec442810dcdd55687c37428cec6d29a87349a9",
+        "tests/rules/task.update-check.test.json": "7a00cc47df4585d86b280bb150bd75a61f06d837ebc24122f85c55ed1b9802d5",
+        "tests/scenarios/pm-delivery-loop.test.json": "7af22b9402c985268aab71ffab4aa72ad46528b68f893cd6497aac9a71e329e1"
+      }
+    },
+    "pm.visuals": {
+      "packVersion": "0.1.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T06:07:10.797Z",
+      "files": {
+        "specs/task-board.json": "3a296d2c1845c9efedba18db84de68876efc8d0da8815201d7b41667d38ed8df",
+        "tests/pages/task-board.test.json": "b8ef38a85a0c5db773e3bc040dcabf8d0f6c9a2c4c555e4bdd96ae46b27feaa5"
+      }
+    },
+    "pm.demo": {
+      "packVersion": "0.1.0",
+      "kind": "data",
+      "appliedAt": "2026-11-18T06:07:10.921Z",
+      "files": {
+        "seeds/closures.json": "58fd802ce19c36dc6cc1d1a652462199d13af9a6dc7fe8a3e5079adebe8f0262",
+        "seeds/customers.json": "61588877e6b7593b76a2075681d314ee989ebc2e48af83b4f96319091766cdc7",
+        "seeds/milestones.json": "13e0a529e5b163ed34b6fcbb13374b096caa206b8cf0057bcd581a1b48f43df3",
+        "seeds/projects.json": "a358c060e8230f0748f8686a5d5062c018334beadf2ef3e3b85fa47838ef0b66",
+        "seeds/tasks.json": "d3949a03f751952006c0f21d5e0d7eab7da378d732ad7c1bdbf18ed4c81cd0af"
+      }
+    }
+  }
+}

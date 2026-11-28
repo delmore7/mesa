@@ -1,0 +1,204 @@
+[
+  {
+    "id": "lab.limit-check",
+    "resource": "modu_app.lab_limit",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "factor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺限值编号（XZ-###）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "限值编号已存在"
+        }
+      },
+      {
+        "when": "input.stdName == nil || input.stdName == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺执行标准"
+        }
+      },
+      {
+        "when": "input.factorCode == nil || input.factorCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子代码：限值直接引用因子代码（修正原型存简称 + LIMKEY 硬映射的双轨）"
+        }
+      },
+      {
+        "when": "factor == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在：限值直接引用因子代码（修正原型存简称 + LIMKEY 硬映射的双轨）"
+        }
+      },
+      {
+        "when": "input.level == nil || input.level == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺级别"
+        }
+      },
+      {
+        "when": "input.mode != \"日均值\" && input.mode != \"瞬时值\" && input.mode != \"单次值\"",
+        "then": {
+          "allow": false,
+          "reason": "判定口径必须是 日均值 / 瞬时值 / 单次值"
+        }
+      },
+      {
+        "when": "input.boundType != \"max\" && input.boundType != \"min\" && input.boundType != \"range\" && input.boundType != \"nd\"",
+        "then": {
+          "allow": false,
+          "reason": "限值形态必须是 max / min / range / nd"
+        }
+      },
+      {
+        "when": "input.boundType == \"max\" && (input.boundMax == nil || float(input.boundMax) < 0)",
+        "then": {
+          "allow": false,
+          "reason": "形态 max（≤x）必须给上限且不为负"
+        }
+      },
+      {
+        "when": "input.boundType == \"min\" && (input.boundMin == nil || float(input.boundMin) < 0)",
+        "then": {
+          "allow": false,
+          "reason": "形态 min（≥x）必须给下限且不为负"
+        }
+      },
+      {
+        "when": "input.boundType == \"range\" && (input.boundMin == nil || input.boundMax == nil || float(input.boundMin) >= float(input.boundMax))",
+        "then": {
+          "allow": false,
+          "reason": "形态 range（a~b）必须给下限和上限，且下限小于上限"
+        }
+      },
+      {
+        "when": "input.boundType == \"nd\" && (input.boundMin != nil || input.boundMax != nil)",
+        "then": {
+          "allow": false,
+          "reason": "形态 nd（不得检出）不带数值界限"
+        }
+      },
+      {
+        "when": "input.limitText == nil || input.limitText == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺限值原文（展示与报告引用用）"
+        }
+      },
+      {
+        "when": "input.st != \"现行\" && input.st != \"备查\" && input.st != \"已废止\"",
+        "then": {
+          "allow": false,
+          "reason": "状态必须是 现行 / 备查 / 已废止"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "限值登记闸门：bound_* 结构化与 limit_text 原文一一对应（max↔≤x、min↔≥x、range↔a~b、nd↔不得检出），登记时就保证判定语义成立。"
+  },
+  {
+    "id": "lab.limit-update-check",
+    "resource": "modu_app.lab_limit",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "限值不存在（按编号定位）"
+        }
+      },
+      {
+        "when": "input.stdName == nil || input.stdName == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺执行标准"
+        }
+      },
+      {
+        "when": "input.level == nil || input.level == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺级别"
+        }
+      },
+      {
+        "when": "input.mode != \"日均值\" && input.mode != \"瞬时值\" && input.mode != \"单次值\"",
+        "then": {
+          "allow": false,
+          "reason": "判定口径不在枚举内"
+        }
+      },
+      {
+        "when": "input.boundType != \"max\" && input.boundType != \"min\" && input.boundType != \"range\" && input.boundType != \"nd\"",
+        "then": {
+          "allow": false,
+          "reason": "限值形态不在枚举内"
+        }
+      },
+      {
+        "when": "input.boundType == \"max\" && (input.boundMax == nil || float(input.boundMax) < 0)",
+        "then": {
+          "allow": false,
+          "reason": "形态 max 必须给上限且不为负"
+        }
+      },
+      {
+        "when": "input.boundType == \"min\" && (input.boundMin == nil || float(input.boundMin) < 0)",
+        "then": {
+          "allow": false,
+          "reason": "形态 min 必须给下限且不为负"
+        }
+      },
+      {
+        "when": "input.boundType == \"range\" && (input.boundMin == nil || input.boundMax == nil || float(input.boundMin) >= float(input.boundMax))",
+        "then": {
+          "allow": false,
+          "reason": "形态 range 下限必须小于上限"
+        }
+      },
+      {
+        "when": "input.boundType == \"nd\" && (input.boundMin != nil || input.boundMax != nil)",
+        "then": {
+          "allow": false,
+          "reason": "形态 nd 不带数值界限"
+        }
+      },
+      {
+        "when": "input.limitText == nil || input.limitText == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺限值原文"
+        }
+      },
+      {
+        "when": "input.st != \"现行\" && input.st != \"备查\" && input.st != \"已废止\"",
+        "then": {
+          "allow": false,
+          "reason": "状态必须是 现行 / 备查 / 已废止"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "限值编辑闸门：编号与因子不给改；现行→备查→已废止是单向退役，这里不做流向校验（运维口径），历史任务的判定快照不受影响。"
+  }
+]

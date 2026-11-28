@@ -1,0 +1,639 @@
+{
+ "version": 2,
+ "id": "asset-list",
+ "title": "资产台账",
+ "group": "资产管理",
+ "description": "资产台账：点「借出」开抽屉填借用人，行内「报废」直接走状态机；新建走右上角按钮。",
+ "state": {
+  "/rows": [],
+  "/newOpen": false,
+  "/newResult": null,
+  "/borrowOpen": false,
+  "/borrowResult": null,
+  "/actRow": null,
+  "/actKey": null,
+  "/actResult": null,
+  "/saving": false
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "statsRow",
+    "board",
+    "newDrawer",
+    "borrowDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "资产台账",
+    "subTitle": "借出/归还必须过状态机；报废直接走行内动作"
+   }
+  },
+  "headerActions": {
+   "type": "Buttons",
+   "props": {
+    "gap": 8
+   },
+   "children": [
+    "addAsset"
+   ]
+  },
+  "addAsset": {
+   "type": "Button",
+   "props": {
+    "label": "新建资产",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.assets",
+     "pageSize": 50,
+     "into": "/rows",
+     "refresh": true,
+     "sort": [
+      {
+       "field": "code",
+       "order": "asc"
+      }
+     ]
+    }
+   ]
+  },
+  "statsRow": {
+   "type": "Row",
+   "props": {
+    "gutter": 16
+   },
+   "children": [
+    "c-total",
+    "c-stock",
+    "c-borrowed",
+    "c-retired"
+   ]
+  },
+  "c-total": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "card-c-total"
+   ]
+  },
+  "card-c-total": {
+   "type": "Card",
+   "children": [
+    "stat-c-total"
+   ]
+  },
+  "stat-c-total": {
+   "type": "Stat",
+   "props": {
+    "title": "资产总数",
+    "value": {
+     "$computed": "count",
+     "args": {
+      "value": {
+       "$state": "/rows"
+      }
+     }
+    }
+   }
+  },
+  "c-stock": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "card-c-stock"
+   ]
+  },
+  "card-c-stock": {
+   "type": "Card",
+   "children": [
+    "stat-c-stock"
+   ]
+  },
+  "stat-c-stock": {
+   "type": "Stat",
+   "props": {
+    "title": "在库",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "status",
+      "value": "在库"
+     }
+    }
+   }
+  },
+  "c-borrowed": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "card-c-borrowed"
+   ]
+  },
+  "card-c-borrowed": {
+   "type": "Card",
+   "children": [
+    "stat-c-borrowed"
+   ]
+  },
+  "stat-c-borrowed": {
+   "type": "Stat",
+   "props": {
+    "title": "领用中",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "status",
+      "value": "领用"
+     }
+    }
+   }
+  },
+  "c-retired": {
+   "type": "Col",
+   "props": {
+    "span": 6
+   },
+   "children": [
+    "card-c-retired"
+   ]
+  },
+  "card-c-retired": {
+   "type": "Card",
+   "children": [
+    "stat-c-retired"
+   ]
+  },
+  "stat-c-retired": {
+   "type": "Stat",
+   "props": {
+    "title": "已报废",
+    "value": {
+     "$computed": "countWhere",
+     "args": {
+      "rows": {
+       "$state": "/rows"
+      },
+      "field": "status",
+      "value": "报废"
+     }
+    }
+   }
+  },
+  "board": {
+   "type": "Card",
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "code",
+     "name",
+     "category",
+     "status",
+     "location",
+     "purchase_date"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "编码",
+      "width": 100
+     },
+     "name": {
+      "title": "资产名称"
+     },
+     "category": {
+      "title": "类别",
+      "render": "tag",
+      "valueMap": {
+       "工具": "工具",
+       "设备": "设备",
+       "IT": "IT"
+      }
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "在库": "在库",
+       "领用": "领用",
+       "维修": "维修",
+       "报废": "报废"
+      },
+      "colorMap": {
+       "在库": "success",
+       "领用": "processing",
+       "维修": "warning",
+       "报废": "error"
+      }
+     },
+     "location": {
+      "title": "存放位置"
+     },
+     "purchase_date": {
+      "title": "购置日",
+      "render": "date",
+      "width": 110
+     }
+    },
+    "rowActions": [
+     {
+      "key": "borrow",
+      "label": "借出"
+     },
+     {
+      "key": "retire",
+      "label": "报废"
+     }
+    ],
+    "emptyText": "还没有资产：点右上角「新建资产」"
+   },
+   "events": {
+    "rowAction": [
+     {
+      "kind": "state.set",
+      "path": "/actRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/actKey",
+      "value": {
+       "$event": "key"
+      }
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"borrow\"",
+       "env": {
+        "k": {
+         "$state": "/actKey"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/borrowOpen",
+        "value": true
+       }
+      ],
+      "else": [
+       {
+        "kind": "command.invoke",
+        "command": "asset.retire",
+        "input": {
+         "assetCode": {
+          "$state": "/actRow/code"
+         },
+         "note": "台账行内报废"
+        },
+        "into": "/actResult"
+       },
+       {
+        "kind": "if",
+        "when": {
+         "$state": "/actResult/ok"
+        },
+        "then": [
+         {
+          "kind": "notify",
+          "type": "success",
+          "message": "已报废"
+         },
+         {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.assets",
+          "pageSize": 50,
+          "into": "/rows",
+          "refresh": true,
+          "sort": [
+           {
+            "field": "code",
+            "order": "asc"
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "kind": "notify",
+          "type": "error",
+          "message": {
+           "$state": "/actResult/error/message"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "newDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/newOpen"
+    },
+    "title": "新建资产",
+    "width": 600,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "newForm"
+   ]
+  },
+  "newForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建档",
+    "fields": [
+     {
+      "name": "code",
+      "label": "资产编码",
+      "required": true,
+      "placeholder": "如 A-1004"
+     },
+     {
+      "name": "name",
+      "label": "资产名称",
+      "required": true
+     },
+     {
+      "name": "category",
+      "label": "类别",
+      "type": "select",
+      "required": true,
+      "options": [
+       {
+        "label": "工具",
+        "value": "工具"
+       },
+       {
+        "label": "设备",
+        "value": "设备"
+       },
+       {
+        "label": "IT",
+        "value": "IT"
+       }
+      ]
+     },
+     {
+      "name": "location",
+      "label": "存放位置"
+     },
+     {
+      "name": "purchaseDate",
+      "label": "购置日",
+      "type": "date"
+     },
+     {
+      "name": "note",
+      "label": "备注",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "command.invoke",
+      "command": "asset.create",
+      "input": {
+       "$event": "values"
+      },
+      "into": "/newResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/newResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "资产已建档"
+       },
+       {
+        "kind": "state.set",
+        "path": "/newOpen",
+        "value": false
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.assets",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "asc"
+         }
+        ]
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$state": "/newResult/error/message"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "borrowDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/borrowOpen"
+    },
+    "title": {
+     "$template": "借出：${/actRow/name}"
+    },
+    "width": 600,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/borrowOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "borrowForm"
+   ]
+  },
+  "borrowForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "确认借出",
+    "initialValues": {
+     "assetCode": {
+      "$state": "/actRow/code"
+     },
+     "borrowAt": {
+      "$computed": "now"
+     }
+    },
+    "fields": [
+     {
+      "name": "code",
+      "label": "借还单号",
+      "required": true,
+      "placeholder": "如 B-1002"
+     },
+     {
+      "name": "assetCode",
+      "label": "资产编码",
+      "readonly": true
+     },
+     {
+      "name": "borrowerId",
+      "label": "借用人账号",
+      "required": true,
+      "placeholder": "如 u-staff"
+     },
+     {
+      "name": "dueAt",
+      "label": "预计归还",
+      "type": "date"
+     },
+     {
+      "name": "note",
+      "label": "备注"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "command.invoke",
+      "command": "asset.borrow",
+      "input": {
+       "$event": "values"
+      },
+      "into": "/borrowResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/borrowResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已借出"
+       },
+       {
+        "kind": "state.set",
+        "path": "/borrowOpen",
+        "value": false
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.assets",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "asc"
+         }
+        ]
+       }
+      ],
+      "else": [
+       {
+        "kind": "notify",
+        "type": "error",
+        "message": {
+         "$state": "/borrowResult/error/message"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

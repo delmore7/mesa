@@ -1,0 +1,427 @@
+[
+  {
+    "id": "lab.report-create-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "compiler",
+      "bgRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.reportType != \"月报\" && input.reportType != \"季报\" && input.reportType != \"年报\" && input.reportType != \"委托检测报告\" && input.reportType != \"执法比对报告\"",
+        "then": {
+          "allow": false,
+          "reason": "报告类型不在枚举内"
+        }
+      },
+      {
+        "when": "input.period == nil || input.period == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告周期（YYYY-MM，发号按周期月分桶）"
+        }
+      },
+      {
+        "when": "input.scope == nil || input.scope == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺监测范围"
+        }
+      },
+      {
+        "when": "input.dataFrom == nil || input.dataFrom == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺数据起始日"
+        }
+      },
+      {
+        "when": "input.dataTo == nil || input.dataTo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺数据截止日"
+        }
+      },
+      {
+        "when": "input.dataTo < input.dataFrom",
+        "then": {
+          "allow": false,
+          "reason": "数据截止早于起始"
+        }
+      },
+      {
+        "when": "input.compilerNo == nil || input.compilerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺编制人"
+        }
+      },
+      {
+        "when": "compiler == nil",
+        "then": {
+          "allow": false,
+          "reason": "编制人不在人员台账"
+        }
+      },
+      {
+        "when": "input.compileAt == nil || input.compileAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺编制时间"
+        }
+      },
+      {
+        "when": "bgRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 BG 不存在（报告号发号依赖）"
+        }
+      },
+      {
+        "when": "bgRule != nil && bgRule.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 BG 已停用"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "报告建档闸门。"
+  },
+  {
+    "id": "lab.report-collect-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "derived"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"草稿\"",
+        "then": {
+          "allow": false,
+          "reason": "只有草稿态可汇集（已发布报告不可重新汇集）"
+        }
+      },
+      {
+        "when": "(input.rows == nil || input.rows == \"\" || derived.report_rows == nil || len(derived.report_rows) == 0)",
+        "then": {
+          "allow": false,
+          "reason": "结果行至少一条（先在检验单池勾选已复核单汇集）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "汇集闸门。「仅已复核单可汇集」由页面查询过滤承担（服务端不逐行校验，MBEL 无跨行循环——登记缺口）。"
+  },
+  {
+    "id": "lab.report-submit-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"草稿\"",
+        "then": {
+          "allow": false,
+          "reason": "只有草稿能送审"
+        }
+      },
+      {
+        "when": "entity != nil && (entity.items == nil || len(entity.items) == 0)",
+        "then": {
+          "allow": false,
+          "reason": "还没有结果行：先汇集已复核检验单"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "送审闸门：有结果行才能提交复核。"
+  },
+  {
+    "id": "lab.report-publish-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "issuer",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的报告能发布"
+        }
+      },
+      {
+        "when": "input.issuerNo == nil || input.issuerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺签发人"
+        }
+      },
+      {
+        "when": "issuer == nil",
+        "then": {
+          "allow": false,
+          "reason": "签发人不在人员台账"
+        }
+      },
+      {
+        "when": "entity != nil && input.issuerNo == entity.compiler_no",
+        "then": {
+          "allow": false,
+          "reason": "签发人不能与编制人相同（硬拦截）"
+        }
+      },
+      {
+        "when": "issuer != nil && (issuer.posts == nil || !(\"授权签字人\" in issuer.posts))",
+        "then": {
+          "allow": false,
+          "reason": "签发人岗位必须含 授权签字人（isAuthorizedSigner 口径）"
+        }
+      },
+      {
+        "when": "params.today != nil && issuer != nil && issuer.qual_until != nil && issuer.qual_until < params.today",
+        "then": {
+          "allow": false,
+          "reason": "签发人资格已过期：不能签发（qual_until 空 = 长期有效）"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺签发时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "发布闸门（原型签发三条件：授权签字人岗位 + 资格有效 + ≠编制人）。"
+  },
+  {
+    "id": "lab.report-reject-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "issuer"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的报告能退回"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "退回必填原因"
+        }
+      },
+      {
+        "when": "input.issuerNo == nil || input.issuerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺签发人"
+        }
+      },
+      {
+        "when": "issuer == nil",
+        "then": {
+          "allow": false,
+          "reason": "签发人不在人员台账"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺签发时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "退回闸门：原因必填 + back_count 留痕。"
+  },
+  {
+    "id": "lab.report-upload-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已发布\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已发布的报告才能对外上传"
+        }
+      },
+      {
+        "when": "input.receipt == nil || input.receipt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺回执号（上传成功必须登记回执号）"
+        }
+      },
+      {
+        "when": "input.uploadedAt == nil || input.uploadedAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺上传时间"
+        }
+      },
+      {
+        "when": "entity != nil && entity.upload != nil && entity.upload.status == \"已上传\"",
+        "then": {
+          "allow": false,
+          "reason": "该报告已上传过平台（重复上传走修正报告流程）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "平台上传闸门：发布后才可传 + 回执号必填 + 不重复上传。"
+  },
+  {
+    "id": "lab.report-void-check",
+    "resource": "modu_app.lab_report",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺报告编号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "报告不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"草稿\" && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "已发布报告不可作废（对外生效，走修正报告流程）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "作废必填原因"
+        }
+      },
+      {
+        "when": "input.voidAt == nil || input.voidAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺作废时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "作废闸门：作废保留可查（不删行）。"
+  }
+]

@@ -1,0 +1,62 @@
+[
+ {
+  "code": "PR-2590",
+  "title": "华东出差差旅费（上海客户现场）",
+  "category": "travel",
+  "amount": "850.00",
+  "vendor": "",
+  "reason": "11 月上旬赴上海客户现场联调，差旅标准内报销",
+  "invoice": null,
+  "status": "purchased",
+  "approved_ref": "seed-appr-2590",
+  "decided_comment": "同意，按差旅标准执行",
+  "owner_id": "u-zhang",
+  "org_id": "o-proc",
+  "approved_by": "u-li",
+  "decided_at": "2026-11-08T09:30:00Z"
+ },
+ {
+  "code": "PR-2591",
+  "title": "办公区绿植租摆季度续约",
+  "category": "office",
+  "amount": "620.00",
+  "vendor": "青叶绿植",
+  "reason": "Q1 绿植租摆续约，季度结算",
+  "invoice": "seed-att-2591",
+  "status": "approved",
+  "approved_ref": "seed-appr-2591",
+  "decided_comment": "小额快速通过",
+  "owner_id": "u-wang",
+  "org_id": "o-proc",
+  "approved_by": "u-li",
+  "decided_at": "2026-11-15T14:00:00Z"
+ },
+ {
+  "code": "PR-2601",
+  "title": "打印机耗材补货（硒鼓 + A4 纸）",
+  "category": "office",
+  "amount": "320.00",
+  "vendor": "得力办公",
+  "reason": "部门打印机硒鼓与 A4 纸补货",
+  "invoice": null,
+  "status": "draft",
+  "approved_ref": null,
+  "decided_comment": null,
+  "owner_id": "u-zhang",
+  "org_id": "o-proc"
+ },
+ {
+  "code": "PR-2602",
+  "title": "测试机位补两台笔记本",
+  "category": "it",
+  "amount": "2600.00",
+  "vendor": "联想授权商",
+  "reason": "新入职测试工程师工位补两台 ThinkPad，走大额链演示（≥1000 财务复核）",
+  "invoice": null,
+  "status": "draft",
+  "approved_ref": null,
+  "decided_comment": null,
+  "owner_id": "u-wang",
+  "org_id": "o-proc"
+ }
+]

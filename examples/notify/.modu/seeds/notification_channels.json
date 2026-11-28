@@ -1,0 +1,10 @@
+[
+  {
+    "name": "ops-webhook",
+    "kind": "webhook",
+    "endpoint": "http://127.0.0.1:5398/webhook",
+    "token_ref": "NOTIFY_CHANNEL_TOKEN",
+    "enabled": true,
+    "note": "运维告警渠道（本机联调；生产换实际地址与凭据引用）"
+  }
+]

@@ -1,0 +1,169 @@
+[
+  {
+    "id": "lab.factor-check",
+    "resource": "modu_app.lab_factor",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "method"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子代码（YZ-###，贯穿采样/检验/报表的唯一键）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "因子代码已存在，请走编辑而不是再建一条"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子全称"
+        }
+      },
+      {
+        "when": "input.category != \"理化综合\" && input.category != \"营养盐\" && input.category != \"金属\" && input.category != \"有机物与毒性\" && input.category != \"微生物\" && input.category != \"工艺控制\" && input.category != \"污泥\"",
+        "then": {
+          "allow": false,
+          "reason": "因子类别不在七类枚举内"
+        }
+      },
+      {
+        "when": "method == nil",
+        "then": {
+          "allow": false,
+          "reason": "指向的检验方法不存在：先到「检验方法」档案建档（beforeLoad 按方法编号受控读）"
+        }
+      },
+      {
+        "when": "input.unit == nil || input.unit == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺单位"
+        }
+      },
+      {
+        "when": "input.methodNo == nil || input.methodNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺检验方法指向：每个检测因子必须挂方法档案（method_no），修正原型因子方法字符串与 FF- 档案脱节"
+        }
+      },
+      {
+        "when": "input.roundingDecimals == nil || input.roundingDecimals < 0 || input.roundingDecimals > 6",
+        "then": {
+          "allow": false,
+          "reason": "修约位数必须在 0-6 之间（GB/T 8170）"
+        }
+      },
+      {
+        "when": "input.detectionLimit != nil && float(input.detectionLimit) < 0",
+        "then": {
+          "allow": false,
+          "reason": "检出限不能为负"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "因子建档闸门：代码查重 + 七类枚举 + 方法指向必填且存在 + 修约位数范围。检出限空 = 不适用（pH/水温类）。"
+  },
+  {
+    "id": "lab.factor-update-check",
+    "resource": "modu_app.lab_factor",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "method"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在（按因子代码定位）"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺因子全称"
+        }
+      },
+      {
+        "when": "input.category != \"理化综合\" && input.category != \"营养盐\" && input.category != \"金属\" && input.category != \"有机物与毒性\" && input.category != \"微生物\" && input.category != \"工艺控制\" && input.category != \"污泥\"",
+        "then": {
+          "allow": false,
+          "reason": "因子类别不在七类枚举内"
+        }
+      },
+      {
+        "when": "method == nil",
+        "then": {
+          "allow": false,
+          "reason": "指向的检验方法不存在：先到「检验方法」档案建档（beforeLoad 按方法编号受控读）"
+        }
+      },
+      {
+        "when": "input.unit == nil || input.unit == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺单位"
+        }
+      },
+      {
+        "when": "input.methodNo == nil || input.methodNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺检验方法指向：每个检测因子必须挂方法档案（method_no），修正原型因子方法字符串与 FF- 档案脱节"
+        }
+      },
+      {
+        "when": "input.roundingDecimals == nil || input.roundingDecimals < 0 || input.roundingDecimals > 6",
+        "then": {
+          "allow": false,
+          "reason": "修约位数必须在 0-6 之间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "因子编辑闸门：代码不给改（全链引用键），其余按建档口径。"
+  },
+  {
+    "id": "lab.factor-toggle-check",
+    "resource": "modu_app.lab_factor",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "因子不存在"
+        }
+      },
+      {
+        "when": "input.enabled != true && input.enabled != false",
+        "then": {
+          "allow": false,
+          "reason": "enabled 必须是布尔值"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "因子启停闸门。本模型不提供因子删除——被曲线/质控样/任务引用的因子只能停用（引用完整性靠不删除保证，原型删除保护的强形式）。"
+  }
+]

@@ -1,0 +1,23 @@
+{
+ "target": { "kind": "page", "id": "reagent-list" },
+ "tier": "④",
+ "note": "药剂页：挂载取数 + 入库/报损抽屉预填（库存记账断言在命令层）。",
+ "setup": {
+  "providers": { "pglite": {
+   "modu_app.lab_reagent": [
+    { "id": "rj-1", "no": "RJ-0012", "name": "重铬酸钾", "ctrl": "危化品", "unit": "g", "stock_qty": 7930, "held_qty": 0, "min_stock": 500, "use_for": ["YZ-001"], "enabled": true, "org_id": "o-lab-2" }
+   ],
+   "modu_app.lab_person": []
+  } },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "flows": [
+  { "name": "挂载取数：药剂一行", "steps": [ { "mount": true } ],
+    "expect": { "requests": [ { "op": "list", "resource": "modu_app.lab_reagent" } ], "state": { "/rows/0/no": "RJ-0012", "/rows/0/stock_qty": 7930 } } },
+  { "name": "行操作「入库登记」预填药剂编码 + 打开抽屉", "steps": [
+      { "mount": true },
+      { "event": { "element": "table", "name": "rowAction", "payload": { "key": "in", "row": { "no": "RJ-0012" } } } }
+    ],
+    "expect": { "state": { "/inOpen": true, "/inForm/reagentNo": "RJ-0012" } } }
+ ]
+}

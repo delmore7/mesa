@@ -1,0 +1,164 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.limit.create"
+ },
+ "tier": "④",
+ "note": "限值登记：bound_* 结构化（max/min/range/nd）+ 因子代码直接引用（修正原型简称双轨）。形态与数值一一对应是规则闸门。",
+ "setup": {
+  "store": {
+   "modu_app.lab_factor": [
+    {
+     "id": "f-1",
+     "code": "YZ-001",
+     "name": "化学需氧量",
+     "category": "理化综合",
+     "unit": "mg/L",
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "f-4",
+     "code": "YZ-004",
+     "name": "pH 值",
+     "category": "理化综合",
+     "unit": "无量纲",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_limit": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "max 形态登记成功（COD ≤50）",
+   "input": {
+    "no": "XZ-101",
+    "stdName": "GB 18918-2002 一级 A",
+    "factorCode": "YZ-001",
+    "level": "一级 A",
+    "mode": "日均值",
+    "boundType": "max",
+    "boundMax": 50,
+    "limitText": "≤ 50 mg/L",
+    "st": "现行"
+   },
+   "actor": "u-0142",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_limit": [
+      {
+       "no": "XZ-101",
+       "factor_code": "YZ-001",
+       "bound_max": 50,
+       "st": "现行"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "range 形态登记成功（pH 6~9）",
+   "input": {
+    "no": "XZ-102",
+    "stdName": "GB 18918-2002 一级 A",
+    "factorCode": "YZ-004",
+    "level": "一级 A",
+    "mode": "瞬时值",
+    "boundType": "range",
+    "boundMin": 6,
+    "boundMax": 9,
+    "limitText": "6 ~ 9",
+    "st": "现行"
+   },
+   "actor": "u-0142",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_limit": [
+      {
+       "no": "XZ-101",
+       "bound_type": "max"
+      },
+      {
+       "no": "XZ-102",
+       "bound_type": "range",
+       "bound_min": 6,
+       "bound_max": 9
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "range 缺下限被拒",
+   "input": {
+    "no": "XZ-103",
+    "stdName": "GB 18918-2002",
+    "factorCode": "YZ-004",
+    "level": "一级 A",
+    "mode": "瞬时值",
+    "boundType": "range",
+    "boundMax": 9,
+    "limitText": "6 ~ 9",
+    "st": "现行"
+   },
+   "actor": "u-0142",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "nd 形态带数值界限被拒",
+   "input": {
+    "no": "XZ-104",
+    "stdName": "GB 8978-1996",
+    "factorCode": "YZ-001",
+    "level": "二级",
+    "mode": "单次值",
+    "boundType": "nd",
+    "boundMax": 1,
+    "limitText": "不得检出",
+    "st": "现行"
+   },
+   "actor": "u-0142",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  },
+  {
+   "name": "因子代码不存在被拒（不再有 LIMKEY 简称映射）",
+   "input": {
+    "no": "XZ-105",
+    "stdName": "GB 18918-2002",
+    "factorCode": "COD",
+    "level": "一级 A",
+    "mode": "日均值",
+    "boundType": "max",
+    "boundMax": 50,
+    "limitText": "≤ 50 mg/L",
+    "st": "现行"
+   },
+   "actor": "u-0142",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    }
+   }
+  }
+ ]
+}

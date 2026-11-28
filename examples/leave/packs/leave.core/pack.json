@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "id": "leave.core",
+ "title": "请假核心包（模型/规则/命令/状态机/集成/菜单/3 页/种子/测试）",
+ "packVersion": "0.1.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "description": "machines.json + integrations.json 随包；iam/project/datasources 留项目。",
+ "contributions": {
+  "models": "models.json",
+  "rules": "rules.json",
+  "commands": "commands.json",
+  "machines": "machines.json",
+  "integrations": "integrations.json",
+  "menus": "menus.json",
+  "specs": [
+   "specs/leave-approve.json",
+   "specs/leave-form.json",
+   "specs/leave-list.json"
+  ],
+  "seeds": [
+   "seeds/leave_requests.json"
+  ],
+  "tests": [
+   "tests/commands/leave.approve.permission.test.json",
+   "tests/commands/leave.approve.test.json",
+   "tests/commands/leave.reject.test.json",
+   "tests/commands/leave.submit.test.json",
+   "tests/pages/leave-approve.test.json",
+   "tests/pages/leave-form.test.json",
+   "tests/rules/leave.approve-check.test.json",
+   "tests/rules/leave.submit-check.test.json",
+   "tests/scenarios/leave-loop.test.json"
+  ]
+ }
+}

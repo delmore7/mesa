@@ -1,0 +1,598 @@
+[
+  {
+    "id": "lab.reagent-check",
+    "resource": "modu_app.lab_reagent",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺药剂编码（RJ-####）"
+        }
+      },
+      {
+        "when": "entity != nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂编码已存在"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺名称"
+        }
+      },
+      {
+        "when": "input.ctrl != \"普通\" && input.ctrl != \"危化品\" && input.ctrl != \"易制毒\" && input.ctrl != \"易制爆\"",
+        "then": {
+          "allow": false,
+          "reason": "管控级别必须是 普通/危化品/易制毒/易制爆"
+        }
+      },
+      {
+        "when": "(input.ctrl == \"易制毒\" || input.ctrl == \"易制爆\") && (input.approvedQty == nil || float(input.approvedQty) <= 0)",
+        "then": {
+          "allow": false,
+          "reason": "管制品（易制毒/易制爆）必须给备案批准量（双人双签 + 批准量占用核对的前提）"
+        }
+      },
+      {
+        "when": "input.unit == nil || input.unit == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺单位"
+        }
+      },
+      {
+        "when": "input.minStock != nil && float(input.minStock) < 0",
+        "then": {
+          "allow": false,
+          "reason": "安全库存不能为负"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "药剂建档闸门：管制品批准量硬要求。"
+  },
+  {
+    "id": "lab.reagent-batch-in-check",
+    "resource": "modu_app.lab_reagent_batch",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "dupBatch",
+      "rkRule",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.reagentNo == nil || input.reagentNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺药剂编码"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在（先建档）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "药剂已停用，不能入库"
+        }
+      },
+      {
+        "when": "input.lot == nil || input.lot == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺批号（同药剂内唯一）"
+        }
+      },
+      {
+        "when": "dupBatch != nil",
+        "then": {
+          "allow": false,
+          "reason": "该药剂的批号已存在（同药剂批号唯一，换批号或走盘点调整）"
+        }
+      },
+      {
+        "when": "input.qtyIn == nil || float(input.qtyIn) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "入库量必须大于 0"
+        }
+      },
+      {
+        "when": "input.inDate == nil || input.inDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺到货日期"
+        }
+      },
+      {
+        "when": "input.validUntil == nil || input.validUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺有效期至"
+        }
+      },
+      {
+        "when": "params.today != nil && input.validUntil != nil && input.validUntil != \"\" && input.validUntil <= params.today",
+        "then": {
+          "allow": false,
+          "reason": "有效期必须晚于今天（过期批次禁领，入库时就不给录）"
+        }
+      },
+      {
+        "when": "rkRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 RK 不存在（入库单号发号依赖）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "入库闸门：批号查重（beforeLoad 受控读）+ 效期晚于今天。"
+  },
+  {
+    "id": "lab.reagent-issue-check",
+    "resource": "modu_app.lab_reagent_issue",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "batch",
+      "task",
+      "ckRule",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.reagentNo == nil || input.reagentNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺药剂编码"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "药剂已停用，不能领用"
+        }
+      },
+      {
+        "when": "input.batchNo == nil || input.batchNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺入库批次（批次先到期先出由页面排序）"
+        }
+      },
+      {
+        "when": "batch == nil",
+        "then": {
+          "allow": false,
+          "reason": "入库批次不存在"
+        }
+      },
+      {
+        "when": "batch != nil && entity != nil && batch.reagent_no != input.reagentNo",
+        "then": {
+          "allow": false,
+          "reason": "批次不属于该药剂"
+        }
+      },
+      {
+        "when": "params.today != nil && batch != nil && date(batch.valid_until) < date(params.today)",
+        "then": {
+          "allow": false,
+          "reason": "批次已过期：禁领（硬拦截）"
+        }
+      },
+      {
+        "when": "input.qty == nil || float(input.qty) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "领用量必须大于 0"
+        }
+      },
+      {
+        "when": "entity != nil && input.qty != nil && float(entity.stock_qty) - float(entity.held_qty) < float(input.qty)",
+        "then": {
+          "allow": false,
+          "reason": "可用量不足（可用 = 账面 − 暂扣，含未签核领用占用）"
+        }
+      },
+      {
+        "when": "input.taskNo == nil || input.taskNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "必须挂未完成检测任务（领多少用多少，无余量回库）"
+        }
+      },
+      {
+        "when": "task == nil",
+        "then": {
+          "allow": false,
+          "reason": "关联检测任务不存在"
+        }
+      },
+      {
+        "when": "task != nil && task.status == \"已完成\"",
+        "then": {
+          "allow": false,
+          "reason": "关联任务已完成：不能再领用（漏登记的消耗走盘点调整）"
+        }
+      },
+      {
+        "when": "task != nil && entity != nil && entity.use_for != nil && !(task.factor_code in entity.use_for)",
+        "then": {
+          "allow": false,
+          "reason": "任务因子不在该药剂适用范围内（use_for）"
+        }
+      },
+      {
+        "when": "input.requesterNo == nil || input.requesterNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺领用人"
+        }
+      },
+      {
+        "when": "input.issuerNo == nil || input.issuerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺发放人"
+        }
+      },
+      {
+        "when": "input.issuerNo == input.requesterNo",
+        "then": {
+          "allow": false,
+          "reason": "发放人不能与领用人相同（硬拦截）"
+        }
+      },
+      {
+        "when": "input.issueDate == nil || input.issueDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺领用日期"
+        }
+      },
+      {
+        "when": "ckRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 CK 不存在（领用单号发号依赖）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "领用闸门四硬拦截（可用量/批次效期/发放≠领用/任务因子适用）+ 统一暂扣口径。可用量读真列（stock_qty − held_qty），不收请求体自报库存。"
+  },
+  {
+    "id": "lab.reagent-sign-check",
+    "resource": "modu_app.lab_reagent_issue",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "reagentRow",
+      "actor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺领用单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "领用单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待双人签核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待双人签核的领用单能签核"
+        }
+      },
+      {
+        "when": "entity != nil && actor.id == entity.requester_no",
+        "then": {
+          "allow": false,
+          "reason": "第二签核人不能与领用人相同（硬拦截）"
+        }
+      },
+      {
+        "when": "entity != nil && actor.id == entity.issuer_no",
+        "then": {
+          "allow": false,
+          "reason": "第二签核人不能与发放人相同（硬拦截，三人三个手）"
+        }
+      },
+      {
+        "when": "input.signedAt == nil || input.signedAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺签核时间"
+        }
+      },
+      {
+        "when": "reagentRow == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在（悬空引用）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "签核闸门：第二签核人 ≠ 领用人/发放人（$actor 是执行器盖章的操作者，不收前端自报）。"
+  },
+  {
+    "id": "lab.reagent-void-check",
+    "resource": "modu_app.lab_reagent_issue",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "reagentRow"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺领用单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "领用单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待双人签核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待双人签核的领用单能作废（已签核的走冲销）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "作废必填原因"
+        }
+      },
+      {
+        "when": "input.voidAt == nil || input.voidAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺作废时间"
+        }
+      },
+      {
+        "when": "reagentRow == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在（悬空引用）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "作废闸门：释放暂扣，不碰账面。"
+  },
+  {
+    "id": "lab.reagent-loss-check",
+    "resource": "modu_app.lab_reagent",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "batch",
+      "bsRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.reagentNo == nil || input.reagentNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺药剂编码"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在"
+        }
+      },
+      {
+        "when": "input.batchNo == nil || input.batchNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺批次（报损限定批次）"
+        }
+      },
+      {
+        "when": "batch == nil",
+        "then": {
+          "allow": false,
+          "reason": "批次不存在"
+        }
+      },
+      {
+        "when": "batch != nil && entity != nil && batch.reagent_no != input.reagentNo",
+        "then": {
+          "allow": false,
+          "reason": "批次不属于该药剂"
+        }
+      },
+      {
+        "when": "input.qty == nil || float(input.qty) <= 0",
+        "then": {
+          "allow": false,
+          "reason": "报损量必须大于 0"
+        }
+      },
+      {
+        "when": "entity != nil && input.qty != nil && float(entity.stock_qty) < float(input.qty)",
+        "then": {
+          "allow": false,
+          "reason": "账面不足报损量（先核对是不是该走冲销更正错单）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "报损必填原因"
+        }
+      },
+      {
+        "when": "bsRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 BS 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "报损闸门：账面扣减下限 + 原因必填。"
+  },
+  {
+    "id": "lab.reagent-reverse-check",
+    "resource": "modu_app.lab_reagent_flow",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "reagentRow",
+      "issueRow",
+      "cxRule"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺原流水号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "原流水不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.reversed == true",
+        "then": {
+          "allow": false,
+          "reason": "该流水已冲销过，不能重复冲销"
+        }
+      },
+      {
+        "when": "entity != nil && entity.type == \"冲销\"",
+        "then": {
+          "allow": false,
+          "reason": "冲销流水本身不能再冲销（错冲走业务复核，不做冲销的冲销）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "冲销必填原因"
+        }
+      },
+      {
+        "when": "reagentRow == nil",
+        "then": {
+          "allow": false,
+          "reason": "药剂不存在（悬空引用）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.type == \"领用\" && entity.issue_no == nil",
+        "then": {
+          "allow": false,
+          "reason": "领用流水缺关联领用单引用（数据异常，先修数据）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.type == \"领用\" && issueRow == nil",
+        "then": {
+          "allow": false,
+          "reason": "关联领用单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.type == \"领用\" && issueRow != nil && issueRow.status != \"已签核\"",
+        "then": {
+          "allow": false,
+          "reason": "领用单不是已签核状态（待签核的直接作废，不用冲销）"
+        }
+      },
+      {
+        "when": "cxRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 CX 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "冲销闸门：只增不改（等额反向 CX + 原流水打标）；领用冲销联动领用单作废。"
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "preset": "default",
+  "typography": "default",
+  "layout": "antd-pro",
+  "radius": 6,
+  "density": "default",
+  "colors": {
+    "primary": "#0958d9",
+    "success": "#52c41a",
+    "warning": "#faad14",
+    "error": "#ff4d4f",
+    "info": "#1677ff"
+  },
+  "surfaces": {
+    "layoutBg": "#f0f2f5",
+    "containerBg": "#ffffff",
+    "siderBg": "#001529",
+    "headerBg": "#ffffff",
+    "border": "#f0f0f0"
+  },
+  "brand": {
+    "name": "化验数据管理系统",
+    "logo": "🧪"
+  },
+  "chrome": {
+    "envTag": "原型演示",
+    "noticeCount": 33,
+    "avatarText": "张",
+    "userName": "张三",
+    "userRole": "系统管理员 · 化验室",
+    "siderFooter": "化验管理原型 · 2026-11-11\n功能独立拆分 · 样例数据",
+    "hideDebugTools": true,
+    "collapseInHeader": true
+  }
+}

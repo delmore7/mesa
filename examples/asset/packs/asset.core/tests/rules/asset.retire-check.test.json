@@ -1,0 +1,85 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "asset.retire-check"
+ },
+ "tier": "①",
+ "note": "报废闸门：已报废不可再报，领用中必须先归还。",
+ "cases": [
+  {
+   "name": "在库资产可报废",
+   "env": {
+    "input": {
+     "assetCode": "A-1001"
+    },
+    "entity": {
+     "id": "a-1",
+     "code": "A-1001",
+     "status": "在库"
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "name": "维修中资产可报废",
+   "env": {
+    "input": {
+     "assetCode": "A-1003"
+    },
+    "entity": {
+     "id": "a-3",
+     "code": "A-1003",
+     "status": "维修"
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "name": "已报废不可再报废",
+   "env": {
+    "input": {
+     "assetCode": "A-1004"
+    },
+    "entity": {
+     "id": "a-4",
+     "code": "A-1004",
+     "status": "报废"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产已报废"
+   }
+  },
+  {
+   "name": "领用中不可报废",
+   "env": {
+    "input": {
+     "assetCode": "A-1002"
+    },
+    "entity": {
+     "id": "a-2",
+     "code": "A-1002",
+     "status": "领用"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产领用中，先归还再报废"
+   }
+  },
+  {
+   "name": "资产不存在",
+   "env": {
+    "input": {
+     "assetCode": "A-9999"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产不存在"
+   }
+  }
+ ]
+}

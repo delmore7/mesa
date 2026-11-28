@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>modu workbench · 标准管理原型</title>
+<style>
+:root{
+  --paper:#f3f1ea;
+  --surface:#fffdf8;
+  --surface-2:#faf8f1;
+  --surface-3:#f5f2e9;
+  --ink:#1c201d;
+  --ink-2:#3d443f;
+  --muted:#737a73;
+  --faint:#9aa098;
+  --line:#e3dfd3;
+  --line-strong:#d3cec0;
+  --jade:#1c6553;
+  --jade-strong:#154f41;
+  --jade-soft:#e7f0ea;
+  --jade-line:#c2d8cd;
+  --amber:#a9691f;
+  --amber-soft:#faefdd;
+  --amber-line:#ecd5b2;
+  --red:#a9463b;
+  --red-soft:#faece9;
+  --red-line:#e9c8c2;
+  --blue:#416b8c;
+  --blue-soft:#eaf0f5;
+  --shadow:0 1px 2px rgba(28,32,29,.04),0 10px 28px rgba(28,32,29,.055);
+  --font-ui:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-display:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;
+  --font-mono:"SFMono-Regular","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:var(--font-ui);font-size:13px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+button{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+code{font-family:var(--font-mono);font-size:.94em}
+::selection{background:#cbded4;color:var(--ink)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#d6d1c4;border-radius:10px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--font-mono)}
+
+/* ---------- shell ---------- */
+.app{display:flex;min-height:100vh}
+.sidebar{
+  width:224px;flex:0 0 224px;background:var(--surface);border-right:1px solid var(--line);
+  position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;
+}
+.side-brand{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:10px;padding:0 17px;border-bottom:1px solid var(--line)}
+.brand-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--jade);flex:0 0 auto;
+  display:grid;place-items:center;box-shadow:inset 0 -1px 0 rgba(0,0,0,.16);
+}
+.brand-mark svg{width:15px;height:15px;color:#f6f3e9}
+.brand-word{font-size:15px;font-weight:600;letter-spacing:.02em}
+.brand-word small{display:block;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.18em;color:var(--faint);font-weight:400;line-height:1.1;text-transform:uppercase}
+.brand-badge{margin-left:auto;font-size:8.5px;letter-spacing:.06em;color:var(--jade);border:1px solid var(--jade-line);background:var(--jade-soft);border-radius:4px;padding:1px 5px;white-space:nowrap}
+
+.project-switch{
+  margin:13px 12px 4px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+  background:var(--surface-2);display:flex;align-items:center;gap:9px;cursor:default;
+}
+.project-avatar{width:27px;height:27px;border-radius:7px;background:#e7e2d2;color:#5b5f50;display:grid;place-items:center;font-family:var(--font-display);font-size:13px;font-weight:600;flex:0 0 auto}
+.project-meta{min-width:0;flex:1}
+.project-meta b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-meta span{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.nav-scroll{flex:1;overflow-y:auto;padding-bottom:8px}
+.nav-label{padding:15px 19px 6px;font-size:9.5px;letter-spacing:.16em;color:var(--faint);font-weight:500;display:flex;align-items:center;gap:6px}
+.nav-label-tag{font-size:8px;letter-spacing:.04em;color:var(--jade);background:var(--jade-soft);border:1px solid var(--jade-line);border-radius:3px;padding:0 4px;line-height:14px}
+.nav-item{
+  display:flex;align-items:center;gap:9px;margin:1px 10px;padding:8px 10px;border-radius:7px;
+  cursor:pointer;color:var(--ink-2);font-size:13px;position:relative;transition:background .14s,color .14s;
+}
+.nav-item:hover{background:var(--surface-3)}
+.nav-item.active{background:var(--jade-soft);color:var(--jade-strong);font-weight:600}
+.nav-item.active .ico{color:var(--jade)}
+.nav-item .ico{width:16px;height:16px;color:#81877d;flex:0 0 auto}
+.nav-item .nav-hint{margin-left:auto;font-size:8.5px;letter-spacing:.04em;color:var(--faint);border:1px dashed var(--line-strong);border-radius:3px;padding:0 4px;line-height:15px;white-space:nowrap}
+.nav-item.active .nav-hint{color:var(--jade);border-color:var(--jade-line)}
+.nav-badge{margin-left:auto;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--amber-soft);border:1px solid var(--amber-line);color:var(--amber);font-size:10px;display:grid;place-items:center;font-weight:600}
+.sidebar-foot{padding:10px 12px 13px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.side-link{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:6px;color:var(--muted);font-size:12px;cursor:pointer}
+.side-link:hover{background:var(--surface-3);color:var(--ink-2)}
+.side-link .ico{width:14px;height:14px}
+.side-role{padding:6px 9px 0;font-size:10px;color:var(--faint);display:flex;align-items:center;gap:5px}
+.side-role .dot{width:5px;height:5px;border-radius:50%;background:var(--jade);display:inline-block}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:0 26px;background:rgba(255,253,248,.97);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;
+}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden}
+.crumbs .sep{color:#c8c3b6}
+.crumbs b{color:var(--ink);font-weight:600;font-size:12.5px}
+.top-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.proto-tag{
+  height:22px;display:inline-flex;align-items:center;gap:5px;padding:0 7px;border-radius:4px;
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);border:1px dashed var(--line-strong);
+}
+.identity-switch{display:flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.identity-switch button{
+  border:0;background:transparent;border-radius:6px;padding:4px 9px;font-size:11px;color:var(--muted);
+  cursor:pointer;white-space:nowrap;transition:background .14s,color .14s,box-shadow .14s;
+}
+.identity-switch button:hover{color:var(--ink-2)}
+.identity-switch button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(28,32,29,.08);font-weight:600}
+.avatar{width:29px;height:29px;border-radius:50%;background:var(--jade);color:#f7f4ea;display:grid;place-items:center;font-size:11px;font-weight:600;cursor:default;flex:0 0 auto}
+
+.content{padding:28px 32px 64px;width:100%;max-width:1460px;margin:0 auto}
+.screen{display:none;animation:screenIn .22s ease both}
+.screen.active{display:block}
+@keyframes screenIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ---------- primitives ---------- */
+.eyebrow{font-size:9.5px;letter-spacing:.17em;color:var(--faint);font-weight:500;text-transform:uppercase}
+h1.page-title{font-family:var(--font-display);font-size:27px;line-height:1.2;letter-spacing:.01em;margin:0;font-weight:600}
+.page-sub{color:var(--muted);margin:7px 0 0;font-size:12.5px;line-height:1.7;max-width:800px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
+.page-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.section-title{font-family:var(--font-display);font-size:16px;font-weight:600;margin:0;letter-spacing:.01em}
+.section-sub{font-size:11.5px;color:var(--muted);margin:4px 0 0}
+.hint{color:var(--muted);font-size:11.5px;line-height:1.65}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.card-pad{padding:20px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.card-head h3{font-family:var(--font-display);font-size:15px;font-weight:600;margin:0}
+.card-foot{padding:10px 16px;border-top:1px solid var(--line);background:var(--surface-2);font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:8px;border-radius:0 0 12px 12px}
+.row{display:flex;align-items:center;gap:8px}
+.spacer{flex:1}
+.muted{color:var(--muted)}
+.faint{color:var(--faint)}
+.small{font-size:11.5px}
+.tiny{font-size:10.5px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;
+  border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink-2);
+  font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;
+  transition:background .14s,border-color .14s,color .14s,transform .06s;
+}
+.btn:hover{background:var(--surface-2);border-color:#c4beae;color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn .ico{width:14px;height:14px}
+.btn.primary{background:var(--jade);border-color:var(--jade);color:#fbf9f2}
+.btn.primary:hover{background:var(--jade-strong);border-color:var(--jade-strong);color:#fff}
+.btn.soft{background:var(--jade-soft);border-color:var(--jade-line);color:var(--jade-strong)}
+.btn.soft:hover{background:#dcebe2}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--surface-3);color:var(--ink)}
+.btn.danger{color:var(--red);border-color:var(--red-line);background:var(--red-soft)}
+.btn.danger:hover{background:#f7e2de}
+.btn.sm{height:27px;padding:0 9px;font-size:11.5px;border-radius:6px}
+.btn[disabled]{opacity:.42;pointer-events:none}
+.btn.primary .ico{color:#dbe9e1}
+.link{color:var(--jade);cursor:pointer;font-weight:500}
+.link:hover{text-decoration:underline;text-underline-offset:2px}
+.link-btn{background:none;border:0;padding:0;color:var(--jade);font-size:11.5px;cursor:pointer;font-weight:500;white-space:nowrap}
+.link-btn:hover{text-decoration:underline;text-underline-offset:2px}
+.link-btn.danger{color:var(--red)}
+.link-btn[disabled]{color:var(--faint);opacity:.55;pointer-events:none;text-decoration:none}
+
+.tag{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;font-size:10.5px;font-weight:500;white-space:nowrap;border:1px solid transparent}
+.tag.jade{background:var(--jade-soft);color:var(--jade);border-color:var(--jade-line)}
+.tag.amber{background:var(--amber-soft);color:var(--amber);border-color:var(--amber-line)}
+.tag.red{background:var(--red-soft);color:var(--red);border-color:var(--red-line)}
+.tag.gray{background:var(--surface-3);color:var(--muted);border-color:var(--line)}
+.tag.blue{background:var(--blue-soft);color:var(--blue);border-color:#d3dfe8}
+.tag.plain{height:auto;padding:0;border:0;background:transparent;color:var(--muted)}
+.dot{width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block}
+
+.switch{position:relative;width:28px;height:16px;border-radius:9px;background:#d8d3c6;cursor:pointer;transition:background .18s;flex:0 0 auto;border:0;padding:0}
+.switch:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.switch.on{background:var(--jade)}
+.switch.on:after{transform:translateX(12px)}
+
+.banner{display:flex;gap:10px;padding:11px 14px;border-radius:9px;font-size:11.5px;line-height:1.65;border:1px solid;margin-bottom:16px}
+.banner .ico{width:15px;height:15px;flex:0 0 auto;margin-top:2px}
+.banner b{font-weight:600}
+.banner.info{background:var(--blue-soft);border-color:#d6e2eb;color:#33556d}
+.banner.warn{background:var(--amber-soft);border-color:var(--amber-line);color:#7c4d13}
+.banner code{background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);border-radius:3px;padding:0 4px}
+
+/* ---------- overview ---------- */
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 13px}
+.stat .stat-label{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.stat b{display:block;font-family:var(--font-display);font-size:25px;font-weight:600;margin-top:3px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat .stat-meta{font-size:10.5px;color:var(--muted);display:block;margin-top:2px}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.recent-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--line);cursor:pointer}
+.recent-row:last-child{border-bottom:0}
+.recent-row:hover{background:#fcfaf4}
+.recent-row:hover .recent-main b{color:var(--jade)}
+.recent-time{font-family:var(--font-mono);font-size:9.5px;color:var(--faint);width:88px;flex:0 0 auto}
+.recent-main{flex:1;min-width:0}
+.recent-main b{display:block;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-main span{display:block;font-size:10px;color:var(--muted)}
+.pipeline{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:13px 0 4px}
+.pipe{font-size:10px;border:1px solid var(--line);background:var(--surface-2);border-radius:5px;padding:4px 7px;color:var(--ink-2);white-space:nowrap}
+.pipe.mono{font-family:var(--font-mono);font-size:9.5px}
+.pipe-arrow{color:var(--faint);font-size:10px;line-height:1}
+.reason-list{margin:10px 0 0;padding-left:16px;color:var(--muted);font-size:11.5px;line-height:1.7}
+.reason-list li{margin-bottom:7px}
+.reason-list b{color:var(--ink-2);font-weight:600}
+.verdict{margin-top:12px;border-left:2px solid var(--jade-line);padding:8px 11px;background:var(--jade-soft);border-radius:0 6px 6px 0;font-size:11px;color:var(--jade-strong);line-height:1.65}
+.boundary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.boundary-item{border:1px solid var(--line);border-radius:8px;padding:11px 12px;background:var(--surface-2)}
+.boundary-item b{display:flex;align-items:center;gap:6px;font-size:11.5px}
+.boundary-item p{margin:5px 0 0;font-size:10.5px;color:var(--muted);line-height:1.55}
+.boundary-item code{font-size:9.5px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+
+/* ---------- tables ---------- */
+.tbl-wrap{overflow:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.tbl th{text-align:left;font-weight:500;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);padding:9px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:#fbfaf5}
+.tbl tr.clickable{cursor:pointer}
+.tbl .cell-main{display:flex;align-items:center;gap:7px;min-width:0}
+.tbl .cell-main .name{font-weight:500}
+.tbl .indent{color:var(--faint);margin-right:6px}
+.tbl .code{font-family:var(--font-mono);font-size:10px;color:var(--ink-2)}
+.tbl .faint-code{font-family:var(--font-mono);font-size:10px;color:var(--faint)}
+.tbl .actions{display:flex;gap:10px;justify-content:flex-end}
+.tbl .num-cell{font-variant-numeric:tabular-nums;color:var(--muted)}
+.drift-tag{margin-left:2px}
+.mini-count{font-size:9.5px;color:var(--faint);margin-left:6px}
+
+/* ---------- dictionary master-detail ---------- */
+.master{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+.search-mini{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;height:30px;padding:0 8px;background:var(--surface-2);color:var(--faint);margin:10px 12px 4px}
+.search-mini input{border:0;background:transparent;outline:0;font:inherit;font-size:11.5px;color:var(--ink-2);width:100%}
+.dict-list{padding:4px 6px 8px;max-height:560px;overflow:auto}
+.dict-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:7px;cursor:pointer;border:1px solid transparent}
+.dict-row:hover{background:var(--surface-2)}
+.dict-row.active{background:var(--jade-soft);border-color:var(--jade-line)}
+.dict-row .dict-avatar{width:27px;height:27px;border-radius:6px;background:var(--surface-3);color:var(--muted);display:grid;place-items:center;font-family:var(--font-mono);font-size:9px;flex:0 0 auto;border:1px solid var(--line)}
+.dict-row.active .dict-avatar{background:#d5e7dc;color:var(--jade);border-color:var(--jade-line)}
+.dict-row .dict-meta{min-width:0;flex:1}
+.dict-row b{display:block;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dict-row .code{display:block;font-family:var(--font-mono);font-size:9.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dict-row .count{margin-left:auto;font-size:9.5px;color:var(--faint);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.dict-row .row-actions{display:none;gap:7px;margin-left:4px}
+.dict-row:hover .row-actions,.dict-row.active .row-actions{display:flex}
+.dict-row:hover .count,.dict-row.active .count{display:none}
+.dict-empty{padding:26px 16px;text-align:center;color:var(--faint);font-size:11px}
+.dict-detail-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:12px}
+.dict-detail-head h2{font-family:var(--font-display);font-size:19px;margin:0;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dict-detail-head .desc{font-size:11px;color:var(--muted);margin-top:4px;max-width:560px;line-height:1.6}
+.dict-detail-head .meta-line{font-size:10px;color:var(--faint);margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
+.dict-detail-head .head-actions{display:flex;gap:7px;flex:0 0 auto}
+.dict-placeholder{padding:56px 24px;text-align:center;color:var(--faint);font-size:12px}
+
+/* ---------- filter bar ---------- */
+.filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.filterbar .input{height:30px;font-size:11.5px;width:230px}
+.filterbar .select{height:30px;font-size:11.5px;padding:0 7px}
+.filter-count{margin-left:auto;font-size:10.5px;color:var(--faint);white-space:nowrap}
+.filter-reset{font-size:10.5px;color:var(--muted);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.filter-reset:hover{color:var(--ink-2)}
+
+/* ---------- forms ---------- */
+.input,.select{
+  height:33px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);
+  padding:0 9px;font:inherit;font-size:12px;color:var(--ink-2);outline:0;min-width:0;
+}
+.input:focus,.select:focus{border-color:var(--jade);box-shadow:0 0 0 3px rgba(28,101,83,.1)}
+.input[disabled]{background:var(--surface-3);color:var(--faint);cursor:not-allowed}
+.textarea{width:100%;min-height:68px;border:1px solid var(--line-strong);border-radius:6px;padding:8px 9px;font:inherit;font-size:11.5px;resize:vertical;background:var(--surface);outline:0;color:var(--ink-2)}
+.textarea:focus{border-color:var(--jade);box-shadow:0 0 0 3px rgba(28,101,83,.1)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:10.5px;color:var(--muted);font-weight:500}
+.field .input,.field .select{width:100%}
+.field .hint-line{font-size:9.5px;color:var(--faint);line-height:1.5}
+.form-error{background:var(--red-soft);border:1px solid var(--red-line);color:var(--red);border-radius:6px;padding:7px 9px;font-size:10.5px;margin-bottom:10px;line-height:1.5}
+.form-warn{background:var(--amber-soft);border:1px solid var(--amber-line);color:#7c4d13;border-radius:6px;padding:7px 9px;font-size:10.5px;margin-bottom:10px;line-height:1.55}
+.readonly-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:33px}
+.readonly-row code{font-size:9.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:4px;padding:2px 5px;color:var(--muted)}
+
+/* ---------- IAM users / roles ---------- */
+.user-cell{display:flex;align-items:center;gap:8px;min-width:0}
+.user-avatar{width:27px;height:27px;border-radius:50%;background:var(--jade-soft);border:1px solid var(--jade-line);color:var(--jade);display:grid;place-items:center;font-size:11px;font-weight:600;flex:0 0 auto}
+.user-cell .name{display:block;font-weight:500}
+.user-cell .code{display:block;font-family:var(--font-mono);font-size:9.5px;color:var(--faint)}
+.role-tags{display:flex;gap:4px;flex-wrap:wrap}
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:1px solid var(--line);border-radius:7px;padding:9px;background:var(--surface-2)}
+.check-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-2);cursor:pointer;padding:4px 5px;border-radius:5px;min-width:0}
+.check-item:hover{background:var(--surface)}
+.check-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.check-item code{margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--faint)}
+.check-item input{accent-color:var(--jade);flex:0 0 auto}
+.perm-list{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 14px}
+.perm-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.perm-row:last-child{border-bottom:0}
+.perm-row:hover{background:var(--surface-2)}
+.perm-row input{accent-color:var(--jade);flex:0 0 auto}
+.perm-main{min-width:0;flex:1}
+.perm-main b{display:block;font-size:11px;font-weight:500}
+.perm-main code{display:block;font-family:var(--font-mono);font-size:9px;color:var(--faint);word-break:break-all}
+.perm-row .select{height:27px;font-size:10.5px;padding:0 5px;width:120px;flex:0 0 auto}
+.perm-row .select[disabled]{opacity:.55}
+.drawer-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:6px;border-top:1px solid var(--line)}
+
+/* ---------- overlays ---------- */
+.overlay{position:fixed;inset:0;background:rgba(28,32,29,.34);backdrop-filter:blur(2px);z-index:80;display:none;align-items:center;justify-content:center;padding:24px}
+.overlay.open{display:flex;animation:fadeIn .16s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{width:min(560px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--surface);border-radius:12px;box-shadow:0 24px 64px rgba(20,24,21,.22);border:1px solid var(--line);animation:modalIn .2s ease;overflow:hidden}
+.modal.wide{width:min(680px,100%)}
+@keyframes modalIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+.modal-head{padding:18px 20px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.modal-head h3{font-family:var(--font-display);font-size:18px;margin:0;font-weight:600}
+.modal-head p{margin:5px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
+.modal-body{padding:15px 20px 20px;overflow-y:auto}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--line);background:var(--surface-2);flex:0 0 auto}
+.modal-close{border:0;background:transparent;color:var(--faint);cursor:pointer;font-size:18px;line-height:1;padding:2px}
+.modal-list{border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:12px}
+.modal-list div{display:flex;align-items:center;gap:7px;padding:9px 11px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.5}
+.modal-list div:last-child{border-bottom:0}
+.modal-list .ok{color:var(--jade);margin-left:auto;font-size:10px;white-space:nowrap}
+.modal-list .warn{color:var(--amber);margin-left:auto;font-size:10px;white-space:nowrap}
+.modal-list .from{font-family:var(--font-mono);font-size:10px;color:var(--faint);text-decoration:line-through}
+.modal-list .to{font-family:var(--font-mono);font-size:10px;color:var(--jade-strong);font-weight:600}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:120;
+  background:#20261f;color:#f7f4ea;border-radius:8px;padding:10px 14px;font-size:11.5px;
+  display:flex;align-items:center;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;max-width:min(600px,90vw);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast .ico{width:14px;height:14px;color:#9fd0bb;flex:0 0 auto}
+.drawer-overlay{position:fixed;inset:0;background:rgba(28,32,29,.22);z-index:70;display:none}
+.drawer-overlay.open{display:block;animation:fadeIn .16s ease}
+.drawer{
+  position:fixed;right:0;top:0;bottom:0;width:min(500px,94vw);background:var(--surface);z-index:75;
+  border-left:1px solid var(--line);box-shadow:-16px 0 48px rgba(20,24,21,.12);
+  transform:translateX(102%);transition:transform .24s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column;
+}
+.drawer.open{transform:none}
+.drawer-head{height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;border-bottom:1px solid var(--line)}
+.drawer-head b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer-body{padding:20px;overflow-y:auto;font-size:11.5px;line-height:1.75;color:var(--ink-2)}
+.drawer-body h4{font-family:var(--font-display);font-size:15px;margin:18px 0 6px;font-weight:600}
+.drawer-body h4:first-child{margin-top:0}
+.drawer-body p{margin:0 0 8px;color:var(--muted)}
+.drawer-body ul{margin:0 0 10px;padding-left:16px;color:var(--muted)}
+.drawer-body li{margin-bottom:5px}
+.drawer-body .principle{border-left:2px solid var(--jade-line);padding-left:10px;margin:8px 0;color:var(--ink-2)}
+.drawer-body code{font-size:10px;background:var(--surface-3);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+.kv{display:grid;grid-template-columns:88px minmax(0,1fr);gap:7px 12px;font-size:11.5px;margin:0}
+.kv dt{color:var(--faint)}
+.kv dd{margin:0;color:var(--ink-2);word-break:break-word}
+.json{background:#22271f;color:#dbe4d8;border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:10.5px;line-height:1.6;overflow:auto;max-height:320px;white-space:pre;margin:8px 0 0}
+.readonly-note{margin-top:12px;border:1px dashed var(--line-strong);border-radius:7px;padding:9px 11px;color:var(--muted);font-size:10.5px;line-height:1.6}
+
+/* ---------- misc ---------- */
+.empty-state{padding:30px;text-align:center;color:var(--faint);font-size:11.5px}
+.empty-state b{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.sk{height:12px;border-radius:4px;background:linear-gradient(90deg,#efebe1 25%,#f7f4ec 37%,#efebe1 63%);background-size:400% 100%;animation:shimmer 1.2s ease infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.sk-row{display:flex;gap:14px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.sk-row .sk:first-child{flex:0 0 120px}
+.sk-row .sk:last-child{width:70px}
+.skeleton-wrap{padding-bottom:8px}
+.sam{font-family:var(--font-mono);font-size:9px;color:var(--faint);background:var(--surface-3);border-radius:3px;padding:0 4px;border:1px solid var(--line)}
+@media (max-width:1200px){
+  .overview-grid{grid-template-columns:minmax(0,1fr)}
+  .master{grid-template-columns:300px minmax(0,1fr)}
+  .boundary-grid{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:960px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .master{grid-template-columns:minmax(0,1fr)}
+  .identity-switch{display:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18M9 9v11" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m15 15 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18M3 14h18M9 9v11" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-form" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 21 20H3L12 4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.4 2.2c-.7.35-1.1 1-1.1 1.8v.4M12 17.2h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 7.7-7.5 9-4.4-1.3-7.5-4.6-7.5-9V6L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.8 11.8 2.1 2.1 4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.7-3.4 3.5-5.2 7-5.2s6.3 1.8 7 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-diff" viewBox="0 0 24 24"><path d="M7 3v13a3 3 0 0 0 3 3h7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 3v13a3 3 0 0 1-3 3H7" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/><path d="m13.5 16.5 2.5 2.5-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 18V8.5L12 5l7 3.5V18" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 18v-5.5h6V18" stroke="currentColor" stroke-width="1.7"/></svg>
+      </div>
+      <div class="brand-word">modu <small>workbench</small></div>
+      <span class="brand-badge">STANDARD</span>
+    </div>
+
+    <div class="project-switch" title="项目随目录走，数据在项目自有库">
+      <div class="project-avatar">澄</div>
+      <div class="project-meta">
+        <b>澄野制造 · 采购管理</b>
+        <span>本项目自有库 · PGlite</span>
+      </div>
+    </div>
+
+    <div class="nav-scroll">
+      <div class="nav-label">业务</div>
+      <div class="nav-item" data-biz="workbench">
+        <svg class="ico"><use href="#i-grid"/></svg><span>工作台</span>
+      </div>
+      <div class="nav-item" data-biz="orders">
+        <svg class="ico"><use href="#i-table"/></svg><span>采购订单</span>
+      </div>
+      <div class="nav-item" data-biz="suppliers">
+        <svg class="ico"><use href="#i-layers"/></svg><span>供应商</span>
+      </div>
+      <div class="nav-item" data-biz="materials">
+        <svg class="ico"><use href="#i-form"/></svg><span>物料档案</span>
+      </div>
+
+      <div id="sideSysBlock"></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="side-link" id="openNotes">
+        <svg class="ico"><use href="#i-help"/></svg><span>原型说明与假设</span>
+      </div>
+      <div class="side-link" id="openBoundary">
+        <svg class="ico"><use href="#i-shield"/></svg><span>边界：IAM 与业务配置</span>
+      </div>
+      <div class="side-link" onclick="window.location.href='../studio-prototype/index.html'">
+        <svg class="ico"><use href="#i-diff"/></svg><span>对照 studio 原型</span>
+      </div>
+      <div class="side-role"><span class="dot"></span><span id="sideRole">林澈 · 系统管理员</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>澄野制造</span><span class="sep">/</span><span>采购管理</span><span class="sep">/</span><span>系统管理</span><span class="sep">/</span><b id="crumbCurrent">系统概览</b>
+      </div>
+      <div class="top-actions">
+        <div class="proto-tag">prototype · 评审用</div>
+        <span class="tag jade" id="permChip">可写 · 4 项</span>
+        <div class="identity-switch" role="group" aria-label="切换演示身份">
+          <button type="button" data-role="admin" class="on">系统管理员</button>
+          <button type="button" data-role="viewer">只读成员</button>
+        </div>
+        <div class="avatar" id="avatar" title="林澈 · 系统管理员">林</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="banner warn" id="roBanner" hidden>
+        <svg class="ico"><use href="#i-eye"/></svg>
+        <div><b>当前身份：只读成员。</b>未授予 <code>modu.system.user.write</code> / <code>role.write</code> / <code>menu.write</code> / <code>dict.write</code>，所有写入按钮已禁用；审计仍可查看与导出。</div>
+      </div>
+
+      <!-- ============ 系统概览 ============ -->
+      <section class="screen active" data-screen="sys">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Standard admin · 本项目自有库</div>
+            <h1 class="page-title">系统管理</h1>
+            <p class="page-sub">开箱即用的标准管理能力：用户、角色、菜单、字典随项目走，可改可审；审计只增不改。组织树与平台级授权仍在 headless / 驾驶舱。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn" data-nav="audit"><svg class="ico"><use href="#i-clock"/></svg>查看审计</button>
+            <button class="btn primary" data-nav="menus"><svg class="ico"><use href="#i-layout"/></svg>管理导航</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-shield"/></svg>
+          <div><b>本页只管理「系统管理」自身。</b>业务页面与业务菜单属于项目配置（<code>menus.json</code> / <code>specs/*.json</code>），不走这里；用户与角色属于项目 IAM（<code>.modu/iam.json</code>），本页可直接维护账号与角色分配，组织树与平台级授权仍走 headless / 驾驶舱。</div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-label">菜单节点</div>
+            <b id="statMenus">6</b>
+            <span class="stat-meta" id="statMenusMeta">1 分组 · 5 页面</span>
+          </div>
+          <div class="stat">
+            <div class="stat-label">数据字典</div>
+            <b id="statDicts">6</b>
+            <span class="stat-meta" id="statDictsMeta">20 个字典项</span>
+          </div>
+          <div class="stat">
+            <div class="stat-label">IAM 用户</div>
+            <b id="statUsers">5</b>
+            <span class="stat-meta" id="statUsersMeta">5 启用 · 1 超管</span>
+          </div>
+          <div class="stat">
+            <div class="stat-label">IAM 角色</div>
+            <b id="statRoles">5</b>
+            <span class="stat-meta" id="statRolesMeta">按权限码授权</span>
+          </div>
+          <div class="stat">
+            <div class="stat-label">审计记录</div>
+            <b id="statAudit">18</b>
+            <span class="stat-meta" id="statAuditMeta">只增不改</span>
+          </div>
+          <div class="stat">
+            <div class="stat-label">可写权限</div>
+            <b id="statPerms">4</b>
+            <span class="stat-meta" id="statPermsMeta">user / role / menu / dict</span>
+          </div>
+        </div>
+
+        <div class="overview-grid" style="margin-top:16px">
+          <div class="card">
+            <div class="card-pad">
+              <div class="section-head" style="margin-bottom:6px">
+                <div>
+                  <h3 class="section-title">最近配置变更</h3>
+                  <p class="section-sub">来自 <span class="sam">modu_sys_audit</span>，只读</p>
+                </div>
+                <span class="link small" data-nav="audit">全部记录</span>
+              </div>
+              <div id="recentAudit"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-pad">
+              <h3 class="section-title">为什么不是 spec.json 渲染</h3>
+              <p class="section-sub">标准管理留在骨架代码；spec.json 继续承载业务长尾页面。</p>
+              <div class="pipeline">
+                <span class="pipe">页面 · React</span><span class="pipe-arrow">→</span>
+                <span class="pipe">systemStore</span><span class="pipe-arrow">→</span>
+                <span class="pipe">service · 不变式</span><span class="pipe-arrow">→</span>
+                <span class="pipe mono">modu_sys_*</span><span class="pipe-arrow">→</span>
+                <span class="pipe">审计追加</span>
+              </div>
+              <ul class="reason-list">
+                <li><b>写入要过 service 不变式。</b>同一字典内值唯一、删字典级联删项、每次写入追加审计、受保护对象拦截。PageSpec 的 <code>resource.*</code> 只认识“资源 + 字段”，跨表约束表达不了。</li>
+                <li><b>系统表不是业务数据源。</b><code>modu_sys_*</code> 不在项目模型 <code>modu_app.*</code> 里，运行时写门禁不允许 spec 直接写（铁律 2）。</li>
+                <li><b>权限链要走 IAM。</b>页面用 <code>modu.system.*</code> 权限码经 <code>can()</code>；旧 rbacStore 的 <code>Can</code> 物料语义不同，硬接会出现“界面能点、服务端拒绝”。</li>
+              </ul>
+              <div class="verdict"><b>评估结论：</b>展示层覆盖 75–95%，写入闭环 0%。强行低码化要新增 system 资源适配器、修订铁律 2/3、补 3 个物料（约 2–3 人周），收益不抵成本。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-pad">
+            <div class="section-head">
+              <div>
+                <h3 class="section-title">本页边界</h3>
+                <p class="section-sub">能被权限表达的，不要用端划分表达；但存储归属必须分清。</p>
+              </div>
+            </div>
+            <div class="boundary-grid">
+              <div class="boundary-item">
+                <b><svg class="ico" style="width:13px;height:13px"><use href="#i-user"/></svg>用户 / 角色（项目 IAM）<span class="tag jade" style="margin-left:auto">本页可写</span></b>
+                <p>账号、角色与授权写 <code>.modu/iam.json</code>，入口在「用户管理 / 角色管理」；组织树与平台级授权仍走 <code>modu admin iam</code> / MCP，驾驶舱只读矩阵（规划中）。</p>
+              </div>
+              <div class="boundary-item">
+                <b><svg class="ico" style="width:13px;height:13px"><use href="#i-layers"/></svg>业务菜单 / 业务页面 <span class="tag blue" style="margin-left:auto">业务配置</span></b>
+                <p><code>menus.json</code> / <code>specs/*.json</code>。走 MCP 或项目文件，再由 <code>modu check</code> 校验。</p>
+              </div>
+              <div class="boundary-item">
+                <b><svg class="ico" style="width:13px;height:13px"><use href="#i-clock"/></svg>命令 / 登录 / 调度审计 <span class="tag gray" style="margin-left:auto">平台审计</span></b>
+                <p><code>modu_cmd_audit</code> 与运行日志。在驾驶舱与运维日志查看，不在配置审计页。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 用户管理 ============ -->
+      <section class="screen" data-screen="users">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Project IAM · .modu/iam.json · modu.system.user.read|write</div>
+            <h1 class="page-title">用户管理</h1>
+            <p class="page-sub">项目自带的一套账号：登录名创建后不可改，口令只存摘要；主组织决定 own_org / own_org_subtree 两档数据范围怎么算。组织树与平台级授权仍走 headless / 驾驶舱。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn" id="refreshUsers"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+            <button class="btn primary" id="createUser" data-write><svg class="ico"><use href="#i-plus"/></svg>新建用户</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-user"/></svg>
+          <div><b>账号数据随项目目录走（<code>.modu/iam.json</code>）。</b>停用立即失去登录能力，但不是删除：角色与历史审计都保留。防事故规则在 service 内强制——最后一个启用中的超级管理员不可停用（<code>LAST_SUPER_ADMIN</code>）。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="row">
+              <h3>账号</h3>
+              <span class="tiny faint">共 <span id="userCount">5</span> 人</span>
+            </div>
+            <span class="tiny faint">口令摘要不进项目文件，也不进审计 detail</span>
+          </div>
+          <div class="filterbar">
+            <input class="input" id="userQ" placeholder="搜索姓名 / 账号 / 邮箱 / 手机" autocomplete="off">
+            <select class="select" id="userOrg">
+              <option value="all">全部组织</option>
+            </select>
+            <select class="select" id="userStatusFilter">
+              <option value="all">全部状态</option>
+              <option value="active">启用</option>
+              <option value="disabled">停用</option>
+            </select>
+            <button class="filter-reset" id="resetUserFilters">重置</button>
+            <span class="filter-count" id="userFilterCount"></span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:250px">姓名</th>
+                  <th style="width:190px">主组织</th>
+                  <th>角色</th>
+                  <th style="width:80px">状态</th>
+                  <th style="width:150px">更新时间</th>
+                  <th style="width:130px;text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="userBody"></tbody>
+            </table>
+          </div>
+          <div class="card-foot">
+            <svg class="ico" style="width:12px;height:12px"><use href="#i-help"/></svg>
+            <span>角色决定权限码与数据范围；同一账号可绑定多个角色，权限取并集。</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 角色管理 ============ -->
+      <section class="screen" data-screen="roles">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Project IAM · 角色 × 权限码 → 数据范围五档</div>
+            <h1 class="page-title">角色管理</h1>
+            <p class="page-sub">角色是权限码的集合；数据范围不挂在角色上，而挂「角色 × 权限码」——同一角色可以对采购订单看「本组织及下级」、对供应商只看「本组织」。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn" id="refreshRoles"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+            <button class="btn primary" id="createRole" data-write><svg class="ico"><use href="#i-plus"/></svg>新建角色</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-shield"/></svg>
+          <div><b>三类可授权对象，不混成一张表。</b>页面可见性（<code>modu.page.*</code>）只决定入口；数据源资源动作（<code>modu.resource.*</code>）按角色配五档数据范围；系统页动作（<code>modu.system.*</code>）只分读写。删除类权限码暂不生成；配置类权限码（<code>modu.studio.access</code>）不进项目矩阵。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="row">
+              <h3>角色</h3>
+              <span class="tiny faint">共 <span id="roleCount">5</span> 个</span>
+            </div>
+            <span class="tiny faint">内置角色不可删除；受保护角色不在矩阵中配置</span>
+          </div>
+          <div class="filterbar">
+            <input class="input" id="roleSearch" placeholder="搜索角色名称 / 编码 / 描述" autocomplete="off">
+            <span class="filter-count" id="roleFilterCount"></span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:330px">角色</th>
+                  <th style="width:70px">成员</th>
+                  <th style="width:100px">权限码</th>
+                  <th>数据范围</th>
+                  <th style="width:64px">排序</th>
+                  <th style="width:150px;text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="roleBody"></tbody>
+            </table>
+          </div>
+          <div class="card-foot">
+            <svg class="ico" style="width:12px;height:12px"><use href="#i-shield"/></svg>
+            <span>super_admin 持有 casbin 通配 p, super_admin, *, *，不在矩阵中逐条配置；删除角色会解除成员关联，用户账号保留。</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 菜单管理 ============ -->
+      <section class="screen" data-screen="menus">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Skeleton navigation · spec 的运行时投影</div>
+            <h1 class="page-title">菜单管理</h1>
+            <p class="page-sub">管理「系统管理」自身的导航：显示名、排序、可见性。路由与权限码由项目声明决定，运行时不能新增或删除节点。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn" id="viewMenuDiff"><svg class="ico"><use href="#i-diff"/></svg>查看 spec 差异</button>
+            <button class="btn primary" id="resyncMenus" data-write><svg class="ico"><use href="#i-refresh"/></svg>按 spec 重新同步</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-layout"/></svg>
+          <div><b>这里管理的是「系统管理」自身的导航，不是业务菜单。</b>标题、图标与排序来自 <code>.modu/system.json</code>；本页改的是运行时覆盖（存 PGlite），点「按 spec 重新同步」会用声明覆盖回去。想永久修改请改项目文件（可 git、可评审）。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="row">
+              <h3>骨架导航</h3>
+              <span class="tiny faint">共 <span id="menuCount">4</span> 个节点</span>
+              <span class="tag amber" id="menuDriftTag" hidden>运行时覆盖 <span id="menuDriftCount">0</span> 项</span>
+            </div>
+            <div class="row">
+              <span class="tiny faint">新增/删除页面请改 <code>system.json</code> 后同步</span>
+              <button class="btn sm" id="refreshMenus"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+            </div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:260px">名称</th>
+                  <th style="width:80px">类型</th>
+                  <th style="width:110px">编码</th>
+                  <th style="width:150px">路由</th>
+                  <th style="width:210px">权限码</th>
+                  <th style="width:64px">排序</th>
+                  <th style="width:70px">可见</th>
+                  <th style="width:70px;text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="menuBody"></tbody>
+            </table>
+          </div>
+          <div class="card-foot">
+            <svg class="ico" style="width:12px;height:12px"><use href="#i-help"/></svg>
+            <span>运行时覆盖只影响本项目的侧栏展示；不影响页面路由、权限判定或产物打包。</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 数据字典 ============ -->
+      <section class="screen" data-screen="dicts">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Data dictionary · 业务枚举的唯一来源</div>
+            <h1 class="page-title">数据字典</h1>
+            <p class="page-sub">左侧字典、右侧字典项，主从同屏。改枚举不必来回跳转；同屏也能看清“删字典会级联删项”的代价。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn primary" id="createDict" data-write><svg class="ico"><use href="#i-plus"/></svg>新建字典</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-layers"/></svg>
+          <div><b>数据字典：业务枚举的唯一来源。</b>同一字典内值唯一；删除字典会级联删除其所有项；改「值」不会回填已存业务数据，只改「标签」不影响引用。</div>
+        </div>
+
+        <div class="master">
+          <div class="card">
+            <div class="card-head" style="padding-bottom:10px">
+              <div class="row"><h3>字典</h3><span class="tiny faint"><span id="dictCount">6</span> 个</span></div>
+              <button class="btn sm" id="refreshDicts"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+            </div>
+            <div class="search-mini">
+              <svg class="ico" style="width:13px;height:13px"><use href="#i-search"/></svg>
+              <input id="dictSearch" placeholder="搜索名称或标识" autocomplete="off">
+            </div>
+            <div class="dict-list" id="dictList"></div>
+            <div class="card-foot" style="border-radius:0 0 12px 12px">
+              <span>内置字典随骨架提供；业务字典供业务页引用。</span>
+            </div>
+          </div>
+
+          <div class="card" id="dictDetail"></div>
+        </div>
+      </section>
+
+      <!-- ============ 配置审计 ============ -->
+      <section class="screen" data-screen="audit">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Configuration audit · append only</div>
+            <h1 class="page-title">配置审计</h1>
+            <p class="page-sub">谁在什么时候改了哪个配置。只增不改：没有编辑或删除端点，导出也只是读取。</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn" id="exportAudit"><svg class="ico"><use href="#i-download"/></svg>导出 CSV</button>
+          </div>
+        </div>
+
+        <div class="banner info">
+          <svg class="ico"><use href="#i-shield"/></svg>
+          <div><b>只增不改。</b>字典与菜单的写入由 system service 统一记录；审计本身没有编辑/删除端点。这里只覆盖本项目的配置写入，平台命令审计不在此页。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="row">
+              <h3>审计记录</h3>
+              <span class="tag gray">只读</span>
+              <span class="tiny faint">recentAudit · 最近 <span id="auditTotal">14</span> 条</span>
+            </div>
+            <span class="tiny faint">每行可查看 detail 与链路号</span>
+          </div>
+          <div class="filterbar">
+            <input class="input" id="auditQ" placeholder="搜索操作者 / 对象 / 标识" autocomplete="off">
+            <select class="select" id="auditActor">
+              <option value="all">全部操作者</option>
+              <option value="林澈">林澈</option>
+              <option value="王岚">王岚</option>
+              <option value="系统">系统</option>
+            </select>
+            <select class="select" id="auditAction">
+              <option value="all">全部动作</option>
+              <option value="menu.update">菜单更新</option>
+              <option value="system.menu.sync">导航同步</option>
+              <option value="dict.create">字典新建</option>
+              <option value="dict.update">字典更新</option>
+              <option value="dict.delete">字典删除</option>
+              <option value="dict.item.save">字典项保存</option>
+              <option value="dict.item.delete">字典项删除</option>
+              <option value="iam.user.create">用户新建</option>
+              <option value="iam.user.update">用户更新</option>
+              <option value="iam.user.status">用户启停</option>
+              <option value="iam.user.password">重置口令</option>
+              <option value="iam.role.create">角色新建</option>
+              <option value="iam.role.update">角色更新</option>
+              <option value="iam.role.delete">角色删除</option>
+              <option value="iam.rolePermission.set">角色授权</option>
+            </select>
+            <select class="select" id="auditRange">
+              <option value="all">全部时间</option>
+              <option value="7d">最近 7 天</option>
+              <option value="today">今天</option>
+            </select>
+            <button class="filter-reset" id="resetAudit">重置</button>
+            <span class="filter-count" id="auditFilterCount"></span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:130px">时间</th>
+                  <th style="width:90px">操作者</th>
+                  <th style="width:140px">动作</th>
+                  <th style="width:70px">对象</th>
+                  <th>对象标识</th>
+                  <th style="width:90px;text-align:right">详情</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody"></tbody>
+            </table>
+          </div>
+          <div class="card-foot">
+            <svg class="ico" style="width:12px;height:12px"><use href="#i-eye"/></svg>
+            <span>审计记录不可修改、不可删除；导出为客户端生成，不新增服务端点。</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="modalOverlay"><div class="modal" id="modalRoot"></div></div>
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="detailDrawer">
+  <div class="drawer-head">
+    <b id="drawerTitle">详情</b>
+    <div class="row">
+      <button class="modal-close" data-close-drawer aria-label="关闭">×</button>
+    </div>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+<div class="toast" id="toast"><svg class="ico"><use href="#i-check"/></svg><span id="toastText"></span></div>
+
+<script>
+/* ---------- utils ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+));
+let toastTimer;
+function toast(text, icon = "#i-check") {
+  $("#toastText").textContent = text;
+  $("#toast").querySelector("use").setAttribute("href", icon);
+  $("#toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 2800);
+}
+
+/* ---------- identity ---------- */
+const IDENTITIES = {
+  admin: { name: "林澈", initial: "林", title: "系统管理员", writable: true },
+  viewer: { name: "陈屿", initial: "陈", title: "只读成员", writable: false },
+};
+const state = {
+  screen: "sys",
+  role: "admin",
+  dictSearch: "",
+  selectedDict: "po_status",
+  userFilters: { q: "", org: "all", status: "all" },
+  roleSearch: "",
+  auditFilters: { q: "", actor: "all", action: "all", range: "all" },
+};
+const canWrite = () => IDENTITIES[state.role].writable;
+
+/* ---------- seed data：与 system/spec.ts + seed.ts 同构 ---------- */
+const SPEC_MENUS = [
+  { id: "system:root", parentId: null, code: "system", title: "系统管理", kind: "group", path: null, icon: "SettingOutlined", permissionCode: null, sort: 90, visible: true },
+  { id: "system:users", parentId: "system:root", code: "users", title: "用户管理", kind: "page", path: "/system/users", icon: "TeamOutlined", permissionCode: "modu.system.user.read", sort: 10, visible: true },
+  { id: "system:roles", parentId: "system:root", code: "roles", title: "角色管理", kind: "page", path: "/system/roles", icon: "SafetyOutlined", permissionCode: "modu.system.role.read", sort: 20, visible: true },
+  { id: "system:menus", parentId: "system:root", code: "menus", title: "菜单管理", kind: "page", path: "/system/menus", icon: "MenuOutlined", permissionCode: "modu.system.menu.read", sort: 30, visible: true },
+  { id: "system:dicts", parentId: "system:root", code: "dicts", title: "数据字典", kind: "page", path: "/system/dicts", icon: "BookOutlined", permissionCode: "modu.system.dict.read", sort: 40, visible: true },
+  { id: "system:audit", parentId: "system:root", code: "audit", title: "配置审计", kind: "page", path: "/system/audit", icon: "AuditOutlined", permissionCode: "modu.system.audit.read", sort: 50, visible: true },
+];
+// 演示一项目运行时覆盖：把「配置审计」排到 55（spec 是 50）
+let menus = SPEC_MENUS.map((row) => ({ ...row, sort: row.id === "system:audit" ? 55 : row.sort }));
+
+let dicts = [
+  {
+    code: "sys_user_status", name: "用户状态", description: "账号启停状态（内置）", builtin: true, status: "active",
+    items: [
+      { value: "active", label: "启用", color: "green", sort: 1, status: "active" },
+      { value: "disabled", label: "停用", color: "red", sort: 2, status: "active" },
+    ],
+  },
+  {
+    code: "sys_yes_no", name: "是否", description: "通用布尔枚举（业务字典可复用）", builtin: true, status: "active",
+    items: [
+      { value: "Y", label: "是", color: "blue", sort: 1, status: "active" },
+      { value: "N", label: "否", color: "default", sort: 2, status: "active" },
+    ],
+  },
+  {
+    code: "sys_data_scope", name: "数据范围", description: "与权限矩阵同语义的五档", builtin: true, status: "active",
+    items: [
+      { value: "self", label: "仅本人", color: "default", sort: 1, status: "active" },
+      { value: "own_org", label: "本组织", color: "blue", sort: 2, status: "active" },
+      { value: "own_org_subtree", label: "本组织及下级", color: "blue", sort: 3, status: "active" },
+      { value: "tenant", label: "全部（租户内）", color: "green", sort: 4, status: "active" },
+      { value: "custom", label: "自定义", color: "orange", sort: 5, status: "active" },
+    ],
+  },
+  {
+    code: "sys_priority", name: "优先级", description: "通用三档优先级，供业务枚举起步用", builtin: true, status: "active",
+    items: [
+      { value: "high", label: "高", color: "red", sort: 1, status: "active" },
+      { value: "normal", label: "中", color: "orange", sort: 2, status: "active" },
+      { value: "low", label: "低", color: "default", sort: 3, status: "active" },
+    ],
+  },
+  {
+    code: "po_status", name: "采购订单状态", description: "采购订单流转状态（业务字典）", builtin: false, status: "active",
+    items: [
+      { value: "draft", label: "草稿", color: "default", sort: 1, status: "active" },
+      { value: "submitted", label: "待审核", color: "orange", sort: 2, status: "active" },
+      { value: "approved", label: "已通过", color: "green", sort: 3, status: "active" },
+      { value: "rejected", label: "已驳回", color: "red", sort: 4, status: "active" },
+      { value: "closed", label: "已关闭", color: "default", sort: 5, status: "disabled" },
+    ],
+  },
+  {
+    code: "supplier_level", name: "供应商等级", description: "供应商分级，供采购页引用", builtin: false, status: "active",
+    items: [
+      { value: "A", label: "A 级", color: "green", sort: 1, status: "active" },
+      { value: "B", label: "B 级", color: "blue", sort: 2, status: "active" },
+      { value: "C", label: "C 级", color: "default", sort: 3, status: "active" },
+    ],
+  },
+];
+
+/* ---------- seed data：项目 IAM（.modu/iam.json）---------- */
+const ORGS = [
+  { id: "org_001", parentId: null, name: "澄野制造集团", orgType: "group" },
+  { id: "org_002", parentId: "org_001", name: "华东制造中心", orgType: "region" },
+  { id: "org_003", parentId: "org_002", name: "上海项目公司", orgType: "company" },
+  { id: "org_004", parentId: "org_003", name: "上海一号厂", orgType: "project" },
+  { id: "org_005", parentId: "org_002", name: "杭州项目公司", orgType: "company" },
+  { id: "org_006", parentId: "org_005", name: "杭州一号厂", orgType: "project" },
+];
+
+const DATA_SCOPES = [
+  { value: "self", label: "仅本人" },
+  { value: "own_org", label: "本组织" },
+  { value: "own_org_subtree", label: "本组织及下级" },
+  { value: "tenant", label: "全部（租户内）" },
+  { value: "custom", label: "自定义组织" },
+];
+
+const PERMISSION_GROUPS = [
+  {
+    key: "page", label: "页面可见性", hint: "决定侧栏/路由能否打开，不涉及数据行",
+    codes: [
+      { code: "modu.page.dashboard.read", label: "工作台 · 查看" },
+      { code: "modu.page.purchase-orders.read", label: "采购订单 · 查看" },
+      { code: "modu.page.suppliers.read", label: "供应商 · 查看" },
+      { code: "modu.page.materials.read", label: "物料档案 · 查看" },
+    ],
+  },
+  {
+    key: "resource", label: "数据源资源动作", hint: "按角色 × 权限码配数据范围（data_scope）",
+    codes: [
+      { code: "modu.resource.modu_app.purchase_order.read", label: "采购订单表 · 读取" },
+      { code: "modu.resource.modu_app.purchase_order.update", label: "采购订单表 · 更新" },
+      { code: "modu.resource.modu_app.supplier.read", label: "供应商表 · 读取" },
+      { code: "modu.resource.modu_app.supplier.update", label: "供应商表 · 更新" },
+    ],
+  },
+  {
+    key: "system", label: "系统页动作", hint: "本页五块的读/写；审计只读",
+    codes: [
+      { code: "modu.system.user.read", label: "用户管理 · 查看" },
+      { code: "modu.system.user.write", label: "用户管理 · 写入" },
+      { code: "modu.system.role.read", label: "角色管理 · 查看" },
+      { code: "modu.system.role.write", label: "角色管理 · 写入" },
+      { code: "modu.system.menu.read", label: "菜单管理 · 查看" },
+      { code: "modu.system.menu.write", label: "菜单管理 · 写入" },
+      { code: "modu.system.dict.read", label: "数据字典 · 查看" },
+      { code: "modu.system.dict.write", label: "数据字典 · 写入" },
+      { code: "modu.system.audit.read", label: "配置审计 · 查看" },
+    ],
+  },
+];
+const ALL_PERMISSION_CODES = PERMISSION_GROUPS.flatMap((group) => group.codes.map((entry) => entry.code));
+
+let iamRoles = [
+  { id: "role_super", code: "super_admin", name: "超级管理员", description: "内置通配角色：持有 p, super_admin, *, *", isBuiltin: true, isProtected: true, sort: 1 },
+  { id: "role_pm", code: "purchasing_manager", name: "采购主管", description: "采购与供应商的全流程读写", isBuiltin: false, isProtected: false, sort: 10 },
+  { id: "role_buyer", code: "buyer", name: "采购员", description: "下单与查看，不能改供应商", isBuiltin: false, isProtected: false, sort: 20 },
+  { id: "role_auditor", code: "auditor", name: "审计员", description: "全量只读 + 配置审计", isBuiltin: false, isProtected: false, sort: 30 },
+  { id: "role_member", code: "member", name: "普通成员", description: "只有工作台入口", isBuiltin: true, isProtected: false, sort: 40 },
+];
+
+let iamUsers = [
+  { id: "user_admin", username: "linche", nickname: "林澈", email: "linche@chengye.example", mobile: "138 0000 1001", orgId: "org_001", roleCodes: ["super_admin"], status: "active", updatedAt: "2026-11-02T18:20:44+08:00" },
+  { id: "user_wanglan", username: "wanglan", nickname: "王岚", email: "wanglan@chengye.example", mobile: "138 0000 1002", orgId: "org_003", roleCodes: ["purchasing_manager"], status: "active", updatedAt: "2026-11-03T10:35:20+08:00" },
+  { id: "user_zhourui", username: "zhourui", nickname: "周睿", email: "zhourui@chengye.example", mobile: "138 0000 1003", orgId: "org_005", roleCodes: ["buyer"], status: "active", updatedAt: "2026-11-03T10:12:44+08:00" },
+  { id: "user_chenyu", username: "chenyu", nickname: "陈屿", email: "chenyu@chengye.example", mobile: "138 0000 1004", orgId: "org_003", roleCodes: ["auditor"], status: "active", updatedAt: "2026-11-02T09:08:12+08:00" },
+  { id: "user_heyu", username: "heyu", nickname: "何雨", email: "heyu@chengye.example", mobile: "138 0000 1005", orgId: "org_004", roleCodes: ["member"], status: "disabled", updatedAt: "2026-11-02T15:40:09+08:00" },
+];
+
+let rolePermissions = [
+  ...["modu.page.dashboard.read", "modu.page.purchase-orders.read", "modu.page.suppliers.read", "modu.page.materials.read"].map((code) => ({ roleId: "role_pm", permissionCode: code, dataScope: "own_org_subtree" })),
+  { roleId: "role_pm", permissionCode: "modu.resource.modu_app.purchase_order.read", dataScope: "own_org_subtree" },
+  { roleId: "role_pm", permissionCode: "modu.resource.modu_app.purchase_order.update", dataScope: "own_org_subtree" },
+  { roleId: "role_pm", permissionCode: "modu.resource.modu_app.supplier.read", dataScope: "own_org_subtree" },
+  { roleId: "role_pm", permissionCode: "modu.resource.modu_app.supplier.update", dataScope: "own_org_subtree" },
+  { roleId: "role_pm", permissionCode: "modu.system.dict.read", dataScope: "own_org_subtree" },
+  { roleId: "role_pm", permissionCode: "modu.system.dict.write", dataScope: "own_org_subtree" },
+  ...["modu.page.dashboard.read", "modu.page.purchase-orders.read", "modu.page.suppliers.read"].map((code) => ({ roleId: "role_buyer", permissionCode: code, dataScope: "own_org_subtree" })),
+  { roleId: "role_buyer", permissionCode: "modu.resource.modu_app.purchase_order.read", dataScope: "own_org_subtree" },
+  { roleId: "role_buyer", permissionCode: "modu.resource.modu_app.supplier.read", dataScope: "own_org" },
+  ...["modu.page.dashboard.read", "modu.page.purchase-orders.read", "modu.page.suppliers.read", "modu.page.materials.read"].map((code) => ({ roleId: "role_auditor", permissionCode: code, dataScope: "tenant" })),
+  { roleId: "role_auditor", permissionCode: "modu.resource.modu_app.purchase_order.read", dataScope: "tenant" },
+  { roleId: "role_auditor", permissionCode: "modu.resource.modu_app.supplier.read", dataScope: "tenant" },
+  { roleId: "role_auditor", permissionCode: "modu.system.audit.read", dataScope: "tenant" },
+  { roleId: "role_member", permissionCode: "modu.page.dashboard.read", dataScope: "self" },
+];
+
+let audit = [
+  { id: 18, actor: "林澈", action: "iam.rolePermission.set", entity: "iam_role_permission", entityId: "role_pm", detail: { role: "采购主管", code: "purchasing_manager", codes: 10 }, createdAt: "2026-11-03T10:35:20+08:00", traceId: "tr_3ce18a44" },
+  { id: 17, actor: "林澈", action: "iam.user.update", entity: "iam_user", entityId: "user_zhourui", detail: { name: "周睿", username: "zhourui", fields: ["角色：member → buyer"] }, createdAt: "2026-11-03T10:12:44+08:00", traceId: "tr_7ad4c019" },
+  { id: 16, actor: "林澈", action: "iam.user.create", entity: "iam_user", entityId: "user_heyu", detail: { name: "何雨", username: "heyu", roles: ["member"] }, createdAt: "2026-11-02T15:40:09+08:00", traceId: "tr_55e0b7c2" },
+  { id: 15, actor: "林澈", action: "iam.role.create", entity: "iam_role", entityId: "role_buyer", detail: { name: "采购员", code: "buyer" }, createdAt: "2026-11-02T15:02:31+08:00", traceId: "tr_55e0b7c3" },
+  { id: 14, actor: "林澈", action: "dict.item.save", entity: "dict_item", entityId: "po_status:approved", detail: { dict: "采购订单状态", value: "approved", label: "已通过", from: "已审批" }, createdAt: "2026-11-03T14:22:08+08:00", traceId: "tr_9f2a1c8d" },
+  { id: 13, actor: "林澈", action: "dict.item.save", entity: "dict_item", entityId: "po_status:rejected", detail: { dict: "采购订单状态", value: "rejected", label: "已驳回", color: "red" }, createdAt: "2026-11-03T14:18:41+08:00", traceId: "tr_71c4be09" },
+  { id: 12, actor: "林澈", action: "menu.update", entity: "menu", entityId: "system:audit", detail: { sort: 35 }, createdAt: "2026-11-03T14:05:12+08:00", traceId: "tr_2d90aa51" },
+  { id: 11, actor: "王岚", action: "dict.create", entity: "dict", entityId: "po_status", detail: { code: "po_status", name: "采购订单状态" }, createdAt: "2026-11-03T11:47:03+08:00", traceId: "tr_5b6e02f7" },
+  { id: 10, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "po_status:draft", detail: { value: "draft", label: "草稿" }, createdAt: "2026-11-03T11:44:20+08:00", traceId: "tr_5b6e02f8" },
+  { id: 9, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "po_status:submitted", detail: { value: "submitted", label: "待审核", color: "orange" }, createdAt: "2026-11-03T11:42:55+08:00", traceId: "tr_5b6e02f9" },
+  { id: 8, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "po_status:approved", detail: { value: "approved", label: "已审批", color: "green" }, createdAt: "2026-11-03T11:41:10+08:00", traceId: "tr_5b6e02fa" },
+  { id: 7, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "po_status:rejected", detail: { value: "rejected", label: "已驳回", color: "red" }, createdAt: "2026-11-03T11:39:33+08:00", traceId: "tr_5b6e02fb" },
+  { id: 6, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "po_status:closed", detail: { value: "closed", label: "已关闭" }, createdAt: "2026-11-03T11:37:02+08:00", traceId: "tr_5b6e02fc" },
+  { id: 5, actor: "林澈", action: "system.menu.sync", entity: "system", entityId: "", detail: { menus: 4 }, createdAt: "2026-11-02T18:20:44+08:00", traceId: "tr_8a1f3d20" },
+  { id: 4, actor: "林澈", action: "dict.item.save", entity: "dict_item", entityId: "sys_priority:high", detail: { value: "high", label: "高", from: "紧急" }, createdAt: "2026-11-02T17:52:31+08:00", traceId: "tr_8a1f3d21" },
+  { id: 3, actor: "王岚", action: "dict.create", entity: "dict", entityId: "supplier_level", detail: { code: "supplier_level", name: "供应商等级" }, createdAt: "2026-11-02T16:10:09+08:00", traceId: "tr_44bb9e10" },
+  { id: 2, actor: "王岚", action: "dict.item.save", entity: "dict_item", entityId: "supplier_level:A", detail: { value: "A", label: "A 级", color: "green" }, createdAt: "2026-11-02T16:08:48+08:00", traceId: "tr_44bb9e11" },
+  { id: 1, actor: "系统", action: "dict.item.save", entity: "dict_item", entityId: "sys_data_scope:own_org_subtree", detail: { value: "own_org_subtree", label: "本组织及下级", seed: true }, createdAt: "2026-11-01T09:30:12+08:00", traceId: "tr_seed0001" },
+];
+let nextAuditId = 19;
+
+/* ---------- labels ---------- */
+const ACTION_LABEL = {
+  "menu.update": "菜单更新",
+  "system.menu.sync": "导航同步",
+  "dict.create": "字典新建",
+  "dict.update": "字典更新",
+  "dict.delete": "字典删除",
+  "dict.item.save": "字典项保存",
+  "dict.item.delete": "字典项删除",
+  "iam.user.create": "用户新建",
+  "iam.user.update": "用户更新",
+  "iam.user.status": "用户启停",
+  "iam.user.password": "重置口令",
+  "iam.role.create": "角色新建",
+  "iam.role.update": "角色更新",
+  "iam.role.delete": "角色删除",
+  "iam.rolePermission.set": "角色授权",
+};
+const ENTITY_LABEL = { menu: "菜单", dict: "字典", dict_item: "字典项", system: "系统", iam_user: "IAM 用户", iam_role: "IAM 角色", iam_role_permission: "角色授权" };
+const KIND_LABEL = { group: "分组", page: "页面", link: "链接" };
+const STATUS_LABEL = { active: "启用", disabled: "停用" };
+const COLOR_OPTIONS = ["default", "green", "red", "blue", "orange", "gold", "cyan", "purple", "magenta", "volcano", "geekblue", "lime"];
+const NAV_OF_CODE = { users: "users", roles: "roles", menus: "menus", dicts: "dicts", audit: "audit" };
+const SCREEN_NAME = { sys: "系统概览", users: "用户管理", roles: "角色管理", menus: "菜单管理", dicts: "数据字典", audit: "配置审计" };
+
+/* ---------- helpers ---------- */
+const selectedDict = () => dicts.find((dict) => dict.code === state.selectedDict);
+const menuChildren = () => menus.filter((row) => row.parentId !== null).sort((a, b) => a.sort - b.sort || a.code.localeCompare(b.code));
+const totalDictItems = () => dicts.reduce((sum, dict) => sum + dict.items.length, 0);
+const fmtTime = (iso) => String(iso).slice(5, 19).replace("T", " ");
+const tagClassOf = (color) => ({ green: "jade", red: "red", blue: "blue", orange: "amber", gold: "amber" }[color] || "gray");
+const menuTitleOf = (id) => (menus.find((row) => row.id === id) || {}).title || id;
+
+/* ---------- IAM helpers ---------- */
+const orgOf = (id) => ORGS.find((org) => org.id === id);
+const roleOf = (code) => iamRoles.find((role) => role.code === code);
+const usersOfRole = (code) => iamUsers.filter((user) => user.roleCodes.includes(code));
+const permsOfRole = (roleId) => rolePermissions.filter((entry) => entry.roleId === roleId);
+const permissionLabel = (code) => {
+  for (const group of PERMISSION_GROUPS) {
+    const hit = group.codes.find((entry) => entry.code === code);
+    if (hit) return hit.label;
+  }
+  return code;
+};
+const permissionGroupOf = (code) => PERMISSION_GROUPS.find((group) => group.codes.some((entry) => entry.code === code));
+const isScopeable = (code) => code.startsWith("modu.resource.");
+const activeSuperAdmins = () => iamUsers.filter((user) => user.status === "active" && user.roleCodes.includes("super_admin"));
+const isOnlyActiveSuperAdmin = (user) => activeSuperAdmins().length === 1 && activeSuperAdmins()[0].id === user.id;
+const scopeLabelOf = (value) => (DATA_SCOPES.find((scope) => scope.value === value) || {}).label || value;
+function scopeSummaryOf(role) {
+  if (role.code === "super_admin") return "全部（通配 *）";
+  const scopes = permsOfRole(role.id).filter((entry) => isScopeable(entry.permissionCode)).map((entry) => entry.dataScope);
+  if (!scopes.length) return "—";
+  const unique = [...new Set(scopes)];
+  return unique.map((scope) => scopeLabelOf(scope)).join(" / ");
+}
+function roleTag(role) {
+  if (!role) return '<span class="tag gray">未知角色</span>';
+  const cls = role.code === "super_admin" ? "amber" : role.isBuiltin ? "gray" : "jade";
+  return `<span class="tag ${cls}" title="${escapeHtml(role.code)}">${escapeHtml(role.name)}</span>`;
+}
+
+// 原型用固定参考时刻（2026-11-03 15:00）并随写入前进，避免真实时钟与种子数据交错
+let demoClock = new Date("2026-11-03T15:00:00+08:00").getTime();
+function nowIso() {
+  demoClock += 60 * 1000;
+  const d = new Date(demoClock);
+  const pad = (n) => String(n).padStart(2, "0");
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? "+" : "-";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+}
+
+function pushAudit(action, entity, entityId, detail) {
+  audit.unshift({
+    id: nextAuditId++,
+    actor: IDENTITIES[state.role].name,
+    action,
+    entity,
+    entityId: entityId || "",
+    detail,
+    createdAt: nowIso(),
+    traceId: "tr_" + Math.random().toString(16).slice(2, 10),
+  });
+}
+
+function summarize(entry) {
+  const detail = entry.detail || {};
+  switch (entry.action) {
+    case "menu.update": return `更新菜单 · ${menuTitleOf(entry.entityId)}`;
+    case "system.menu.sync": return `按 spec 同步骨架导航 · ${detail.menus ?? "?"} 个节点`;
+    case "dict.create": return `新建字典 · ${detail.name || detail.code}`;
+    case "dict.update": return `更新字典 · ${detail.name || detail.code}`;
+    case "dict.delete": return `删除字典 · ${detail.code}（级联 ${detail.items ?? 0} 项）`;
+    case "dict.item.save": return detail.from
+      ? `改字典项 · ${detail.dict || ""} ${detail.from} → ${detail.to || detail.value}`
+      : `保存字典项 · ${detail.dict || ""} ${detail.value}${detail.label ? " / " + detail.label : ""}`;
+    case "dict.item.delete": return `删除字典项 · ${entry.entityId}`;
+    case "iam.user.create": return `新建用户 · ${detail.name || detail.username}（${detail.username}）`;
+    case "iam.user.update": return `更新用户 · ${detail.name}${detail.fields && detail.fields.length ? "（" + detail.fields.join("；") + "）" : ""}`;
+    case "iam.user.status": return `${detail.status === "active" ? "启用" : "停用"}用户 · ${detail.name}`;
+    case "iam.user.password": return `重置口令 · ${detail.name}`;
+    case "iam.role.create": return `新建角色 · ${detail.name}（${detail.code}）`;
+    case "iam.role.update": return `更新角色 · ${detail.name}${detail.fields && detail.fields.length ? "（" + detail.fields.join("；") + "）" : ""}`;
+    case "iam.role.delete": return `删除角色 · ${detail.name}（${detail.members || 0} 名成员解除关联）`;
+    case "iam.rolePermission.set": return `调整角色授权 · ${detail.role} · ${detail.codes} 个权限码`;
+    default: return ACTION_LABEL[entry.action] || entry.action;
+  }
+}
+
+/* ---------- navigation / drawers ---------- */
+function showScreen(key) {
+  if (!SCREEN_NAME[key]) return;
+  state.screen = key;
+  $$(".screen").forEach((el) => el.classList.toggle("active", el.dataset.screen === key));
+  $("#crumbCurrent").textContent = SCREEN_NAME[key];
+  renderSidebar();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openDrawer(title, html, opts = {}) {
+  $("#drawerTitle").textContent = title;
+  $("#drawerBody").innerHTML = html;
+  $("#detailDrawer").classList.add("open");
+  $("#drawerOverlay").classList.add("open");
+  $$("[data-close-drawer]", $("#drawerBody")).forEach((el) => el.addEventListener("click", closeDrawer));
+  if (opts.onMount) opts.onMount($("#drawerBody"));
+}
+function closeDrawer() {
+  $("#detailDrawer").classList.remove("open");
+  $("#drawerOverlay").classList.remove("open");
+}
+$("#drawerOverlay").addEventListener("click", closeDrawer);
+$$("[data-close-drawer]").forEach((el) => el.addEventListener("click", closeDrawer));
+
+/* ---------- modal ---------- */
+function openModal(html, opts = {}) {
+  $("#modalRoot").innerHTML = html;
+  $("#modalOverlay").classList.add("open");
+  $$("[data-close-modal]", $("#modalRoot")).forEach((el) => el.addEventListener("click", closeModal));
+  if (opts.onMount) opts.onMount($("#modalRoot"));
+}
+function closeModal() {
+  $("#modalOverlay").classList.remove("open");
+  $("#modalRoot").innerHTML = "";
+}
+$("#modalOverlay").addEventListener("click", (e) => {
+  if (e.target.id === "modalOverlay") closeModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeModal();
+    closeDrawer();
+  }
+});
+
+/* ---------- identity rendering ---------- */
+function applyWriteState() {
+  const writable = canWrite();
+  $$("[data-write]").forEach((el) => {
+    if (el.tagName === "BUTTON") el.disabled = !writable;
+  });
+  $$(".admin-only").forEach((el) => { el.hidden = !writable; });
+  $("#roBanner").hidden = writable;
+}
+function renderIdentity() {
+  const id = IDENTITIES[state.role];
+  $$(".identity-switch button").forEach((btn) => btn.classList.toggle("on", btn.dataset.role === state.role));
+  $("#avatar").textContent = id.initial;
+  $("#avatar").title = `${id.name} · ${id.title}`;
+  $("#sideRole").textContent = `${id.name} · ${id.title}`;
+  const chip = $("#permChip");
+  chip.className = "tag " + (canWrite() ? "jade" : "amber");
+  chip.textContent = canWrite() ? "可写 · 4 项" : "只读 · 0 项";
+  document.body.classList.toggle("is-viewer", !canWrite());
+  applyWriteState();
+}
+
+function setRole(role) {
+  if (!IDENTITIES[role] || role === state.role) return;
+  state.role = role;
+  renderAll();
+  toast(
+    role === "admin"
+      ? "已切换为系统管理员：可写 user.write / role.write / menu.write / dict.write"
+      : "已切换为只读成员：写入按钮已禁用（modu.system.*.write 未授予）",
+    role === "admin" ? "#i-check" : "#i-eye",
+  );
+}
+
+/* ---------- sidebar ---------- */
+function renderSidebar() {
+  const group = menus.find((row) => row.parentId === null);
+  const children = menuChildren();
+  const block = $("#sideSysBlock");
+  if (!group || !group.visible) {
+    block.innerHTML = "";
+    return;
+  }
+  const items = children.filter((row) => row.visible).map((row) => {
+    const nav = NAV_OF_CODE[row.code];
+    if (!nav) return "";
+    const icon = { users: "#i-user", roles: "#i-shield", menus: "#i-layout", dicts: "#i-layers", audit: "#i-clock" }[row.code] || "#i-grid";
+    return `
+      <div class="nav-item ${state.screen === nav ? "active" : ""}" data-nav="${nav}">
+        <svg class="ico"><use href="${icon}"/></svg><span>${escapeHtml(row.title)}</span>
+        ${row.code === "audit" ? '<span class="nav-hint">只读</span>' : ""}
+      </div>`;
+  }).join("");
+  block.innerHTML = `
+    <div class="nav-label">${escapeHtml(group.title)} <span class="nav-label-tag">标准管理</span></div>
+    ${items}`;
+}
+
+/* ---------- overview ---------- */
+function renderOverview() {
+  const groupCount = menus.filter((row) => row.kind === "group").length;
+  const pageCount = menus.filter((row) => row.kind === "page").length;
+  const drift = menus.filter((row) => {
+    const spec = SPEC_MENUS.find((item) => item.id === row.id);
+    return spec && (spec.title !== row.title || spec.sort !== row.sort || spec.visible !== row.visible);
+  }).length;
+  $("#statMenus").textContent = menus.length;
+  $("#statMenusMeta").textContent = `${groupCount} 分组 · ${pageCount} 页面${drift ? " · 覆盖 " + drift + " 项" : ""}`;
+  $("#statDicts").textContent = dicts.length;
+  $("#statDictsMeta").textContent = `${totalDictItems()} 个字典项`;
+  const activeUsers = iamUsers.filter((user) => user.status === "active").length;
+  const superCount = iamUsers.filter((user) => user.roleCodes.includes("super_admin")).length;
+  $("#statUsers").textContent = iamUsers.length;
+  $("#statUsersMeta").textContent = `${activeUsers} 启用 · ${superCount} 超管`;
+  $("#statRoles").textContent = iamRoles.length;
+  $("#statRolesMeta").textContent = `${ALL_PERMISSION_CODES.length} 个权限码可选`;
+  $("#statAudit").textContent = audit.length;
+  const today = "2026-11-03";
+  const todayCount = audit.filter((entry) => entry.createdAt.slice(0, 10) === today).length;
+  $("#statAuditMeta").textContent = todayCount ? `今日 +${todayCount} · 只增不改` : "只增不改";
+  $("#statPerms").textContent = canWrite() ? 4 : 0;
+  $("#statPermsMeta").textContent = canWrite() ? "user / role / menu / dict" : "当前身份未授予";
+
+  const rows = sortedAudit().slice(0, 5).map((entry) => `
+    <div class="recent-row" data-audit-id="${entry.id}">
+      <span class="recent-time">${fmtTime(entry.createdAt)}</span>
+      <span class="recent-main">
+        <b>${escapeHtml(summarize(entry))}</b>
+        <span>${escapeHtml(entry.actor)} · <code>${escapeHtml(entry.action)}</code></span>
+      </span>
+      <span class="tag gray">${escapeHtml(ENTITY_LABEL[entry.entity] || entry.entity)}</span>
+      <svg class="ico faint" style="width:12px;height:12px"><use href="#i-arrow"/></svg>
+    </div>`).join("");
+  $("#recentAudit").innerHTML = rows || '<div class="empty-state">还没有配置变更</div>';
+}
+
+/* ---------- IAM users ---------- */
+function filteredUsers() {
+  const filters = state.userFilters;
+  const query = filters.q.trim().toLowerCase();
+  return iamUsers.filter((user) => {
+    if (filters.org !== "all" && user.orgId !== filters.org) return false;
+    if (filters.status !== "all" && user.status !== filters.status) return false;
+    if (!query) return true;
+    return [user.nickname, user.username, user.email, user.mobile].join(" ").toLowerCase().includes(query);
+  });
+}
+
+function renderUsers() {
+  const rows = filteredUsers();
+  $("#userCount").textContent = iamUsers.length;
+  $("#userFilterCount").textContent = `${rows.length} / ${iamUsers.length} 人`;
+  $("#userBody").innerHTML = rows.length ? rows.map((user) => {
+    const org = orgOf(user.orgId);
+    const superUser = user.roleCodes.includes("super_admin");
+    const onlySuper = isOnlyActiveSuperAdmin(user);
+    return `
+      <tr>
+        <td>
+          <div class="user-cell">
+            <span class="user-avatar">${escapeHtml(user.nickname.slice(0, 1))}</span>
+            <span style="min-width:0">
+              <span class="name">${escapeHtml(user.nickname)}${superUser ? ' <span class="tag amber" style="height:16px;font-size:9px">超管</span>' : ""}</span>
+              <span class="code">${escapeHtml(user.username)}</span>
+            </span>
+          </div>
+        </td>
+        <td><span class="small">${escapeHtml(org ? org.name : "—")}</span></td>
+        <td><div class="role-tags">${user.roleCodes.map((code) => roleTag(roleOf(code))).join("") || '<span class="faint">—</span>'}</div></td>
+        <td><span class="tag ${user.status === "active" ? "jade" : "gray"}">${STATUS_LABEL[user.status]}</span></td>
+        <td><span class="faint-code">${fmtTime(user.updatedAt)}</span></td>
+        <td>
+          <div class="actions">
+            <button class="link-btn" data-edit-user="${escapeHtml(user.id)}" data-write ${canWrite() ? "" : "disabled"}>编辑</button>
+            <button class="link-btn ${user.status === "active" ? "danger" : ""}" data-toggle-user="${escapeHtml(user.id)}" data-write ${canWrite() && !onlySuper ? "" : "disabled"} title="${onlySuper ? "最后一个启用中的超管不可停用" : ""}">${user.status === "active" ? "停用" : "启用"}</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join("") : '<tr><td colspan="6"><div class="empty-state"><b>没有匹配的用户</b>试试放宽组织、状态或关键词</div></td></tr>';
+  applyWriteState();
+}
+
+function renderUserOrgOptions() {
+  const select = $("#userOrg");
+  if (select.options.length > 1) return;
+  select.innerHTML = '<option value="all">全部组织</option>' + ORGS.map((org) => (
+    `<option value="${escapeHtml(org.id)}">${escapeHtml(org.name)}</option>`
+  )).join("");
+}
+
+function openUserEditor(id) {
+  const user = id ? iamUsers.find((item) => item.id === id) : undefined;
+  const editing = Boolean(user);
+  const selectedRoles = new Set(user ? user.roleCodes : ["member"]);
+  openModal(`
+    <div class="modal-head">
+      <div><h3>${editing ? "编辑用户 · " + escapeHtml(user.nickname) : "新建用户"}</h3><p>写项目 IAM（<code>.modu/iam.json</code>）；账号创建后不可修改，口令只存摘要。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div id="userFormError" class="form-error" hidden></div>
+      <div class="form-grid">
+        <div class="field">
+          <label>账号</label>
+          <input class="input" id="uUsername" value="${escapeHtml(user ? user.username : "")}" placeholder="zhangwei" ${editing ? "disabled" : ""} autocomplete="off">
+          <span class="hint-line">3–32 位小写字母/数字/下划线，创建后不可改。</span>
+        </div>
+        <div class="field">
+          <label>姓名</label>
+          <input class="input" id="uNickname" value="${escapeHtml(user ? user.nickname : "")}" placeholder="张伟" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>邮箱</label>
+          <input class="input" id="uEmail" value="${escapeHtml(user ? user.email || "" : "")}" placeholder="name@example.com" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>手机</label>
+          <input class="input" id="uMobile" value="${escapeHtml(user ? user.mobile || "" : "")}" placeholder="138 0000 0000" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>主组织</label>
+          <select class="select" id="uOrg">
+            ${ORGS.map((org) => `<option value="${escapeHtml(org.id)}" ${user && user.orgId === org.id ? "selected" : ""}>${escapeHtml(org.name)}</option>`).join("")}
+          </select>
+          <span class="hint-line">组织树本身由 headless / 驾驶舱维护。</span>
+        </div>
+        <div class="field">
+          <label>状态</label>
+          <div class="row" style="height:33px">
+            <button type="button" class="switch ${!user || user.status === "active" ? "on" : ""}" id="uStatus" aria-pressed="${!user || user.status === "active"}"></button>
+            <span class="small muted" id="uStatusLabel">${!user || user.status === "active" ? "启用" : "停用"}</span>
+          </div>
+        </div>
+        <div class="field full">
+          <label>角色</label>
+          <div class="check-grid" id="uRoles">
+            ${iamRoles.slice().sort((a, b) => a.sort - b.sort).map((role) => `
+              <label class="check-item">
+                <input type="checkbox" value="${escapeHtml(role.code)}" ${selectedRoles.has(role.code) ? "checked" : ""}>
+                <span>${escapeHtml(role.name)}${role.code === "super_admin" ? " · 通配" : ""}</span>
+                <code>${escapeHtml(role.code)}</code>
+              </label>`).join("")}
+          </div>
+          <span class="hint-line">角色决定权限码；每个角色的数据范围在「角色管理 → 权限」里配置。</span>
+        </div>
+        <div class="field full">
+          <label>${editing ? "重置口令（留空不改）" : "初始口令"}</label>
+          <input class="input" id="uPassword" type="password" placeholder="${editing ? "不修改请留空" : "至少 8 位"}" autocomplete="new-password">
+          <span class="hint-line">只存摘要，留在本机浏览器库；绝不进入项目目录或审计 detail。</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <span class="tiny faint" style="margin-right:auto">保存会写一条审计</span>
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="saveUser">${editing ? "保存" : "创建用户"}</button>
+    </div>
+  `, {
+    onMount(root) {
+      let status = user ? user.status : "active";
+      const statusBtn = $("#uStatus", root);
+      statusBtn.addEventListener("click", () => {
+        status = status === "active" ? "disabled" : "active";
+        statusBtn.classList.toggle("on", status === "active");
+        statusBtn.setAttribute("aria-pressed", String(status === "active"));
+        $("#uStatusLabel", root).textContent = STATUS_LABEL[status];
+      });
+      if (!editing) setTimeout(() => $("#uUsername", root).focus(), 30);
+
+      $("#saveUser", root).addEventListener("click", () => {
+        const username = ($("#uUsername", root).value || "").trim();
+        const nickname = $("#uNickname", root).value.trim();
+        const email = $("#uEmail", root).value.trim();
+        const mobile = $("#uMobile", root).value.trim();
+        const orgId = $("#uOrg", root).value;
+        const password = $("#uPassword", root).value;
+        const roleCodes = $$("#uRoles input:checked", root).map((input) => input.value);
+        const err = $("#userFormError", root);
+        const fail = (message) => { err.textContent = message; err.hidden = false; };
+        if (!/^[a-z][a-z0-9_]{2,31}$/.test(username)) return fail("账号需 3–32 位，小写字母开头，可含数字与下划线");
+        if (!nickname) return fail("姓名不能为空");
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("邮箱格式不正确");
+        if (password && password.length < 8) return fail("口令至少 8 位");
+        if (!editing && !password) return fail("请设置初始口令");
+        if (!editing && iamUsers.some((item) => item.username === username)) return fail(`账号 ${username} 已存在`);
+        if (!editing && !roleCodes.length) return fail("至少分配一个角色");
+
+        if (editing) {
+          if (!roleCodes.length) return fail("至少保留一个角色");
+          const nextUsers = iamUsers.map((item) => item.id === user.id ? { ...item, roleCodes, status } : item);
+          if (!nextUsers.some((item) => item.status === "active" && item.roleCodes.includes("super_admin"))) {
+            return fail("至少保留一个启用中的超级管理员");
+          }
+          const changes = [];
+          if (nickname !== user.nickname) changes.push(`姓名：${user.nickname} → ${nickname}`);
+          if (status !== user.status) changes.push(`状态：${STATUS_LABEL[user.status]} → ${STATUS_LABEL[status]}`);
+          if (email !== (user.email || "")) changes.push("邮箱");
+          if (mobile !== (user.mobile || "")) changes.push("手机");
+          if (orgId !== user.orgId) changes.push(`组织：${(orgOf(user.orgId) || {}).name || "—"} → ${(orgOf(orgId) || {}).name || "—"}`);
+          if (roleCodes.slice().sort().join() !== user.roleCodes.slice().sort().join()) {
+            changes.push(`角色：${user.roleCodes.join(" / ") || "—"} → ${roleCodes.join(" / ") || "—"}`);
+          }
+          Object.assign(user, { nickname, email, mobile, orgId, status, roleCodes, updatedAt: nowIso() });
+          if (password) pushAudit("iam.user.password", "iam_user", user.id, { name: nickname, username });
+          if (changes.length) pushAudit("iam.user.update", "iam_user", user.id, { name: nickname, username, fields: changes });
+          closeModal();
+          renderAll();
+          if (changes.length) toast(`用户 ${nickname} 已更新`, "#i-check");
+          else if (password) toast(`已重置 ${nickname} 的口令`, "#i-check");
+          else toast("没有变化", "#i-help");
+          return;
+        }
+
+        const created = {
+          id: "user_" + Math.random().toString(16).slice(2, 8),
+          username, nickname, email, mobile, orgId, roleCodes, status,
+          updatedAt: nowIso(),
+        };
+        iamUsers.push(created);
+        pushAudit("iam.user.create", "iam_user", created.id, { name: nickname, username, roles: roleCodes });
+        closeModal();
+        renderAll();
+        toast(`用户 ${nickname} 已创建`, "#i-check");
+      });
+    },
+  });
+}
+
+function openToggleUser(id) {
+  const user = iamUsers.find((item) => item.id === id);
+  if (!user) return;
+  if (user.status === "active" && isOnlyActiveSuperAdmin(user)) {
+    toast("最后一个启用中的超级管理员不可停用", "#i-alert");
+    return;
+  }
+  const activating = user.status !== "active";
+  const onlyOneRole = user.roleCodes.length === 1 ? roleOf(user.roleCodes[0]) : undefined;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>${activating ? "启用" : "停用"}用户 · ${escapeHtml(user.nickname)}</h3><p>启停是可逆操作；审计会记录操作者与目标账号。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-list">
+        <div>账号 <code>${escapeHtml(user.username)}</code><span class="tiny faint">${escapeHtml((orgOf(user.orgId) || {}).name || "—")}</span></div>
+        <div>角色 ${user.roleCodes.map((code) => escapeHtml(code)).join(" / ")}<span class="ok">保留</span></div>
+        <div>${activating ? "登录能力" : "当前会话与登录能力"}<span class="${activating ? "ok" : "warn"}">${activating ? "恢复" : "立即失效"}</span></div>
+      </div>
+      ${!activating ? `<div class="form-warn" style="margin-top:12px">不是删除：账号、角色与历史审计都保留，随时可以重新启用。${onlyOneRole ? `停用后该账号将失去「${escapeHtml(onlyOneRole.name)}」。` : ""}</div>` : ""}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn ${activating ? "primary" : "danger"}" id="confirmToggleUser">${activating ? "启用" : "停用"}</button>
+    </div>
+  `, {
+    onMount(root) {
+      $("#confirmToggleUser", root).addEventListener("click", () => {
+        user.status = activating ? "active" : "disabled";
+        user.updatedAt = nowIso();
+        pushAudit("iam.user.status", "iam_user", user.id, { name: user.nickname, username: user.username, status: user.status });
+        closeModal();
+        renderAll();
+        toast(`已${activating ? "启用" : "停用"} ${user.nickname}`, "#i-check");
+      });
+    },
+  });
+}
+
+/* ---------- IAM roles ---------- */
+function filteredRoles() {
+  const query = state.roleSearch.trim().toLowerCase();
+  return iamRoles
+    .slice()
+    .sort((a, b) => a.sort - b.sort)
+    .filter((role) => !query || [role.name, role.code, role.description || ""].join(" ").toLowerCase().includes(query));
+}
+
+function renderRoles() {
+  const rows = filteredRoles();
+  $("#roleCount").textContent = iamRoles.length;
+  $("#roleFilterCount").textContent = `${rows.length} / ${iamRoles.length} 个`;
+  $("#roleBody").innerHTML = rows.length ? rows.map((role) => {
+    const members = usersOfRole(role.code);
+    const perms = permsOfRole(role.id);
+    const permText = role.code === "super_admin" ? "通配 *" : `${perms.length} 个`;
+    const editable = canWrite() && !role.isProtected;
+    const deletable = canWrite() && !role.isBuiltin;
+    return `
+      <tr>
+        <td>
+          <div class="cell-main" style="align-items:flex-start">
+            <span>
+              <span class="name">${escapeHtml(role.name)}
+                ${role.isBuiltin ? '<span class="tag gray" style="height:16px;font-size:9px">内置</span>' : ""}
+                ${role.isProtected ? '<span class="tag amber" style="height:16px;font-size:9px">受保护</span>' : ""}
+              </span>
+              <span class="code">${escapeHtml(role.code)}</span>
+            </span>
+          </div>
+          <div class="tiny faint" style="margin-top:3px">${escapeHtml(role.description || "未填写描述")}</div>
+        </td>
+        <td><span class="num" style="font-variant-numeric:tabular-nums">${members.length}</span> <span class="tiny faint">人</span></td>
+        <td><span class="${role.code === "super_admin" ? "tag amber" : "small"}">${escapeHtml(permText)}</span></td>
+        <td><span class="tiny">${escapeHtml(scopeSummaryOf(role))}</span></td>
+        <td class="num-cell">${role.sort}</td>
+        <td>
+          <div class="actions">
+            <button class="link-btn" data-role-perms="${escapeHtml(role.id)}" data-write ${!canWrite() || role.isProtected ? "disabled" : ""} title="${role.isProtected ? "受保护角色持有通配权限，不在矩阵中配置" : ""}">权限</button>
+            <button class="link-btn" data-edit-role="${escapeHtml(role.id)}" data-write ${editable ? "" : "disabled"}>编辑</button>
+            <button class="link-btn danger" data-del-role="${escapeHtml(role.id)}" data-write ${deletable ? "" : "disabled"} title="${role.isBuiltin ? "内置角色不可删除" : ""}">删除</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join("") : '<tr><td colspan="6"><div class="empty-state"><b>没有匹配的角色</b>试试清空搜索词</div></td></tr>';
+  applyWriteState();
+}
+
+function openRoleEditor(id) {
+  const role = id ? iamRoles.find((item) => item.id === id) : undefined;
+  const editing = Boolean(role);
+  openModal(`
+    <div class="modal-head">
+      <div><h3>${editing ? "编辑角色 · " + escapeHtml(role.name) : "新建角色"}</h3><p>角色是「权限码集合」；数据范围在权限抽屉里按权限码配置。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div id="roleFormError" class="form-error" hidden></div>
+      <div class="form-grid">
+        <div class="field">
+          <label>角色编码</label>
+          <input class="input" id="rCode" value="${escapeHtml(role ? role.code : "")}" placeholder="warehouse_keeper" ${editing ? "disabled" : ""} autocomplete="off">
+          <span class="hint-line">3–40 位小写字母/数字/下划线，创建后不可改。</span>
+        </div>
+        <div class="field">
+          <label>角色名称</label>
+          <input class="input" id="rName" value="${escapeHtml(role ? role.name : "")}" placeholder="仓库管理员" autocomplete="off">
+        </div>
+        <div class="field full">
+          <label>描述</label>
+          <textarea class="textarea" id="rDesc" rows="2" placeholder="这个角色能做什么（可空）">${escapeHtml(role ? role.description || "" : "")}</textarea>
+        </div>
+        <div class="field">
+          <label>排序</label>
+          <input class="input" id="rSort" type="number" min="0" max="9999" value="${role ? role.sort : (iamRoles.reduce((max, item) => Math.max(max, item.sort), 0) + 10)}">
+        </div>
+        <div class="field">
+          <label>成员</label>
+          <div class="readonly-row" style="height:33px">
+            <code>${editing ? usersOfRole(role.code).length + " 人" : "创建后分配"}</code>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <span class="tiny faint" style="margin-right:auto">保存会写一条审计</span>
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="saveRole">${editing ? "保存" : "创建角色"}</button>
+    </div>
+  `, {
+    onMount(root) {
+      if (!editing) setTimeout(() => $("#rCode", root).focus(), 30);
+      $("#saveRole", root).addEventListener("click", () => {
+        const code = ($("#rCode", root).value || "").trim();
+        const name = $("#rName", root).value.trim();
+        const description = $("#rDesc", root).value.trim();
+        const sort = Number($("#rSort", root).value);
+        const err = $("#roleFormError", root);
+        const fail = (message) => { err.textContent = message; err.hidden = false; };
+        if (!/^[a-z][a-z0-9_]{2,39}$/.test(code)) return fail("角色编码需 3–40 位，小写字母开头，可含数字与下划线");
+        if (!name) return fail("角色名称不能为空");
+        if (!Number.isInteger(sort) || sort < 0 || sort > 9999) return fail("排序需为 0–9999 的整数");
+        if (!editing && iamRoles.some((item) => item.code === code)) return fail(`角色编码 ${code} 已存在`);
+
+        if (editing) {
+          const changes = [];
+          if (name !== role.name) changes.push(`名称：${role.name} → ${name}`);
+          if (description !== (role.description || "")) changes.push("描述");
+          if (sort !== role.sort) changes.push(`排序：${role.sort} → ${sort}`);
+          Object.assign(role, { name, description, sort });
+          if (changes.length) pushAudit("iam.role.update", "iam_role", role.id, { name, code, fields: changes });
+          closeModal();
+          renderAll();
+          toast(changes.length ? `角色 ${name} 已更新` : "没有变化", changes.length ? "#i-check" : "#i-help");
+          return;
+        }
+
+        const created = {
+          id: "role_" + Math.random().toString(16).slice(2, 8),
+          code, name, description, isBuiltin: false, isProtected: false, sort,
+        };
+        iamRoles.push(created);
+        pushAudit("iam.role.create", "iam_role", created.id, { name, code });
+        closeModal();
+        renderAll();
+        toast(`角色 ${name} 已创建，可继续配置权限`, "#i-check");
+      });
+    },
+  });
+}
+
+function openDeleteRole(id) {
+  const role = iamRoles.find((item) => item.id === id);
+  if (!role) return;
+  if (role.isBuiltin) {
+    toast("内置角色不可删除", "#i-alert");
+    return;
+  }
+  const members = usersOfRole(role.code);
+  const perms = permsOfRole(role.id);
+  openModal(`
+    <div class="modal-head">
+      <div><h3>删除角色 · ${escapeHtml(role.name)}</h3><p>删除角色会解除成员关联并清空该角色的权限码；用户本身保留。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-list">
+        <div>角色 <code>${escapeHtml(role.code)}</code><span class="warn">将删除</span></div>
+        <div>权限码 ${perms.length} 个<span class="warn">一并移除</span></div>
+        <div>成员 ${members.length} 人<span class="${members.length ? "warn" : "ok"}">${members.length ? "解除关联" : "无影响"}</span></div>
+        <div>用户账号<span class="ok">保留</span></div>
+      </div>
+      <div class="form-warn" style="margin-top:12px">此操作不可撤销。${members.length ? `成员：${members.map((user) => escapeHtml(user.nickname)).join("、")}；删除后他们将失去该角色带来的权限。` : ""}</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn danger" id="confirmDeleteRole">删除角色</button>
+    </div>
+  `, {
+    onMount(root) {
+      $("#confirmDeleteRole", root).addEventListener("click", () => {
+        iamRoles = iamRoles.filter((item) => item.id !== role.id);
+        rolePermissions = rolePermissions.filter((entry) => entry.roleId !== role.id);
+        iamUsers.forEach((user) => {
+          user.roleCodes = user.roleCodes.filter((code) => code !== role.code);
+        });
+        pushAudit("iam.role.delete", "iam_role", role.id, { name: role.name, code: role.code, members: members.length, permissions: perms.length });
+        closeModal();
+        renderAll();
+        toast(`已删除角色 ${role.name}`, "#i-check");
+      });
+    },
+  });
+}
+
+/* ---------- role permission drawer ---------- */
+function openRolePermission(id) {
+  const role = iamRoles.find((item) => item.id === id);
+  if (!role) return;
+  if (role.isProtected) {
+    openDrawer("角色授权 · " + role.name, `
+      <div class="banner warn" style="margin:0 0 14px">
+        <svg class="ico"><use href="#i-shield"/></svg>
+        <div><b>受保护角色不在矩阵中配置。</b><code>${escapeHtml(role.code)}</code> 持有 casbin 通配 <code>p, ${escapeHtml(role.code)}, *, *</code>，逐条授予反而会削弱它。</div>
+      </div>
+      <h4>为什么不能编辑</h4>
+      <p>超管是准入底座：<code>super_admin</code> 决定谁能进驾驶舱。把它降成普通权限码会让「最后一个超管不可删除」等防事故规则失去锚点。</p>
+      <div class="readonly-note">如需限制超管能力，应新增一个普通角色并把人员移过去，而不是裁剪超管。</div>
+    `);
+    return;
+  }
+  const current = new Map(permsOfRole(role.id).map((entry) => [entry.permissionCode, entry.dataScope]));
+  const body = PERMISSION_GROUPS.map((group) => `
+    <div class="section-head" style="margin:16px 0 8px">
+      <div>
+        <h3 class="section-title">${escapeHtml(group.label)}</h3>
+        <p class="section-sub">${escapeHtml(group.hint)}</p>
+      </div>
+      <span class="tag gray">${group.codes.filter((entry) => current.has(entry.code)).length} / ${group.codes.length}</span>
+    </div>
+    <div class="perm-list">
+      ${group.codes.map((entry) => {
+        const checked = current.has(entry.code);
+        const scope = current.get(entry.code) || "own_org_subtree";
+        return `
+          <div class="perm-row">
+            <input type="checkbox" data-perm="${escapeHtml(entry.code)}" ${checked ? "checked" : ""}>
+            <span class="perm-main"><b>${escapeHtml(entry.label)}</b><code>${escapeHtml(entry.code)}</code></span>
+            ${isScopeable(entry.code)
+              ? `<select class="select" data-scope-for="${escapeHtml(entry.code)}" ${checked ? "" : "disabled"}>
+                   ${DATA_SCOPES.map((option) => `<option value="${option.value}" ${option.value === scope ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
+                 </select>`
+              : '<span class="tiny faint" style="flex:0 0 auto">不涉及数据行</span>'}
+          </div>`;
+      }).join("")}
+    </div>
+  `).join("");
+
+  openDrawer("角色授权 · " + role.name, `
+    <div class="banner info" style="margin:0 0 4px">
+      <svg class="ico"><use href="#i-shield"/></svg>
+      <div><b>角色 × 权限码 → 数据范围。</b>同一角色可以对采购订单看「本组织及下级」、对供应商只看「本组织」；保存后替换该角色的全部授权。</div>
+    </div>
+    ${body}
+    <div class="readonly-note">页面可见性只决定入口；数据行范围只对资源动作生效。配置类权限码（<code>modu.studio.access</code>）不在项目矩阵内。</div>
+    <div class="drawer-actions">
+      <button class="btn" data-close-drawer>取消</button>
+      <button class="btn primary" id="saveRolePerms" data-write ${canWrite() ? "" : "disabled"}>保存授权</button>
+    </div>
+  `, {
+    onMount(root) {
+      $$("[data-perm]", root).forEach((box) => {
+        box.addEventListener("change", () => {
+          const select = $(`[data-scope-for="${box.dataset.perm}"]`, root);
+          if (select) select.disabled = !box.checked;
+        });
+      });
+      $("#saveRolePerms", root).addEventListener("click", () => {
+        const entries = $$("[data-perm]:checked", root).map((box) => ({
+          roleId: role.id,
+          permissionCode: box.dataset.perm,
+          dataScope: ($(`[data-scope-for="${box.dataset.perm}"]`, root) || {}).value || "own_org_subtree",
+        }));
+        rolePermissions = rolePermissions.filter((entry) => entry.roleId !== role.id).concat(entries);
+        pushAudit("iam.rolePermission.set", "iam_role_permission", role.id, { role: role.name, code: role.code, codes: entries.length });
+        closeDrawer();
+        renderAll();
+        toast(
+          entries.length ? `已保存 ${role.name} 的 ${entries.length} 个权限码` : `${role.name} 已清空权限码：成员将看不到任何页面`,
+          entries.length ? "#i-check" : "#i-alert",
+        );
+      });
+    },
+  });
+}
+
+/* ---------- menus ---------- */
+function menuDrift(row) {
+  const spec = SPEC_MENUS.find((item) => item.id === row.id);
+  if (!spec) return false;
+  return spec.title !== row.title || spec.sort !== row.sort || spec.visible !== row.visible;
+}
+function renderMenus() {
+  const rows = [];
+  const group = menus.find((row) => row.parentId === null);
+  if (group) rows.push({ ...group, depth: 0 });
+  menuChildren().forEach((row) => rows.push({ ...row, depth: 1 }));
+  $("#menuCount").textContent = rows.length;
+  const drift = rows.filter((row) => menuDrift(row)).length;
+  $("#menuDriftTag").hidden = drift === 0;
+  $("#menuDriftCount").textContent = drift;
+
+  $("#menuBody").innerHTML = rows.map((row) => {
+    const isNew = row.id === "system:audit";
+    return `
+      <tr>
+        <td>
+          <div class="cell-main">
+            ${row.depth > 0 ? '<span class="indent">└</span>' : ""}
+            <span class="name">${escapeHtml(row.title)}</span>
+            ${menuDrift(row) ? '<span class="tag amber drift-tag">运行时覆盖</span>' : ""}
+            ${isNew ? '<span class="tag blue drift-tag">原型新增</span>' : ""}
+          </div>
+        </td>
+        <td><span class="tag ${row.kind === "group" ? "gray" : "blue"}">${KIND_LABEL[row.kind] || row.kind}</span></td>
+        <td><span class="code">${escapeHtml(row.code)}</span></td>
+        <td>${row.path ? `<span class="faint-code">${escapeHtml(row.path)}</span>` : '<span class="faint">—</span>'}</td>
+        <td>${row.permissionCode ? `<span class="faint-code">${escapeHtml(row.permissionCode)}</span>` : '<span class="faint">—</span>'}</td>
+        <td class="num-cell">${row.sort}</td>
+        <td>${row.visible ? '<span class="tag jade">显示</span>' : '<span class="tag gray">隐藏</span>'}</td>
+        <td><div class="actions"><button class="link-btn" data-edit-menu="${escapeHtml(row.id)}" data-write ${canWrite() ? "" : "disabled"}>编辑</button></div></td>
+      </tr>`;
+  }).join("");
+  applyWriteState();
+}
+
+function menuDiffRows() {
+  return menus.flatMap((row) => {
+    const spec = SPEC_MENUS.find((item) => item.id === row.id);
+    if (!spec) return [];
+    const changes = [];
+    if (spec.title !== row.title) changes.push({ field: "显示名", from: row.title, to: spec.title });
+    if (spec.sort !== row.sort) changes.push({ field: "排序", from: row.sort, to: spec.sort });
+    if (spec.visible !== row.visible) changes.push({ field: "可见", from: row.visible ? "显示" : "隐藏", to: spec.visible ? "显示" : "隐藏" });
+    return changes.map((change) => ({ title: spec.title, ...change }));
+  });
+}
+
+function openMenuDiff() {
+  const diffs = menuDiffRows();
+  openModal(`
+    <div class="modal-head">
+      <div><h3>运行时覆盖 vs spec</h3><p>spec 是配置源；左侧是当前运行值，右侧是 <code>.modu/system.json</code> 的声明值。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      ${diffs.length ? `
+        <div class="modal-list">
+          ${diffs.map((diff) => `<div><b>${escapeHtml(diff.title)}</b><span class="tiny faint">${diff.field}</span><span class="from">${escapeHtml(diff.from)}</span><span class="pipe-arrow">→</span><span class="to">${escapeHtml(diff.to)}</span></div>`).join("")}
+        </div>` : '<div class="empty-state"><b>没有差异</b>当前运行时值与 spec 一致</div>'}
+      <div class="readonly-note">同步只覆盖标题 / 排序 / 可见性；路由、权限码与节点集合仍由 spec 决定。</div>
+    </div>
+    <div class="modal-actions"><button class="btn" data-close-modal>关闭</button></div>
+  `);
+}
+
+function openMenuEditor(id) {
+  const row = menus.find((item) => item.id === id);
+  if (!row) return;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>编辑导航 · ${escapeHtml(row.title)}</h3><p>只改运行时覆盖；路由与权限码来自 spec，不在此修改。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div id="menuFormError" class="form-error" hidden></div>
+      <div class="form-grid">
+        <div class="field full">
+          <label>显示名</label>
+          <input class="input" id="mTitle" value="${escapeHtml(row.title)}" maxlength="24" autocomplete="off">
+          <span class="hint-line">改名不改路由；侧栏会立即使用新名称。</span>
+        </div>
+        <div class="field">
+          <label>排序</label>
+          <input class="input" id="mSort" type="number" value="${row.sort}" min="0" max="9999">
+          <span class="hint-line">数字越小越靠前。</span>
+        </div>
+        <div class="field">
+          <label>可见</label>
+          <div class="row" style="height:33px">
+            <button type="button" class="switch ${row.visible ? "on" : ""}" id="mVisible" aria-pressed="${row.visible}"></button>
+            <span class="small muted" id="mVisibleLabel">${row.visible ? "显示在侧栏" : "从侧栏隐藏"}</span>
+          </div>
+        </div>
+        <div class="field full">
+          <label>编码 / 路由 / 权限码（只读）</label>
+          <div class="readonly-row">
+            <code>${escapeHtml(row.code)}</code>
+            <code>${escapeHtml(row.path || "—")}</code>
+            <code>${escapeHtml(row.permissionCode || "—")}</code>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <span class="tiny faint" style="margin-right:auto">保存会写一条审计</span>
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="saveMenu">保存</button>
+    </div>
+  `, {
+    onMount(root) {
+      let visible = row.visible;
+      const sw = $("#mVisible", root);
+      sw.addEventListener("click", () => {
+        visible = !visible;
+        sw.classList.toggle("on", visible);
+        sw.setAttribute("aria-pressed", String(visible));
+        $("#mVisibleLabel", root).textContent = visible ? "显示在侧栏" : "从侧栏隐藏";
+      });
+      $("#saveMenu", root).addEventListener("click", () => {
+        const title = $("#mTitle", root).value.trim();
+        const sort = Number($("#mSort", root).value);
+        const err = $("#menuFormError", root);
+        if (!title) { err.textContent = "显示名不能为空"; err.hidden = false; return; }
+        if (!Number.isInteger(sort) || sort < 0 || sort > 9999) { err.textContent = "排序需为 0–9999 的整数"; err.hidden = false; return; }
+        const changes = {};
+        if (title !== row.title) changes.title = title;
+        if (sort !== row.sort) changes.sort = sort;
+        if (visible !== row.visible) changes.visible = visible;
+        Object.assign(row, { title, sort, visible });
+        if (Object.keys(changes).length) pushAudit("menu.update", "menu", row.id, changes);
+        closeModal();
+        renderAll();
+        toast(Object.keys(changes).length ? "菜单已更新（运行时覆盖）" : "没有变化", Object.keys(changes).length ? "#i-check" : "#i-help");
+      });
+    },
+  });
+}
+
+function openResync() {
+  const diffs = menuDiffRows();
+  openModal(`
+    <div class="modal-head">
+      <div><h3>按 spec 重新同步</h3><p>用 <code>.modu/system.json</code> 的声明覆盖当前运行时值；这一步会丢弃本页的手工调整。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      ${diffs.length ? `
+        <div class="modal-list">
+          ${diffs.map((diff) => `<div><b>${escapeHtml(diff.title)}</b><span class="tiny faint">${diff.field}</span><span class="from">${escapeHtml(diff.from)}</span><span class="pipe-arrow">→</span><span class="to">${escapeHtml(diff.to)}</span></div>`).join("")}
+        </div>` : '<div class="empty-state"><b>当前没有差异</b>仍会按 spec 重写全部节点</div>'}
+      <div class="form-warn" style="margin-top:12px">同步会写入一条 <code>system.menu.sync</code> 审计；隐藏的页面会从侧栏消失，但路由仍可直接访问。</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="confirmResync">同步 ${diffs.length ? "并覆盖 " + diffs.length + " 项" : "全部节点"}</button>
+    </div>
+  `, {
+    onMount(root) {
+      $("#confirmResync", root).addEventListener("click", () => {
+        menus = SPEC_MENUS.map((row) => ({ ...row }));
+        pushAudit("system.menu.sync", "system", "", { menus: menus.length });
+        closeModal();
+        renderAll();
+        toast(`已按 spec 重新同步 ${menus.length} 个节点`, "#i-refresh");
+      });
+    },
+  });
+}
+
+/* ---------- dictionaries ---------- */
+function colorTag(color, label) {
+  return `<span class="tag ${tagClassOf(color)}">${escapeHtml(label)}</span>`;
+}
+
+function renderDictList() {
+  const query = state.dictSearch.trim().toLowerCase();
+  const visible = dicts.filter((dict) => !query || dict.name.toLowerCase().includes(query) || dict.code.toLowerCase().includes(query));
+  $("#dictCount").textContent = dicts.length;
+  $("#dictList").innerHTML = visible.length ? visible.map((dict) => `
+    <div class="dict-row ${dict.code === state.selectedDict ? "active" : ""}" data-select-dict="${escapeHtml(dict.code)}">
+      <span class="dict-avatar">${dict.builtin ? "内置" : "业务"}</span>
+      <span class="dict-meta">
+        <b>${escapeHtml(dict.name)}${dict.status === "disabled" ? ' <span class="tag gray" style="height:16px;font-size:9px">停用</span>' : ""}</b>
+        <span class="code">${escapeHtml(dict.code)}</span>
+      </span>
+      <span class="count">${dict.items.length} 项</span>
+      <span class="row-actions">
+        <button class="link-btn" data-edit-dict="${escapeHtml(dict.code)}" data-write ${canWrite() ? "" : "disabled"}>编辑</button>
+        <button class="link-btn danger" data-del-dict="${escapeHtml(dict.code)}" data-write ${canWrite() ? "" : "disabled"}>删除</button>
+      </span>
+    </div>`).join("") : '<div class="dict-empty">没有匹配的字典</div>';
+  applyWriteState();
+}
+
+function renderDictDetail() {
+  const dict = selectedDict();
+  const host = $("#dictDetail");
+  if (!dict) {
+    host.innerHTML = '<div class="dict-placeholder">左侧选择一个字典，或新建一个</div>';
+    return;
+  }
+  const items = [...dict.items].sort((a, b) => a.sort - b.sort || a.value.localeCompare(b.value));
+  host.innerHTML = `
+    <div class="dict-detail-head">
+      <div style="min-width:0;flex:1">
+        <h2>${escapeHtml(dict.name)}
+          ${dict.builtin ? '<span class="tag gray">内置</span>' : '<span class="tag blue">业务</span>'}
+          <span class="tag ${dict.status === "active" ? "jade" : "gray"}">${STATUS_LABEL[dict.status]}</span>
+        </h2>
+        <div class="desc">${escapeHtml(dict.description || "未填写描述")}</div>
+        <div class="meta-line">
+          <span>标识 <code>${escapeHtml(dict.code)}</code></span>
+          <span>共 ${dict.items.length} 项</span>
+          <span>${dict.builtin ? "随骨架提供" : "业务字典"}</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button class="btn sm" data-add-item data-write ${canWrite() ? "" : "disabled"}><svg class="ico"><use href="#i-plus"/></svg>新增项</button>
+        <button class="btn sm" data-edit-dict="${escapeHtml(dict.code)}" data-write ${canWrite() ? "" : "disabled"}>编辑</button>
+        <button class="btn sm danger" data-del-dict="${escapeHtml(dict.code)}" data-write ${canWrite() ? "" : "disabled"}>删除</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:150px">值</th>
+            <th>标签</th>
+            <th style="width:90px">颜色</th>
+            <th style="width:64px">排序</th>
+            <th style="width:80px">状态</th>
+            <th style="width:100px;text-align:right">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.length ? items.map((item) => `
+            <tr>
+              <td><span class="code">${escapeHtml(item.value)}</span></td>
+              <td>${colorTag(item.color, item.label)}</td>
+              <td><span class="faint-code">${escapeHtml(item.color || "—")}</span></td>
+              <td class="num-cell">${item.sort}</td>
+              <td><span class="tag ${item.status === "active" ? "gray" : "amber"}">${STATUS_LABEL[item.status]}</span></td>
+              <td>
+                <div class="actions">
+                  <button class="link-btn" data-edit-item="${escapeHtml(item.value)}" data-write ${canWrite() ? "" : "disabled"}>编辑</button>
+                  <button class="link-btn danger" data-del-item="${escapeHtml(item.value)}" data-write ${canWrite() ? "" : "disabled"}>删除</button>
+                </div>
+              </td>
+            </tr>`).join("") : '<tr><td colspan="6"><div class="empty-state">这个字典还没有项</div></td></tr>'}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot" style="border-radius:0 0 12px 12px">
+      <svg class="ico" style="width:12px;height:12px"><use href="#i-help"/></svg>
+      <span>改「值」= 删旧值再插新值，已存业务数据不会自动跟随；只想改显示文字请改「标签」。</span>
+    </div>`;
+  applyWriteState();
+}
+
+function selectDict(code) {
+  if (state.selectedDict === code) return;
+  state.selectedDict = code;
+  renderDictList();
+  $("#dictDetail").innerHTML = `<div class="skeleton-wrap">
+    <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </div>`;
+  setTimeout(() => {
+    if (state.selectedDict === code) renderDictDetail();
+  }, 220);
+}
+
+function openDictEditor(code) {
+  const dict = code ? dicts.find((item) => item.code === code) : undefined;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>${dict ? "编辑字典 · " + escapeHtml(dict.name) : "新建字典"}</h3><p>字典标识创建后不可修改；字典项按它引用。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div id="dictFormError" class="form-error" hidden></div>
+      <div class="form-grid">
+        <div class="field full">
+          <label>字典标识</label>
+          <input class="input" id="dCode" value="${escapeHtml(dict ? dict.code : "")}" placeholder="order_status" ${dict ? "disabled" : ""} autocomplete="off">
+          <span class="hint-line">3–48 位，小写字母开头，可含数字与下划线。</span>
+        </div>
+        <div class="field">
+          <label>字典名称</label>
+          <input class="input" id="dName" value="${escapeHtml(dict ? dict.name : "")}" placeholder="订单状态" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>状态</label>
+          <select class="select" id="dStatus">
+            <option value="active" ${!dict || dict.status === "active" ? "selected" : ""}>启用</option>
+            <option value="disabled" ${dict && dict.status === "disabled" ? "selected" : ""}>停用</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>描述</label>
+          <textarea class="textarea" id="dDesc" rows="2" placeholder="这个字典用来做什么（可空）">${escapeHtml(dict ? dict.description || "" : "")}</textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <span class="tiny faint" style="margin-right:auto">保存会写一条审计</span>
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="saveDict">保存</button>
+    </div>
+  `, {
+    onMount(root) {
+      if (!dict) setTimeout(() => $("#dCode", root).focus(), 30);
+      $("#saveDict", root).addEventListener("click", () => {
+        const codeValue = ($("#dCode", root).value || "").trim();
+        const name = $("#dName", root).value.trim();
+        const description = $("#dDesc", root).value.trim();
+        const status = $("#dStatus", root).value;
+        const err = $("#dictFormError", root);
+        const fail = (message) => { err.textContent = message; err.hidden = false; };
+        if (!dict && !/^[a-z][a-z0-9_]{2,47}$/.test(codeValue)) return fail("字典标识需 3–48 位，小写字母开头，可含数字与下划线");
+        if (!name) return fail("字典名称不能为空");
+        if (!dict && dicts.some((item) => item.code === codeValue)) return fail(`字典标识 ${codeValue} 已存在`);
+        if (dict) {
+          Object.assign(dict, { name, description, status });
+          pushAudit("dict.update", "dict", dict.code, { code: dict.code, name });
+        } else {
+          dicts.push({ code: codeValue, name, description, builtin: false, status, items: [] });
+          state.selectedDict = codeValue;
+          state.dictSearch = "";
+          $("#dictSearch").value = "";
+          pushAudit("dict.create", "dict", codeValue, { code: codeValue, name });
+        }
+        closeModal();
+        renderAll();
+        toast(dict ? "字典已保存" : "字典已创建", "#i-check");
+      });
+    },
+  });
+}
+
+function openItemEditor(value) {
+  const dict = selectedDict();
+  if (!dict) return;
+  const item = value !== undefined ? dict.items.find((entry) => entry.value === value) : undefined;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>${item ? "编辑字典项 · " + escapeHtml(item.label) : "新增字典项 · " + escapeHtml(dict.name)}</h3><p>业务数据里存的是「值」；「标签」只影响展示。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div id="itemFormError" class="form-error" hidden></div>
+      ${item ? '<div class="form-warn">改「值」等于删旧值再建新值：已经存了旧值的业务数据不会自动跟着改。</div>' : ""}
+      <div class="form-grid">
+        <div class="field">
+          <label>值</label>
+          <input class="input" id="iValue" value="${escapeHtml(item ? item.value : "")}" placeholder="pending" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>显示标签</label>
+          <input class="input" id="iLabel" value="${escapeHtml(item ? item.label : "")}" placeholder="待处理" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>标签颜色</label>
+          <select class="select" id="iColor">
+            <option value="">默认（不染色）</option>
+            ${COLOR_OPTIONS.map((color) => `<option value="${color}" ${item && item.color === color ? "selected" : ""}>${color}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>排序</label>
+          <input class="input" id="iSort" type="number" min="0" max="9999" value="${item ? item.sort : dict.items.length + 1}">
+        </div>
+        <div class="field">
+          <label>状态</label>
+          <select class="select" id="iStatus">
+            <option value="active" ${!item || item.status === "active" ? "selected" : ""}>启用</option>
+            <option value="disabled" ${item && item.status === "disabled" ? "selected" : ""}>停用</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>预览</label>
+          <div style="height:33px;display:flex;align-items:center"><span class="tag jade" id="iPreview">${escapeHtml(item ? item.label : "标签")}</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <span class="tiny faint" style="margin-right:auto">保存会写一条审计</span>
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn primary" id="saveItem">保存</button>
+    </div>
+  `, {
+    onMount(root) {
+      const label = $("#iLabel", root);
+      const color = $("#iColor", root);
+      const preview = $("#iPreview", root);
+      const sync = () => {
+        preview.textContent = label.value.trim() || "标签";
+        preview.className = "tag " + tagClassOf(color.value);
+      };
+      label.addEventListener("input", sync);
+      color.addEventListener("change", sync);
+      if (!item) setTimeout(() => $("#iValue", root).focus(), 30);
+
+      $("#saveItem", root).addEventListener("click", () => {
+        const newValue = $("#iValue", root).value.trim();
+        const newLabel = label.value.trim();
+        const colorValue = color.value;
+        const sort = Number($("#iSort", root).value);
+        const status = $("#iStatus", root).value;
+        const err = $("#itemFormError", root);
+        const fail = (message) => { err.textContent = message; err.hidden = false; };
+        if (!newValue) return fail("值不能为空");
+        if (!newLabel) return fail("显示标签不能为空");
+        if (!Number.isInteger(sort) || sort < 0 || sort > 9999) return fail("排序需为 0–9999 的整数");
+        const clash = dict.items.find((entry) => entry.value === newValue && entry !== item);
+        if (clash) return fail(`值 ${newValue} 已存在`);
+
+        if (item) {
+          const from = item.value;
+          Object.assign(item, { value: newValue, label: newLabel, color: colorValue || undefined, sort, status });
+          pushAudit("dict.item.save", "dict_item", `${dict.code}:${newValue}`, from !== newValue
+            ? { dict: dict.name, from, to: newValue }
+            : { dict: dict.name, value: newValue, label: newLabel });
+        } else {
+          dict.items.push({ value: newValue, label: newLabel, color: colorValue || undefined, sort, status });
+          pushAudit("dict.item.save", "dict_item", `${dict.code}:${newValue}`, { dict: dict.name, value: newValue, label: newLabel });
+        }
+        closeModal();
+        renderAll();
+        toast(item ? "字典项已保存" : "字典项已新增", "#i-check");
+      });
+    },
+  });
+}
+
+function openDeleteDict(code) {
+  const dict = dicts.find((item) => item.code === code);
+  if (!dict) return;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>删除字典 · ${escapeHtml(dict.name)}</h3><p>删除字典会级联删除它的全部字典项，然后写一条审计。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-list">
+        <div>字典 <code>${escapeHtml(dict.code)}</code><span class="warn">将删除</span></div>
+        <div>字典项 ${dict.items.length} 项<span class="warn">级联删除</span></div>
+        <div>已存业务数据中的值<span class="ok">不回收、不回滚</span></div>
+        <div>审计记录<span class="ok">保留</span></div>
+      </div>
+      <div class="form-warn" style="margin-top:12px">此操作不可撤销。${dict.builtin ? "该字典是内置字典，删除后不会随骨架自动恢复。" : ""}</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn danger" id="confirmDeleteDict">删除字典</button>
+    </div>
+  `, {
+    onMount(root) {
+      $("#confirmDeleteDict", root).addEventListener("click", () => {
+        const removed = dict.items.length;
+        dicts = dicts.filter((item) => item.code !== dict.code);
+        pushAudit("dict.delete", "dict", dict.code, { code: dict.code, items: removed });
+        if (state.selectedDict === dict.code) state.selectedDict = dicts[0] ? dicts[0].code : "";
+        closeModal();
+        renderAll();
+        toast(`已删除字典 ${dict.name}（级联 ${removed} 项）`, "#i-check");
+      });
+    },
+  });
+}
+
+function openDeleteItem(value) {
+  const dict = selectedDict();
+  if (!dict) return;
+  const item = dict.items.find((entry) => entry.value === value);
+  if (!item) return;
+  openModal(`
+    <div class="modal-head">
+      <div><h3>删除字典项 · ${escapeHtml(item.label)}</h3><p>只删除字典项，不回收已存业务数据。</p></div>
+      <button class="modal-close" data-close-modal>×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-list">
+        <div>字典 <b>${escapeHtml(dict.name)}</b><span class="tiny faint">${escapeHtml(dict.code)}</span></div>
+        <div>值 <code>${escapeHtml(item.value)}</code><span class="ok">删除后不可恢复</span></div>
+      </div>
+      <div class="readonly-note">已有业务数据里的旧值会原样保留；业务页再次引用该值时将找不到标签。</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close-modal>取消</button>
+      <button class="btn danger" id="confirmDeleteItem">删除</button>
+    </div>
+  `, {
+    onMount(root) {
+      $("#confirmDeleteItem", root).addEventListener("click", () => {
+        dict.items = dict.items.filter((entry) => entry.value !== value);
+        pushAudit("dict.item.delete", "dict_item", `${dict.code}:${value}`, { dict: dict.name, value });
+        closeModal();
+        renderAll();
+        toast(`已删除 ${dict.name} / ${item.value}`, "#i-check");
+      });
+    },
+  });
+}
+
+/* ---------- audit ---------- */
+function sortedAudit() {
+  return audit.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+function filteredAudit() {
+  const filters = state.auditFilters;
+  const query = filters.q.trim().toLowerCase();
+  const now = new Date("2026-11-03T15:00:00+08:00").getTime();
+  return sortedAudit().filter((entry) => {
+    if (filters.actor !== "all" && entry.actor !== filters.actor) return false;
+    if (filters.action !== "all" && entry.action !== filters.action) return false;
+    if (filters.range === "today" && entry.createdAt.slice(0, 10) !== "2026-11-03") return false;
+    if (filters.range === "7d" && now - new Date(entry.createdAt).getTime() > 7 * 86400000) return false;
+    if (!query) return true;
+    return [entry.actor, entry.action, entry.entity, entry.entityId, summarize(entry)]
+      .join(" ").toLowerCase().includes(query);
+  });
+}
+
+function renderAudit() {
+  const rows = filteredAudit();
+  $("#auditTotal").textContent = audit.length;
+  $("#auditFilterCount").textContent = `${rows.length} / ${audit.length} 条`;
+  $("#auditBody").innerHTML = rows.length ? rows.map((entry) => `
+    <tr class="clickable" data-audit-id="${entry.id}">
+      <td><span class="faint-code">${fmtTime(entry.createdAt)}</span></td>
+      <td>${escapeHtml(entry.actor)}</td>
+      <td><b style="font-weight:500">${escapeHtml(ACTION_LABEL[entry.action] || entry.action)}</b><span class="mini-count">${escapeHtml(entry.action)}</span></td>
+      <td><span class="tag gray">${escapeHtml(ENTITY_LABEL[entry.entity] || entry.entity)}</span></td>
+      <td><span class="code">${escapeHtml(entry.entityId || "—")}</span></td>
+      <td><div class="actions"><span class="link-btn">查看</span></div></td>
+    </tr>`).join("") : '<tr><td colspan="6"><div class="empty-state"><b>没有匹配的审计记录</b>试试放宽操作者、动作或时间范围</div></td></tr>';
+}
+
+function openAuditDetail(id) {
+  const entry = audit.find((item) => item.id === id);
+  if (!entry) return;
+  openDrawer("审计详情 · #" + entry.id, `
+    <dl class="kv">
+      <dt>时间</dt><dd class="mono">${escapeHtml(entry.createdAt.replace("T", " "))}</dd>
+      <dt>操作者</dt><dd>${escapeHtml(entry.actor)}</dd>
+      <dt>动作</dt><dd><code>${escapeHtml(entry.action)}</code> · ${escapeHtml(ACTION_LABEL[entry.action] || entry.action)}</dd>
+      <dt>对象</dt><dd>${escapeHtml(ENTITY_LABEL[entry.entity] || entry.entity)} · <code>${escapeHtml(entry.entityId || "—")}</code></dd>
+      <dt>摘要</dt><dd>${escapeHtml(summarize(entry))}</dd>
+      <dt>链路号</dt><dd class="mono">${escapeHtml(entry.traceId || "—")}</dd>
+    </dl>
+    <h4>detail</h4>
+    <pre class="json">${escapeHtml(JSON.stringify(entry.detail || {}, null, 2))}</pre>
+    <div class="readonly-note">审计只增不改：没有编辑或删除端点。此视图只读；导出为客户端生成。</div>
+  `);
+}
+
+function exportAudit() {
+  const rows = filteredAudit();
+  const safe = (value) => {
+    const text = String(value ?? "");
+    return /^[=+\-@]/.test(text) ? "'" + text : text;
+  };
+  const csvCell = (value) => '"' + safe(value).replace(/"/g, '""') + '"';
+  const lines = [["时间", "操作者", "动作", "对象", "对象标识", "摘要", "链路号"].map(csvCell).join(",")];
+  for (const entry of rows) {
+    lines.push([
+      entry.createdAt.replace("T", " "),
+      entry.actor,
+      entry.action,
+      ENTITY_LABEL[entry.entity] || entry.entity,
+      entry.entityId,
+      summarize(entry),
+      entry.traceId || "",
+    ].map(csvCell).join(","));
+  }
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "config-audit-2026-11-03.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`已导出 ${rows.length} 条审计（客户端生成）`, "#i-download");
+}
+
+/* ---------- notes / boundary ---------- */
+function openNotes() {
+  openDrawer("原型说明与假设", `
+    <h4>这个原型在验证什么</h4>
+    <p>workbench 的标准管理（系统管理骨架）不是低码页面，而是随壳交付的强类型 React：用户、角色、菜单、数据字典、配置审计。用户/角色按 v2.6 收敛到项目 IAM（<code>.modu/iam.json</code>），本原型两页即按此模型演示；组织树与平台级授权仍走 headless / 驾驶舱。</p>
+
+    <h4>为什么不做成 spec.json</h4>
+    <ul>
+      <li><b>写入要过 service 不变式</b>：同一字典内值唯一、删字典级联删项、内置/受保护对象拦截、每次写入追加审计。PageSpec 的 <code>resource.*</code> 只认识“资源 + 字段”，表达不了跨表约束。</li>
+      <li><b>系统表不是业务数据源</b>：<code>modu_sys_*</code> 不在项目模型 <code>modu_app.*</code> 里，运行时写门禁不允许 spec 直接写（铁律 2）。</li>
+      <li><b>权限链要走 IAM</b>：页面用 <code>modu.system.*</code> 权限码经 <code>can()</code>；旧 rbacStore 的 <code>Can</code> 物料语义不同，硬接会出现“界面能点、服务端拒绝”。</li>
+    </ul>
+    <div class="principle">评估结论：展示层覆盖 75–95%，写入闭环 0%。强行低码化要新增 system 资源适配器、修订铁律 2/3、补 3 个物料（约 2–3 人周），收益不抵成本。标准管理继续留在骨架代码。</div>
+
+    <h4>范围（评审确认）</h4>
+    <ul>
+      <li><b>用户管理</b>：账号增改与启停、组织归属、角色绑定；防事故（最后一个超管不可停用）+ 审计。</li>
+      <li><b>角色管理</b>：角色增删、权限码勾选、五档数据范围（挂「角色 × 权限码」）。</li>
+      <li><b>菜单管理</b>：改显示名 / 排序 / 可见性，按 spec 重新同步。</li>
+      <li><b>数据字典</b>：主从同屏，字典与字典项的增删改。</li>
+      <li><b>配置审计</b>：只读，过滤、详情、导出。</li>
+    </ul>
+
+    <h4>实现口径</h4>
+    <ul>
+      <li>数据：菜单/字典存项目自有库 PGlite（<code>modu_sys_menu</code> / <code>modu_sys_dict</code> / <code>modu_sys_dict_item</code> / <code>modu_sys_audit</code>）；用户/角色存项目 IAM <code>.modu/iam.json</code>（<code>users / roles / userRoles / rolePermissions</code>）。</li>
+      <li>权限：<code>modu.system.user.read|write</code>、<code>modu.system.role.read|write</code>、<code>modu.system.menu.read|write</code>、<code>modu.system.dict.read|write</code>、<code>modu.system.audit.read</code>。</li>
+      <li>审计动作沿用现有常量：<code>menu.update</code> / <code>system.menu.sync</code> / <code>dict.*</code> / <code>dict.item.*</code> / <code>iam.user.*</code> / <code>iam.role.*</code>。</li>
+      <li>菜单是 spec 的运行时投影：spec 是配置源，本页改动存数据库，重新同步即回退。</li>
+    </ul>
+
+    <h4>待评审</h4>
+    <ul>
+      <li>配置审计放在 workbench 还是驾驶舱？原型按“本项目的配置写入”放 workbench；平台命令审计仍在驾驶舱/日志。</li>
+      <li>审计页是否允许导出？原型允许（CSV，客户端生成，不新增服务端点）。</li>
+      <li>内置字典是否应禁止删除？当前 service 允许删除；原型如实保留，是否收紧待定。</li>
+      <li>字典项改「值」的确认强度：原型用警告条；是否还需要输入旧值确认？</li>
+      <li>用户/角色的「保存即写」与 v2.6「编辑走 headless（<code>modu admin iam</code>）」如何衔接：是否改为产出 ChangeSet 草稿再落文件？原型先按「页面 → service（防事故 + 审计）」演示。</li>
+    </ul>
+
+    <h4>原型边界</h4>
+    <p>单文件 HTML，无外部依赖；所有数据为演示数据，不写任何真实项目。交互覆盖导航、身份切换（管理员/只读）、用户与角色增删改与授权、菜单编辑与同步、字典与字典项增删改、审计过滤/详情/导出。业务页面不在本次范围。</p>
+  `);
+}
+
+function openBoundary() {
+  openDrawer("边界：IAM 与业务配置", `
+    <h4>四块边界，别混</h4>
+    <p>标准管理之所以放在 workbench，是因为数据随项目走；平台级配置与授权不在业务端开写入口。</p>
+    <ul>
+      <li><b>本项目骨架（workbench）</b>：用户、角色、菜单、字典、配置审计。用户/角色存项目 IAM <code>.modu/iam.json</code>，其余存项目自有库；权限码 <code>modu.system.*</code>，写入口就在这五页。</li>
+      <li><b>项目 IAM</b>：用户、角色、授权。存 <code>.modu/iam.json</code>，「用户管理 / 角色管理」页维护账号、角色绑定与权限码（写路径过防事故 + 审计）；组织树维护与平台级授权仍走 headless（MCP / <code>modu admin iam</code>）；驾驶舱提供只读矩阵。</li>
+      <li><b>业务配置</b>：页面 spec、业务菜单、数据源、规则。走 MCP 或项目文件，再由 <code>modu check</code> 校验；不在系统管理里改。</li>
+      <li><b>平台审计</b>：命令管道、登录、调度。属于平台运行时，在驾驶舱与日志查看。</li>
+    </ul>
+
+    <h4>用户/角色的写路径</h4>
+    <p>v2.6 已收敛授权源：判定链只有一条 —— workbench 菜单/页面用 <code>can()</code> / <code>scopeFilterOf()</code>，服务端用 casbin + data_scope，数据来自项目 <code>.modu/iam.json</code> 的 <code>users / roles / userRoles / rolePermissions</code>。旧系统骨架的 <code>users/roles</code> 表只读保留，不再作为登录或授权来源，避免第二套账号体系。本原型两页即按此模型演示；真实落地时也可把「保存」改为产出 ChangeSet 草稿、经 <code>modu admin iam set --dry-run</code> 校验后落文件——与驾驶舱矩阵共用一条写路径，是否需要待评审。</p>
+    <div class="principle">能被权限表达的，不要用端划分表达。业务用户能否只读结构浏览 → 配 <code>modu.schema.read</code>，而不是新增一个端。</div>
+
+    <h4>写路径</h4>
+    <ul>
+      <li>本原型五页：用户/角色 → 项目 IAM（<code>.modu/iam.json</code>，防事故 + 审计）；菜单/字典 → systemStore → service（不变式 + 审计）→ PGlite。</li>
+      <li>IAM（headless 通道，与上面两页的关系见「待评审」）：驾驶舱产出变更集草稿 → <code>modu admin iam set --dry-run</code> 校验 → 落文件并备份/审计；驾驶舱自身不写。</li>
+      <li>业务配置：MCP 工具 / 项目文件 + <code>modu check</code>；不绕过校验闸门。</li>
+    </ul>
+  `);
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", (event) => {
+  const nav = event.target.closest("[data-nav]");
+  if (nav) {
+    event.preventDefault();
+    showScreen(nav.dataset.nav);
+    return;
+  }
+  const biz = event.target.closest("[data-biz]");
+  if (biz) {
+    toast("业务页面不在本次原型范围 —— 见 studio 原型与 workbench 业务页", "#i-help");
+    return;
+  }
+  const editMenu = event.target.closest("[data-edit-menu]");
+  if (editMenu) { openMenuEditor(editMenu.dataset.editMenu); return; }
+  const editUser = event.target.closest("[data-edit-user]");
+  if (editUser) { openUserEditor(editUser.dataset.editUser); return; }
+  const toggleUser = event.target.closest("[data-toggle-user]");
+  if (toggleUser) { openToggleUser(toggleUser.dataset.toggleUser); return; }
+  const rolePerms = event.target.closest("[data-role-perms]");
+  if (rolePerms) { openRolePermission(rolePerms.dataset.rolePerms); return; }
+  const editRole = event.target.closest("[data-edit-role]");
+  if (editRole) { openRoleEditor(editRole.dataset.editRole); return; }
+  const delRole = event.target.closest("[data-del-role]");
+  if (delRole) { openDeleteRole(delRole.dataset.delRole); return; }
+  const select = event.target.closest("[data-select-dict]");
+  if (select) { selectDict(select.dataset.selectDict); return; }
+  const editDict = event.target.closest("[data-edit-dict]");
+  if (editDict) { openDictEditor(editDict.dataset.editDict); return; }
+  const delDict = event.target.closest("[data-del-dict]");
+  if (delDict) { openDeleteDict(delDict.dataset.delDict); return; }
+  const addItem = event.target.closest("[data-add-item]");
+  if (addItem) { openItemEditor(undefined); return; }
+  const editItem = event.target.closest("[data-edit-item]");
+  if (editItem) { openItemEditor(editItem.dataset.editItem); return; }
+  const delItem = event.target.closest("[data-del-item]");
+  if (delItem) { openDeleteItem(delItem.dataset.delItem); return; }
+  const auditRow = event.target.closest("[data-audit-id]");
+  if (auditRow) { openAuditDetail(Number(auditRow.dataset.auditId)); return; }
+  const roleBtn = event.target.closest("[data-role]");
+  if (roleBtn) { setRole(roleBtn.dataset.role); return; }
+  if (event.target.closest("#openNotes")) { openNotes(); return; }
+  if (event.target.closest("#openBoundary")) { openBoundary(); return; }
+});
+
+$("#createDict").addEventListener("click", () => openDictEditor(undefined));
+$("#createUser").addEventListener("click", () => openUserEditor(undefined));
+$("#createRole").addEventListener("click", () => openRoleEditor(undefined));
+$("#refreshUsers").addEventListener("click", () => { renderAll(); toast("已刷新 IAM 用户", "#i-refresh"); });
+$("#refreshRoles").addEventListener("click", () => { renderAll(); toast("已刷新 IAM 角色", "#i-refresh"); });
+$("#viewMenuDiff").addEventListener("click", openMenuDiff);
+$("#resyncMenus").addEventListener("click", openResync);
+$("#refreshMenus").addEventListener("click", () => { renderAll(); toast("已刷新骨架导航", "#i-refresh"); });
+$("#refreshDicts").addEventListener("click", () => { renderAll(); toast("已刷新字典", "#i-refresh"); });
+$("#exportAudit").addEventListener("click", exportAudit);
+
+$("#dictSearch").addEventListener("input", (event) => {
+  state.dictSearch = event.target.value;
+  renderDictList();
+});
+
+$("#userQ").addEventListener("input", (event) => {
+  state.userFilters.q = event.target.value;
+  renderUsers();
+});
+$("#userOrg").addEventListener("change", (event) => {
+  state.userFilters.org = event.target.value;
+  renderUsers();
+});
+$("#userStatusFilter").addEventListener("change", (event) => {
+  state.userFilters.status = event.target.value;
+  renderUsers();
+});
+$("#resetUserFilters").addEventListener("click", () => {
+  state.userFilters = { q: "", org: "all", status: "all" };
+  $("#userQ").value = "";
+  $("#userOrg").value = "all";
+  $("#userStatusFilter").value = "all";
+  renderUsers();
+});
+$("#roleSearch").addEventListener("input", (event) => {
+  state.roleSearch = event.target.value;
+  renderRoles();
+});
+
+$("#auditQ").addEventListener("input", (event) => {
+  state.auditFilters.q = event.target.value;
+  renderAudit();
+});
+$("#auditActor").addEventListener("change", (event) => {
+  state.auditFilters.actor = event.target.value;
+  renderAudit();
+});
+$("#auditAction").addEventListener("change", (event) => {
+  state.auditFilters.action = event.target.value;
+  renderAudit();
+});
+$("#auditRange").addEventListener("change", (event) => {
+  state.auditFilters.range = event.target.value;
+  renderAudit();
+});
+$("#resetAudit").addEventListener("click", () => {
+  state.auditFilters = { q: "", actor: "all", action: "all", range: "all" };
+  $("#auditQ").value = "";
+  $("#auditActor").value = "all";
+  $("#auditAction").value = "all";
+  $("#auditRange").value = "all";
+  renderAudit();
+});
+
+/* ---------- render ---------- */
+function renderAll() {
+  renderIdentity();
+  renderSidebar();
+  renderOverview();
+  renderUserOrgOptions();
+  renderUsers();
+  renderRoles();
+  renderMenus();
+  renderDictList();
+  renderDictDetail();
+  renderAudit();
+  applyWriteState();
+}
+
+renderAll();
+</script>
+</body>
+</html>

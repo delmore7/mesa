@@ -1,0 +1,43 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "bi-detail"
+  },
+  "tier": "④",
+  "note": "明细页用 DataList（hook 自取数）：spec 可编译、挂载零崩溃。**测试运行时不渲染 React hooks**——DataList 的取数与「按当前页」脚注只在真实浏览器发生（G 主张 3 的文案本体在 verify:agg §9 G3 断言，DataList 实现的 total 接线同 DataTable），这里的职责是守住 spec 形状与零网络副作用（requests 为空 = 测试运行时零出网，不是页面不取数）。",
+  "setup": {
+    "providers": {
+      "bi-external": {
+        "bi_sales_daily": [
+          {
+            "id": "b1",
+            "stat_date": "2026-11-04",
+            "region": "east",
+            "amount": "1200.50",
+            "orders": 21
+          },
+          {
+            "id": "b2",
+            "stat_date": "2026-11-05",
+            "region": "east",
+            "amount": "980.00",
+            "orders": 17
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载 → spec 编译通过、零动作请求（DataList 的取数在真实浏览器，见 note）",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,1435 @@
+{
+  "version": 1,
+  "note": "org 档授权源（唯一）：组织树 = 化验室→班组（对应原型 数据范围 全厂/一组/二组/管理组）；角色对齐原型 R01–R08 + 采样员/试剂/设备管理员（原型 posts 有岗无角色，建模补齐）。用户 = 原型 10 人（id=username=工号（$actor 即工号，业务表 *_no 列直存，不需要映射））+ 调度专用身份。口令永不进本文件：首启用 scripts/seed-example-credentials.ts --password modu1234 种到 serve 自有库。 基础数据（字典/因子/方法/限值）对业务角色 tenant 可读（全室统一，不随班组子树过滤）；业务表仍按角色 scope 过滤。 无 owner_id 列的表（curve/qc_batch/qc_plan/sample_sub）一律 tenant 读：self×owner_id 缺列当前是裸 SQL 错（引擎发现 #8，平台缺口待 G7 同款校验）。",
+  "orgs": [
+    {
+      "id": "o-lab",
+      "parentId": null,
+      "code": "LAB",
+      "name": "化验室",
+      "orgType": "company",
+      "path": "/o-lab/",
+      "sort": 1,
+      "status": "active"
+    },
+    {
+      "id": "o-lab-1",
+      "parentId": "o-lab",
+      "code": "TEAM1",
+      "name": "一组",
+      "orgType": "dept",
+      "path": "/o-lab/o-lab-1/",
+      "sort": 2,
+      "status": "active"
+    },
+    {
+      "id": "o-lab-2",
+      "parentId": "o-lab",
+      "code": "TEAM2",
+      "name": "二组",
+      "orgType": "dept",
+      "path": "/o-lab/o-lab-2/",
+      "sort": 3,
+      "status": "active"
+    },
+    {
+      "id": "o-lab-mg",
+      "parentId": "o-lab",
+      "code": "TEAMMG",
+      "name": "管理组",
+      "orgType": "dept",
+      "path": "/o-lab/o-lab-mg/",
+      "sort": 4,
+      "status": "active"
+    }
+  ],
+  "roles": [
+    {
+      "id": "r-super",
+      "code": "super_admin",
+      "name": "超级管理员",
+      "description": "案例兜底超管：不可删除/降权",
+      "isBuiltin": true,
+      "isProtected": true,
+      "sort": 1
+    },
+    {
+      "id": "r-director",
+      "code": "lab_director",
+      "name": "化验室主任",
+      "description": "全室数据（tenant）：任务分派、报告批准、全部命令",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 10
+    },
+    {
+      "id": "r-tech",
+      "code": "lab_tech_lead",
+      "name": "技术负责人",
+      "description": "方法/因子/曲线/限值/质控维护 + 检测复核裁决（tenant）",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 11
+    },
+    {
+      "id": "r-qa",
+      "code": "lab_qa_lead",
+      "name": "质量负责人",
+      "description": "质控监督 + 报告签发（tenant）",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 12
+    },
+    {
+      "id": "r-tester",
+      "code": "lab_tester",
+      "name": "检测人",
+      "description": "本人数据（self，属主列 owner_id）：检测录入与提交复核",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 20
+    },
+    {
+      "id": "r-reviewer",
+      "code": "lab_reviewer",
+      "name": "复核人",
+      "description": "本组子树（own_org_subtree）：复核/退回 + 委外复核",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 21
+    },
+    {
+      "id": "r-sampler",
+      "code": "lab_sampler",
+      "name": "采样员",
+      "description": "本人数据（self）：采样单创建与现场登记",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 22
+    },
+    {
+      "id": "r-sample-keeper",
+      "code": "lab_sample_keeper",
+      "name": "样品管理员",
+      "description": "本组子树：交接/验收/分装/留样/异常处置",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 23
+    },
+    {
+      "id": "r-reagent-keeper",
+      "code": "lab_reagent_keeper",
+      "name": "试剂管理员",
+      "description": "本组子树：药剂档案/入库/双签/冲销/盘点",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 24
+    },
+    {
+      "id": "r-equip-keeper",
+      "code": "lab_equip_keeper",
+      "name": "设备管理员",
+      "description": "本组子树：器具台账与校验记录",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 25
+    },
+    {
+      "id": "r-reporter",
+      "code": "lab_reporter",
+      "name": "报告编制人",
+      "description": "本组子树：报告编制/汇集/送审/平台上传",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 26
+    },
+    {
+      "id": "r-sched",
+      "code": "scheduler",
+      "name": "调度身份",
+      "description": "schedules.json 的 actor 专用：只有 lab.scan.run 一个命令码",
+      "isBuiltin": false,
+      "isProtected": false,
+      "sort": 30
+    },
+    {
+      "id": "r-api-lab-erp",
+      "code": "api_lab-erp",
+      "name": "API 对接（lab-erp）"
+    }
+  ],
+  "users": [
+    {
+      "id": "0103",
+      "username": "0103",
+      "nickname": "张三",
+      "email": "0103@lab.example.invalid",
+      "status": "active",
+      "orgId": "o-lab",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0117",
+      "username": "0117",
+      "nickname": "李四",
+      "status": "active",
+      "orgId": "o-lab-1",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0121",
+      "username": "0121",
+      "nickname": "王五",
+      "status": "active",
+      "orgId": "o-lab-2",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0130",
+      "username": "0130",
+      "nickname": "赵六",
+      "status": "active",
+      "orgId": "o-lab-1",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0136",
+      "username": "0136",
+      "nickname": "钱七",
+      "status": "active",
+      "orgId": "o-lab-2",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0142",
+      "username": "0142",
+      "nickname": "孙八",
+      "status": "active",
+      "orgId": "o-lab",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0168",
+      "username": "0168",
+      "nickname": "吴十",
+      "status": "active",
+      "orgId": "o-lab-2",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0172",
+      "username": "0172",
+      "nickname": "郑十一",
+      "status": "active",
+      "orgId": "o-lab-2",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0180",
+      "username": "0180",
+      "nickname": "冯十二",
+      "status": "active",
+      "orgId": "o-lab-1",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "u-scheduler",
+      "username": "scheduler",
+      "nickname": "调度专用身份",
+      "status": "active",
+      "createdAt": 1730000000000,
+      "updatedAt": 1730000000000
+    },
+    {
+      "id": "0155",
+      "username": "0155",
+      "nickname": "周九",
+      "dept": "化验室",
+      "orgId": "o-lab",
+      "status": "active"
+    },
+    {
+      "id": "api-lab",
+      "username": "api-lab",
+      "nickname": "lab-erp",
+      "status": "service",
+      "orgId": "o-lab"
+    }
+  ],
+  "userRoles": [
+    {
+      "userId": "0103",
+      "roleId": "r-super"
+    },
+    {
+      "userId": "0155",
+      "roleId": "r-director"
+    },
+    {
+      "userId": "0155",
+      "roleId": "r-qa"
+    },
+    {
+      "userId": "0142",
+      "roleId": "r-tech"
+    },
+    {
+      "userId": "0142",
+      "roleId": "r-reviewer"
+    },
+    {
+      "userId": "0103",
+      "roleId": "r-reporter"
+    },
+    {
+      "userId": "0103",
+      "roleId": "r-tester"
+    },
+    {
+      "userId": "0130",
+      "roleId": "r-tester"
+    },
+    {
+      "userId": "0136",
+      "roleId": "r-tester"
+    },
+    {
+      "userId": "0136",
+      "roleId": "r-reviewer"
+    },
+    {
+      "userId": "0168",
+      "roleId": "r-tester"
+    },
+    {
+      "userId": "0117",
+      "roleId": "r-sampler"
+    },
+    {
+      "userId": "0121",
+      "roleId": "r-sample-keeper"
+    },
+    {
+      "userId": "0172",
+      "roleId": "r-reagent-keeper"
+    },
+    {
+      "userId": "0180",
+      "roleId": "r-equip-keeper"
+    },
+    {
+      "userId": "u-scheduler",
+      "roleId": "r-sched"
+    },
+    {
+      "userId": "api-lab",
+      "roleId": "r-api-lab-erp"
+    }
+  ],
+  "rolePermissions": [
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.user.write",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.role.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.menu.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.dict.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.system.audit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.page.*",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "modu.resource.modu_app.*",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.person.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.cert.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.permit.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.seq.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.dict.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.factor.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.method.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.curve.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.qc.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.limit.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.plan.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.order.sampler",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.order.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.task.test",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.task.review",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.outsource.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.outsource.review",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.report.compile",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.report.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.reagent.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.reagent.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.equip.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-super",
+      "permissionCode": "lab.scan.run",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "modu.page.*",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "modu.resource.modu_app.*",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.person.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.cert.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.permit.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.seq.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.dict.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.factor.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.method.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.curve.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.qc.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.limit.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.plan.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.order.sampler",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.order.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.task.test",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.task.review",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.outsource.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.outsource.review",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.report.compile",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.report.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.reagent.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.reagent.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.equip.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-director",
+      "permissionCode": "lab.scan.run",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_factor.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_factor.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_method.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_method.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_curve.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_curve.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_limit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_limit.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_batch.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_batch.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_plan.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_plan.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_chart.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_qc_chart.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.factor.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.method.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.curve.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.qc.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.limit.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "lab.task.review",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_qc_batch.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_qc_plan.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_qc_chart.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_report.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.resource.modu_app.lab_report.update",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "lab.qc.manage",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "lab.report.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_task.update",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_sample_sub.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_factor.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_curve.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_limit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_qc_batch.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_qc_plan.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_reagent.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.resource.modu_app.lab_equip.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "lab.task.test",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "modu.resource.modu_app.lab_outsource.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "lab.task.review",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "lab.outsource.review",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.update",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.resource.modu_app.lab_sample_bottle.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.resource.modu_app.lab_sample_plan.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.resource.modu_app.lab_dict_item.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "lab.order.sampler",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_bottle.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_bottle.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_sub.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_sub.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_exc.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_exc.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_sample_plan.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_dict_item.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "lab.order.manage",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_batch.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_batch.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_issue.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_issue.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_flow.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_flow.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_check.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_check.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_check_row.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_check_row.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_dict_item.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "lab.reagent.manage",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "lab.reagent.issue",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_equip.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_equip.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_equip_rec.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_equip_rec.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.resource.modu_app.lab_dict_item.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "lab.equip.manage",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.page.overview.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_report.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_report.update",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_outsource.read",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_factor.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.resource.modu_app.lab_limit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "lab.report.compile",
+      "dataScope": "own_org_subtree"
+    },
+    {
+      "roleId": "r-sched",
+      "permissionCode": "lab.scan.run",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.task-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.factor-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.method-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.curve-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.qc-chart-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tech",
+      "permissionCode": "modu.page.limit-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.page.qc-chart-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-qa",
+      "permissionCode": "modu.page.report-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.page.task-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-tester",
+      "permissionCode": "modu.page.mobile-sampling.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "modu.page.task-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reviewer",
+      "permissionCode": "modu.page.outsource-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.page.sample-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.page.plan-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sampler",
+      "permissionCode": "modu.page.mobile-sampling.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.page.sample-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.page.plan-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-sample-keeper",
+      "permissionCode": "modu.page.mobile-sampling.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.page.reagent-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.page.issue-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.page.flow-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reagent-keeper",
+      "permissionCode": "modu.page.check-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.page.equip-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-equip-keeper",
+      "permissionCode": "modu.page.eqrec-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.page.report-list.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.page.stat-view.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-reporter",
+      "permissionCode": "modu.page.trace-view.read",
+      "dataScope": "self"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_sample_plan.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_sample_order.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_sample_bottle.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_sample_sub.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_task.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_outsource.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_report.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_reagent.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_issue.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_reagent_flow.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_factor.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_limit.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "modu.resource.modu_app.lab_equip.read",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.order.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.order.register",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.order.handover",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.order.accept",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.order.reject",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.task.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.task.start",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.task.record",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.task.submit",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.task.approve",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.outsource.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.outsource.send",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.outsource.record",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.outsource.approve",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.reagent.issue",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.reagent.sign",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.report.create",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.report.collect",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.report.submit",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.report.publish",
+      "dataScope": "tenant"
+    },
+    {
+      "roleId": "r-api-lab-erp",
+      "permissionCode": "lab.report.upload-platform",
+      "dataScope": "tenant"
+    }
+  ]
+}

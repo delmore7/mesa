@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "shop",
+  "title": "门店进销存（案例）",
+  "logo": "🛒",
+  "accentColor": "#0f766e",
+  "defaultRoute": "/",
+  "features": [
+    "dashboard",
+    "pages",
+    "datasources",
+    "system"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": [
+      "^modu_app\\..*$"
+    ]
+  },
+  "readOnly": false,
+  "auth": "org",
+  "description": "modu 案例：org 档（组织树 + 数据范围）× 项目模型真表 × 页面级乐观锁 × 拒绝留痕 × 定时补货。业务数据写在项目自有库 modu_app.*，不接任何外部库。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

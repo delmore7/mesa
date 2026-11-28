@@ -1,0 +1,111 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.task.back"
+ },
+ "tier": "④",
+ "note": "退回整改：原因必填 + back_count compute +1 留痕。状态机 back 待复核→检测中（退回后检测人改数再提交）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_task": [
+    {
+     "id": "t-1",
+     "no": "RW-2026-0101",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "tester_name": "赵六",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": 30,
+     "qc_verdict": "合格",
+     "judge": "达标",
+     "status": "待复核",
+     "back_count": 0,
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-2",
+     "no": "RW-2026-0102",
+     "sample_no": "YP-20261120-002",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "result_value": 30,
+     "qc_verdict": "合格",
+     "judge": "达标",
+     "status": "待复核",
+     "back_count": 0,
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_person": [
+    {
+     "id": "p-1",
+     "no": "0142",
+     "name": "孙八",
+     "dept": "化验室",
+     "team": "管理组",
+     "org_id": "o-lab-mg"
+    }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "退回成功：状态回检测中 + back_count=1 + 退回原因落列",
+   "input": {
+    "no": "RW-2026-0101",
+    "reviewerNo": "0142",
+    "reviewAt": "2026-11-20T15:30:00+08:00",
+    "reason": "原始记录温度栏空缺，补齐后重新提交"
+   },
+   "actor": "0142",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0101",
+       "status": "检测中",
+       "back_count": 1,
+       "back_reason": "原始记录温度栏空缺，补齐后重新提交",
+       "back_by_no": "0142"
+      },
+      {
+       "no": "RW-2026-0102",
+       "status": "待复核"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "缺原因被拒",
+   "input": {
+    "no": "RW-2026-0102",
+    "reviewerNo": "0142",
+    "reviewAt": "2026-11-20T15:31:00+08:00"
+   },
+   "actor": "0142",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

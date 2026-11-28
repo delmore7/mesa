@@ -1,0 +1,87 @@
+[
+  {
+    "id": "notify.ack",
+    "permission": "notify.notification.ack",
+    "idempotentBy": [
+      "id"
+    ],
+    "note": "确认通知：update 真表 status → read。入向 webhook 写入是唯一的数据来源（本案例没有「新建通知」命令——通知由外部事件产生，人只做确认）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.notifications",
+          "by": {
+            "id": "$input.id"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "notify.ack-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.notifications",
+        "id": "$input.id",
+        "values": {
+          "status": "read",
+          "ack_by": "$input.ackBy"
+        }
+      }
+    ]
+  },
+  {
+    "id": "notify.send",
+    "permission": "notify.send",
+    "idempotentBy": [
+      "ref"
+    ],
+    "slots": {
+      "validate": [
+        {
+          "rule": "notify.send-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.notifications",
+        "values": {
+          "ref": "$input.ref",
+          "event": "$input.event",
+          "source_app": "$input.sourceApp",
+          "title": "$input.title",
+          "body": "$input.body",
+          "level": "$input.level",
+          "target_user": "$input.targetUser",
+          "owner_id": "$input.targetUser",
+          "received_at": "$input.at",
+          "status": "unread",
+          "channel": "$input.channel",
+          "send_status": "queued"
+        }
+      }
+    ],
+    "note": "出向通知：闸门 → 落库（queued）→ emit 事件交 outbox 投递（至少一次 + 指数退避 + 死信，平台已具备，不在应用里重写重试）。投递证据在 outbox / integration_call_log。",
+    "emit": [
+      {
+        "name": "notify.queued",
+        "payload": {
+          "ref": "$input.ref",
+          "title": "$input.title",
+          "body": "$input.body",
+          "level": "$input.level",
+          "target": "$input.targetUser",
+          "channel": "$input.channel"
+        }
+      }
+    ]
+  }
+]

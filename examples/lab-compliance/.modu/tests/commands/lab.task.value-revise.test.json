@@ -1,0 +1,40 @@
+{
+ "target": { "kind": "command", "id": "lab.task.value-revise" },
+ "tier": "④",
+ "note": "修改测定值：ver_history concat 追加版本项（对象字面量构造，只增不改）+ judge 重算（质控读数没动，qc_verdict 不变）。",
+ "setup": {
+  "store": {
+   "modu_app.lab_task": [
+    { "id": "t-1", "no": "RW-2026-0101", "sample_no": "YP-20261120-001", "order_no": "SP-20261120-001", "factor_code": "YZ-001", "tester_no": "0130", "curve_no": "QX-2026-001", "qc_batch_no": "QC-02", "qc_plan_no": "KP-01", "limit_no": "XZ-001", "result_value": 30, "result_blank": 2, "result_at": "2026-11-20T10:00:00+08:00", "qc_verdict": "合格", "judge": "达标", "status": "待复核", "owner_id": "0130", "org_id": "o-lab-1" }
+   ],
+   "modu_app.lab_limit": [
+    { "id": "xz-1", "no": "XZ-001", "std_name": "GB 18918-2002 一级 A", "factor_code": "YZ-001", "level": "一级 A", "mode": "日均值", "bound_type": "max", "bound_max": 50, "limit_text": "≤ 50 mg/L", "st": "现行", "org_id": "o-lab" }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "改值成功：ver_history 一条版本项 + judge 重算 30→60 超标（qc_verdict 保持合格）",
+   "input": { "no": "RW-2026-0101", "newValue": 60, "reason": "原始记录誊抄笔误，按原始记录单更正", "reviseAt": "2026-11-20T16:00:00+08:00" },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      { "no": "RW-2026-0101", "result_value": 60, "judge": "超标", "qc_verdict": "合格",
+        "ver_history": [ { "at": "2026-11-20T16:00:00+08:00", "by": "0130", "field": "result_value", "old": 30, "new": 60, "reason": "原始记录誊抄笔误，按原始记录单更正" } ] }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "缺原因被拒",
+   "input": { "no": "RW-2026-0101", "newValue": 31, "reviseAt": "2026-11-20T16:05:00+08:00" },
+   "actor": "0130",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" }, "audit": { "rejected": 1 } }
+  }
+ ]
+}

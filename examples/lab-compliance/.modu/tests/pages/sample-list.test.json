@@ -1,0 +1,33 @@
+{
+ "target": { "kind": "page", "id": "sample-list" },
+ "tier": "④",
+ "note": "采样单页：挂载取数 + 状态页签过滤 + 行操作（登记采样抽屉打开）；行操作命令在命令层已全覆盖，这里钉页面接线。",
+ "setup": {
+  "providers": { "pglite": {
+   "modu_app.lab_sample_order": [
+    { "id": "o-1", "no": "SP-20261105-01", "sample_no": "YP-20261105-001", "stype": "液体", "point_code": "P-06", "way": "瞬时样", "sampler_no": "0117", "sampler_name": "李四", "sample_date": "2026-11-05", "status": "待采样", "items": ["YZ-001"], "spot_test": false, "owner_id": "0117", "org_id": "o-lab-1" }
+   ],
+   "modu_app.lab_sample_exc": []
+  } },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "flows": [
+  { "name": "挂载取数：一行进表", "steps": [ { "mount": true } ],
+    "expect": { "requests": [ { "op": "list", "resource": "modu_app.lab_sample_order" } ], "state": { "/rows/0/no": "SP-20261105-01" } } },
+  { "name": "状态页签切到 已采样：本地过滤为空表", "steps": [
+      { "mount": true },
+      { "event": { "element": "tabs", "name": "change", "payload": { "key": "已采样" } } }
+    ],
+    "expect": { "state": { "/activeTab": "已采样" } } },
+  { "name": "行操作「登记采样」打开抽屉并预填单号", "steps": [
+      { "mount": true },
+      { "event": { "element": "table", "name": "rowAction", "payload": { "key": "register", "row": { "no": "SP-20261105-01", "sample_no": "YP-20261105-001", "status": "待采样", "items": ["YZ-001"] } } } }
+    ],
+    "expect": { "state": { "/regOpen": true, "/regForm/no": "SP-20261105-01" } } },
+  { "name": "行操作「发起重采」拉异常单（空）并打开抽屉", "steps": [
+      { "mount": true },
+      { "event": { "element": "table", "name": "rowAction", "payload": { "key": "resample", "row": { "no": "SP-20261105-01", "status": "已拒收", "point_code": "P-06", "way": "瞬时样", "items": ["YZ-001"] } } } }
+    ],
+    "expect": { "state": { "/resampleOpen": true }, "requests": [ { "op": "list", "resource": "modu_app.lab_sample_exc" } ] } }
+ ]
+}

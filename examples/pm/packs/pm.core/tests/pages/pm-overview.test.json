@@ -1,0 +1,127 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "pm-overview"
+  },
+  "tier": "④",
+  "note": "看板装配：4 个隐形 loader（台账 + 两条服务端聚合）+ 燃尽区（选项目后 Burndown 按 project_code 自取任务）。请求断言按存在匹配（顺序无关）。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.projects": [
+          {
+            "id": "p-1",
+            "code": "P-2601",
+            "name": "MES 二期实施",
+            "status": "active"
+          },
+          {
+            "id": "p-2",
+            "code": "P-2509",
+            "name": "ERP 接口一期",
+            "status": "closed"
+          }
+        ],
+        "modu_app.milestones": [
+          {
+            "id": "ms-01",
+            "project_code": "P-2601",
+            "name": "原型评审",
+            "status": "reached"
+          }
+        ],
+        "modu_app.tasks": [
+          {
+            "id": "t-002",
+            "project_code": "P-2601",
+            "title": "采购模块配置",
+            "assignee": "dev.liu",
+            "status": "doing"
+          },
+          {
+            "id": "t-004",
+            "project_code": "P-2601",
+            "title": "权限矩阵映射",
+            "assignee": "qa.zhao",
+            "status": "todo"
+          }
+        ]
+      }
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载：四路取数按声明顺序发生（台账×2 + 聚合×2）",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.milestones"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          }
+        ],
+        "state": {
+          "/projects": [
+            {
+              "id": "p-1",
+              "code": "P-2601",
+              "name": "MES 二期实施",
+              "status": "active"
+            },
+            {
+              "id": "p-2",
+              "code": "P-2509",
+              "name": "ERP 接口一期",
+              "status": "closed"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "选燃尽项目（写信号）→ Burndown 按 project_code 取任务行",
+      "steps": [
+        {
+          "mount": true
+        },
+        {
+          "run": [
+            {
+              "kind": "state.set",
+              "path": "/__signals/burnProject",
+              "value": "P-2601"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.projects"
+          },
+          {
+            "op": "list",
+            "resource": "modu_app.tasks"
+          }
+        ]
+      }
+    }
+  ]
+}

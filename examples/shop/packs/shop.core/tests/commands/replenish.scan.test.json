@@ -1,0 +1,49 @@
+{
+  "target": { "kind": "command", "id": "replenish.scan" },
+  "tier": "④",
+  "note": "补货扫描（batch）：一次读整张库存表、逐行算建议量、写回同一行。这条用例的存在本身就是一件事——在 harness 注入 batchReader 之前，batch 命令在 DSL 测试里只会得到 BATCH_UNSUPPORTED，于是「重算」这条链路只能靠规则用例间接兜着（案例 README 的 G5）。现在补上它，三层覆盖才齐：规则层判公式、命令层判读写落点与重跑幂等。三行数据故意覆盖三种形状：低于补货点（要建议）、高于补货点（0）、补货点为空（按 0 处理而不是拿 nil 做减法）。",
+  "setup": {
+    "store": {
+      "modu_app.inventories": [
+        { "id": "inv-a", "sku": "P-1001", "warehouse_id": "w-sh1", "qty": 5, "reorder_point": 60, "avg_cost": 1.2, "suggest_qty": null, "needs_replenish": false, "scanned_at": null, "org_id": "o-sh1", "owner_id": "u-sh1-manager" },
+        { "id": "inv-b", "sku": "P-2001", "warehouse_id": "w-sh1", "qty": 500, "reorder_point": 100, "avg_cost": 10, "suggest_qty": null, "needs_replenish": false, "scanned_at": null, "org_id": "o-sh1", "owner_id": "u-sh1-manager" },
+        { "id": "inv-c", "sku": "P-3001", "warehouse_id": "w-sh1", "qty": 10, "reorder_point": null, "avg_cost": 3, "suggest_qty": null, "needs_replenish": false, "scanned_at": null, "org_id": "o-sh1", "owner_id": "u-sh1-manager" }
+      ]
+    },
+    "clock": "2026-11-05T00:00:00Z"
+  },
+  "cases": [
+    {
+      "name": "整表扫描：低于补货点的出建议量，够用的与补货点为空的都归 0",
+      "input": { "scannedAt": "2026-11-05T02:00:00Z" },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.inventories": [
+            { "id": "inv-a", "suggest_qty": 55, "needs_replenish": true, "scanned_at": "2026-11-05T02:00:00Z" },
+            { "id": "inv-b", "suggest_qty": 0, "needs_replenish": false, "scanned_at": "2026-11-05T02:00:00Z" },
+            { "id": "inv-c", "suggest_qty": 0, "needs_replenish": false, "scanned_at": "2026-11-05T02:00:00Z" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    },
+    {
+      "name": "重跑一次：写回同一行（不插新行、不撞唯一键），时间戳随本次扫描更新",
+      "input": { "scannedAt": "2026-11-05T08:00:00Z" },
+      "actor": "u-sh1-manager",
+      "expect": {
+        "ok": true,
+        "store": {
+          "modu_app.inventories": [
+            { "id": "inv-a", "suggest_qty": 55, "scanned_at": "2026-11-05T08:00:00Z" },
+            { "id": "inv-b", "suggest_qty": 0, "scanned_at": "2026-11-05T08:00:00Z" },
+            { "id": "inv-c", "suggest_qty": 0, "scanned_at": "2026-11-05T08:00:00Z" }
+          ]
+        },
+        "audit": { "ok": 1 }
+      }
+    }
+  ]
+}

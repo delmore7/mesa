@@ -1,0 +1,200 @@
+{
+  "version": 2,
+  "id": "eqrec-list",
+  "title": "校验检验记录",
+  "group": "计量管理",
+  "description": "校验记录（JL-YYYY-###）：合格 → 回写台账有效期并恢复在用；不合格 → 台账停用（有效期禁填）。证书/报告号唯一。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "校验检验记录", "subTitle": "结论 = 合格/不合格，两条命令各自带回写；凭证 ≤20MB 走附件通道", "divider": true },
+      "slots": { "extra": ["addRec"] }
+    },
+    "addRec": {
+      "type": "Button",
+      "props": { "label": "+ 登记校验", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": { "result": "合格" } },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_equip_rec", "pageSize": 200, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "rec_date", "order": "desc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "内部调较有效期按周期推算（页面建议值）；实施机构/人员：外部填机构名，内部填人名+（内部调较）。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "合格", "label": "合格" },
+        { "key": "不合格", "label": "不合格" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "result", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "equip_no", "rec_type", "rec_date", "org_or_person", "cert_no", "result", "valid_until"],
+        "resource": "modu_app.lab_equip_rec",
+        "columnStyle": {
+          "no": { "title": "记录编号", "width": 110 },
+          "equip_no": { "title": "器具", "width": 80 },
+          "rec_type": { "title": "类型", "width": 90 },
+          "rec_date": { "title": "实施日期", "render": "date", "width": 100 },
+          "org_or_person": { "title": "实施机构/人员", "width": 180 },
+          "cert_no": { "title": "证书/报告号", "width": 130 },
+          "result": { "title": "结论", "render": "tag", "width": 80, "colorMap": { "合格": "success", "不合格": "error" } },
+          "valid_until": { "title": "有效期至", "render": "date", "width": 100, "emptyText": "—" }
+        },
+        "rowActions": [{ "key": "detail", "label": "详情" }],
+        "total": { "$state": "/total" },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "暂无校验记录",
+        "scrollX": 820
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "登记校验（JL 发号 + 台账回写）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "登记（合格回写 / 不合格停用）",
+        "fields": [
+          { "name": "equipNo", "label": "器具", "type": "relation", "required": true,
+            "relation": { "dataSource": "pglite", "resource": "modu_app.lab_equip", "labelField": "name", "valueField": "no", "pageSize": 200 } },
+          { "name": "recType", "label": "类型", "type": "select", "required": true, "options": [
+            { "label": "外部检验", "value": "外部检验" },
+            { "label": "内部调较", "value": "内部调较" }
+          ] },
+          { "name": "recDate", "label": "实施日期", "type": "date", "required": true },
+          { "name": "orgOrPerson", "label": "实施机构 / 人员", "required": true, "placeholder": "如 市计量院 / 0180（内部调较）" },
+          { "name": "certNo", "label": "证书 / 报告号（唯一）", "required": true, "placeholder": "如 JD-2026-0918 / NB-2026-015" },
+          { "name": "result", "label": "结论", "type": "select", "required": true, "options": [
+            { "label": "合格（回写有效期并恢复在用）", "value": "合格" },
+            { "label": "不合格（台账停用）", "value": "不合格" }
+          ] },
+          { "name": "validUntil", "label": "有效期至（合格必填 / 不合格禁填）", "type": "date" },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "if", "when": { "$expr": "f.result == \"合格\"", "env": { "f": { "$event": "values" } } },
+            "then": [
+              { "kind": "command.invoke", "command": "lab.equip-rec.pass",
+                "input": {
+                  "equipNo": { "$state": "/form/equipNo" },
+                  "recType": { "$state": "/form/recType" },
+                  "recDate": { "$state": "/form/recDate" },
+                  "orgOrPerson": { "$state": "/form/orgOrPerson" },
+                  "certNo": { "$state": "/form/certNo" },
+                  "validUntil": { "$state": "/form/validUntil", "$default": null },
+                  "note": { "$state": "/form/note", "$default": "" }
+                },
+                "into": "/result", "loadingInto": "/saving" }
+            ],
+            "else": [
+              { "kind": "command.invoke", "command": "lab.equip-rec.fail",
+                "input": {
+                  "equipNo": { "$state": "/form/equipNo" },
+                  "recType": { "$state": "/form/recType" },
+                  "recDate": { "$state": "/form/recDate" },
+                  "orgOrPerson": { "$state": "/form/orgOrPerson" },
+                  "certNo": { "$state": "/form/certNo" },
+                  "note": { "$state": "/form/note", "$default": "" }
+                },
+                "into": "/result", "loadingInto": "/saving" }
+            ] },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "记录已登记（台账已回写）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_equip_rec", "pageSize": 200, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "登记被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "校验记录详情", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detail"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_equip_rec",
+        "columns": ["no", "equip_no", "rec_type", "rec_date", "org_or_person", "cert_no", "result", "valid_until", "note"],
+        "columnStyle": {
+          "no": { "title": "记录编号" },
+          "equip_no": { "title": "器具" },
+          "rec_type": { "title": "类型" },
+          "rec_date": { "title": "实施日期", "render": "date" },
+          "org_or_person": { "title": "实施机构/人员" },
+          "cert_no": { "title": "证书/报告号" },
+          "result": { "title": "结论", "render": "tag" },
+          "valid_until": { "title": "有效期至", "render": "date", "emptyText": "—" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    }
+  }
+}

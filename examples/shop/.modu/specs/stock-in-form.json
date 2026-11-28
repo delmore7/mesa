@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "id": "stock-in-form",
+  "title": "入库录入",
+  "group": "进销存",
+  "description": "写入只走命令管道（command.invoke → stock.in.create）：页面不拼 resource.create。幂等键是外部单号 ref——同单号重复提交返回首次结果，库存只加一次。orgId 由表单显式携带：服务端写业务表不会自动盖归属（案例 README 的平台缺口段）。",
+  "state": { "/result": null, "/saving": false },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["form", "echo"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          { "name": "sku", "label": "商品编码", "required": true, "placeholder": "如 P-1001" },
+          {
+            "name": "warehouseId",
+            "label": "仓库",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店仓", "value": "w-sh1" },
+              { "label": "杭州二店仓", "value": "w-hz2" },
+              { "label": "华东中心仓", "value": "w-east" }
+            ]
+          },
+          { "name": "qty", "label": "入库数量", "type": "number", "required": true, "min": 1, "precision": 0 },
+          { "name": "unit_price", "label": "入库单价（留空取商品成本价）", "type": "number", "min": 0, "precision": 2 },
+          { "name": "ref", "label": "外部单号（幂等键）", "required": true, "placeholder": "如 PO-2026-11-0001" },
+          { "name": "period", "label": "账期", "required": true, "placeholder": "YYYY-MM，如 2026-11" },
+          {
+            "name": "orgId",
+            "label": "归属组织",
+            "type": "select",
+            "required": true,
+            "options": [
+              { "label": "上海一店", "value": "o-sh1" },
+              { "label": "杭州二店", "value": "o-hz2" },
+              { "label": "华东区", "value": "o-east" }
+            ]
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "stock.in.create",
+            "input": { "$event": "values" },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": { "$state": "/result/ok" },
+            "then": [{ "kind": "notify", "type": "success", "message": "已入库，库存台账同步更新" }],
+            "else": [{ "kind": "notify", "type": "error", "message": { "$template": "入库被拒：${/result/error/message}" } }]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": { "value": { "$state": "/result" }, "label": "命令返回（含 runId / traceId，可拿去审计页对账）" }
+    }
+  }
+}

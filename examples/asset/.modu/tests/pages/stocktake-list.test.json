@@ -1,0 +1,92 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "stocktake-list"
+ },
+ "tier": "③",
+ "note": "盘点页：mount 取数；行操作「盘点」开确认抽屉并带入记录；扫描/确认命令由命令用例守。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.asset_stocktakes": [
+     {
+      "id": "ST-A-1001-2026-11",
+      "code": "ST-A-1001-2026-11",
+      "asset_code": "A-1001",
+      "expected_status": "在库",
+      "state": "待盘",
+      "checked_by": "u-ops"
+     }
+    ]
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 行集进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.asset_stocktakes"
+     }
+    ],
+    "state": {
+     "/rows": [
+      {
+       "id": "ST-A-1001-2026-11",
+       "code": "ST-A-1001-2026-11",
+       "asset_code": "A-1001",
+       "expected_status": "在库",
+       "state": "待盘",
+       "checked_by": "u-ops"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "行操作「盘点」开确认抽屉",
+   "steps": [
+    {
+     "mount": true
+    },
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "row": {
+        "id": "ST-A-1001-2026-11",
+        "code": "ST-A-1001-2026-11",
+        "asset_code": "A-1001",
+        "expected_status": "在库",
+        "state": "待盘",
+        "checked_by": "u-ops"
+       },
+       "key": "confirm"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/confirmOpen": true,
+     "/confirmRow": {
+      "id": "ST-A-1001-2026-11",
+      "code": "ST-A-1001-2026-11",
+      "asset_code": "A-1001",
+      "expected_status": "在库",
+      "state": "待盘",
+      "checked_by": "u-ops"
+     }
+    }
+   }
+  }
+ ]
+}

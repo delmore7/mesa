@@ -1,0 +1,194 @@
+[
+  {
+    "id": "lab.permit.register",
+    "permission": "lab.permit.manage",
+    "idempotentBy": [
+      "siteCode"
+    ],
+    "note": "首次登记排污许可证：同一事务写两行——现行证 lab_permit 与「颁发」版本快照 lab_permit_history。快照按列平铺（不塞 blob），monitor_items 为 json 列。beforeLoad 读同 site_code 的现行证，规则以此拒绝重复登记。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_permit",
+          "by": {
+            "site_code": "$input.siteCode"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.permit-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_permit",
+        "values": {
+          "site_code": "$input.siteCode",
+          "lic_no": "$input.licNo",
+          "manage_category": "$input.manageCategory",
+          "scale": "$input.scale",
+          "issuing_org": "$input.issuingOrg",
+          "issue_date": "$input.issueDate",
+          "valid_from": "$input.validFrom",
+          "valid_until": "$input.validUntil",
+          "status": "$input.status",
+          "attachment_id": "$input.attachmentId",
+          "attachment_name": "$input.attachmentName",
+          "attachment_mime": "$input.attachmentMime",
+          "attachment_size": "$input.attachmentSize",
+          "monitor_items": "$input.monitorItems",
+          "note": "$input.note",
+          "version_no": 1
+        }
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_permit_history",
+        "values": {
+          "permit_no": "$input.licNo",
+          "site_code": "$input.siteCode",
+          "version_no": 1,
+          "action": "颁发",
+          "reason": "首次申领 · 取得排污许可证",
+          "operator": "$input.operator",
+          "happened_at": "$input.happenedAt",
+          "lic_no": "$input.licNo",
+          "manage_category": "$input.manageCategory",
+          "scale": "$input.scale",
+          "issuing_org": "$input.issuingOrg",
+          "valid_from": "$input.validFrom",
+          "valid_until": "$input.validUntil",
+          "status": "$input.status",
+          "monitor_items": "$input.monitorItems",
+          "attachment_id": "$input.attachmentId",
+          "attachment_name": "$input.attachmentName",
+          "note": "$input.note"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.permit.revise",
+    "permission": "lab.permit.manage",
+    "idempotentBy": [
+      "siteCode",
+      "action",
+      "validUntil"
+    ],
+    "note": "★ 版本化换版：persist 两条同一事务——① 把 beforeLoad 读到的旧证整行（含 monitor_items 与附件引用）归档为一条历史快照；② 按 site_code 更新现行证并把 version_no +1（compute 插槽算，不写死）。快照只增不改，按当时版本可追溯；附件本体在对象存储里永久保留，快照只存 id。compute 在 validate 之前执行，所以版本号表达式用 entity == nil ? 0 : entity.version_no + 1 做空实体短路：没有现行证时不让 nil + int 抛错盖掉规则「请先走 lab.permit.register」的理由，0 这个值在拒绝路径上不会被写入。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_permit",
+          "by": {
+            "site_code": "$input.siteCode"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.nextVersion",
+          "expr": "entity == nil ? 0 : entity.version_no + 1"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.permit-revise-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_permit_history",
+        "values": {
+          "permit_no": "$entity.lic_no",
+          "site_code": "$entity.site_code",
+          "version_no": "$entity.version_no",
+          "action": "$input.action",
+          "reason": "$input.reason",
+          "operator": "$input.operator",
+          "happened_at": "$input.happenedAt",
+          "lic_no": "$entity.lic_no",
+          "manage_category": "$entity.manage_category",
+          "scale": "$entity.scale",
+          "issuing_org": "$entity.issuing_org",
+          "valid_from": "$entity.valid_from",
+          "valid_until": "$entity.valid_until",
+          "status": "$entity.status",
+          "monitor_items": "$entity.monitor_items",
+          "attachment_id": "$entity.attachment_id",
+          "attachment_name": "$entity.attachment_name",
+          "note": "$entity.note"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_permit",
+        "where": {
+          "site_code": "$input.siteCode"
+        },
+        "values": {
+          "lic_no": "$input.licNo",
+          "manage_category": "$input.manageCategory",
+          "scale": "$input.scale",
+          "issuing_org": "$input.issuingOrg",
+          "issue_date": "$input.issueDate",
+          "valid_from": "$input.validFrom",
+          "valid_until": "$input.validUntil",
+          "status": "$input.status",
+          "monitor_items": "$input.monitorItems",
+          "note": "$input.note",
+          "version_no": "$derived.nextVersion"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.permit-status.scan",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "note": "排污许可证有效期扫描（batch）：过有效期 → expired，未过期的 expired → normal（延续/换版兜底）。临期 ≤90 天（届满前 60 日申请延续）提醒留展示层。",
+    "slots": {},
+    "persist": [],
+    "batch": {
+      "model": "lab_permit",
+      "orderBy": "site_code",
+      "limit": 500,
+      "shape": {
+        "row": {
+          "valid_until": "$item.valid_until",
+          "status": "$item.status"
+        }
+      },
+      "steps": [
+        {
+          "expr": "input.today != nil ? date(input.today) : now()",
+          "into": "derived.today_ns"
+        },
+        {
+          "expr": "row.valid_until == nil ? \"normal\" : (date(row.valid_until) < derived.today_ns ? \"expired\" : (params.lab_permit_warn_days != nil && date(row.valid_until) < add_days_ns(derived.today_ns, params.lab_permit_warn_days) ? \"soon\" : (row.status == \"expired\" ? \"normal\" : row.status)))",
+          "into": "derived.status"
+        }
+      ],
+      "persist": [
+        {
+          "kind": "update",
+          "resource": "modu_app.lab_permit",
+          "id": "$item.id",
+          "values": {
+            "status": "$derived.status"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  }
+]

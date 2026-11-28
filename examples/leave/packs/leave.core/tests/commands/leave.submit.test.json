@@ -1,0 +1,134 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "leave.submit"
+ },
+ "tier": "④",
+ "note": "提交全链路：insert 写真表 modu_app.leave_requests、owner_id 同步 applicant_id（self 档数据范围的属主列）。幂等键 ref：同号重复提交返回首次结果零新写。提交不 emit（审批结论才是领域事件）。",
+ "setup": {
+  "store": {
+   "modu_app.leave_requests": []
+  },
+  "params": {
+   "annual_left_total": 5,
+   "max_single_days": 15
+  },
+  "clock": "2026-11-06T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "正常提交：行落真表、status=pending、无事件",
+   "input": {
+    "ref": "LV-2026-11-0100",
+    "applicantId": "u-alice",
+    "type": "annual",
+    "startDate": "2026-11-10",
+    "endDate": "2026-11-12",
+    "days": 3,
+    "reason": "家里有事"
+   },
+   "actor": "u-alice",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.leave_requests": [
+      {
+       "ref": "LV-2026-11-0100",
+       "applicant_id": "u-alice",
+       "owner_id": "u-alice",
+       "type": "annual",
+       "days": 3,
+       "status": "pending"
+      }
+     ]
+    },
+    "events": [],
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "同号重复提交 → 幂等重放（审计 replay、不新增行）",
+   "input": {
+    "ref": "LV-2026-11-0100",
+    "applicantId": "u-alice",
+    "type": "annual",
+    "startDate": "2026-11-10",
+    "endDate": "2026-11-12",
+    "days": 3,
+    "reason": "家里有事"
+   },
+   "actor": "u-alice",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "replay": true,
+    "store": {
+     "modu_app.leave_requests": [
+      {
+       "ref": "LV-2026-11-0100",
+       "status": "pending"
+      }
+     ]
+    },
+    "audit": {
+     "replay": 1
+    }
+   }
+  },
+  {
+   "name": "超上限被规则拒绝 → 零行落库、拒绝留痕（审计 rejected）",
+   "input": {
+    "ref": "LV-2026-11-0101",
+    "applicantId": "u-bob",
+    "type": "annual",
+    "startDate": "2026-11-10",
+    "endDate": "2026-12-10",
+    "days": 22,
+    "reason": "长假"
+   },
+   "actor": "u-bob",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.leave_requests": [
+      {
+       "ref": "LV-2026-11-0100",
+       "status": "pending"
+      }
+     ]
+    },
+    "events": [],
+    "audit": {
+     "rejected": 1
+    }
+   }
+  },
+  {
+   "name": "缺单号被拒（幂等键缺位是配置错误：IDEMPOTENT_KEY_UNDEFINED，G8 护栏）",
+   "input": {
+    "applicantId": "u-bob",
+    "type": "sick",
+    "startDate": "2026-11-06",
+    "endDate": "2026-11-07",
+    "days": 2,
+    "reason": "感冒"
+   },
+   "actor": "u-bob",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "IDEMPOTENT_KEY_UNDEFINED"
+    },
+    "note": "护栏在进管道前拒绝（配置错误），不落业务拒绝审计"
+   }
+  }
+ ]
+}

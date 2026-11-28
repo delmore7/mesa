@@ -1,0 +1,110 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "asset.borrow-check"
+ },
+ "tier": "①",
+ "note": "借出闸门：资产必须在库、借用人必填；状态读真行（beforeLoad 注入 entity），不读 payload 自报。",
+ "cases": [
+  {
+   "name": "在库资产 + 有借用人 → 放行（default allow）",
+   "env": {
+    "input": {
+     "assetCode": "A-1001",
+     "borrowerId": "u-staff"
+    },
+    "entity": {
+     "id": "a-1",
+     "code": "A-1001",
+     "status": "在库"
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "name": "领用中资产不能借出",
+   "env": {
+    "input": {
+     "assetCode": "A-1002",
+     "borrowerId": "u-staff"
+    },
+    "entity": {
+     "id": "a-2",
+     "code": "A-1002",
+     "status": "领用"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产当前不在库（领用中/维修中/已报废），不能借出"
+   }
+  },
+  {
+   "name": "维修中资产不能借出",
+   "env": {
+    "input": {
+     "assetCode": "A-1003",
+     "borrowerId": "u-staff"
+    },
+    "entity": {
+     "id": "a-3",
+     "code": "A-1003",
+     "status": "维修"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产当前不在库（领用中/维修中/已报废），不能借出"
+   }
+  },
+  {
+   "name": "报废资产不能借出",
+   "env": {
+    "input": {
+     "assetCode": "A-1004",
+     "borrowerId": "u-staff"
+    },
+    "entity": {
+     "id": "a-4",
+     "code": "A-1004",
+     "status": "报废"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产当前不在库（领用中/维修中/已报废），不能借出"
+   }
+  },
+  {
+   "name": "资产不存在",
+   "env": {
+    "input": {
+     "assetCode": "A-9999",
+     "borrowerId": "u-staff"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产不存在，先建档再借出"
+   }
+  },
+  {
+   "name": "借用人缺失",
+   "env": {
+    "input": {
+     "assetCode": "A-1001"
+    },
+    "entity": {
+     "id": "a-1",
+     "code": "A-1001",
+     "status": "在库"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "借用人必填"
+   }
+  }
+ ]
+}

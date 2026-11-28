@@ -1,0 +1,47 @@
+{
+ "target": { "kind": "command", "id": "lab.task.approve" },
+ "tier": "④",
+ "note": "复核通过：复核人 ≠ 检测人（硬拦截）+ RCHK 五项全勾（扁平布尔入参，compute 拼回 review_checks json 留痕）。状态机 approve 待复核→已完成。",
+ "setup": {
+  "store": {
+   "modu_app.lab_task": [
+    { "id": "t-1", "no": "RW-2026-0101", "sample_no": "YP-20261120-001", "order_no": "SP-20261120-001", "factor_code": "YZ-001", "tester_no": "0130", "tester_name": "赵六", "curve_no": "QX-2026-001", "qc_batch_no": "QC-02", "qc_plan_no": "KP-01", "limit_no": "XZ-001", "result_value": 30, "qc_verdict": "合格", "judge": "达标", "status": "待复核", "owner_id": "0130", "org_id": "o-lab-1" },
+    { "id": "t-2", "no": "RW-2026-0102", "sample_no": "YP-20261120-002", "order_no": "SP-20261120-001", "factor_code": "YZ-001", "tester_no": "0130", "result_value": 30, "qc_verdict": "合格", "judge": "达标", "status": "待复核", "owner_id": "0130", "org_id": "o-lab-1" }
+   ],
+   "modu_app.lab_person": [
+    { "id": "p-1", "no": "0142", "name": "孙八", "dept": "化验室", "team": "管理组", "org_id": "o-lab-mg" }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "复核通过：五项全勾 + 状态已完成 + 复核人快照落列",
+   "input": { "no": "RW-2026-0101", "reviewerNo": "0142", "reviewAt": "2026-11-20T15:00:00+08:00", "chkData": true, "chkQc": true, "chkCurve": true, "chkEquip": true, "chkReagent": true },
+   "actor": "0142",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      { "no": "RW-2026-0101", "status": "已完成", "reviewer_no": "0142", "reviewer_name": "孙八", "review_checks": { "data": true, "qc": true, "curve": true, "equip": true, "reagent": true } },
+      { "no": "RW-2026-0102", "status": "待复核" }
+     ]
+    },
+    "audit": { "ok": 1 }
+   }
+  },
+  {
+   "name": "复核人 = 检测人被拒（互斥硬拦截）",
+   "input": { "no": "RW-2026-0102", "reviewerNo": "0130", "reviewAt": "2026-11-20T15:05:00+08:00", "chkData": true, "chkQc": true, "chkCurve": true, "chkEquip": true, "chkReagent": true },
+   "actor": "0130",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" }, "audit": { "rejected": 1 } }
+  },
+  {
+   "name": "缺一项核对被拒（只勾了四项）",
+   "input": { "no": "RW-2026-0102", "reviewerNo": "0142", "reviewAt": "2026-11-20T15:06:00+08:00", "chkData": true, "chkQc": true, "chkCurve": true, "chkEquip": true },
+   "actor": "0142",
+   "expect": { "ok": false, "error": { "code": "DECISION_REJECTED" } }
+  }
+ ]
+}

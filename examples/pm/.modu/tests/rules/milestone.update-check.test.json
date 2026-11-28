@@ -1,0 +1,51 @@
+{
+  "target": {
+    "kind": "rule",
+    "id": "milestone.update-check"
+  },
+  "tier": "①",
+  "note": "编辑闸门：状态只认 milestone.reach；名称留空拒绝。",
+  "cases": [
+    {
+      "name": "正常编辑走 default",
+      "env": {
+        "input": {
+          "milestoneId": "ms-02",
+          "name": "开发完成"
+        },
+        "entity": {
+          "id": "ms-02"
+        }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "里程碑不存在",
+      "env": {
+        "input": {
+          "milestoneId": "ms-99"
+        },
+        "entity": null
+      },
+      "expect": {
+        "allow": false,
+        "reason": "里程碑不存在"
+      }
+    },
+    {
+      "name": "名称空串被拒",
+      "env": {
+        "input": {
+          "name": ""
+        },
+        "entity": {
+          "id": "ms-02"
+        }
+      },
+      "expect": {
+        "allow": false,
+        "reason": "里程碑名称不能为空"
+      }
+    }
+  ]
+}

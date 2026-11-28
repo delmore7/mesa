@@ -1,0 +1,300 @@
+{
+  "version": 2,
+  "id": "check-list",
+  "title": "库存盘点",
+  "group": "药剂管理",
+  "description": "盘点三步：开单（PD 发号 + 按范围冻结账面快照）→ 保存实盘（upsert 差异行，diff/stock_after 由快照+实盘算）→ 结转（确认人 ≠ 盘点人 → 盘盈/盘亏流水 + 库存写回 + 锁定）。",
+  "state": {
+    "/rows": [],
+    "/total": null,
+    "/activeTab": "",
+    "/drawerOpen": false,
+    "/form": {},
+    "/result": null,
+    "/saving": false,
+    "/detailOpen": false,
+    "/detailRow": null,
+    "/detailRows": [],
+    "/recordOpen": false,
+    "/recordRow": null,
+    "/recordForm": {},
+    "/recordResult": null,
+    "/closeOpen": false,
+    "/closeRow": null,
+    "/closeForm": {},
+    "/closeResult": null,
+    "/ticket": null
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["header", "loader", "callout", "board", "formDrawer", "recordDrawer", "closeDrawer", "detailDrawer"]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": { "title": "库存盘点", "subTitle": "开单冻结快照 · 实盘行按 快照+实盘 算差异 · 结转第二人确认后锁定", "divider": true },
+      "slots": { "extra": ["addCheck"] }
+    },
+    "addCheck": {
+      "type": "Button",
+      "props": { "label": "+ 新建盘点", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "state.set", "path": "/form", "value": {} },
+          { "kind": "state.set", "path": "/result", "value": null },
+          { "kind": "state.set", "path": "/ticket", "value": { "$computed": "now" } },
+          { "kind": "state.set", "path": "/drawerOpen", "value": true }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check", "pageSize": 100, "into": "/rows", "totalInto": "/total", "sort": [{ "field": "no", "order": "desc" }] }
+      ]
+    },
+    "callout": {
+      "type": "Callout",
+      "props": { "type": "info", "message": "实盘行的 diff（实盘−账面）与 stock_after（账面+diff）按开单快照计算后保存；差异行原因必填由本页预检；结转需要第二人（≠盘点人）确认。", "showIcon": true }
+    },
+    "board": {
+      "type": "Card",
+      "props": { "bordered": true, "bodyPadding": 16 },
+      "children": ["tabs", "table"]
+    },
+    "tabs": {
+      "type": "Tabs",
+      "props": { "defaultActiveKey": "", "items": [
+        { "key": "", "label": "全部" },
+        { "key": "待录入", "label": "待录入" },
+        { "key": "待确认", "label": "待确认" },
+        { "key": "已结转", "label": "已结转" }
+      ] },
+      "events": { "change": [ { "kind": "state.set", "path": "/activeTab", "value": { "$event": "key" } } ] }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$computed": "filterRows", "args": { "rows": { "$state": "/rows" }, "field": "status", "eq": { "$state": "/activeTab" } } },
+        "columns": ["no", "period", "scope", "check_date", "by_no", "checker_no", "status"],
+        "resource": "modu_app.lab_reagent_check",
+        "columnStyle": {
+          "no": { "title": "盘点单号", "width": 130 },
+          "period": { "title": "盘点期", "width": 80 },
+          "scope": { "title": "范围", "width": 100 },
+          "check_date": { "title": "盘点日", "render": "date", "width": 100 },
+          "by_no": { "title": "盘点人", "width": 80 },
+          "checker_no": { "title": "确认人", "width": 80, "emptyText": "待确认" },
+          "status": { "title": "状态", "render": "tag", "width": 80, "colorMap": { "待录入": "default", "待确认": "warning", "已结转": "success" } }
+        },
+        "rowActions": [
+          { "key": "detail", "label": "明细" },
+          { "key": "record", "label": "保存实盘", "when": "row.status == \"待录入\"" },
+          { "key": "close", "label": "结转", "when": "row.status == \"待确认\"" }
+        ],
+        "total": { "$state": "/total" },
+        "pageSize": 100,
+        "size": "small",
+        "emptyText": "暂无盘点单"
+      },
+      "events": {
+        "rowClick": [
+          { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+          { "kind": "state.set", "path": "/detailOpen", "value": true },
+          { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check_row",
+            "filter": { "check_no": { "$event": "row/no" } }, "pageSize": 200, "into": "/detailRows", "refresh": true }
+        ],
+        "rowAction": [
+          { "kind": "if", "when": { "$expr": "k == \"detail\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/detailRow", "value": { "$event": "row" } },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check_row",
+                "filter": { "check_no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } }, "pageSize": 200, "into": "/detailRows", "refresh": true },
+              { "kind": "state.set", "path": "/detailOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"record\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/recordRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/recordForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } } } },
+              { "kind": "state.set", "path": "/recordResult", "value": null },
+              { "kind": "state.set", "path": "/recordOpen", "value": true }
+            ] },
+          { "kind": "if", "when": { "$expr": "k == \"close\"", "env": { "k": { "$event": "key" } } },
+            "then": [
+              { "kind": "state.set", "path": "/closeRow", "value": { "$event": "row" } },
+              { "kind": "state.set", "path": "/closeForm", "value": { "no": { "$expr": "r.no", "env": { "r": { "$event": "row" } } }, "closeDate": { "$computed": "now" }, "closeAt": { "$computed": "now" } } },
+              { "kind": "state.set", "path": "/closeResult", "value": null },
+              { "kind": "state.set", "path": "/closeOpen", "value": true }
+            ] }
+        ]
+      }
+    },
+    "formDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/drawerOpen" }, "title": "新建盘点（冻结账面快照）", "width": 600, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/drawerOpen", "value": false } ] },
+      "children": ["form"]
+    },
+    "form": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "开单（PD 发号 + insertMany 快照行）",
+        "fields": [
+          { "name": "period", "label": "盘点期（YYYY-MM）", "required": true, "placeholder": "如 2026-11" },
+          { "name": "scope", "label": "盘点范围", "type": "select", "required": true, "options": [
+            { "label": "全部药剂", "value": "全部药剂" },
+            { "label": "危化品", "value": "危化品" },
+            { "label": "易制毒", "value": "易制毒" },
+            { "label": "易制爆", "value": "易制爆" },
+            { "label": "普通试剂", "value": "普通试剂" }
+          ] },
+          { "name": "checkDate", "label": "盘点日期", "type": "date", "required": true },
+          { "name": "note", "label": "备注", "type": "textarea" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/form", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.check.create",
+            "input": {
+              "ticket": { "$state": "/ticket" },
+              "period": { "$state": "/form/period" },
+              "scope": { "$state": "/form/scope" },
+              "scopeCtrl": { "$expr": "s == \"全部药剂\" ? nil : s", "env": { "s": { "$state": "/form/scope" } } },
+              "checkDate": { "$state": "/form/checkDate" },
+              "note": { "$state": "/form/note", "$default": "" }
+            },
+            "into": "/result", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/result/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "盘点单已开（快照行已冻结）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/drawerOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "开单被拒：${/result/error/message}" } } ] }
+        ]
+      }
+    },
+    "recordDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/recordOpen" }, "title": "保存实盘（upsert 差异行）", "width": 680, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/recordOpen", "value": false } ] },
+      "children": ["recordForm"]
+    },
+    "recordForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存实盘（待录入 → 待确认）",
+        "fields": [
+          { "name": "no", "label": "盘点单号（不可改）" },
+          { "name": "rows", "label": "实盘行 JSON（逐行 reagentNo/reagentId/bookQty/actualQty/diff/stockAfter/reason；diff=实盘−账面，stockAfter=账面+diff）", "type": "textarea", "required": true, "placeholder": "[{ \"reagentNo\": \"RJ-0012\", \"reagentId\": \"<行 id>\", \"bookQty\": 7930, \"actualQty\": 7900, \"diff\": -30, \"stockAfter\": 7900, \"reason\": \"滴定损耗\" }]" }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/recordForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.check.record",
+            "input": { "no": { "$state": "/recordForm/no" }, "rows": { "$state": "/recordForm/rows" } },
+            "into": "/recordResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/recordResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "实盘已保存（待第二人确认结转）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/recordOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "保存被拒：${/recordResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "closeDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/closeOpen" }, "title": "结转差异并关闭（第二人确认）", "width": 560, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/closeOpen", "value": false } ] },
+      "children": ["closeForm"]
+    },
+    "closeForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "结转（确认人 = 当前登录者，≠ 盘点人）",
+        "fields": [
+          { "name": "no", "label": "盘点单号（不可改）" },
+          { "name": "closeDate", "label": "结转日期", "type": "date", "required": true },
+          { "name": "closeAt", "label": "结转时间", "type": "datetime", "required": true }
+        ]
+      },
+      "events": {
+        "submit": [
+          { "kind": "state.set", "path": "/closeForm", "value": { "$event": "values" } },
+          { "kind": "command.invoke", "command": "lab.check.close",
+            "input": { "no": { "$state": "/closeForm/no" }, "closeDate": { "$state": "/closeForm/closeDate" }, "closeAt": { "$state": "/closeForm/closeAt" } },
+            "into": "/closeResult", "loadingInto": "/saving" },
+          { "kind": "if", "when": { "$state": "/closeResult/ok" },
+            "then": [
+              { "kind": "notify", "type": "success", "message": "已结转（盘盈/盘亏流水 + 库存写回 + 锁定）" },
+              { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.lab_reagent_check", "pageSize": 100, "into": "/rows", "totalInto": "/total", "refresh": true },
+              { "kind": "state.set", "path": "/closeOpen", "value": false }
+            ],
+            "else": [ { "kind": "notify", "type": "error", "message": { "$template": "结转被拒：${/closeResult/error/message}" } } ] }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": { "open": { "$state": "/detailOpen" }, "title": "盘点明细", "width": 860, "placement": "right", "maskClosable": true },
+      "events": { "close": [ { "kind": "state.set", "path": "/detailOpen", "value": false } ] },
+      "children": ["detailBody"]
+    },
+    "detailBody": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12, "fullWidth": true },
+      "children": ["detail", "rowsTable"]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": { "$state": "/detailRow" },
+        "resource": "modu_app.lab_reagent_check",
+        "columns": ["no", "period", "scope", "check_date", "by_no", "checker_no", "closed_at", "status", "note"],
+        "columnStyle": {
+          "no": { "title": "盘点单号" },
+          "period": { "title": "盘点期" },
+          "scope": { "title": "范围" },
+          "check_date": { "title": "盘点日", "render": "date" },
+          "by_no": { "title": "盘点人" },
+          "checker_no": { "title": "确认人", "emptyText": "待确认" },
+          "closed_at": { "title": "结转时间", "emptyText": "—" },
+          "status": { "title": "状态", "render": "tag" },
+          "note": { "title": "备注" }
+        },
+        "column": 2,
+        "bordered": true
+      },
+      "when": { "$state": "/detailRow" }
+    },
+    "rowsTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/detailRows" },
+        "columns": ["reagent_no", "book_qty", "actual_qty", "diff", "stock_after", "reason"],
+        "resource": "modu_app.lab_reagent_check_row",
+        "columnStyle": {
+          "reagent_no": { "title": "药剂", "width": 100 },
+          "book_qty": { "title": "账面快照", "width": 100, "emptyText": "—" },
+          "actual_qty": { "title": "实盘", "width": 90, "emptyText": "待盘" },
+          "diff": { "title": "差异", "render": "tag", "width": 90, "colorMap": { "盘盈": "green" }, "emptyText": "待盘" },
+          "stock_after": { "title": "结转后账面", "width": 110, "emptyText": "—" },
+          "reason": { "title": "差异原因", "width": 220, "emptyText": "—" }
+        },
+        "pageSize": 200,
+        "size": "small",
+        "emptyText": "无快照行",
+        "scrollX": 700
+      },
+      "events": {}
+    }
+  }
+}

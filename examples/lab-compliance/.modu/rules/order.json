@@ -1,0 +1,394 @@
+[
+  {
+    "id": "lab.order-create-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "plan",
+      "sampler",
+      "spRule",
+      "ypRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等：同一次建档意图合并成一次）"
+        }
+      },
+      {
+        "when": "input.stype != \"液体\" && input.stype != \"污泥\" && input.stype != \"混合液\"",
+        "then": {
+          "allow": false,
+          "reason": "采样类型必须是 液体 / 污泥 / 混合液"
+        }
+      },
+      {
+        "when": "input.pointCode == nil || input.pointCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样点位（字典码）"
+        }
+      },
+      {
+        "when": "input.way == nil || input.way == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样方式"
+        }
+      },
+      {
+        "when": "input.samplerNo == nil || input.samplerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样人工号（移动端为自动读取）"
+        }
+      },
+      {
+        "when": "sampler == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样人不在人员台账"
+        }
+      },
+      {
+        "when": "input.sampleDate == nil || input.sampleDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样日期"
+        }
+      },
+      {
+        "when": "input.spotTest != true && input.spotTest != false",
+        "then": {
+          "allow": false,
+          "reason": "spotTest 必须是布尔值"
+        }
+      },
+      {
+        "when": "input.planNo != nil && input.planNo != \"\" && plan == nil",
+        "then": {
+          "allow": false,
+          "reason": "指定采样计划不存在（计划外采样请留空 planNo）"
+        }
+      },
+      {
+        "when": "input.planNo != nil && input.planNo != \"\" && plan != nil && plan.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "采样计划已停用：停用计划不再生成新采样单"
+        }
+      },
+      {
+        "when": "input.planNo != nil && input.planNo != \"\" && plan != nil && plan.plan_to < input.sampleDate",
+        "then": {
+          "allow": false,
+          "reason": "采样日期晚于计划截止日：计划已过期，请续计划或走计划外采样"
+        }
+      },
+      {
+        "when": "spRule == nil || ypRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 SP / YP 不存在：先在「编号规则」页配置（一次建档发两个号）"
+        }
+      },
+      {
+        "when": "spRule != nil && spRule.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 SP 已停用"
+        }
+      },
+      {
+        "when": "ypRule != nil && ypRule.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 YP 已停用"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "采样单建档闸门：计划相关分支全部以 input.planNo != nil 先拦（计划外采样 planNo 为空时受控读绑定不可信，不读 plan）。items 留空 = 散样（委外送检，无厂内任务）。"
+  },
+  {
+    "id": "lab.order-register-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "derived"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在（按单号定位）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待采样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待采样的单能登记采样（已登记请勿重复提交）"
+        }
+      },
+      {
+        "when": "input.sampleTime == nil || input.sampleTime == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样时间（HH:mm）"
+        }
+      },
+      {
+        "when": "input.splitWay == nil || input.splitWay == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺分装方式（三选一：现场按项目分装 / 现场粗分+实验室细分 / 整批回实验室分装）"
+        }
+      },
+      {
+        "when": "(input.bottles == nil || input.bottles == \"\" || derived.bottle_rows == nil || len(derived.bottle_rows) == 0)",
+        "then": {
+          "allow": false,
+          "reason": "样品瓶清单至少一瓶（逐瓶给 检测项目/容器/采样量，缺字段会被模型必填列兜底拦截）"
+        }
+      },
+      {
+        "when": "derived.bottle_rows != nil && len(derived.bottle_rows) > 0 && len(filter(derived.bottle_rows, .sealed == true)) == 0",
+        "then": {
+          "allow": false,
+          "reason": "至少一瓶现场封样（留痕要求）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "登记采样闸门（PC 与移动端同口径）。瓶清单输入两种形态都吃：UI 文本域传 JSON 字符串、API 直传数组（compute 统一 fromJSON 归一）；瓶级字段完整性靠 lab_sample_bottle 必填列兜底：insertMany 行缺 items/qty/container 等字段时插入失败、整单回滚——不静默落半截瓶单。采样总量由内核聚合 sum(map(bottles, .qty)) 计算。"
+  },
+  {
+    "id": "lab.order-handover-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已采样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已采样的单能提交交接（状态机：已采样→已交接）"
+        }
+      },
+      {
+        "when": "input.handoverAt == nil || input.handoverAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺交接时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "交接闸门：交接人 = 操作者（$actor 盖章，不收前端自报）。"
+  },
+  {
+    "id": "lab.order-accept-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已交接\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已交接的单能验收（状态机：已交接→已接收）"
+        }
+      },
+      {
+        "when": "input.result != \"合格\" && input.result != \"让步接收\"",
+        "then": {
+          "allow": false,
+          "reason": "本命令只做 合格 / 让步接收（拒收走 lab.order.reject）"
+        }
+      },
+      {
+        "when": "input.acceptByNo == nil || input.acceptByNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺验收人"
+        }
+      },
+      {
+        "when": "input.acceptDate == nil || input.acceptDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺验收日期"
+        }
+      },
+      {
+        "when": "input.result == \"让步接收\" && (input.acceptNote == nil || input.acceptNote == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "让步接收必须填说明（留痕）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "验收闸门：合格/让步接收走本命令，拒收走 lab.order.reject（拒收必填原因并自动生成异常单）。"
+  },
+  {
+    "id": "lab.order-reject-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "ycRule"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已交接\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已交接的单能拒收（状态机：已交接→已拒收）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "拒收必填原因（自动生成异常单留痕）"
+        }
+      },
+      {
+        "when": "input.acceptByNo == nil || input.acceptByNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺验收人"
+        }
+      },
+      {
+        "when": "input.acceptDate == nil || input.acceptDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺验收日期"
+        }
+      },
+      {
+        "when": "ycRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 YC 不存在：异常单无法发号"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "拒收闸门：原因必填；同一事务生成 YC 异常单（handle=待处理）+ 状态机 accept-reject。"
+  },
+  {
+    "id": "lab.order-overdue-check",
+    "resource": "modu_app.lab_sample_order",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "ycRule"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待采样\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待采样的单能标记超期（状态机：待采样→已超期）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "超期必填原因"
+        }
+      },
+      {
+        "when": "ycRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 YC 不存在：异常单无法发号"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "超期闸门：生成 YC 异常单 + 状态机 mark-overdue。"
+  }
+]

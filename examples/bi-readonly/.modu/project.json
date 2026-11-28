@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "bi-readonly",
+  "title": "BI 只读看板（案例）",
+  "logo": "📊",
+  "accentColor": "#0369a1",
+  "defaultRoute": "/",
+  "features": [
+    "pages",
+    "datasources"
+  ],
+  "schemas": [],
+  "resources": {
+    "include": []
+  },
+  "readOnly": true,
+  "auth": "none",
+  "description": "modu 案例：auth none 档（免登录看板，部署形态必须本机回环）× 外部只读数据源（PostgREST，readOnly 锁死 + GET-only 三层拦截）× 截断可见性（任务 G 主张 3：截断结果不允许当全量呈现）。manifest readOnly=true 是第二道锁——项目内没有可写命令、没有自有业务表。",
+  "shell": {
+    "name": "modu-workbench",
+    "version": "0.1.0"
+  }
+}

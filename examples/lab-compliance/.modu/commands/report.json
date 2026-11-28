@@ -1,0 +1,410 @@
+[
+  {
+    "id": "lab.report.create",
+    "permission": "lab.report.compile",
+    "idempotentBy": [
+      "ticket"
+    ],
+    "note": "报告建档（草稿）：BG-YYYYMM-## 按报告周期月分桶发号（at = 周期首日，compute 拼接）；编制人必须在人员台账。数据区间起始 ≤ 截止。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.compilerNo"
+          },
+          "into": "compiler"
+        },
+        {
+          "from": "modu_app.lab_seq_rule",
+          "by": {
+            "code": "BG"
+          },
+          "into": "bgRule"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.compiler_name",
+          "expr": "compiler == nil ? nil : compiler.name"
+        },
+        {
+          "into": "derived.period_at",
+          "expr": "input.period == nil ? nil : (input.period + \"-01\")"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        },
+        {
+          "into": "derived.bg_format",
+          "expr": "bgRule == nil ? nil : bgRule.format"
+        },
+        {
+          "into": "derived.bg_start",
+          "expr": "bgRule == nil ? nil : bgRule.start_value"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-create-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "sequence",
+        "resource": "modu_app.lab_seq_counter",
+        "rule": "BG",
+        "format": "$derived.bg_format",
+        "at": "$derived.period_at",
+        "into": "derived.reportNo",
+        "start": "$derived.bg_start"
+      },
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_report",
+        "values": {
+          "no": "$derived.reportNo.no",
+          "report_type": "$input.reportType",
+          "period": "$input.period",
+          "scope": "$input.scope",
+          "data_from": "$input.dataFrom",
+          "data_to": "$input.dataTo",
+          "status": "草稿",
+          "compiler_no": "$input.compilerNo",
+          "compiler_name": "$derived.compiler_name",
+          "compile_at": "$input.compileAt",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.report.collect",
+    "permission": "lab.report.compile",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "汇集结果行：items json 落列（[{factorCode, pointCode, internal, external, limitNo, refs, judge, match}]，按 因子|点位 合行）。检验单池「只汇集已复核单」由页面查询过滤承担（resource.list where 已完成），服务端不逐行复核状态校验（MBEL 无跨行循环，登记缺口）；已发布报告不可重新汇集（collect 只在草稿态）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.sources",
+          "expr": "input.sources == nil ? nil : input.sources"
+        },
+        {
+          "into": "derived.report_rows",
+          "expr": "type(input.rows) == \"string\" ? fromJSON(input.rows) : input.rows"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-collect-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_report",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "sources": "$derived.sources",
+          "items": "$derived.report_rows"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.report.submit",
+    "permission": "lab.report.compile",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "提交复核：草稿→待复核（状态机 submit）。有结果行才能送审。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-submit-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [],
+    "transition": {
+      "machine": "lab-report-flow",
+      "event": "submit",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.report.publish",
+    "permission": "lab.report.issue",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "复核通过并发布：签发人三条件硬拦截——岗位含 授权签字人（posts json in 判定）+ 资格在有效期内（qual_until 空 = 长期）+ ≠编制人。状态机 publish 待复核→已发布。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.issuerNo"
+          },
+          "into": "issuer"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.issuer_name",
+          "expr": "issuer == nil ? nil : issuer.name"
+        },
+        {
+          "into": "derived.review_note",
+          "expr": "input.reviewNote == nil ? nil : input.reviewNote"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-publish-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_report",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.issuerNo",
+          "reviewer_name": "$derived.issuer_name",
+          "review_at": "$input.reviewAt",
+          "review_note": "$derived.review_note"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-report-flow",
+      "event": "publish",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.report.reject",
+    "permission": "lab.report.issue",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "退回修改：原因必填 + back_count 留痕。状态机 reject 待复核→草稿。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.issuerNo"
+          },
+          "into": "issuer"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.issuer_name",
+          "expr": "issuer == nil ? nil : issuer.name"
+        },
+        {
+          "into": "derived.back_count",
+          "expr": "entity == nil ? nil : (entity.back_count == nil ? 1 : entity.back_count + 1)"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-reject-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_report",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "reviewer_no": "$input.issuerNo",
+          "reviewer_name": "$derived.issuer_name",
+          "review_at": "$input.reviewAt",
+          "review_note": "$input.reason",
+          "back_reason": "$input.reason",
+          "back_count": "$derived.back_count"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-report-flow",
+      "event": "reject",
+      "id": "$entity.id"
+    }
+  },
+  {
+    "id": "lab.report.upload-platform",
+    "permission": "lab.report.compile",
+    "idempotentBy": [
+      "no",
+      "receipt"
+    ],
+    "note": "对外上传·排污许可证平台：只有已发布报告可上传；回执号必填（原型「上传成功须登记回执号」）。upload json 构造落列。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.upload",
+          "expr": "{ status: \"已上传\", at: input.uploadedAt ?? nil, by: actor.id, receipt: input.receipt ?? nil, platform: \"排污许可证管理信息平台\" }"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-upload-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_report",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "upload": "$derived.upload"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.report.void",
+    "permission": "lab.report.issue",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "作废报告：草稿/待复核→已作废（状态机 void），原因必填；已发布报告不可作废（已对外生效，走修正报告流程）。作废保留可查（不删行）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_report",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.report-void-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_report",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "void_reason": "$input.reason",
+          "void_at": "$input.voidAt",
+          "void_by_no": "$actor"
+        }
+      }
+    ],
+    "transition": {
+      "machine": "lab-report-flow",
+      "event": "void",
+      "id": "$entity.id"
+    }
+  }
+]

@@ -1,0 +1,759 @@
+[
+  {
+    "id": "lab.task-create-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "order",
+      "sub",
+      "factor",
+      "curve",
+      "batch",
+      "plan",
+      "limitRow",
+      "tester",
+      "rwRule",
+      "retestFrom",
+      "params",
+      "actor"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.sampleNo == nil || input.sampleNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺样品号"
+        }
+      },
+      {
+        "when": "input.orderNo == nil || input.orderNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样单号（厂内任务必有采样单；纯散样走委外通道）"
+        }
+      },
+      {
+        "when": "order == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样单不存在"
+        }
+      },
+      {
+        "when": "order != nil && order.status != \"已接收\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已接收的样品能建任务（先验收）"
+        }
+      },
+      {
+        "when": "input.factorCode == nil || input.factorCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺检测因子"
+        }
+      },
+      {
+        "when": "factor == nil",
+        "then": {
+          "allow": false,
+          "reason": "检测因子不存在（因子字典先建档）"
+        }
+      },
+      {
+        "when": "factor != nil && factor.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "检测因子已停用"
+        }
+      },
+      {
+        "when": "order != nil && order.items != nil && !(input.factorCode in order.items)",
+        "then": {
+          "allow": false,
+          "reason": "因子不在该采样单的检测项目内（样品没采这个项目）"
+        }
+      },
+      {
+        "when": "input.subNo != nil && input.subNo != \"\" && sub == nil",
+        "then": {
+          "allow": false,
+          "reason": "检测用子单不存在"
+        }
+      },
+      {
+        "when": "input.subNo != nil && input.subNo != \"\" && sub != nil && sub.parent_no != input.orderNo",
+        "then": {
+          "allow": false,
+          "reason": "子单不属于该采样单"
+        }
+      },
+      {
+        "when": "sub != nil && sub.keep_expired == true",
+        "then": {
+          "allow": false,
+          "reason": "留样已过期：不可复测（处置登记后归档）"
+        }
+      },
+      {
+        "when": "input.curveNo == nil || input.curveNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺引用曲线（任务必绑可用曲线）"
+        }
+      },
+      {
+        "when": "curve == nil",
+        "then": {
+          "allow": false,
+          "reason": "曲线不存在"
+        }
+      },
+      {
+        "when": "curve != nil && curve.superseded == true",
+        "then": {
+          "allow": false,
+          "reason": "曲线已被替代：禁引用（换用新曲线）"
+        }
+      },
+      {
+        "when": "params.today != nil && curve != nil && date(curve.valid_until) < date(params.today)",
+        "then": {
+          "allow": false,
+          "reason": "曲线已过有效期：禁引用（参数 today 判定，未配置不拦）"
+        }
+      },
+      {
+        "when": "input.qcBatchNo == nil || input.qcBatchNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺质控样（质控判定与提交复核都依赖绑定）"
+        }
+      },
+      {
+        "when": "batch == nil",
+        "then": {
+          "allow": false,
+          "reason": "质控样不存在"
+        }
+      },
+      {
+        "when": "params.today != nil && batch != nil && date(batch.valid_until) < date(params.today)",
+        "then": {
+          "allow": false,
+          "reason": "质控样已过有效期：禁引用"
+        }
+      },
+      {
+        "when": "batch != nil && batch.factor_code != input.factorCode",
+        "then": {
+          "allow": false,
+          "reason": "质控样不适用该检测因子（质控样按因子定制）"
+        }
+      },
+      {
+        "when": "batch != nil && curve != nil && batch.std_batch != nil && curve.std_batch != nil && batch.std_batch == curve.std_batch",
+        "then": {
+          "allow": false,
+          "reason": "质控样与曲线同源批号（同一标液自证无效）：换不同批号的质控样或曲线"
+        }
+      },
+      {
+        "when": "input.qcPlanNo == nil || input.qcPlanNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺质控计划"
+        }
+      },
+      {
+        "when": "plan == nil",
+        "then": {
+          "allow": false,
+          "reason": "质控计划不存在"
+        }
+      },
+      {
+        "when": "plan != nil && plan.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "质控计划已停用"
+        }
+      },
+      {
+        "when": "plan != nil && plan.factor_code != nil && factor != nil && plan.factor_code != input.factorCode",
+        "then": {
+          "allow": false,
+          "reason": "质控计划不适用该因子（专项计划因子不一致；通用计划不受限）"
+        }
+      },
+      {
+        "when": "input.limitNo == nil || input.limitNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺判定依据（限值）"
+        }
+      },
+      {
+        "when": "limitRow == nil",
+        "then": {
+          "allow": false,
+          "reason": "限值不存在"
+        }
+      },
+      {
+        "when": "limitRow != nil && limitRow.st != \"现行\"",
+        "then": {
+          "allow": false,
+          "reason": "判定依据必须为现行限值（备查/已废止禁绑）"
+        }
+      },
+      {
+        "when": "limitRow != nil && factor != nil && limitRow.factor_code != input.factorCode",
+        "then": {
+          "allow": false,
+          "reason": "限值不属于该检测因子"
+        }
+      },
+      {
+        "when": "tester != nil && tester.qual_status == \"expired\"",
+        "then": {
+          "allow": false,
+          "reason": "检测人资格已过期：禁分派任务（资质驱动派工；先续资格再派）"
+        }
+      },
+      {
+        "when": "input.testerNo == nil || input.testerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺检测人"
+        }
+      },
+      {
+        "when": "tester == nil",
+        "then": {
+          "allow": false,
+          "reason": "检测人不在人员台账"
+        }
+      },
+      {
+        "when": "input.equips != nil && len(input.equips) > 0 && len(input.equips) != len(uniq(input.equips))",
+        "then": {
+          "allow": false,
+          "reason": "使用仪器清单有重复编号"
+        }
+      },
+      {
+        "when": "rwRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 RW 不存在（任务号发号依赖）"
+        }
+      },
+      {
+        "when": "input.taskType == \"复测\" && input.retestFromNo == nil",
+        "then": {
+          "allow": false,
+          "reason": "复测任务必须指回原任务（retestFromNo）"
+        }
+      },
+      {
+        "when": "input.taskType == \"复测\" && retestFrom == nil",
+        "then": {
+          "allow": false,
+          "reason": "原任务不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "建任务闸门（绑定七件套 + 防重复）。样品×因子防重复：同一样品同因子只允许一条 正常检测 任务——由唯一性规则闸门承担（beforeLoad 受控读同键查询），并发窗口登记缺口；复测任务不受该约束（走 task_type=复测 + retestFromNo）。注意：本规则不含「同键查重」分支——查重由 modu check 的唯一索引 + 建单入口页面预检承担，模型层 (sample_no, factor_code, task_type) 不建唯一索引以放行同样品同因子的历史重检场景（原型 RW-0101/RW-0118 的修正口径在 README 登记）。 资质驱动派工（L154 补口）：检测人资格过期禁建任务（tester.qual_status == expired 拒）。"
+  },
+  {
+    "id": "lab.task-start-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "curve",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待检测\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待检测的任务能开始检测"
+        }
+      },
+      {
+        "when": "curve == nil",
+        "then": {
+          "allow": false,
+          "reason": "引用曲线不存在（可能已被删除/替代）"
+        }
+      },
+      {
+        "when": "curve != nil && curve.superseded == true",
+        "then": {
+          "allow": false,
+          "reason": "曲线已被替代：换绑后才能开测"
+        }
+      },
+      {
+        "when": "params.today != nil && curve != nil && date(curve.valid_until) < date(params.today)",
+        "then": {
+          "allow": false,
+          "reason": "曲线已过有效期：换绑后才能开测"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "开始检测闸门：曲线可用性再拦一道（建单时校验过，开测时可能已过期/被替代）。"
+  },
+  {
+    "id": "lab.task-record-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"检测中\" && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有检测中/待复核的任务能录入结果"
+        }
+      },
+      {
+        "when": "input.value == nil",
+        "then": {
+          "allow": false,
+          "reason": "缺测定值（记录四类质控可以留空，测定值必填）"
+        }
+      },
+      {
+        "when": "input.recordedAt == nil || input.recordedAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺记录时间"
+        }
+      },
+      {
+        "when": "input.blank != nil && float(input.blank) < 0",
+        "then": {
+          "allow": false,
+          "reason": "空白值不能为负"
+        }
+      },
+      {
+        "when": "input.add != nil && float(input.add) == 0 && input.delta != nil",
+        "then": {
+          "allow": false,
+          "reason": "加标量为 0 时不能录加标增量（回收率无意义）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "录入闸门：测定值必填；质控读数可选（没录的项跳过判定）。qc_verdict/judge 由 compute 插槽的计算规则落列，不收请求体自报。"
+  },
+  {
+    "id": "lab.task-revise-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"检测中\" && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有检测中/待复核的任务能修改测定值（已完成的走复测）"
+        }
+      },
+      {
+        "when": "entity != nil && entity.result_value == nil",
+        "then": {
+          "allow": false,
+          "reason": "还没有原始测定值可修改（先走 lab.task.record）"
+        }
+      },
+      {
+        "when": "input.newValue == nil",
+        "then": {
+          "allow": false,
+          "reason": "缺新测定值"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "修改必须填原因（版本链留痕要求）"
+        }
+      },
+      {
+        "when": "input.reviseAt == nil || input.reviseAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺修改时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "改值闸门：原因必填；ver_history 由 compute concat 追加（只增不改）。"
+  },
+  {
+    "id": "lab.task-consume-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"检测中\" && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有检测中/待复核的任务能登记消耗"
+        }
+      },
+      {
+        "when": "input.consume == nil || len(input.consume) == 0",
+        "then": {
+          "allow": false,
+          "reason": "消耗清单至少一行（{reagentNo, qty, note}）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "消耗登记闸门：结构性校验（清单非空）。逐行超领校验由页面预检 + 盘点/冲销兜底（MBEL 无跨行循环，登记缺口）。"
+  },
+  {
+    "id": "lab.task-submit-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "curve",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"检测中\"",
+        "then": {
+          "allow": false,
+          "reason": "只有检测中的任务能提交复核"
+        }
+      },
+      {
+        "when": "entity != nil && entity.result_value == nil",
+        "then": {
+          "allow": false,
+          "reason": "还没录入测定值：先录入结果再提交"
+        }
+      },
+      {
+        "when": "entity != nil && entity.qc_verdict != \"合格\"",
+        "then": {
+          "allow": false,
+          "reason": "质控未合格（未录入/不完整/不合格都不能提交）：先补齐质控或换绑质控样"
+        }
+      },
+      {
+        "when": "curve == nil",
+        "then": {
+          "allow": false,
+          "reason": "引用曲线不存在"
+        }
+      },
+      {
+        "when": "curve != nil && curve.superseded == true",
+        "then": {
+          "allow": false,
+          "reason": "曲线已被替代：不能提交"
+        }
+      },
+      {
+        "when": "params.today != nil && curve != nil && date(curve.valid_until) < date(params.today)",
+        "then": {
+          "allow": false,
+          "reason": "曲线已过有效期：不能提交"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "提交复核闸门（原型三前置：质控合格 + 曲线可用 + 已录测定值）。质控结论读任务真列（compute 规则算出来的），不信请求体。"
+  },
+  {
+    "id": "lab.task-approve-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "reviewer"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的任务能复核"
+        }
+      },
+      {
+        "when": "input.reviewerNo == nil || input.reviewerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核人"
+        }
+      },
+      {
+        "when": "reviewer == nil",
+        "then": {
+          "allow": false,
+          "reason": "复核人不在人员台账"
+        }
+      },
+      {
+        "when": "entity != nil && input.reviewerNo == entity.tester_no",
+        "then": {
+          "allow": false,
+          "reason": "复核人不能与检测人相同（硬拦截，强制换人）"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核时间"
+        }
+      },
+      {
+        "when": "input.chkData != true || input.chkQc != true || input.chkCurve != true || input.chkEquip != true || input.chkReagent != true",
+        "then": {
+          "allow": false,
+          "reason": "五项核对（原始记录/质控/曲线/器具/药剂）必须全部勾选才能通过"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "复核通过闸门（原型 RCHK 五项 + 人≠人互斥）。核对项以五个布尔入参传入（chkData/chkQc/chkCurve/chkEquip/chkReagent——扁平化是为了守表达式成员链 ≤2 级的平台纪律），compute 里拼回 review_checks json 落列留痕。"
+  },
+  {
+    "id": "lab.task-back-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "reviewer"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待复核\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待复核的任务能退回"
+        }
+      },
+      {
+        "when": "input.reviewerNo == nil || input.reviewerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核人"
+        }
+      },
+      {
+        "when": "reviewer == nil",
+        "then": {
+          "allow": false,
+          "reason": "复核人不在人员台账"
+        }
+      },
+      {
+        "when": "entity != nil && input.reviewerNo == entity.tester_no",
+        "then": {
+          "allow": false,
+          "reason": "退回人不能与检测人相同"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "退回必填原因"
+        }
+      },
+      {
+        "when": "input.reviewAt == nil || input.reviewAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺复核时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "退回闸门：原因必填 + back_count 留痕（compute +1）。"
+  },
+  {
+    "id": "lab.task-exc-disp-check",
+    "resource": "modu_app.lab_task",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺任务号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "任务不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.judge != \"超标\"",
+        "then": {
+          "allow": false,
+          "reason": "只有判定超标的任务需要处置登记"
+        }
+      },
+      {
+        "when": "input.done == nil || input.done < 1 || input.done > 3",
+        "then": {
+          "allow": false,
+          "reason": "处置步骤 done 必须在 1-3（复测确认→原因说明→通报班组）"
+        }
+      },
+      {
+        "when": "input.done != nil && input.done >= 2 && (input.reason == nil || input.reason == \"\")",
+        "then": {
+          "allow": false,
+          "reason": "原因说明步骤起必须填原因"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "超标处置闸门：三步递进；处置不阻断提交复核（原型口径），报告汇集时超标行带处置状态。"
+  }
+]

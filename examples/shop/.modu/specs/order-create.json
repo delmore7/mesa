@@ -1,0 +1,305 @@
+{
+  "version": 2,
+  "id": "order-create",
+  "title": "新建订单",
+  "group": "订单",
+  "description": "建单页：明细行在页面侧组装草稿（DataSelect 选商品 + DataForm 录数量单价 → 加行/删行只改本地 /items），提交时一次性交给 order.create——合计与行小计由命令 compute 槽服务端重算，页面传的金额不参与落库（服务端是唯一裁判）。幂等键是订单号：同号重复提交返回首次结果。",
+  "state": {
+    "/items": [],
+    "/picked": null,
+    "/result": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "hint",
+        "linePicker",
+        "lineForm",
+        "draftTable",
+        "headerForm",
+        "echo"
+      ]
+    },
+    "hint": {
+      "type": "Callout",
+      "props": {
+        "type": "info",
+        "message": "先选商品、填数量单价加行，再填订单头提交。行小计与订单合计都在服务端算——这里看到的只是草稿。"
+      }
+    },
+    "linePicker": {
+      "type": "DataSelect",
+      "props": {
+        "data": {
+          "resource": "modu_app.products",
+          "select": "sku,name,sale_price",
+          "pageSize": 50
+        },
+        "labelFields": [
+          "sku",
+          "name"
+        ],
+        "valueField": "sku",
+        "placeholder": "选商品加入明细行"
+      },
+      "events": {
+        "change": [
+          {
+            "kind": "state.set",
+            "path": "/picked",
+            "value": {
+              "$event": "row"
+            }
+          }
+        ]
+      }
+    },
+    "lineForm": {
+      "type": "DataForm",
+      "props": {
+        "layout": "inline",
+        "submitLabel": "加一行",
+        "fields": [
+          {
+            "name": "qty",
+            "label": "数量",
+            "type": "number",
+            "required": true,
+            "min": 1,
+            "precision": 0
+          },
+          {
+            "name": "price",
+            "label": "单价（留空取商品销售价）",
+            "type": "number",
+            "min": 0,
+            "precision": 2
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "picked != nil",
+              "env": {
+                "picked": {
+                  "$state": "/picked"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/items",
+                "value": {
+                  "$expr": "flatten([(items == nil ? [] : items), [{sku: picked.sku, product_name: picked.name, qty: (v.qty == nil ? 1 : v.qty), unit_price: (v.price == nil ? picked.sale_price : v.price), line_no: (items == nil ? 1 : len(items) + 1)}]])",
+                  "env": {
+                    "items": {
+                      "$state": "/items"
+                    },
+                    "picked": {
+                      "$state": "/picked"
+                    },
+                    "v": {
+                      "$event": "values"
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已加入一行明细（草稿）"
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": "先在上面的选择器里选中商品"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "draftTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/items"
+        },
+        "columns": [
+          "line_no",
+          "sku",
+          "product_name",
+          "qty",
+          "unit_price"
+        ],
+        "rowActions": [
+          {
+            "key": "del",
+            "label": "删除",
+            "danger": true
+          }
+        ],
+        "emptyText": "还没有明细行——选商品后「加一行」"
+      },
+      "events": {
+        "rowAction": [
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "k == \"del\"",
+              "env": {
+                "k": {
+                  "$event": "key"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/items",
+                "value": {
+                  "$expr": "filter(items, .line_no != row.line_no)",
+                  "env": {
+                    "items": {
+                      "$state": "/items"
+                    },
+                    "row": {
+                      "$event": "row"
+                    }
+                  }
+                }
+              },
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已移除该行（草稿）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "headerForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "提交订单",
+        "fields": [
+          {
+            "name": "orderNo",
+            "label": "订单号（幂等键）",
+            "required": true,
+            "placeholder": "如 SO-2026-11-0105"
+          },
+          {
+            "name": "customer",
+            "label": "客户",
+            "required": true
+          },
+          {
+            "name": "orderDate",
+            "label": "订单日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "orgId",
+            "label": "归属组织",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "上海一店",
+                "value": "o-sh1"
+              },
+              {
+                "label": "杭州二店",
+                "value": "o-hz2"
+              },
+              {
+                "label": "华东区",
+                "value": "o-east"
+              }
+            ]
+          },
+          {
+            "name": "remark",
+            "label": "备注（会印在单据上）",
+            "type": "text"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "order.create",
+            "input": {
+              "$expr": "{orderNo: v.orderNo, customer: v.customer, orderDate: v.orderDate, status: \"draft\", remark: v.remark, orgId: v.orgId, items: items}",
+              "env": {
+                "v": {
+                  "$event": "values"
+                },
+                "items": {
+                  "$state": "/items"
+                }
+              }
+            },
+            "into": "/result",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/result/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": {
+                  "$template": "订单已创建（服务端合计 ${/result/data/derived/total}），去「销售订单」页打印"
+                }
+              },
+              {
+                "kind": "state.set",
+                "path": "/items",
+                "value": []
+              }
+            ],
+            "else": [
+              {
+                "kind": "notify",
+                "type": "error",
+                "message": {
+                  "$template": "建单被拒：${/result/error/message}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": {
+        "value": {
+          "$state": "/result"
+        },
+        "label": "命令返回（含 runId / traceId / 服务端算的 derived.total）"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+ "target": { "kind": "page", "id": "task-list" },
+ "tier": "④",
+ "note": "任务页：挂载取数 + 待复核计数 + 行操作打开录结果/复核抽屉。",
+ "setup": {
+  "providers": { "pglite": {
+   "modu_app.lab_task": [
+    { "id": "t-1", "no": "RW-2026-0101", "sample_no": "YP-20261105-001", "order_no": "SP-20261105-01", "factor_code": "YZ-001", "tester_no": "0130", "tester_name": "赵六", "curve_no": "QX-2026-001", "qc_batch_no": "QC-2026-01", "qc_plan_no": "KP-01", "limit_no": "XZ-001", "result_value": 32, "qc_verdict": "合格", "judge": "达标", "status": "待复核", "back_count": 0, "owner_id": "0130", "org_id": "o-lab-1" }
+   ],
+   "modu_app.lab_person": [
+    { "id": "p-1", "no": "0142", "name": "孙八", "team": "管理组", "org_id": "o-lab-mg" }
+   ],
+   "modu_app.lab_sample_order": [], "modu_app.lab_sample_sub": [], "modu_app.lab_factor": [], "modu_app.lab_curve": [], "modu_app.lab_qc_batch": [], "modu_app.lab_qc_plan": [], "modu_app.lab_limit": []
+  } },
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "flows": [
+  { "name": "挂载取数：待复核计数 1", "steps": [ { "mount": true } ],
+    "expect": { "requests": [ { "op": "list", "resource": "modu_app.lab_task" } ], "state": { "/countReview": 1 } } },
+  { "name": "行操作「录结果」预填任务号", "steps": [
+      { "mount": true },
+      { "event": { "element": "table", "name": "rowAction", "payload": { "key": "record", "row": { "no": "RW-2026-0101", "status": "待复核" } } } }
+    ],
+    "expect": { "state": { "/recordOpen": true, "/recordForm/no": "RW-2026-0101" } } },
+  { "name": "行操作「复核通过」预填并打开抽屉", "steps": [
+      { "mount": true },
+      { "event": { "element": "table", "name": "rowAction", "payload": { "key": "approve", "row": { "no": "RW-2026-0101", "status": "待复核" } } } }
+    ],
+    "expect": { "state": { "/approveOpen": true, "/approveForm/no": "RW-2026-0101" } } }
+ ]
+}

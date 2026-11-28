@@ -1,0 +1,197 @@
+[
+  {
+    "id": "lab.cert-check",
+    "resource": "modu_app.lab_cert",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "持证人不在人员台账：先建档再登记证照（beforeLoad 按 personNo 读 lab_person）"
+        }
+      },
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证照台账号（ZL-xxxx）"
+        }
+      },
+      {
+        "when": "input.certType != \"上岗证\" && input.certType != \"采样上岗证\" && input.certType != \"授权签字人资格证\" && input.certType != \"复核人资格证\"",
+        "then": {
+          "allow": false,
+          "reason": "证照类型不在枚举内"
+        }
+      },
+      {
+        "when": "input.certNo == nil || input.certNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证照编号"
+        }
+      },
+      {
+        "when": "input.issuingOrg == nil || input.issuingOrg == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺发证机构"
+        }
+      },
+      {
+        "when": "input.issueDate == nil || input.issueDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺发证日期"
+        }
+      },
+      {
+        "when": "input.attachmentId == nil || input.attachmentId == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺证照扫描件：请先上传扫描件再提交"
+        }
+      },
+      {
+        "when": "input.status != \"normal\" && input.status != \"soon\" && input.status != \"expired\"",
+        "then": {
+          "allow": false,
+          "reason": "证照状态必须是 normal / soon / expired"
+        }
+      },
+      {
+        "when": "(input.validUntil == nil || input.validUntil == \"\") && input.status != \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "长期有效证照状态只能是 normal"
+        }
+      },
+      {
+        "when": "params.today != nil && input.validUntil != nil && input.validUntil != \"\" && input.validUntil < params.today && input.status == \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "有效期已过却标 normal"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "★ 对象存储链路的硬闸门：attachmentId 为空直接拒绝落库，业务表里不会出现「有证照无扫描件」的悬空引用。过期证照仍允许登记（status=expired）——原型口径是只提醒、不阻断业务分派。"
+  },
+  {
+    "id": "lab.cert-renew-check",
+    "resource": "modu_app.lab_cert",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "证照不存在（按 no 定位）"
+        }
+      },
+      {
+        "when": "input.newValidUntil == nil || input.newValidUntil == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "续期后的有效期止必填"
+        }
+      },
+      {
+        "when": "input.newStatus != \"normal\" && input.newStatus != \"soon\"",
+        "then": {
+          "allow": false,
+          "reason": "续期后状态必须即时恢复为 normal / soon，不允许仍是 expired"
+        }
+      },
+      {
+        "when": "entity.valid_until != nil && entity.valid_until != \"\" && input.newValidUntil <= entity.valid_until",
+        "then": {
+          "allow": false,
+          "reason": "新有效期必须晚于原有效期"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "续期闸门。原型「续期后状态即时恢复」在这里落成硬校验：newStatus=expired 直接拒。长期有效证照（valid_until 空）不做先后比较。"
+  },
+  {
+    "id": "lab.cert-update-check",
+    "resource": "modu_app.lab_cert",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "params"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "证照不存在（按台账号定位）"
+        }
+      },
+      {
+        "when": "input.certType != \"上岗证\" && input.certType != \"采样上岗证\" && input.certType != \"授权签字人资格证\" && input.certType != \"复核人资格证\"",
+        "then": {
+          "allow": false,
+          "reason": "证照类型不在可选范围内"
+        }
+      },
+      {
+        "when": "input.certNo == nil || input.certNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "请填写证照编号"
+        }
+      },
+      {
+        "when": "input.issuingOrg == nil || input.issuingOrg == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "请填写发证机构"
+        }
+      },
+      {
+        "when": "input.issueDate == nil || input.issueDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "请填写发证日期"
+        }
+      },
+      {
+        "when": "input.status != \"normal\" && input.status != \"soon\" && input.status != \"expired\"",
+        "then": {
+          "allow": false,
+          "reason": "证照状态不在可选范围内"
+        }
+      },
+      {
+        "when": "(input.validUntil == nil || input.validUntil == \"\") && input.status != \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "长期有效证照只能标为正常"
+        }
+      },
+      {
+        "when": "params.today != nil && input.validUntil != nil && input.validUntil != \"\" && input.validUntil < params.today && input.status == \"normal\"",
+        "then": {
+          "allow": false,
+          "reason": "有效期已过，不能标为正常"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "编辑闸门：台账号与持证人不给改（业务键与归属），其余字段按登记口径校验；扫描件可增删。"
+  }
+]

@@ -1,0 +1,198 @@
+[
+  {
+    "id": "lab.cert.create",
+    "permission": "lab.cert.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "新增人员证照：beforeLoad 按 personNo 读人员台账给规则判存在性；规则强制 attachmentId 非空——上传先发生在页面（Upload mode:server → POST /api/attachments），命令只接过返回的 id 落业务表，文件本体从不在数据源里。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_person",
+          "by": {
+            "no": "$input.personNo"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.cert-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_cert",
+        "values": {
+          "no": "$input.no",
+          "person_no": "$input.personNo",
+          "cert_type": "$input.certType",
+          "cert_no": "$input.certNo",
+          "issuing_org": "$input.issuingOrg",
+          "issue_date": "$input.issueDate",
+          "valid_until": "$input.validUntil",
+          "status": "$input.status",
+          "attachment_id": "$input.attachmentId",
+          "attachment_name": "$input.attachmentName",
+          "attachment_mime": "$input.attachmentMime",
+          "attachment_size": "$input.attachmentSize",
+          "attachments": "$input.attachments",
+          "remark": "$input.remark"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.cert.renew",
+    "permission": "lab.cert.manage",
+    "idempotentBy": [
+      "no",
+      "newValidUntil"
+    ],
+    "note": "证照续期：同一事务写两条——先把续期前的有效期、状态与附件清单归档到 lab_cert_history，再按业务键 no 更新现行证。规则拦 newStatus=expired，保证「续期后状态即时恢复」；历史只增不改。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_cert",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.cert-renew-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_cert_history",
+        "values": {
+          "cert_no_key": "$input.no",
+          "round_no": "$input.roundNo",
+          "person_no": "$entity.person_no",
+          "cert_type": "$entity.cert_type",
+          "cert_no": "$entity.cert_no",
+          "issuing_org": "$entity.issuing_org",
+          "issue_date": "$entity.issue_date",
+          "old_valid_until": "$entity.valid_until",
+          "new_valid_until": "$input.newValidUntil",
+          "old_status": "$entity.status",
+          "new_status": "$input.newStatus",
+          "remark": "$input.remark",
+          "operator": "$input.operator",
+          "happened_at": "$input.happenedAt",
+          "attachments": "$entity.attachments"
+        }
+      },
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_cert",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "valid_until": "$input.newValidUntil",
+          "status": "$input.newStatus",
+          "remark": "$input.remark"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.cert.update",
+    "permission": "lab.cert.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "编辑证照业务信息：按台账号 no 定位，台账号与持证人不可改（业务键与归属），其余字段可改；附件清单可增删。规则与登记共用同一套字段口径。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_cert",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.cert-update-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_cert",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "cert_type": "$input.certType",
+          "cert_no": "$input.certNo",
+          "issuing_org": "$input.issuingOrg",
+          "issue_date": "$input.issueDate",
+          "valid_until": "$input.validUntil",
+          "status": "$input.status",
+          "attachments": "$input.attachments",
+          "attachment_id": "$input.attachmentId",
+          "attachment_name": "$input.attachmentName",
+          "attachment_mime": "$input.attachmentMime",
+          "attachment_size": "$input.attachmentSize",
+          "remark": "$input.remark"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.cert-status.scan",
+    "permission": "lab.scan.run",
+    "idempotentBy": [],
+    "note": "证照有效期扫描（batch）：valid_until 空 = 长期（normal）；过有效期 → expired；未过期的 expired → normal（续期兜底）。到期仅提醒不阻断（原型口径）。",
+    "slots": {},
+    "persist": [],
+    "batch": {
+      "model": "lab_cert",
+      "orderBy": "no",
+      "limit": 2000,
+      "shape": {
+        "row": {
+          "valid_until": "$item.valid_until",
+          "status": "$item.status"
+        }
+      },
+      "steps": [
+        {
+          "expr": "input.today != nil ? date(input.today) : now()",
+          "into": "derived.today_ns"
+        },
+        {
+          "expr": "row.valid_until == nil ? \"normal\" : (date(row.valid_until) < derived.today_ns ? \"expired\" : (params.lab_warn_days != nil && date(row.valid_until) < add_days_ns(derived.today_ns, params.lab_warn_days) ? \"soon\" : (row.status == \"expired\" ? \"normal\" : row.status)))",
+          "into": "derived.status"
+        }
+      ],
+      "persist": [
+        {
+          "kind": "update",
+          "resource": "modu_app.lab_cert",
+          "id": "$item.id",
+          "values": {
+            "status": "$derived.status"
+          }
+        }
+      ],
+      "whenEmpty": "skip"
+    }
+  }
+]

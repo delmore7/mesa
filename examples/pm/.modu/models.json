@@ -1,0 +1,351 @@
+[
+  {
+    "version": 1,
+    "id": "customer",
+    "table": "customers",
+    "title": "客户档案",
+    "columns": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "业务主键：项目外键指向它（不指向隐式 id），种子与用例都能按编码书写"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "industry",
+        "type": "string"
+      },
+      {
+        "name": "contact",
+        "type": "string"
+      },
+      {
+        "name": "phone",
+        "type": "string"
+      },
+      {
+        "name": "note",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text",
+        "note": "self 档的属主列（缺省字段名 owner_id）；password 档无组织树，数据范围只剩 self/tenant 两档"
+      }
+    ],
+    "note": "对标 NocoBase 方案的「关联客户」：项目可挂客户，客户详情页看关联项目历史。"
+  },
+  {
+    "version": 1,
+    "id": "project",
+    "table": "projects",
+    "title": "项目台账",
+    "columns": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "业务主键：任务/里程碑/结项记录都按它引用"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "customer_code",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "enumValues": [
+          "delivery",
+          "internal",
+          "rnd"
+        ],
+        "default": "delivery",
+        "note": "项目类型：交付 / 内部 IT / 研发（NocoBase 方案的适用场景三类）"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enumValues": [
+          "active",
+          "closed"
+        ],
+        "default": "active",
+        "note": "生命周期只有两态：active → closed（由 project.close 命令推进，persist 不允许别的写入口改它——规则守卫）。立项即 active，不再要「计划中」空转态。"
+      },
+      {
+        "name": "manager",
+        "type": "string",
+        "note": "项目经理（iam.json 的 username），展示用；授权仍走权限码"
+      },
+      {
+        "name": "start_date",
+        "type": "date"
+      },
+      {
+        "name": "due_date",
+        "type": "date",
+        "note": "计划完成日期；project.scan 按它 + status 算延期标记"
+      },
+      {
+        "name": "late",
+        "type": "boolean",
+        "default": false,
+        "note": "延期标记：唯一写入口是 project.scan（批量扫描），页面只读——「谁来改标记」只有一个答案，避免进度命令和扫描互相踩"
+      },
+      {
+        "name": "note",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "relations": [
+      {
+        "column": "customer_code",
+        "references": {
+          "model": "customer",
+          "column": "code"
+        }
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_projects_customer",
+        "columns": [
+          "customer_code"
+        ]
+      }
+    ],
+    "optimisticLock": true,
+    "note": "optimisticLock: true → 迁移自动加 version 列；命令通道不校验 ifVersion（modu-server/src/businessTables.ts 记为遗留边界），所以 task.progress 的规则里显式判 expectedVersion（shop inventory.adjust 同款），并发保护说出口而不是假装 DSL 判了。"
+  },
+  {
+    "version": 1,
+    "id": "task",
+    "table": "tasks",
+    "title": "任务",
+    "columns": [
+      {
+        "name": "project_code",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "note": "故事描述：需求背景、验收口径（列表/抽屉里展示，编辑可改）"
+      },
+      {
+        "name": "assignee",
+        "type": "string",
+        "note": "负责人（iam.json 的 username）；看板按它聚合工作量"
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "enumValues": [
+          "high",
+          "normal",
+          "low"
+        ],
+        "default": "normal"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enumValues": [
+          "todo",
+          "doing",
+          "done"
+        ],
+        "default": "todo",
+        "note": "看板三列。结项闸门按它探测：还有 todo/doing 的任务就不许结项"
+      },
+      {
+        "name": "progress",
+        "type": "integer",
+        "default": 0,
+        "note": "0-100；progress 命令把 ≥100 折成 done"
+      },
+      {
+        "name": "start_date",
+        "type": "date"
+      },
+      {
+        "name": "due_date",
+        "type": "date",
+        "note": "截止日期；task.scan 按它 + status 算延期标记"
+      },
+      {
+        "name": "completed_at",
+        "type": "date",
+        "note": "实际完成日期（task.progress 在 status 推到 done 时按显式传入的 today 写入；重开任务清空）。燃尽图用它重建历史剩余线——没有这个时间戳，历史只剩当前状态，燃尽图只能编。"
+      },
+      {
+        "name": "late",
+        "type": "boolean",
+        "default": false,
+        "note": "延期标记：唯一写入口是 task.scan / task.progress（重算当行），页面只读"
+      },
+      {
+        "name": "note",
+        "type": "text"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "relations": [
+      {
+        "column": "project_code",
+        "references": {
+          "model": "project",
+          "column": "code"
+        }
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_tasks_project",
+        "columns": [
+          "project_code"
+        ]
+      }
+    ],
+    "optimisticLock": true,
+    "note": "甘特图（Gantt 物料）直接吃 start_date/due_date 两列（「YYYY-MM-DD 或 ISO」是它的字段口径）。reschedule 拖拽只抛事件，本案例 readonly: true——epoch-ns 没有反向格式化成日期串的内建函数，落库通道缺一环（案例 README 缺口 G2）。"
+  },
+  {
+    "version": 1,
+    "id": "milestone",
+    "table": "milestones",
+    "title": "里程碑",
+    "columns": [
+      {
+        "name": "project_code",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "note": "同项目下唯一（uq 索引）"
+      },
+      {
+        "name": "plan_date",
+        "type": "date"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enumValues": [
+          "pending",
+          "reached"
+        ],
+        "default": "pending",
+        "note": "只有两态。结项闸门探测 pending——「里程碑没清完不许结项」"
+      },
+      {
+        "name": "deliverable",
+        "type": "text",
+        "note": "交付物说明。附件通道（Upload mode: server）在 lab-compliance 案例演示，本案例保持纯文本，不为演示而堆能力"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "relations": [
+      {
+        "column": "project_code",
+        "references": {
+          "model": "project",
+          "column": "code"
+        }
+      }
+    ],
+    "indexes": [
+      {
+        "name": "uq_milestone",
+        "columns": [
+          "project_code",
+          "name"
+        ],
+        "unique": true
+      }
+    ],
+    "note": "NocoBase 方案的「阶段交付物登记」按里程碑挂。"
+  },
+  {
+    "version": 1,
+    "id": "closure",
+    "table": "closures",
+    "title": "结项记录",
+    "columns": [
+      {
+        "name": "project_code",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "summary",
+        "type": "text",
+        "note": "结项纪要：只增不改的台账，一项目可有多条（补记/复盘）"
+      },
+      {
+        "name": "closed_on",
+        "type": "date",
+        "note": "结项日期由表单显式传入——配置里取不到「今天」（平台口径：时间规则显式传参）"
+      },
+      {
+        "name": "closed_by",
+        "type": "string",
+        "note": "执行结项的 actor，$actor 盖章，不由前端自报"
+      },
+      {
+        "name": "owner_id",
+        "type": "text"
+      }
+    ],
+    "relations": [
+      {
+        "column": "project_code",
+        "references": {
+          "model": "project",
+          "column": "code"
+        }
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_closures_project",
+        "columns": [
+          "project_code"
+        ]
+      }
+    ],
+    "note": "对标 NocoBase 的「结项记录（结项报告/工时汇总）」：工时与成本是其「规划中」能力，本案例不模拟；结项事实 + 纪要即可复盘。"
+  }
+]

@@ -1,0 +1,1054 @@
+{
+  "version": 2,
+  "id": "project-list",
+  "title": "项目台账",
+  "group": "项目管理",
+  "description": "项目台账：点行看详情，行操作打开编辑 / 结项抽屉，新建走右上角按钮。",
+  "state": {
+    "/rows": [],
+    "/detailTasks": [],
+    "/detailRow": null,
+    "/detailOpen": false,
+    "/actRow": null,
+    "/actKey": null,
+    "/newOpen": false,
+    "/newResult": null,
+    "/editOpen": false,
+    "/editVals": null,
+    "/editResult": null,
+    "/closeOpen": false,
+    "/closeVals": null,
+    "/closeResult": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "loaderDetailTasks",
+        "statsRow",
+        "board",
+        "newDrawer",
+        "editDrawer",
+        "closeDrawer",
+        "detailDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "项目台账",
+        "subTitle": "点行看详情；行操作里有「编辑」与「结项」"
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "addProject"
+      ]
+    },
+    "addProject": {
+      "type": "Button",
+      "props": {
+        "label": "新建项目",
+        "type": "primary"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.projects",
+          "pageSize": 50,
+          "into": "/rows",
+          "refresh": true,
+          "sort": [
+            {
+              "field": "code",
+              "order": "asc"
+            }
+          ]
+        }
+      ]
+    },
+    "loaderDetailTasks": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "note": "详情抽屉里的关联任务：/detailRow 变化时按项目编码重取",
+      "watch": {
+        "/detailRow": [
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.tasks",
+            "filter": {
+              "project_code": {
+                "$state": "/detailRow/code"
+              }
+            },
+            "sort": [
+              {
+                "field": "due_date",
+                "order": "asc"
+              }
+            ],
+            "pageSize": 100,
+            "into": "/detailTasks",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "statsRow": {
+      "type": "Row",
+      "props": {
+        "gutter": 16
+      },
+      "children": [
+        "c-total",
+        "c-active",
+        "c-closed",
+        "c-late"
+      ]
+    },
+    "c-total": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statTotal"
+      ]
+    },
+    "statTotal": {
+      "type": "Card",
+      "children": [
+        "statTotalValue"
+      ]
+    },
+    "statTotalValue": {
+      "type": "Stat",
+      "props": {
+        "title": "项目总数",
+        "value": {
+          "$computed": "count",
+          "args": {
+            "value": {
+              "$state": "/rows"
+            }
+          }
+        }
+      }
+    },
+    "c-active": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statActive"
+      ]
+    },
+    "statActive": {
+      "type": "Card",
+      "children": [
+        "statActiveValue"
+      ]
+    },
+    "statActiveValue": {
+      "type": "Stat",
+      "props": {
+        "title": "进行中",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "status",
+            "value": "active"
+          }
+        }
+      }
+    },
+    "c-closed": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statClosed"
+      ]
+    },
+    "statClosed": {
+      "type": "Card",
+      "children": [
+        "statClosedValue"
+      ]
+    },
+    "statClosedValue": {
+      "type": "Stat",
+      "props": {
+        "title": "已结项",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "status",
+            "value": "closed"
+          }
+        }
+      }
+    },
+    "c-late": {
+      "type": "Col",
+      "props": {
+        "span": 6
+      },
+      "children": [
+        "statLate"
+      ]
+    },
+    "statLate": {
+      "type": "Card",
+      "children": [
+        "statLateValue"
+      ]
+    },
+    "statLateValue": {
+      "type": "Stat",
+      "props": {
+        "title": "延期",
+        "value": {
+          "$computed": "countWhere",
+          "args": {
+            "rows": {
+              "$state": "/rows"
+            },
+            "field": "late",
+            "value": "true"
+          }
+        }
+      }
+    },
+    "board": {
+      "type": "Card",
+      "children": [
+        "table"
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "code",
+          "name",
+          "customer_code",
+          "type",
+          "status",
+          "manager",
+          "start_date",
+          "due_date",
+          "late"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码",
+            "width": 100
+          },
+          "name": {
+            "title": "项目名称"
+          },
+          "customer_code": {
+            "title": "客户",
+            "width": 90
+          },
+          "type": {
+            "title": "类型",
+            "render": "tag",
+            "valueMap": {
+              "delivery": "交付",
+              "internal": "内部",
+              "rnd": "研发"
+            }
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "valueMap": {
+              "active": "进行中",
+              "closed": "已结项"
+            },
+            "colorMap": {
+              "active": "success",
+              "closed": "default"
+            }
+          },
+          "manager": {
+            "title": "项目经理",
+            "width": 100
+          },
+          "start_date": {
+            "title": "启动日",
+            "render": "date",
+            "width": 110
+          },
+          "due_date": {
+            "title": "计划完成",
+            "render": "date",
+            "width": 110
+          },
+          "late": {
+            "title": "延期",
+            "render": "tag",
+            "valueMap": {
+              "true": "延期",
+              "false": "正常"
+            },
+            "colorMap": {
+              "true": "error",
+              "false": "success"
+            }
+          }
+        },
+        "rowActions": [
+          {
+            "key": "edit",
+            "label": "编辑"
+          },
+          {
+            "key": "close",
+            "label": "结项"
+          }
+        ],
+        "emptyText": "还没有项目：点右上角「新建项目」"
+      },
+      "events": {
+        "rowClick": [
+          {
+            "kind": "state.set",
+            "path": "/detailRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": true
+          }
+        ],
+        "rowAction": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/actKey",
+            "value": {
+              "$event": "key"
+            }
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$expr": "k == \"edit\"",
+              "env": {
+                "k": {
+                  "$state": "/actKey"
+                }
+              }
+            },
+            "then": [
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": true
+              }
+            ],
+            "else": [
+              {
+                "kind": "state.set",
+                "path": "/closeOpen",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "newDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/newOpen"
+        },
+        "title": "新建项目",
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "newForm"
+      ]
+    },
+    "newForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "立项",
+        "fields": [
+          {
+            "name": "code",
+            "label": "项目编码",
+            "required": true,
+            "placeholder": "如 P-2605"
+          },
+          {
+            "name": "name",
+            "label": "项目名称",
+            "required": true
+          },
+          {
+            "name": "customerCode",
+            "label": "客户",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "华信制造（C-1001）",
+                "value": "C-1001"
+              },
+              {
+                "label": "蓝海零售（C-1002）",
+                "value": "C-1002"
+              },
+              {
+                "label": "星辰科技（C-1003）",
+                "value": "C-1003"
+              },
+              {
+                "label": "绿源能源（C-1004）",
+                "value": "C-1004"
+              }
+            ]
+          },
+          {
+            "name": "type",
+            "label": "项目类型",
+            "type": "select",
+            "options": [
+              {
+                "label": "交付项目",
+                "value": "delivery"
+              },
+              {
+                "label": "内部 IT",
+                "value": "internal"
+              },
+              {
+                "label": "研发项目",
+                "value": "rnd"
+              }
+            ]
+          },
+          {
+            "name": "manager",
+            "label": "项目经理",
+            "placeholder": "如 pm.chen"
+          },
+          {
+            "name": "startDate",
+            "label": "启动日期",
+            "type": "date"
+          },
+          {
+            "name": "dueDate",
+            "label": "计划完成",
+            "type": "date"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "project.create",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/newResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/newResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已立项"
+              },
+              {
+                "kind": "state.set",
+                "path": "/newOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.projects",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "code",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": {
+          "$template": "编辑项目：${/actRow/name}"
+        },
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editForm"
+      ]
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存修改",
+        "initialValues": {
+          "code": {
+            "$state": "/actRow/code"
+          },
+          "name": {
+            "$state": "/actRow/name"
+          },
+          "customerCode": {
+            "$state": "/actRow/customer_code"
+          },
+          "type": {
+            "$state": "/actRow/type"
+          },
+          "manager": {
+            "$state": "/actRow/manager"
+          },
+          "startDate": {
+            "$state": "/actRow/start_date"
+          },
+          "dueDate": {
+            "$state": "/actRow/due_date"
+          },
+          "note": {
+            "$state": "/actRow/note"
+          }
+        },
+        "fields": [
+          {
+            "name": "code",
+            "label": "项目编码",
+            "readonly": true
+          },
+          {
+            "name": "name",
+            "label": "项目名称",
+            "required": true
+          },
+          {
+            "name": "customerCode",
+            "label": "客户",
+            "type": "select",
+            "required": true,
+            "options": [
+              {
+                "label": "华信制造（C-1001）",
+                "value": "C-1001"
+              },
+              {
+                "label": "蓝海零售（C-1002）",
+                "value": "C-1002"
+              },
+              {
+                "label": "星辰科技（C-1003）",
+                "value": "C-1003"
+              },
+              {
+                "label": "绿源能源（C-1004）",
+                "value": "C-1004"
+              }
+            ]
+          },
+          {
+            "name": "type",
+            "label": "项目类型",
+            "type": "select",
+            "options": [
+              {
+                "label": "交付项目",
+                "value": "delivery"
+              },
+              {
+                "label": "内部 IT",
+                "value": "internal"
+              },
+              {
+                "label": "研发项目",
+                "value": "rnd"
+              }
+            ]
+          },
+          {
+            "name": "manager",
+            "label": "项目经理"
+          },
+          {
+            "name": "startDate",
+            "label": "启动日期",
+            "type": "date"
+          },
+          {
+            "name": "dueDate",
+            "label": "计划完成",
+            "type": "date"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/editVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "project.update",
+            "input": {
+              "code": {
+                "$state": "/actRow/code"
+              },
+              "name": {
+                "$state": "/editVals/name"
+              },
+              "customerCode": {
+                "$state": "/editVals/customerCode"
+              },
+              "type": {
+                "$state": "/editVals/type"
+              },
+              "manager": {
+                "$state": "/editVals/manager"
+              },
+              "startDate": {
+                "$state": "/editVals/startDate"
+              },
+              "dueDate": {
+                "$state": "/editVals/dueDate"
+              },
+              "note": {
+                "$state": "/editVals/note"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/editResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已保存"
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.projects",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "code",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "closeDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/closeOpen"
+        },
+        "title": {
+          "$template": "结项：${/actRow/name}"
+        },
+        "width": 640,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/closeOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "closeHint",
+        "closeForm"
+      ]
+    },
+    "closeHint": {
+      "type": "Text",
+      "props": {
+        "type": "secondary",
+        "text": "结项前会检查：没有未开始 / 进行中的任务，且没有未达成的里程碑。"
+      }
+    },
+    "closeForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "确认结项",
+        "fields": [
+          {
+            "name": "closedOn",
+            "label": "结项日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "summary",
+            "label": "结项纪要",
+            "type": "textarea",
+            "required": true,
+            "placeholder": "交付了什么、遗留什么（进结项记录台账）"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/closeVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "project.close",
+            "input": {
+              "code": {
+                "$state": "/actRow/code"
+              },
+              "closedOn": {
+                "$state": "/closeVals/closedOn"
+              },
+              "summary": {
+                "$state": "/closeVals/summary"
+              }
+            },
+            "into": "/closeResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/closeResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已结项：结项纪要走入结项记录"
+              },
+              {
+                "kind": "state.set",
+                "path": "/closeOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.projects",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "code",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/detailOpen"
+        },
+        "title": {
+          "$template": "项目详情：${/detailRow/name}"
+        },
+        "width": 720,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "detail",
+        "detailHead",
+        "detailTable"
+      ]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/detailRow"
+        },
+        "columns": [
+          "code",
+          "name",
+          "customer_code",
+          "type",
+          "status",
+          "manager",
+          "start_date",
+          "due_date",
+          "note"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码"
+          },
+          "name": {
+            "title": "项目名称"
+          },
+          "customer_code": {
+            "title": "客户"
+          },
+          "type": {
+            "title": "类型"
+          },
+          "status": {
+            "title": "状态"
+          },
+          "manager": {
+            "title": "项目经理"
+          },
+          "start_date": {
+            "title": "启动日",
+            "render": "date"
+          },
+          "due_date": {
+            "title": "计划完成",
+            "render": "date"
+          },
+          "note": {
+            "title": "备注"
+          }
+        }
+      }
+    },
+    "detailHead": {
+      "type": "Text",
+      "props": {
+        "strong": true,
+        "text": "任务"
+      }
+    },
+    "detailTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/detailTasks"
+        },
+        "columns": [
+          "title",
+          "description",
+          "assignee",
+          "status",
+          "progress",
+          "due_date",
+          "late"
+        ],
+        "columnStyle": {
+          "title": {
+            "title": "任务"
+          },
+          "assignee": {
+            "title": "负责人",
+            "width": 100
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "valueMap": {
+              "todo": "未开始",
+              "doing": "进行中",
+              "done": "已完成"
+            },
+            "colorMap": {
+              "todo": "default",
+              "doing": "processing",
+              "done": "success"
+            }
+          },
+          "progress": {
+            "title": "进度",
+            "render": "progress",
+            "width": 140
+          },
+          "due_date": {
+            "title": "截止",
+            "render": "date",
+            "width": 110
+          },
+          "late": {
+            "title": "延期",
+            "render": "tag",
+            "valueMap": {
+              "true": "延期",
+              "false": "正常"
+            },
+            "colorMap": {
+              "true": "error",
+              "false": "success"
+            }
+          },
+          "description": {
+            "title": "故事描述",
+            "width": 240
+          }
+        },
+        "size": "small",
+        "emptyText": "该项目暂无任务"
+      }
+    }
+  }
+}

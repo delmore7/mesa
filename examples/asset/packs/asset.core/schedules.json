@@ -1,0 +1,12 @@
+[
+ {
+  "id": "asset.borrow.overdue-scan",
+  "cron": "15 8 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "asset.overdue.scan",
+  "actor": "u-scheduler",
+  "input": { "source": "timer" },
+  "note": "每天 08:15 扫一遍逾期标记。input 不带 today：调度 input 是静态 JSON 取不到动态时间（shop 案例 G6 缺口同款），asset.overdue.scan 的 steps 回退 now() 墙钟，调度路径照样算对。runMissed = 进程停机错过的那次补跑一次。actor 必须是 iam.json 里存在的用户——调度身份同样要过命令权限判定（r-sched 角色只有 asset.scan 一个命令码）。"
+ }
+]

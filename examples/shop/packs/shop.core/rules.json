@@ -1,0 +1,85 @@
+[
+  {
+    "id": "stock.in-check",
+    "resource": "modu_app.stock_moves",
+    "kind": "judge",
+    "inputs": ["input", "product", "entity", "params"],
+    "rules": [
+      { "when": "input.qty == nil || input.qty <= 0", "then": { "allow": false, "reason": "入库数量必须是正整数" } },
+      { "when": "input.orgId == nil", "then": { "allow": false, "reason": "入库必须声明归属组织（org_id 由请求携带，服务端不会自动盖章——见案例 README 的平台缺口段）" } },
+      { "when": "product == nil", "then": { "allow": false, "reason": "商品不存在：先在商品主数据里建这一行" } },
+      { "when": "entity == nil", "then": { "allow": false, "reason": "该仓没有这张商品的库存台账行：先建账再入库（声明式 persist 没有 if-not-exists 形态）" } },
+      { "when": "params.closed_period != nil && input.period == params.closed_period", "then": { "allow": false, "reason": "账期已关账，禁止入账" } }
+    ],
+    "default": "auto",
+    "note": "入库闸门：数量/归属/主数据存在性/台账存在性/关账期。阈值读参数表（params.closed_period），改阈值不发版；参数为空时用 != nil 短路，绝不因为「没配」就误拦。多条校验合并成一条规则：decision 以最后赋值为准，禁止多规则分写（docs/formal/SEMANTICS.md §5.4）。"
+  },
+  {
+    "id": "stock.out-check",
+    "resource": "modu_app.stock_moves",
+    "kind": "judge",
+    "inputs": ["input", "entity", "derived", "params"],
+    "rules": [
+      { "when": "input.qty == nil || input.qty <= 0", "then": { "allow": false, "reason": "出库数量必须是正整数" } },
+      { "when": "entity == nil", "then": { "allow": false, "reason": "库存台账没有这一行，无从扣减" } },
+      { "when": "input.qty > entity.qty", "then": { "allow": false, "reason": "库存不足，无法出库" } },
+      { "when": "params.closed_period != nil && input.period == params.closed_period", "then": { "allow": false, "reason": "账期已关账，禁止出账" } },
+      { "when": "params.max_out_amount != nil && derived.amount > params.max_out_amount", "then": { "allow": false, "reason": "单笔出库金额超过闸门（参数 max_out_amount）" } }
+    ],
+    "default": "auto",
+    "note": "出库闸门：负库存是第一杀手。判定读事务内受控读的 entity（validate 插槽的跨行只读，§3.4.2），不读前端传来的余额。"
+  },
+  {
+    "id": "inventory.adjust-check",
+    "resource": "modu_app.inventories",
+    "kind": "judge",
+    "inputs": ["input", "entity", "params"],
+    "rules": [
+      { "when": "entity == nil", "then": { "allow": false, "reason": "库存台账没有这一行" } },
+      { "when": "input.new_qty == nil || input.new_qty < 0", "then": { "allow": false, "reason": "调整后库存不能为负" } },
+      { "when": "input.expectedVersion != nil && input.expectedVersion != entity.version", "then": { "allow": false, "reason": "数据已被他人修改（版本不符），请刷新后重试" } },
+      { "when": "params.max_adjust != nil && input.new_qty - entity.qty > params.max_adjust", "then": { "allow": false, "reason": "单次调增超过上限（参数 max_adjust）" } },
+      { "when": "params.max_adjust != nil && entity.qty - input.new_qty > params.max_adjust", "then": { "allow": false, "reason": "单次调减超过上限（参数 max_adjust）" } }
+    ],
+    "default": "auto",
+    "note": "调库存闸门。⚠️ 版本判定写在这里，而不是靠 persist 的 ifVersion：业务表（modu_app.*）的 update 走 updateSql，命令通道**不校验** ifVersion（modu-server/src/businessTables.ts:126 明确记为遗留边界；真正的 409 VERSION_CONFLICT 在页面写网关 dataProxy）。所以案例把并发保护说出口——规则判，而不是假装 DSL 判了。"
+  },
+  {
+    "id": "replenish.confirm-check",
+    "resource": "modu_app.replenish_tasks",
+    "kind": "judge",
+    "inputs": ["input", "entity"],
+    "rules": [
+      { "when": "entity == nil", "then": { "allow": false, "reason": "补货单不存在" } },
+      { "when": "entity.status != \"open\"", "then": { "allow": false, "reason": "只有待处理（open）的补货单可以确认" } },
+      { "when": "input.status != \"confirmed\" && input.status != \"ignored\"", "then": { "allow": false, "reason": "status 只能是 confirmed 或 ignored" } }
+    ],
+    "default": "auto",
+    "note": "状态推进的守卫写在规则里，机器可读；状态机（machines.json）留到案例二 leave 一起上——本案例的重点是数据范围与写管道。"
+  },
+  {
+    "id": "replenish.suggest-qty",
+    "resource": "modu_app.inventories",
+    "kind": "compute",
+    "inputs": ["row"],
+    "expr": "row.reorder_point == nil ? 0 : (row.qty >= row.reorder_point ? 0 : row.reorder_point - row.qty)",
+    "note": "补货建议量 = 补货点 − 现有量（够用即 0）。compute 规则可被 batch 的 steps 与页面共用；补货点为空的行按「不建议」处理，而不是拿 nil 去做减法污染整批。"
+  },
+  {
+    "id": "order.create-check",
+    "resource": "modu_app.sales_orders",
+    "kind": "judge",
+    "inputs": ["input"],
+    "rules": [
+      { "when": "input.orderNo == nil || input.orderNo == \"\"", "then": { "allow": false, "reason": "订单号必填" } },
+      { "when": "input.customer == nil || input.customer == \"\"", "then": { "allow": false, "reason": "客户必填" } },
+      { "when": "input.orderDate == nil || input.orderDate == \"\"", "then": { "allow": false, "reason": "订单日期必填" } },
+      { "when": "input.items == nil || len(input.items) == 0", "then": { "allow": false, "reason": "订单至少要有一行明细" } },
+      { "when": "any(input.items, .sku == nil || .sku == \"\")", "then": { "allow": false, "reason": "每一行明细都必须指定商品" } },
+      { "when": "any(input.items, .qty == nil || .qty <= 0)", "then": { "allow": false, "reason": "明细数量必须是正整数" } },
+      { "when": "any(input.items, .unit_price == nil || .unit_price < 0)", "then": { "allow": false, "reason": "明细单价不能为负" } }
+    ],
+    "default": "auto",
+    "note": "建单闸门：头字段必填 + 明细行逐行校验（any 聚合谓词，MBEL 0.5.0 管道方言）。明细行的数量/单价合法性必须写在规则里——compute 槽在 validate 之前跑，投影表达式里已对缺位记 0 短路（沿 stock 命令的 note 口径），规则负责给出**人话拒绝理由**而不是让 EXPR_TYPE_ERROR 先炸。商品存在性由数据库外键（sales_order_items.sku → products.sku）兜底，撞 FK 是 SQL 错误而非业务拒绝。"
+  }
+]

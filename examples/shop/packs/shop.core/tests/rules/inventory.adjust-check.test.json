@@ -1,0 +1,70 @@
+{
+  "target": { "kind": "rule", "id": "inventory.adjust-check" },
+  "tier": "①",
+  "note": "人工调库存的闸门。版本不符这一条是案例的重点：业务表（modu_app.*）的命令通道 update 不校验 ifVersion，所以并发保护必须由规则说出口（见规则 note 与 businessTables.ts:126）。",
+  "cases": [
+    {
+      "name": "盘点纠错走 default（版本对得上）",
+      "env": {
+        "input": { "new_qty": 96, "expectedVersion": 3 },
+        "entity": { "id": "inv-1", "qty": 100, "version": 3 },
+        "params": { "max_adjust": 200 }
+      },
+      "expect": "auto"
+    },
+    {
+      "name": "版本不符：他人已改，拒绝并提示刷新",
+      "env": {
+        "input": { "new_qty": 96, "expectedVersion": 2 },
+        "entity": { "id": "inv-1", "qty": 100, "version": 3 },
+        "params": { "max_adjust": 200 }
+      },
+      "expect": { "allow": false, "reason": "数据已被他人修改（版本不符），请刷新后重试" }
+    },
+    {
+      "name": "前端没带版本（不声明即不判，但负数照样拦）",
+      "env": {
+        "input": { "new_qty": -5 },
+        "entity": { "id": "inv-1", "qty": 100, "version": 3 },
+        "params": { "max_adjust": 200 }
+      },
+      "expect": { "allow": false, "reason": "调整后库存不能为负" }
+    },
+    {
+      "name": "台账无此行",
+      "env": {
+        "input": { "new_qty": 10, "expectedVersion": 1 },
+        "entity": null,
+        "params": { "max_adjust": 200 }
+      },
+      "expect": { "allow": false, "reason": "库存台账没有这一行" }
+    },
+    {
+      "name": "调增超过上限（参数 max_adjust）",
+      "env": {
+        "input": { "new_qty": 400, "expectedVersion": 3 },
+        "entity": { "id": "inv-1", "qty": 100, "version": 3 },
+        "params": { "max_adjust": 200 }
+      },
+      "expect": { "allow": false, "reason": "单次调增超过上限（参数 max_adjust）" }
+    },
+    {
+      "name": "调减超过上限（参数 max_adjust）",
+      "env": {
+        "input": { "new_qty": 0, "expectedVersion": 3 },
+        "entity": { "id": "inv-1", "qty": 300, "version": 3 },
+        "params": { "max_adjust": 200 }
+      },
+      "expect": { "allow": false, "reason": "单次调减超过上限（参数 max_adjust）" }
+    },
+    {
+      "name": "上限未配置时不误拦",
+      "env": {
+        "input": { "new_qty": 100000, "expectedVersion": 3 },
+        "entity": { "id": "inv-1", "qty": 100, "version": 3 },
+        "params": {}
+      },
+      "expect": "auto"
+    }
+  ]
+}

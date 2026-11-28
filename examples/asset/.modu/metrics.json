@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "note": "per-requirement 层级声明（roadmap §9.7 第三域数据点，含第二波 13–16）；由 verify:zcr 复算 ZCR/EIR",
+ "requirements": [
+  {
+   "id": "asset-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "borrow-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "stocktake-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "asset-create",
+   "layer": "C0"
+  },
+  {
+   "id": "asset-borrow-machine",
+   "layer": "C0"
+  },
+  {
+   "id": "asset-return-machine",
+   "layer": "C0"
+  },
+  {
+   "id": "asset-retire-machine",
+   "layer": "C0"
+  },
+  {
+   "id": "stocktake-scan-batch",
+   "layer": "C0"
+  },
+  {
+   "id": "stocktake-confirm",
+   "layer": "C0"
+  },
+  {
+   "id": "org-scope-own-org-subtree",
+   "layer": "C0"
+  },
+  {
+   "id": "seeds",
+   "layer": "C0"
+  },
+  {
+   "id": "dsl-tests",
+   "layer": "C0"
+  },
+  {
+   "id": "overdue-scan-schedule",
+   "layer": "C0"
+  },
+  {
+   "id": "borrow-receipt-attachment",
+   "layer": "C0"
+  },
+  {
+   "id": "asset-overview-charts",
+   "layer": "C0"
+  },
+  {
+   "id": "borrow-events-webhook",
+   "layer": "C0"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+[
+ {
+  "log_date": "2026-11-05",
+  "room": "理化室",
+  "temp": 22.5,
+  "humidity": 55,
+  "by_no": "0130",
+  "note": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "log_date": "2026-11-05",
+  "room": "天平室",
+  "temp": 21.8,
+  "humidity": 52,
+  "by_no": "0130",
+  "note": null,
+  "org_id": "o-lab-1"
+ },
+ {
+  "log_date": "2026-11-06",
+  "room": "消解间",
+  "temp": 24.1,
+  "humidity": 58,
+  "by_no": "0130",
+  "note": "通风正常",
+  "org_id": "o-lab-1"
+ }
+]

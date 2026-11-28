@@ -1,0 +1,37 @@
+{
+  "target": { "kind": "rule", "id": "task.progress-check" },
+  "tier": "①",
+  "note": "进度更新闸门。版本判定写在规则里而不是靠 persist 的 ifVersion：业务表的命令通道不校验 ifVersion（shop inventory.adjust-check 记过这笔账），页面写全走命令时规则就是唯一闸门。expectedVersion 可选（看板拖拽不带版本）。",
+  "cases": [
+    {
+      "name": "正常更新走 default",
+      "env": { "input": { "taskId": "t-002", "progress": 80 }, "entity": { "id": "t-002", "status": "doing", "version": 3 } },
+      "expect": "auto"
+    },
+    {
+      "name": "任务不存在",
+      "env": { "input": { "taskId": "t-99", "progress": 10 }, "entity": null },
+      "expect": { "allow": false, "reason": "任务不存在" }
+    },
+    {
+      "name": "进度越界（>100）",
+      "env": { "input": { "taskId": "t-002", "progress": 120 }, "entity": { "id": "t-002", "status": "doing", "version": 3 } },
+      "expect": { "allow": false, "reason": "进度必须是 0-100 的整数" }
+    },
+    {
+      "name": "进度越界（负数）",
+      "env": { "input": { "taskId": "t-002", "progress": -1 }, "entity": { "id": "t-002", "status": "doing", "version": 3 } },
+      "expect": { "allow": false, "reason": "进度必须是 0-100 的整数" }
+    },
+    {
+      "name": "版本不符（并发写）",
+      "env": { "input": { "taskId": "t-002", "progress": 80, "expectedVersion": 2 }, "entity": { "id": "t-002", "status": "doing", "version": 3 } },
+      "expect": { "allow": false, "reason": "数据已被他人修改（版本不符），请刷新后重试" }
+    },
+    {
+      "name": "不带版本不判（看板拖拽路径）",
+      "env": { "input": { "taskId": "t-002", "status": "doing" }, "entity": { "id": "t-002", "status": "todo", "version": 5 } },
+      "expect": "auto"
+    }
+  ]
+}

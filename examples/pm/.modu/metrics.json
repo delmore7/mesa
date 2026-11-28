@@ -1,0 +1,54 @@
+{
+ "version": 1,
+ "note": "交付范围按 examples/pm/README.md 的六页 + 结项探针 + 扫描 + 权限 + 种子 + 测试",
+ "requirements": [
+  {
+   "id": "pm-overview-page",
+   "layer": "C0"
+  },
+  {
+   "id": "project-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "task-board-page",
+   "layer": "C0"
+  },
+  {
+   "id": "milestone-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "customer-list-page",
+   "layer": "C0"
+  },
+  {
+   "id": "overdue-board-page",
+   "layer": "C0"
+  },
+  {
+   "id": "project-close-probe",
+   "layer": "C0"
+  },
+  {
+   "id": "task-progress",
+   "layer": "C0"
+  },
+  {
+   "id": "overdue-scan-schedules",
+   "layer": "C0"
+  },
+  {
+   "id": "password-tier-permissions",
+   "layer": "C0"
+  },
+  {
+   "id": "seeds",
+   "layer": "C0"
+  },
+  {
+   "id": "dsl-tests",
+   "layer": "C0"
+  }
+ ]
+}

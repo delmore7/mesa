@@ -1,0 +1,197 @@
+[
+  {
+    "id": "lab.plan-create-check",
+    "resource": "modu_app.lab_sample_plan",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "owner",
+      "seqRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（新建单据类命令统一 ticket 幂等，防双击/重试重复建档）"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划名称"
+        }
+      },
+      {
+        "when": "input.pointCode == nil || input.pointCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样点位（字典码）"
+        }
+      },
+      {
+        "when": "input.way == nil || input.way == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样方式"
+        }
+      },
+      {
+        "when": "input.freq == nil || input.freq == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺频次"
+        }
+      },
+      {
+        "when": "input.items == nil || len(input.items) == 0",
+        "then": {
+          "allow": false,
+          "reason": "检测项目至少一项（因子代码数组）"
+        }
+      },
+      {
+        "when": "input.planFrom == nil || input.planFrom == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划起始日"
+        }
+      },
+      {
+        "when": "input.planTo == nil || input.planTo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划截止日"
+        }
+      },
+      {
+        "when": "input.planTo < input.planFrom",
+        "then": {
+          "allow": false,
+          "reason": "计划截止早于起始"
+        }
+      },
+      {
+        "when": "input.ownerNo == nil || input.ownerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺负责人工号"
+        }
+      },
+      {
+        "when": "owner == nil",
+        "then": {
+          "allow": false,
+          "reason": "负责人不在人员台账（beforeLoad 受控读）"
+        }
+      },
+      {
+        "when": "seqRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 CY 不存在：先在「编号规则」页配置（发号依赖）"
+        }
+      },
+      {
+        "when": "seqRule != nil && seqRule.enabled == false",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 CY 已停用：停用规则不参与发号"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "采样计划建档闸门。必填先拦（受控读 by 键为 undefined 会静默绑首行——引擎语义，规则必须先于绑定的使用拦住必填）；计划截止 ≥ 起始；负责人真实存在。"
+  },
+  {
+    "id": "lab.plan-update-check",
+    "resource": "modu_app.lab_sample_plan",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "owner"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样计划不存在（按计划号定位）"
+        }
+      },
+      {
+        "when": "input.name == nil || input.name == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺计划名称"
+        }
+      },
+      {
+        "when": "input.items == nil || len(input.items) == 0",
+        "then": {
+          "allow": false,
+          "reason": "检测项目至少一项"
+        }
+      },
+      {
+        "when": "input.planTo < input.planFrom",
+        "then": {
+          "allow": false,
+          "reason": "计划截止早于起始"
+        }
+      },
+      {
+        "when": "owner == nil",
+        "then": {
+          "allow": false,
+          "reason": "负责人不在人员台账"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "采样计划编辑闸门：计划号不可改。"
+  },
+  {
+    "id": "lab.plan-toggle-check",
+    "resource": "modu_app.lab_sample_plan",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样计划不存在"
+        }
+      },
+      {
+        "when": "input.enabled != true && input.enabled != false",
+        "then": {
+          "allow": false,
+          "reason": "enabled 必须是布尔值"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "采样计划启停闸门：停用不影响已生成单据（原型口径）。"
+  },
+  {
+    "id": "lab.plan-gen-mark",
+    "resource": "modu_app.lab_plan_gen",
+    "kind": "compute",
+    "inputs": [
+      "row",
+      "today",
+      "byPlan",
+      "spRule",
+      "ypRule"
+    ],
+    "expr": "today == \"\" ? [] : (row.enabled == false ? [] : (row.plan_to < today ? [] : (row.items == nil || len(row.items) == 0 ? [] : (get(byPlan, row.no) != nil ? [] : [fromPairs([[\"gen_key\", row.no + \"|\" + today], [\"plan_no\", row.no], [\"gen_date\", today], [\"stype\", row.stype ?? \"液体\"], [\"point_code\", row.point_code], [\"way\", row.way], [\"items\", row.items], [\"owner_no\", row.owner_no], [\"owner_name\", row.owner_name], [\"org_id\", row.org_id], [\"sp_format\", spRule.format], [\"sp_start\", spRule.start_value], [\"yp_format\", ypRule.format], [\"yp_start\", ypRule.start_value], [\"status\", \"待生成\"]])]))))",
+    "note": "计划自动建单的行级判定（mark）：今日源缺位 → 整批空转（调度 input 静态，业务日 = params.today，input.today 是测试/手动覆盖）；停用 / 已过截止 / 无检测项目 / 当日已生成（台账 groupBy 去重）都返回空数组 = 该行跳过；命中则构造一条台账行（编号规则模板/起始值快照进行内——dispatch 的 sequence 在 batch 内逐行执行，无法再受控读规则行）。返回空数组时 insertMany 零行 = no-op。"
+  }
+]

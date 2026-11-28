@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-26",
+  "capabilities": {
+    "total": 75,
+    "byStatus": {
+      "available": 75
+    },
+    "byKind": {
+      "field": 11,
+      "view": 20,
+      "action": 12,
+      "logic": 13,
+      "permission": 5,
+      "ops": 7,
+      "pack": 2,
+      "product": 5
+    }
+  },
+  "gaps": {
+    "total": 57,
+    "byStatus": {
+      "delivered": 53,
+      "rejected": 1,
+      "open": 3
+    },
+    "open": 3
+  },
+  "claims": {
+    "total": 178
+  },
+  "proxy": {
+    "availableRatio": 100,
+    "gapDeliveryRatio": 93
+  }
+}

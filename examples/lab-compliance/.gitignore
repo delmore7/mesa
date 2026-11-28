@@ -1,0 +1,22 @@
+# 项目本地运行产物（配置本身要进版本库）
+dist/
+node_modules/
+*.log
+.DS_Store
+
+# 本机运行态：MCP 审计日志与提案暂存（studio-scope.md §8；不进版本库）
+.modu/audit/
+.modu/proposals/
+
+# 数据库（PGlite dataDir）：里面有 modu_auth_credential（口令摘要）与审计数据。
+# **绝不能进版本库**——提交它等于把凭据摘要与审计历史公开（AGENTS.md §八 凭据纪律）。
+# 可提交的只有配置：project.json / specs / models / menus / rules / commands /
+# integrations / schedules / datasources / theme / iam / system / tests。
+.modu/.data/
+# 备份/恢复产物（modu backup 的落点，含完整库快照，同样不进版本库）
+.modu/.backup/
+# 本地运行状态（端口/进程号）
+.modu/apps.state.json
+.modu/logs/
+# 附件本体（modu 自有对象存储的文件落点；业务表只存 id，文件本体不进版本库）
+.modu/attachments/

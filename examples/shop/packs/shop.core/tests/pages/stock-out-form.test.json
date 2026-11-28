@@ -1,0 +1,145 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "stock-out-form"
+  },
+  "tier": "④",
+  "note": "出库页 = 写管道 + 拒绝留痕的读侧：mount 只读 modu_app.stock_rejects（GET），写走命令。留痕表有没有行，是「今天为什么没出成库」的唯一凭据。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.stock_rejects": [
+          {
+            "id": "rj-1",
+            "sku": "P-1001",
+            "qty": 999,
+            "reason": "库存不足，无法出库",
+            "ref": "SO-OLD-0001",
+            "period": "2026-11",
+            "org_id": "o-sh1"
+          }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.inventories": [
+          {
+            "id": "inv-1",
+            "sku": "P-1001",
+            "warehouse_id": "w-sh1",
+            "qty": 30,
+            "avg_cost": 2.5,
+            "org_id": "o-sh1"
+          }
+        ],
+        "modu_app.stock_moves": [],
+        "modu_app.stock_rejects": []
+      },
+      "params": {
+        "closed_period": "2026-10",
+        "max_out_amount": 100
+      },
+      "clock": "2026-11-05T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载只发 GET：拒绝留痕列表进状态",
+      "steps": [
+        {
+          "mount": true
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "op": "list",
+            "resource": "modu_app.stock_rejects"
+          }
+        ],
+        "state": {
+          "/rejects": [
+            {
+              "id": "rj-1",
+              "sku": "P-1001",
+              "qty": 999,
+              "reason": "库存不足，无法出库",
+              "ref": "SO-OLD-0001",
+              "period": "2026-11",
+              "org_id": "o-sh1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "正常出库 → success 通知",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 10,
+                "ref": "SO-UI-0001",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": true
+        },
+        "notified": [
+          {
+            "type": "success",
+            "message": "已出库"
+          }
+        ]
+      }
+    },
+    {
+      "name": "库存不足 → 通知里带规则理由 + 「已落拒绝留痕表」",
+      "steps": [
+        {
+          "event": {
+            "element": "form",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "sku": "P-1001",
+                "warehouseId": "w-sh1",
+                "qty": 999,
+                "ref": "SO-UI-0002",
+                "period": "2026-11",
+                "orgId": "o-sh1"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result/ok": false
+        },
+        "notified": [
+          {
+            "type": "error",
+            "message": "库存不足，无法出库"
+          },
+          {
+            "type": "error",
+            "message": "已落拒绝留痕表"
+          }
+        ]
+      }
+    }
+  ]
+}

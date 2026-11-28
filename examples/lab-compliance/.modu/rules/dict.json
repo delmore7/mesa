@@ -1,0 +1,62 @@
+[
+  {
+    "id": "lab.dict-item-check",
+    "resource": "modu_app.lab_dict_item",
+    "kind": "judge",
+    "inputs": [
+      "input"
+    ],
+    "rules": [
+      {
+        "when": "input.dictType == nil || input.dictType == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺字典类型（如 采样点位/岗位/使用场所）"
+        }
+      },
+      {
+        "when": "input.code == nil || input.code == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺字典码（业务表存 code 不存文案）"
+        }
+      },
+      {
+        "when": "input.label == nil || input.label == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺显示名"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "字典项闸门：类型/码/显示名必填。唯一性由 (dict_type, code) 复合唯一索引兜底——建档重复直接撞库错误，不靠规则查重。"
+  },
+  {
+    "id": "lab.dict-item-update-check",
+    "resource": "modu_app.lab_dict_item",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity"
+    ],
+    "rules": [
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "字典项不存在（按 dict_type + code 定位）"
+        }
+      },
+      {
+        "when": "input.label == nil || input.label == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺显示名"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "字典项编辑闸门：类型与码不可改（被业务表引用），可改显示名/排序/启停。"
+  }
+]

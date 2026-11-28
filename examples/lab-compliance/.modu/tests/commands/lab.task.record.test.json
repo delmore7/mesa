@@ -1,0 +1,726 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.task.record"
+ },
+ "tier": "④",
+ "note": "录入检验结果：四类质控判定（空白≤dl / RPD / 质控样偏差 / 加标回收）与限值判定（max/range/nd）由计算规则算出落列——阈值全部来自数据行，请求体自报无效。record 幂等键 = no（一任务录一次），所以每个用例用不同任务；store 断言按用例顺序累计。",
+ "setup": {
+  "store": {
+   "modu_app.lab_task": [
+    {
+     "id": "t-0001",
+     "no": "RW-2026-0001",
+     "sample_no": "YP-20261120-001",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0002",
+     "no": "RW-2026-0002",
+     "sample_no": "YP-20261120-002",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-004",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0003",
+     "no": "RW-2026-0003",
+     "sample_no": "YP-20261120-003",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-004",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0004",
+     "no": "RW-2026-0004",
+     "sample_no": "YP-20261120-004",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0005",
+     "no": "RW-2026-0005",
+     "sample_no": "YP-20261120-005",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0006",
+     "no": "RW-2026-0006",
+     "sample_no": "YP-20261120-006",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-047",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0007",
+     "no": "RW-2026-0007",
+     "sample_no": "YP-20261120-007",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-047",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "t-0008",
+     "no": "RW-2026-0008",
+     "sample_no": "YP-20261120-008",
+     "order_no": "SP-20261120-001",
+     "factor_code": "YZ-001",
+     "tester_no": "0130",
+     "curve_no": "QX-2026-001",
+     "qc_batch_no": "QC-02",
+     "qc_plan_no": "KP-01",
+     "limit_no": "XZ-001",
+     "result_value": null,
+     "qc_verdict": "未录入",
+     "judge": "未录入",
+     "status": "检测中",
+     "owner_id": "0130",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_factor": [
+    {
+     "id": "f-1",
+     "code": "YZ-001",
+     "name": "化学需氧量",
+     "unit": "mg/L",
+     "detection_limit": 4,
+     "rounding_decimals": 0,
+     "enabled": true,
+     "org_id": "o-lab"
+    },
+    {
+     "id": "f-4",
+     "code": "YZ-004",
+     "name": "pH 值",
+     "unit": "无量纲",
+     "detection_limit": null,
+     "rounding_decimals": 2,
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_qc_plan": [
+    {
+     "id": "kp-1",
+     "no": "KP-01",
+     "name": "COD 质控",
+     "factor_code": "YZ-001",
+     "parallel_max_pct": 10,
+     "spike_min_pct": 90,
+     "spike_max_pct": 110,
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_qc_batch": [
+    {
+     "id": "qb-1",
+     "no": "QC-02",
+     "name": "COD 质控样",
+     "factor_code": "YZ-001",
+     "std_batch": "BN-2026-081",
+     "cert_value": 50,
+     "u_percent": 5,
+     "valid_until": "2027-06-30",
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_limit": [
+    {
+     "id": "xz-1",
+     "no": "XZ-001",
+     "std_name": "GB 18918-2002 一级 A",
+     "factor_code": "YZ-001",
+     "level": "一级 A",
+     "mode": "日均值",
+     "bound_type": "max",
+     "bound_max": 50,
+     "limit_text": "≤ 50 mg/L",
+     "st": "现行",
+     "org_id": "o-lab"
+    },
+    {
+     "id": "xz-4",
+     "no": "XZ-004",
+     "std_name": "GB 18918-2002 一级 A",
+     "factor_code": "YZ-004",
+     "level": "一级 A",
+     "mode": "瞬时值",
+     "bound_type": "range",
+     "bound_min": 6,
+     "bound_max": 9,
+     "limit_text": "6 ~ 9",
+     "st": "现行",
+     "org_id": "o-lab"
+    },
+    {
+     "id": "xz-47",
+     "no": "XZ-047",
+     "std_name": "GB 8978-1996",
+     "factor_code": "YZ-001",
+     "level": "二级",
+     "mode": "单次值",
+     "bound_type": "nd",
+     "limit_text": "不得检出",
+     "st": "现行",
+     "org_id": "o-lab"
+    }
+   ]
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "全质控合格 + 达标（30 ≤ 50）",
+   "input": {
+    "no": "RW-2026-0001",
+    "value": 30,
+    "blank": 2,
+    "p1": 29.5,
+    "p2": 30.5,
+    "qc": 51,
+    "add": 10,
+    "delta": 10.5,
+    "recordedAt": "2026-11-20T10:00:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "空白 5 > dl 4 → 质控不合格；range 限值 7.5 达标",
+   "input": {
+    "no": "RW-2026-0002",
+    "value": 7.5,
+    "blank": 5,
+    "recordedAt": "2026-11-20T10:05:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "平行 RPD 33% > 10% → 不合格；10 出 6~9 → 超标",
+   "input": {
+    "no": "RW-2026-0003",
+    "value": 10,
+    "p1": 10,
+    "p2": 14,
+    "recordedAt": "2026-11-20T10:06:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "质控样偏差 20% > ±5% → 不合格",
+   "input": {
+    "no": "RW-2026-0004",
+    "value": 30,
+    "qc": 60,
+    "recordedAt": "2026-11-20T10:07:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "加标回收 80% 出 90~110 → 不合格",
+   "input": {
+    "no": "RW-2026-0005",
+    "value": 30,
+    "add": 10,
+    "delta": 8,
+    "recordedAt": "2026-11-20T10:08:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "nd 限值：0.5 → 超标（不得检出）",
+   "input": {
+    "no": "RW-2026-0006",
+    "value": 0.5,
+    "recordedAt": "2026-11-20T10:09:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": 0.5,
+       "qc_verdict": "合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": null
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "nd 限值：0 → 达标（低于检出限记 0）",
+   "input": {
+    "no": "RW-2026-0007",
+    "value": 0,
+    "recordedAt": "2026-11-20T10:10:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": 0.5,
+       "qc_verdict": "合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": 0,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "缺测定值被拒（独立任务，无重放干扰）",
+   "input": {
+    "no": "RW-2026-0008",
+    "blank": 2,
+    "recordedAt": "2026-11-20T10:11:00+08:00"
+   },
+   "actor": "0130",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_task": [
+      {
+       "no": "RW-2026-0001",
+       "result_value": 30,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0002",
+       "result_value": 7.5,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0003",
+       "result_value": 10,
+       "qc_verdict": "不合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0004",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0005",
+       "result_value": 30,
+       "qc_verdict": "不合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0006",
+       "result_value": 0.5,
+       "qc_verdict": "合格",
+       "judge": "超标"
+      },
+      {
+       "no": "RW-2026-0007",
+       "result_value": 0,
+       "qc_verdict": "合格",
+       "judge": "达标"
+      },
+      {
+       "no": "RW-2026-0008",
+       "result_value": null
+      }
+     ]
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "target": {
+  "kind": "rule",
+  "id": "asset.return-check"
+ },
+ "tier": "①",
+ "note": "归还闸门：借还记录必须处于借出，且资产存在。",
+ "cases": [
+  {
+   "name": "借出中的记录可归还",
+   "env": {
+    "input": {
+     "code": "B-1001",
+     "assetCode": "A-1002"
+    },
+    "log": {
+     "id": "B-1001",
+     "state": "借出"
+    },
+    "entity": {
+     "id": "a-2",
+     "code": "A-1002"
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "name": "已归还的记录不能重复归还",
+   "env": {
+    "input": {
+     "code": "B-1000",
+     "assetCode": "A-1002"
+    },
+    "log": {
+     "id": "B-1000",
+     "state": "归还"
+    },
+    "entity": {
+     "id": "a-2",
+     "code": "A-1002"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "该记录已归还，不能重复归还"
+   }
+  },
+  {
+   "name": "记录不存在",
+   "env": {
+    "input": {
+     "code": "B-9999",
+     "assetCode": "A-1002"
+    },
+    "log": null,
+    "entity": {
+     "id": "a-2",
+     "code": "A-1002"
+    }
+   },
+   "expect": {
+    "allow": false,
+    "reason": "借还记录不存在"
+   }
+  },
+  {
+   "name": "资产不存在",
+   "env": {
+    "input": {
+     "code": "B-1001",
+     "assetCode": "A-9999"
+    },
+    "log": {
+     "id": "B-1001",
+     "state": "借出"
+    },
+    "entity": null
+   },
+   "expect": {
+    "allow": false,
+    "reason": "资产不存在"
+   }
+  }
+ ]
+}

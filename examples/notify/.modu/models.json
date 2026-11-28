@@ -1,0 +1,154 @@
+[
+  {
+    "version": 1,
+    "id": "notification",
+    "table": "notifications",
+    "title": "通知",
+    "columns": [
+      {
+        "name": "ref",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "业务幂等键（hook 的 dedupeBy）——重复推送零新写"
+      },
+      {
+        "name": "event",
+        "type": "string",
+        "note": "事件名（hook 端点从信封 name 固定写入，如 leave.approved）"
+      },
+      {
+        "name": "source_app",
+        "type": "string",
+        "note": "来源应用（payload 白名单映射）"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "body",
+        "type": "string"
+      },
+      {
+        "name": "level",
+        "type": "string",
+        "enumValues": [
+          "info",
+          "warn",
+          "error"
+        ],
+        "default": "info"
+      },
+      {
+        "name": "target_user",
+        "type": "string",
+        "note": "面向谁（self 档数据范围的属主列 owner_id 同值）"
+      },
+      {
+        "name": "owner_id",
+        "type": "text",
+        "note": "self 档属主列：hook 场景由 target_user 兜底——payload 未声明时为 null（全量可见）"
+      },
+      {
+        "name": "received_at",
+        "type": "string",
+        "note": "hook 端点固定写（信封 createdAt 或到达时刻）"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": true,
+        "enumValues": [
+          "unread",
+          "read"
+        ],
+        "default": "unread"
+      },
+      {
+        "name": "ack_by",
+        "type": "string"
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "default": "inapp",
+        "note": "投递渠道 id（notification_channel）"
+      },
+      {
+        "name": "send_status",
+        "type": "string",
+        "enumValues": [
+          "queued",
+          "sent",
+          "failed",
+          "skipped"
+        ],
+        "default": "skipped",
+        "note": "出向投递状态：入向 webhook 落库的行是 skipped；命令发送的行是 queued（投递结果见 integration_call_log）"
+      },
+      {
+        "name": "attempts",
+        "type": "integer",
+        "default": 0,
+        "note": "重试次数（retry 命令累加）"
+      },
+      {
+        "name": "last_error",
+        "type": "text",
+        "note": "最近一次投递失败原因"
+      },
+      {
+        "name": "sent_at",
+        "type": "string",
+        "note": "最近一次投递成功时间"
+      }
+    ],
+    "note": "入向通知真表：列名与 hooks.json 的 fields 映射对齐；owner_id 是 self 档的约定属主列，hook 场景由 target_user 兜底——payload 未声明时为 null（全量可见）。"
+  },
+  {
+    "version": 1,
+    "id": "notification_channel",
+    "table": "notification_channels",
+    "title": "通知渠道",
+    "columns": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "unique": true,
+        "note": "渠道名（如 ops-webhook）"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "enumValues": [
+          "webhook",
+          "email"
+        ],
+        "default": "webhook"
+      },
+      {
+        "name": "endpoint",
+        "type": "string",
+        "note": "webhook 地址（email 走 SMTP 网关时填网关地址）"
+      },
+      {
+        "name": "token_ref",
+        "type": "string",
+        "note": "凭据引用名（环境变量名），值不进配置"
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "name": "note",
+        "type": "text"
+      }
+    ],
+    "note": "出向渠道：一个渠道一行。凭据只存引用名（与 integrations.auth.tokenRef 同一纪律）。"
+  }
+]

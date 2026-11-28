@@ -1,0 +1,46 @@
+[
+ {
+  "no": "KP-01",
+  "name": "COD 常规质控",
+  "factor_code": "YZ-001",
+  "parallel_max_pct": 10,
+  "spike_min_pct": 90,
+  "spike_max_pct": 110,
+  "freq_text": "每批 2 空白 + 10% 平行 + 1 质控样 + 加标",
+  "enabled": true,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "KP-02",
+  "name": "氨氮常规质控",
+  "factor_code": "YZ-011",
+  "parallel_max_pct": 12,
+  "spike_min_pct": 88,
+  "spike_max_pct": 112,
+  "freq_text": "每批 2 空白 + 10% 平行 + 1 质控样",
+  "enabled": true,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "KP-03",
+  "name": "总磷常规质控",
+  "factor_code": "YZ-013",
+  "parallel_max_pct": 10,
+  "spike_min_pct": 85,
+  "spike_max_pct": 115,
+  "freq_text": "每批 2 空白 + 10% 平行 + 加标",
+  "enabled": true,
+  "org_id": "o-lab"
+ },
+ {
+  "no": "KP-04",
+  "name": "通用质控（污泥/工艺）",
+  "factor_code": null,
+  "parallel_max_pct": 15,
+  "spike_min_pct": null,
+  "spike_max_pct": null,
+  "freq_text": "每批 10% 平行",
+  "enabled": true,
+  "org_id": "o-lab"
+ }
+]

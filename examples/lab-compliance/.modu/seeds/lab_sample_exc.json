@@ -1,0 +1,15 @@
+[
+ {
+  "no": "YC-20261103-01",
+  "exc_type": "采样拒收",
+  "order_no": "SP-20261103-01",
+  "reason": "样品瓶破损渗漏，无法分析",
+  "found_by_no": "0121",
+  "found_at": "2026-11-03",
+  "handle": "已发起重新采样",
+  "new_order_no": "SP-20261105-03",
+  "close_at": null,
+  "note": "重采单并入 11-05 批次",
+  "org_id": "o-lab-2"
+ }
+]

@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "id": "bi-detail",
+  "title": "明细查询",
+  "group": "BI 只读",
+  "description": "外部明细的自取数列表（DataList）：pageSize 50 服务端分页，总数由网关的 Content-Range 给出——总数大于已显示行数时列表底部出现「按当前页」脚注（G 主张 3：截断结果不允许当全量呈现）。",
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12
+      },
+      "children": [
+        "list"
+      ]
+    },
+    "list": {
+      "type": "DataList",
+      "props": {
+        "title": "销售明细（外部网关，只读）",
+        "data": {
+          "dataSource": "bi-external",
+          "resource": "bi_sales_daily",
+          "pageSize": 50
+        },
+        "columns": ["stat_date", "region", "amount", "orders"],
+        "emptyText": "外部网关未返回数据（占位地址，部署后出数）"
+      }
+    }
+  }
+}

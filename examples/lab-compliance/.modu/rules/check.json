@@ -1,0 +1,171 @@
+[
+  {
+    "id": "lab.check-create-check",
+    "resource": "modu_app.lab_reagent_check",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "allRows",
+      "ctrlRows",
+      "pdRule"
+    ],
+    "rules": [
+      {
+        "when": "input.ticket == nil || input.ticket == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺去重票据（ticket 幂等）"
+        }
+      },
+      {
+        "when": "input.period == nil || input.period == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺盘点期（YYYY-MM）"
+        }
+      },
+      {
+        "when": "input.scope != \"全部药剂\" && input.scope != \"危化品\" && input.scope != \"易制毒\" && input.scope != \"易制爆\" && input.scope != \"普通试剂\"",
+        "then": {
+          "allow": false,
+          "reason": "盘点范围不在枚举内"
+        }
+      },
+      {
+        "when": "input.scope != \"全部药剂\" && input.scopeCtrl != input.scope",
+        "then": {
+          "allow": false,
+          "reason": "范围筛选键（scopeCtrl）必须与盘点范围一致（全部药剂留空）"
+        }
+      },
+      {
+        "when": "input.scope != \"全部药剂\" && len(ctrlRows) == 0",
+        "then": {
+          "allow": false,
+          "reason": "该范围内没有可盘药剂（先建档）"
+        }
+      },
+      {
+        "when": "input.scope == \"全部药剂\" && len(allRows) == 0",
+        "then": {
+          "allow": false,
+          "reason": "没有可盘药剂（先建档）"
+        }
+      },
+      {
+        "when": "input.checkDate == nil || input.checkDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺盘点日期"
+        }
+      },
+      {
+        "when": "pdRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 PD 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "盘点开单闸门：范围与筛选键一致性 + 范围非空。"
+  },
+  {
+    "id": "lab.check-record-check",
+    "resource": "modu_app.lab_reagent_check",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "derived"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺盘点单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "盘点单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待录入\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待录入的盘点单能保存实盘（已结转锁定）"
+        }
+      },
+      {
+        "when": "(input.rows == nil || input.rows == \"\" || derived.check_rows == nil || len(derived.check_rows) == 0)",
+        "then": {
+          "allow": false,
+          "reason": "实盘行至少一条（按开单快照逐行回填）"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "保存实盘闸门：结构性校验；diff/stock_after 与快照的对账靠流水与快照可复核（页面预检，登记缺口）。"
+  },
+  {
+    "id": "lab.check-close-check",
+    "resource": "modu_app.lab_reagent_check",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "entity",
+      "actor"
+    ],
+    "rules": [
+      {
+        "when": "input.no == nil || input.no == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺盘点单号"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "盘点单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"待确认\"",
+        "then": {
+          "allow": false,
+          "reason": "只有待确认的盘点单能结转（先保存实盘）"
+        }
+      },
+      {
+        "when": "entity != nil && actor.id == entity.by_no",
+        "then": {
+          "allow": false,
+          "reason": "确认人不能与盘点人相同（第二人确认，硬拦截）"
+        }
+      },
+      {
+        "when": "input.closeDate == nil || input.closeDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺结转日期"
+        }
+      },
+      {
+        "when": "input.closeAt == nil || input.closeAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺结转时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "结转闸门：第二人确认（≠盘点人）。差异行原因必填由页面预检承担（MBEL 无跨行循环，登记缺口）；结转后锁定。"
+  }
+]

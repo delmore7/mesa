@@ -1,0 +1,208 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.seq.update"
+ },
+ "tier": "④",
+ "note": "编号规则保存：重置周期与示例号由 numbering 步骤从模板推导后回填，人只填模板与单据名。非法模板被解析器当场拒绝——不会出现「存进去一个渲染不出来的模板」。",
+ "setup": {
+  "store": {
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-sp",
+     "code": "SP",
+     "doc": "采样单",
+     "format": "SP-YYYYMMDD-###",
+     "period": "day",
+     "sample": "SP-20261112-001",
+     "enabled": true,
+     "remark": null,
+     "prefix": "SP",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 3,
+     "start_value": 1
+    },
+    {
+     "id": "r-eq",
+     "code": "EQ",
+     "doc": "计量器具",
+     "format": "EQ-##",
+     "period": "none",
+     "sample": "EQ-01",
+     "enabled": true,
+     "remark": null,
+     "prefix": "EQ",
+     "kind": "seq",
+     "time_part": "",
+     "digits": 2,
+     "start_value": 1
+    }
+   ]
+  },
+  "clock": "2026-11-12T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "改模板 → 周期与示例随之重算（不是人填的）",
+   "input": {
+    "code": "SP",
+    "doc": "采样单（含平行样）",
+    "format": "SP-YYYYMM-####",
+    "enabled": true,
+    "remark": "改按月流水",
+    "prefix": "SP",
+    "kind": "datetime",
+    "timePart": "YYYYMM",
+    "digits": 4,
+    "startValue": 1
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "derived": {
+     "fmt": {
+      "digits": 4,
+      "period": "month"
+     }
+    },
+    "store": {
+     "modu_app.lab_seq_rule": [
+      {
+       "code": "SP",
+       "doc": "采样单（含平行样）",
+       "format": "SP-YYYYMM-####",
+       "period": "month",
+       "sample": "SP-202611-0001",
+       "enabled": true,
+       "remark": "改按月流水"
+      },
+      {
+       "code": "EQ",
+       "doc": "计量器具",
+       "format": "EQ-##",
+       "period": "none",
+       "sample": "EQ-01",
+       "enabled": true
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "停用规则 → enabled 落库为 false",
+   "input": {
+    "code": "EQ",
+    "doc": "计量器具",
+    "format": "EQ-##",
+    "enabled": false,
+    "remark": "",
+    "prefix": "EQ",
+    "kind": "seq",
+    "timePart": "",
+    "digits": 2,
+    "startValue": 1
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_seq_rule": [
+      {
+       "code": "SP",
+       "period": "month",
+       "enabled": true
+      },
+      {
+       "code": "EQ",
+       "enabled": false,
+       "period": "none"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "模板没有 # 段 → 整条命令失败（存不进去一个渲染不出的模板）",
+   "input": {
+    "code": "EQ",
+    "doc": "计量器具",
+    "format": "EQ-YYYY",
+    "enabled": true,
+    "remark": ""
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "store": {
+     "modu_app.lab_seq_rule": [
+      {
+       "code": "SP",
+       "period": "month"
+      },
+      {
+       "code": "EQ",
+       "format": "EQ-##",
+       "enabled": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "模板有 DD 却没有 MM → 同样拒绝（日期不完整）",
+   "input": {
+    "code": "EQ",
+    "doc": "计量器具",
+    "format": "EQ-DD-##",
+    "enabled": true,
+    "remark": "",
+    "prefix": "EQ",
+    "kind": "datetime",
+    "timePart": "DD",
+    "digits": 2,
+    "startValue": 1
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false
+   }
+  },
+  {
+   "name": "单据名留空 → 规则拒绝（不进持久化）",
+   "input": {
+    "code": "EQ",
+    "doc": "",
+    "format": "EQ-##",
+    "enabled": true,
+    "remark": "",
+    "prefix": "EQ",
+    "kind": "seq",
+    "timePart": "",
+    "digits": 2,
+    "startValue": 1
+   },
+   "actor": "u-lab",
+   "source": "ui",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "asset.stocktake.scan"
+ },
+ "tier": "③",
+ "note": "盘点扫描（batch）：每台资产生成待盘记录；记录号 = ST-资产编码-批次（MBEL 字符串 + 拼接；concat 是数组内置，不能拼串）。",
+ "setup": {
+  "store": {
+   "modu_app.assets": [
+    {
+     "id": "a-1",
+     "code": "A-1001",
+     "status": "在库",
+     "owner_id": "u-ops"
+    },
+    {
+     "id": "a-2",
+     "code": "A-1002",
+     "status": "领用",
+     "owner_id": "u-ops"
+    }
+   ],
+   "modu_app.asset_borrows": [],
+   "modu_app.asset_stocktakes": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "扫描生成两条待盘记录（batch）",
+   "input": {
+    "round": "2026-11",
+    "checkedBy": "u-ops"
+   },
+   "actor": "u-ops",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.asset_stocktakes": [
+      {
+       "code": "ST-A-1001-2026-11",
+       "asset_code": "A-1001",
+       "expected_status": "在库",
+       "state": "待盘",
+       "checked_by": "u-ops"
+      },
+      {
+       "code": "ST-A-1002-2026-11",
+       "asset_code": "A-1002",
+       "expected_status": "领用",
+       "state": "待盘"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  }
+ ]
+}

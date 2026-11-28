@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "id": "org-directory",
+  "title": "人员目录（示例）",
+  "group": "示例",
+  "description": "mount 装载全量；输入部门后 watch 联动重查（请求断言可验 filter 是否只带一个 eq 条件）",
+  "state": { "/all": [], "/rows": [], "/dept": null },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loader", "deptInput", "table"]
+    },
+    "loader": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "mock",
+          "resource": "demo_users",
+          "pageSize": 50,
+          "into": "/all"
+        }
+      ]
+    },
+    "deptInput": {
+      "type": "Input",
+      "props": { "placeholder": "按部门筛选" },
+      "events": {
+        "change": [{ "kind": "state.set", "path": "/dept", "value": { "$event": "value" } }]
+      }
+    },
+    "table": {
+      "type": "DataTable",
+      "props": { "rows": { "$state": "/rows" }, "columns": ["name", "dept", "role"] },
+      "watch": {
+        "/dept": {
+          "kind": "resource.list",
+          "dataSource": "mock",
+          "resource": "demo_users",
+          "filter": { "dept": { "$state": "/dept" } },
+          "pageSize": 50,
+          "into": "/rows"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,219 @@
+[
+  {
+    "id": "lab.factor.create",
+    "permission": "lab.factor.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "检测因子建档：code(YZ-###) 是贯穿采样/检验/报表的唯一因子键；methodNo 必填（每个检测因子都必须挂检验方法档案——修正原型因子方法字符串与 FF- 档案脱节）。detection_limit 空表示不适用（pH 类）。原型的 factors.limit 字符串列不再建模——限值判定一律走任务绑定的 lab_limit。受控读纪律：by 键不允许 undefined（undefined 会静默绑定首行，引擎语义），所以本命令的 methodNo 是必填输入、规则第一个分支就拦空值。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_method",
+          "by": {
+            "no": "$input.methodNo"
+          },
+          "into": "method"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.short_name",
+          "expr": "input.shortName == nil ? nil : input.shortName"
+        },
+        {
+          "into": "derived.method_no",
+          "expr": "input.methodNo == nil ? nil : input.methodNo"
+        },
+        {
+          "into": "derived.method_std",
+          "expr": "method == nil ? nil : method.std_no"
+        },
+        {
+          "into": "derived.method_name",
+          "expr": "input.methodName == nil ? nil : input.methodName"
+        },
+        {
+          "into": "derived.detection_limit",
+          "expr": "input.detectionLimit == nil ? nil : input.detectionLimit"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? nil : input.attachments"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? nil : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.factor-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_factor",
+        "values": {
+          "code": "$input.no",
+          "name": "$input.name",
+          "short_name": "$derived.short_name",
+          "category": "$input.category",
+          "method_no": "$derived.method_no",
+          "method_std": "$derived.method_std",
+          "method_name": "$derived.method_name",
+          "unit": "$input.unit",
+          "detection_limit": "$derived.detection_limit",
+          "rounding_decimals": "$input.roundingDecimals",
+          "enabled": "$input.enabled",
+          "attachments": "$derived.attachments",
+          "note": "$derived.note",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.factor.update",
+    "permission": "lab.factor.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "检测因子编辑：因子代码不可改（全链引用键）；methodNo 必填可换（重新 beforeLoad 校验存在）。其余口径同建档。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_method",
+          "by": {
+            "no": "$input.methodNo"
+          },
+          "into": "method"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.short_name",
+          "expr": "input.shortName == nil ? entity.short_name : input.shortName"
+        },
+        {
+          "into": "derived.method_no",
+          "expr": "input.methodNo == nil ? entity.method_no : input.methodNo"
+        },
+        {
+          "into": "derived.method_std",
+          "expr": "method == nil ? entity.method_std : method.std_no"
+        },
+        {
+          "into": "derived.method_name",
+          "expr": "input.methodName == nil ? entity.method_name : input.methodName"
+        },
+        {
+          "into": "derived.detection_limit",
+          "expr": "input.detectionLimit == nil ? entity.detection_limit : input.detectionLimit"
+        },
+        {
+          "into": "derived.attachments",
+          "expr": "input.attachments == nil ? entity.attachments : input.attachments"
+        },
+        {
+          "into": "derived.note",
+          "expr": "input.note == nil ? entity.note : input.note"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.factor-update-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_factor",
+        "where": {
+          "code": "$input.no"
+        },
+        "values": {
+          "name": "$input.name",
+          "short_name": "$derived.short_name",
+          "category": "$input.category",
+          "method_no": "$derived.method_no",
+          "method_std": "$derived.method_std",
+          "method_name": "$derived.method_name",
+          "unit": "$input.unit",
+          "detection_limit": "$derived.detection_limit",
+          "rounding_decimals": "$input.roundingDecimals",
+          "enabled": "$input.enabled",
+          "attachments": "$derived.attachments",
+          "note": "$derived.note"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.factor.toggle",
+    "permission": "lab.factor.manage",
+    "idempotentBy": [
+      "no",
+      "enabled"
+    ],
+    "note": "因子启停：停用因子不再出现在新采样计划/任务的选项里（规则与页面按 enabled 过滤），已引用它的历史单据不受影响。删除保护：被曲线/质控样/任务引用禁删——本模型不提供因子删除命令，只允许停用（引用完整性靠不删除保证）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.factor-toggle-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_factor",
+        "where": {
+          "code": "$input.no"
+        },
+        "values": {
+          "enabled": "$input.enabled"
+        }
+      }
+    ]
+  }
+]

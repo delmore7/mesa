@@ -1,0 +1,587 @@
+{
+  "version": 2,
+  "id": "customer-list",
+  "title": "客户档案",
+  "group": "项目管理",
+  "description": "客户档案：点行看详情与关联项目，行操作打开编辑抽屉，建档走右上角按钮。",
+  "state": {
+    "/rows": [],
+    "/actRow": null,
+    "/actKey": null,
+    "/detailRow": null,
+    "/detailOpen": false,
+    "/theirProjects": [],
+    "/newOpen": false,
+    "/newResult": null,
+    "/editOpen": false,
+    "/editVals": null,
+    "/editResult": null,
+    "/saving": false
+  },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {
+        "direction": "vertical",
+        "gap": 12,
+        "fullWidth": true
+      },
+      "children": [
+        "header",
+        "loader",
+        "loaderTheirProjects",
+        "board",
+        "newDrawer",
+        "editDrawer",
+        "detailDrawer"
+      ]
+    },
+    "header": {
+      "type": "PageHeader",
+      "props": {
+        "title": "客户档案",
+        "subTitle": "点行看详情与关联项目；行操作里有「编辑」"
+      },
+      "slots": {
+        "extra": [
+          "headerActions"
+        ]
+      }
+    },
+    "headerActions": {
+      "type": "Buttons",
+      "props": {
+        "gap": 8
+      },
+      "children": [
+        "addCustomer"
+      ]
+    },
+    "addCustomer": {
+      "type": "Button",
+      "props": {
+        "label": "新建客户",
+        "type": "primary"
+      },
+      "events": {
+        "press": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "loader": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "mount": [
+        {
+          "kind": "resource.list",
+          "dataSource": "pglite",
+          "resource": "modu_app.customers",
+          "pageSize": 50,
+          "into": "/rows",
+          "refresh": true,
+          "sort": [
+            {
+              "field": "code",
+              "order": "asc"
+            }
+          ]
+        }
+      ]
+    },
+    "loaderTheirProjects": {
+      "type": "Text",
+      "props": {
+        "text": ""
+      },
+      "when": false,
+      "note": "详情抽屉里的关联项目：/detailRow 变化时按客户编码重取",
+      "watch": {
+        "/detailRow": [
+          {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.projects",
+            "filter": {
+              "customer_code": {
+                "$state": "/detailRow/code"
+              }
+            },
+            "pageSize": 50,
+            "into": "/theirProjects",
+            "refresh": true
+          }
+        ]
+      }
+    },
+    "board": {
+      "type": "Card",
+      "children": [
+        "table"
+      ]
+    },
+    "table": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/rows"
+        },
+        "columns": [
+          "code",
+          "name",
+          "industry",
+          "contact",
+          "phone"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码",
+            "width": 90
+          },
+          "name": {
+            "title": "客户名称"
+          },
+          "industry": {
+            "title": "行业",
+            "width": 120
+          },
+          "contact": {
+            "title": "联系人",
+            "width": 110
+          },
+          "phone": {
+            "title": "电话",
+            "width": 140
+          }
+        },
+        "rowActions": [
+          {
+            "key": "edit",
+            "label": "编辑"
+          }
+        ],
+        "emptyText": "还没有客户：点右上角「新建客户」"
+      },
+      "events": {
+        "rowClick": [
+          {
+            "kind": "state.set",
+            "path": "/detailRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": true
+          }
+        ],
+        "rowAction": [
+          {
+            "kind": "state.set",
+            "path": "/actRow",
+            "value": {
+              "$event": "row"
+            }
+          },
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": true
+          }
+        ]
+      }
+    },
+    "newDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/newOpen"
+        },
+        "title": "新建客户",
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/newOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "newForm"
+      ]
+    },
+    "newForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "建档",
+        "fields": [
+          {
+            "name": "code",
+            "label": "客户编码",
+            "required": true,
+            "placeholder": "如 C-1005"
+          },
+          {
+            "name": "name",
+            "label": "客户名称",
+            "required": true
+          },
+          {
+            "name": "industry",
+            "label": "行业"
+          },
+          {
+            "name": "contact",
+            "label": "联系人"
+          },
+          {
+            "name": "phone",
+            "label": "电话"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "customer.create",
+            "input": {
+              "$event": "values"
+            },
+            "into": "/newResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/newResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已建档"
+              },
+              {
+                "kind": "state.set",
+                "path": "/newOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.customers",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "code",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "editDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/editOpen"
+        },
+        "title": {
+          "$template": "编辑客户：${/actRow/name}"
+        },
+        "width": 560,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/editOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "editForm"
+      ]
+    },
+    "editForm": {
+      "type": "DataForm",
+      "props": {
+        "submitLabel": "保存修改",
+        "initialValues": {
+          "code": {
+            "$state": "/actRow/code"
+          },
+          "name": {
+            "$state": "/actRow/name"
+          },
+          "industry": {
+            "$state": "/actRow/industry"
+          },
+          "contact": {
+            "$state": "/actRow/contact"
+          },
+          "phone": {
+            "$state": "/actRow/phone"
+          },
+          "note": {
+            "$state": "/actRow/note"
+          }
+        },
+        "fields": [
+          {
+            "name": "code",
+            "label": "客户编码",
+            "readonly": true
+          },
+          {
+            "name": "name",
+            "label": "客户名称",
+            "required": true
+          },
+          {
+            "name": "industry",
+            "label": "行业"
+          },
+          {
+            "name": "contact",
+            "label": "联系人"
+          },
+          {
+            "name": "phone",
+            "label": "电话"
+          },
+          {
+            "name": "note",
+            "label": "备注",
+            "type": "textarea"
+          }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "state.set",
+            "path": "/editVals",
+            "value": {
+              "$event": "values"
+            }
+          },
+          {
+            "kind": "command.invoke",
+            "command": "customer.update",
+            "input": {
+              "code": {
+                "$state": "/actRow/code"
+              },
+              "name": {
+                "$state": "/editVals/name"
+              },
+              "industry": {
+                "$state": "/editVals/industry"
+              },
+              "contact": {
+                "$state": "/editVals/contact"
+              },
+              "phone": {
+                "$state": "/editVals/phone"
+              },
+              "note": {
+                "$state": "/editVals/note"
+              },
+              "reqId": {
+                "$expr": "string(now())",
+                "env": {}
+              }
+            },
+            "into": "/editResult",
+            "loadingInto": "/saving"
+          },
+          {
+            "kind": "if",
+            "when": {
+              "$state": "/editResult/ok"
+            },
+            "then": [
+              {
+                "kind": "notify",
+                "type": "success",
+                "message": "已保存"
+              },
+              {
+                "kind": "state.set",
+                "path": "/editOpen",
+                "value": false
+              },
+              {
+                "kind": "resource.list",
+                "dataSource": "pglite",
+                "resource": "modu_app.customers",
+                "pageSize": 50,
+                "into": "/rows",
+                "refresh": true,
+                "sort": [
+                  {
+                    "field": "code",
+                    "order": "asc"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "detailDrawer": {
+      "type": "Drawer",
+      "props": {
+        "open": {
+          "$state": "/detailOpen"
+        },
+        "title": {
+          "$template": "客户详情：${/detailRow/name}"
+        },
+        "width": 720,
+        "placement": "right",
+        "maskClosable": true
+      },
+      "events": {
+        "close": [
+          {
+            "kind": "state.set",
+            "path": "/detailOpen",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        "detail",
+        "theirHead",
+        "theirTable"
+      ]
+    },
+    "detail": {
+      "type": "Descriptions",
+      "props": {
+        "record": {
+          "$state": "/detailRow"
+        },
+        "columns": [
+          "code",
+          "name",
+          "industry",
+          "contact",
+          "phone",
+          "note"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码"
+          },
+          "name": {
+            "title": "客户名称"
+          },
+          "industry": {
+            "title": "行业"
+          },
+          "contact": {
+            "title": "联系人"
+          },
+          "phone": {
+            "title": "电话"
+          },
+          "note": {
+            "title": "备注"
+          }
+        }
+      }
+    },
+    "theirHead": {
+      "type": "Text",
+      "props": {
+        "strong": true,
+        "text": "关联项目"
+      }
+    },
+    "theirTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": {
+          "$state": "/theirProjects"
+        },
+        "columns": [
+          "code",
+          "name",
+          "type",
+          "status",
+          "due_date"
+        ],
+        "columnStyle": {
+          "code": {
+            "title": "编码",
+            "width": 100
+          },
+          "name": {
+            "title": "项目名称"
+          },
+          "type": {
+            "title": "类型",
+            "render": "tag",
+            "valueMap": {
+              "delivery": "交付",
+              "internal": "内部",
+              "rnd": "研发"
+            }
+          },
+          "status": {
+            "title": "状态",
+            "render": "tag",
+            "valueMap": {
+              "active": "进行中",
+              "closed": "已结项"
+            },
+            "colorMap": {
+              "active": "success",
+              "closed": "default"
+            }
+          },
+          "due_date": {
+            "title": "计划完成",
+            "render": "date",
+            "width": 110
+          }
+        },
+        "size": "small",
+        "emptyText": "该客户暂无关联项目"
+      }
+    }
+  }
+}

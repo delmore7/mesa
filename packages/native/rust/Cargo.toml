@@ -1,0 +1,25 @@
+[package]
+name = "modu-native"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "modu 原生内核（napi-rs）：核心层下沉（docs/requirements/deployment.md），TS 实现保留为浏览器路径与 parity 参考实现"
+
+[lib]
+# cdylib 产物改名 index.node 后由 Node/Bun 以 N-API 注册加载（build.mjs 负责改名复制）
+name = "index"
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3", features = ["serde-json"] }
+napi-derive = "3"
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+chrono = "0.4"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"
+base64 = "0.22"
+
+[profile.release]
+lto = true
+strip = "symbols"

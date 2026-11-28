@@ -1,0 +1,142 @@
+[
+  {
+    "id": "lab.limit.create",
+    "permission": "lab.limit.manage",
+    "idempotentBy": [
+      "no"
+    ],
+    "note": "排放限值登记：bound_type 结构化（max/min/range/nd）——规则判定不再解析「≤50 / 6~9 / 不得检出」文本；limit_text 只作展示与报告引用。factorCode 直接引用因子代码（修正原型存简称 + LIMKEY 硬映射的双轨）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_limit",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        },
+        {
+          "from": "modu_app.lab_factor",
+          "by": {
+            "code": "$input.factorCode"
+          },
+          "into": "factor"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.org_id",
+          "expr": "org == nil ? nil : org.id"
+        },
+        {
+          "into": "derived.bound_min",
+          "expr": "input.boundMin == nil ? nil : input.boundMin"
+        },
+        {
+          "into": "derived.bound_max",
+          "expr": "input.boundMax == nil ? nil : input.boundMax"
+        },
+        {
+          "into": "derived.cond",
+          "expr": "input.cond == nil ? nil : input.cond"
+        },
+        {
+          "into": "derived.since",
+          "expr": "input.since == nil ? nil : input.since"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.limit-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "insert",
+        "resource": "modu_app.lab_limit",
+        "values": {
+          "no": "$input.no",
+          "std_name": "$input.stdName",
+          "factor_code": "$input.factorCode",
+          "level": "$input.level",
+          "mode": "$input.mode",
+          "bound_type": "$input.boundType",
+          "bound_min": "$derived.bound_min",
+          "bound_max": "$derived.bound_max",
+          "limit_text": "$input.limitText",
+          "cond": "$derived.cond",
+          "since": "$derived.since",
+          "st": "$input.st",
+          "org_id": "$derived.org_id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lab.limit.update",
+    "permission": "lab.limit.manage",
+    "idempotentBy": [
+      "no",
+      "st"
+    ],
+    "note": "排放限值编辑/状态迁移（现行→备查→已废止）：限值编号与因子不可改；被任务引用的现行限值改「已废止」不影响历史任务（任务里存的是当时判定快照 judge），只影响新任务绑定（lab.task-create-check 只放行现行）。",
+    "slots": {
+      "beforeLoad": [
+        {
+          "from": "modu_app.lab_limit",
+          "by": {
+            "no": "$input.no"
+          },
+          "into": "entity"
+        }
+      ],
+      "compute": [
+        {
+          "into": "derived.bound_min",
+          "expr": "input.boundMin == nil ? entity.bound_min : input.boundMin"
+        },
+        {
+          "into": "derived.bound_max",
+          "expr": "input.boundMax == nil ? entity.bound_max : input.boundMax"
+        },
+        {
+          "into": "derived.cond",
+          "expr": "input.cond == nil ? entity.cond : input.cond"
+        },
+        {
+          "into": "derived.since",
+          "expr": "input.since == nil ? entity.since : input.since"
+        }
+      ],
+      "validate": [
+        {
+          "rule": "lab.limit-update-check",
+          "into": "decision"
+        }
+      ]
+    },
+    "persist": [
+      {
+        "kind": "update",
+        "resource": "modu_app.lab_limit",
+        "where": {
+          "no": "$input.no"
+        },
+        "values": {
+          "std_name": "$input.stdName",
+          "level": "$input.level",
+          "mode": "$input.mode",
+          "bound_type": "$input.boundType",
+          "bound_min": "$derived.bound_min",
+          "bound_max": "$derived.bound_max",
+          "limit_text": "$input.limitText",
+          "cond": "$derived.cond",
+          "since": "$derived.since",
+          "st": "$input.st"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,132 @@
+{
+ "target": {
+  "kind": "page",
+  "id": "asset-list"
+ },
+ "tier": "④",
+ "note": "资产台账：mount 取数 → 行集/统计；按钮与行操作事件推进状态（报废命令由命令用例守，这里只守装配）。",
+ "setup": {
+  "providers": {
+   "pglite": {
+    "modu_app.assets": [
+     {
+      "id": "a-1",
+      "code": "A-1001",
+      "name": "冲击电钻",
+      "category": "工具",
+      "status": "在库",
+      "location": "工具间",
+      "purchase_date": "2025-03-01"
+     },
+     {
+      "id": "a-2",
+      "code": "A-1002",
+      "name": "备用笔记本",
+      "category": "IT",
+      "status": "领用",
+      "location": "IT 部",
+      "purchase_date": "2025-06-15"
+     }
+    ]
+   }
+  }
+ },
+ "flows": [
+  {
+   "name": "挂载 → 行集进状态",
+   "steps": [
+    {
+     "mount": true
+    }
+   ],
+   "expect": {
+    "requests": [
+     {
+      "op": "list",
+      "resource": "modu_app.assets"
+     }
+    ],
+    "state": {
+     "/rows": [
+      {
+       "id": "a-1",
+       "code": "A-1001",
+       "name": "冲击电钻",
+       "category": "工具",
+       "status": "在库",
+       "location": "工具间",
+       "purchase_date": "2025-03-01"
+      },
+      {
+       "id": "a-2",
+       "code": "A-1002",
+       "name": "备用笔记本",
+       "category": "IT",
+       "status": "领用",
+       "location": "IT 部",
+       "purchase_date": "2025-06-15"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "点「新建资产」开抽屉",
+   "steps": [
+    {
+     "event": {
+      "element": "addAsset",
+      "name": "press",
+      "payload": {}
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/newOpen": true
+    }
+   }
+  },
+  {
+   "name": "行操作「借出」开借出抽屉并带上行",
+   "steps": [
+    {
+     "mount": true
+    },
+    {
+     "event": {
+      "element": "table",
+      "name": "rowAction",
+      "payload": {
+       "row": {
+        "id": "a-2",
+        "code": "A-1002",
+        "name": "备用笔记本",
+        "category": "IT",
+        "status": "领用",
+        "location": "IT 部",
+        "purchase_date": "2025-06-15"
+       },
+       "key": "borrow"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "state": {
+     "/borrowOpen": true,
+     "/actKey": "borrow",
+     "/actRow": {
+      "id": "a-2",
+      "code": "A-1002",
+      "name": "备用笔记本",
+      "category": "IT",
+      "status": "领用",
+      "location": "IT 部",
+      "purchase_date": "2025-06-15"
+     }
+    }
+   }
+  }
+ ]
+}

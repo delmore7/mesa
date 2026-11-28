@@ -1,0 +1,151 @@
+[
+  {
+    "id": "lab.exc-resample-check",
+    "resource": "modu_app.lab_sample_exc",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "exc",
+      "entity",
+      "sampler",
+      "spRule",
+      "ypRule"
+    ],
+    "rules": [
+      {
+        "when": "input.excNo == nil || input.excNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺异常单号"
+        }
+      },
+      {
+        "when": "exc == nil",
+        "then": {
+          "allow": false,
+          "reason": "异常单不存在"
+        }
+      },
+      {
+        "when": "exc != nil && exc.handle != \"待处理\"",
+        "then": {
+          "allow": false,
+          "reason": "该异常已处理（已发起重新采样/已关闭），不能重复发起"
+        }
+      },
+      {
+        "when": "entity == nil",
+        "then": {
+          "allow": false,
+          "reason": "原采样单不存在"
+        }
+      },
+      {
+        "when": "entity != nil && entity.status != \"已拒收\" && entity.status != \"已超期\"",
+        "then": {
+          "allow": false,
+          "reason": "只有已拒收/已超期的单能重新采样（状态机 resample 前置）"
+        }
+      },
+      {
+        "when": "input.reason == nil || input.reason == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "重采必须填原因（留痕）"
+        }
+      },
+      {
+        "when": "input.pointCode == nil || input.pointCode == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样点位"
+        }
+      },
+      {
+        "when": "input.way == nil || input.way == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样方式"
+        }
+      },
+      {
+        "when": "input.samplerNo == nil || input.samplerNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样人工号"
+        }
+      },
+      {
+        "when": "sampler == nil",
+        "then": {
+          "allow": false,
+          "reason": "采样人不在人员台账"
+        }
+      },
+      {
+        "when": "input.sampleDate == nil || input.sampleDate == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺采样日期"
+        }
+      },
+      {
+        "when": "input.items == nil || len(input.items) == 0",
+        "then": {
+          "allow": false,
+          "reason": "重采单检测项目至少一项"
+        }
+      },
+      {
+        "when": "spRule == nil || ypRule == nil",
+        "then": {
+          "allow": false,
+          "reason": "编号规则 SP / YP 不存在"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "重采闸门：异常单待处理 + 原单已拒收/已超期才可发起；新单继承计划/类型/现采现测，点位/方式/人员/项目/日期按本次输入。"
+  },
+  {
+    "id": "lab.exc-close-check",
+    "resource": "modu_app.lab_sample_exc",
+    "kind": "judge",
+    "inputs": [
+      "input",
+      "exc"
+    ],
+    "rules": [
+      {
+        "when": "input.excNo == nil || input.excNo == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺异常单号"
+        }
+      },
+      {
+        "when": "exc == nil",
+        "then": {
+          "allow": false,
+          "reason": "异常单不存在"
+        }
+      },
+      {
+        "when": "exc != nil && exc.handle != \"待处理\"",
+        "then": {
+          "allow": false,
+          "reason": "该异常已处理，不能重复关闭"
+        }
+      },
+      {
+        "when": "input.closeAt == nil || input.closeAt == \"\"",
+        "then": {
+          "allow": false,
+          "reason": "缺关闭时间"
+        }
+      }
+    ],
+    "default": "auto",
+    "note": "关闭异常闸门：不走重采的收尾动作（如让步接收后关闭）。"
+  }
+]

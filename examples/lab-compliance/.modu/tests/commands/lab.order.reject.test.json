@@ -1,0 +1,149 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "lab.order.reject"
+ },
+ "tier": "④",
+ "note": "验收拒收：状态机 accept-reject 已交接→已拒收 + 同一事务自动生成 YC 异常单（handle=待处理）+ 验收四列平铺落列。",
+ "setup": {
+  "store": {
+   "modu_app.lab_sample_order": [
+    {
+     "id": "o-2",
+     "no": "SP-20261120-002",
+     "sample_no": "YP-20261120-002",
+     "stype": "液体",
+     "point_code": "P-OUT",
+     "way": "瞬时样",
+     "sampler_no": "0117",
+     "sample_date": "2026-11-20",
+     "status": "已交接",
+     "owner_id": "0117",
+     "org_id": "o-lab-1"
+    },
+    {
+     "id": "o-3",
+     "no": "SP-20261120-003",
+     "sample_no": "YP-20261120-003",
+     "status": "已采样",
+     "owner_id": "0117",
+     "org_id": "o-lab-1"
+    }
+   ],
+   "modu_app.lab_sample_exc": [],
+   "modu_app.lab_seq_rule": [
+    {
+     "id": "r-yc",
+     "code": "YC",
+     "doc": "采样异常",
+     "format": "YC-YYYYMMDD-##",
+     "prefix": "YC",
+     "kind": "datetime",
+     "time_part": "YYYYMMDD",
+     "digits": 2,
+     "start_value": 1,
+     "period": "day",
+     "enabled": true,
+     "org_id": "o-lab"
+    }
+   ],
+   "modu_app.lab_seq_counter": []
+  },
+  "params": {},
+  "clock": "2026-11-20T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "拒收成功：状态机已拒收 + YC-20261120-01 异常单自动生成",
+   "input": {
+    "no": "SP-20261120-002",
+    "reason": "样品瓶破损渗漏",
+    "acceptByNo": "0121",
+    "acceptDate": "2026-11-20"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.lab_sample_order": [
+      {
+       "no": "SP-20261120-002",
+       "status": "已拒收",
+       "accept_result": "拒收",
+       "accept_by_no": "0121"
+      },
+      {
+       "no": "SP-20261120-003",
+       "status": "已采样"
+      }
+     ],
+     "modu_app.lab_sample_exc": [
+      {
+       "no": "YC-20261120-01",
+       "exc_type": "采样拒收",
+       "order_no": "SP-20261120-002",
+       "handle": "待处理",
+       "reason": "样品瓶破损渗漏"
+      }
+     ]
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "缺原因被拒（异常单不落）",
+   "input": {
+    "no": "SP-20261120-003",
+    "acceptByNo": "0121",
+    "acceptDate": "2026-11-20"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_sample_exc": [
+      {
+       "no": "YC-20261120-01",
+       "exc_type": "采样拒收",
+       "order_no": "SP-20261120-002",
+       "handle": "待处理",
+       "reason": "样品瓶破损渗漏"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "状态不是已交接被拒（状态机前置）",
+   "input": {
+    "no": "SP-20261120-003",
+    "reason": "不该收",
+    "acceptByNo": "0121",
+    "acceptDate": "2026-11-20"
+   },
+   "actor": "0121",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.lab_sample_exc": [
+      {
+       "no": "YC-20261120-01",
+       "exc_type": "采样拒收",
+       "order_no": "SP-20261120-002",
+       "handle": "待处理",
+       "reason": "样品瓶破损渗漏"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

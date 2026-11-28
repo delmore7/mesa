@@ -1,0 +1,156 @@
+[
+ {
+  "no": "RJ-0012",
+  "name": "重铬酸钾",
+  "grade": "优级纯 500g",
+  "hazard": "氧化性",
+  "ctrl": "危化品",
+  "loc": "危化品柜-B1",
+  "unit": "g",
+  "stock_qty": 7930,
+  "held_qty": 300,
+  "min_stock": 500,
+  "approved_qty": 4000,
+  "keepers": [
+   "0172"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": "还原剂/有机物/酸类分柜",
+  "use_for": [
+   "YZ-001"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RJ-0031",
+  "name": "硫酸（1+3）",
+  "grade": "AR 1000mL",
+  "hazard": "腐蚀性",
+  "ctrl": "危化品",
+  "loc": "酸柜-A2",
+  "unit": "mL",
+  "stock_qty": 10000,
+  "held_qty": 0,
+  "min_stock": 2000,
+  "approved_qty": null,
+  "keepers": [
+   "0172"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": "还原剂/有机物/酸类分柜",
+  "use_for": [
+   "YZ-001"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RJ-0045",
+  "name": "氢氧化钠溶液",
+  "grade": "AR 1000mL",
+  "hazard": "腐蚀性",
+  "ctrl": "普通",
+  "loc": "碱柜-A3",
+  "unit": "mL",
+  "stock_qty": 3200,
+  "held_qty": 0,
+  "min_stock": 1000,
+  "approved_qty": null,
+  "keepers": [
+   "0172"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": null,
+  "use_for": [
+   "YZ-011",
+   "YZ-012"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RJ-0052",
+  "name": "盐酸（优级纯）",
+  "grade": "GR 500mL",
+  "hazard": "腐蚀性·挥发性",
+  "ctrl": "易制毒",
+  "loc": "双锁柜-C1",
+  "unit": "mL",
+  "stock_qty": 4200,
+  "held_qty": 0,
+  "min_stock": 1000,
+  "approved_qty": 6000,
+  "keepers": [
+   "0172"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": null,
+  "use_for": [
+   "YZ-001",
+   "YZ-029"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RJ-0063",
+  "name": "高锰酸钾",
+  "grade": "AR 500g",
+  "hazard": "氧化性",
+  "ctrl": "易制爆",
+  "loc": "双锁柜-C2",
+  "unit": "g",
+  "stock_qty": 2100,
+  "held_qty": 0,
+  "min_stock": 300,
+  "approved_qty": 2500,
+  "keepers": [
+   "0172"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": "还原剂/有机物/酸类分柜",
+  "use_for": [
+   "YZ-002"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ },
+ {
+  "no": "RJ-0071",
+  "name": "营养盐混合标液",
+  "grade": "标准物质 100mL",
+  "hazard": "普通",
+  "ctrl": "普通",
+  "loc": "标液冷藏柜-D1",
+  "unit": "mL",
+  "stock_qty": 320,
+  "held_qty": 0,
+  "min_stock": 50,
+  "approved_qty": null,
+  "keepers": [
+   "0130"
+  ],
+  "cond": "避光 密封 通风",
+  "incompat": null,
+  "use_for": [
+   "YZ-011",
+   "YZ-012",
+   "YZ-013"
+  ],
+  "enabled": true,
+  "sds_attachment_id": null,
+  "note": null,
+  "org_id": "o-lab-2"
+ }
+]

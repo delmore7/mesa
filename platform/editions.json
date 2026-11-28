@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-17",
+  "editions": {
+    "community": { "title": "社区版", "features": ["dashboard", "pages", "datasources"] },
+    "enterprise": { "title": "企业版", "features": ["dashboard", "pages", "datasources", "system", "iam", "org", "ai", "workspace", "explorer", "builder", "menu", "permissions", "playground", "handbook"] }
+  }
+}

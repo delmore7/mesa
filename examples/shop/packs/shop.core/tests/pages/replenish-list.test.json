@@ -1,0 +1,50 @@
+{
+  "target": { "kind": "page", "id": "replenish-list" },
+  "tier": "④",
+  "note": "补货页：只测「人工提报的补货单」这条链（确认/忽略走命令）。重算按钮的 replenish.scan 是 batch 命令，DSL harness 没有 batchReader（BATCH_UNSUPPORTED），跑不了——那条链路交给 verify:logic / verify:runtime，缺口登记在案例 README。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.replenish_tasks": [
+          { "id": "rt-1", "period": "2026-11-05", "sku": "P-1001", "warehouse_id": "w-sh1", "qty_now": 5, "suggested_qty": 55, "status": "open", "owner_id": "u-buyer", "org_id": "o-east" }
+        ],
+        "modu_app.inventories": [
+          { "id": "inv-1", "sku": "P-1001", "warehouse_id": "w-sh1", "qty": 5, "reorder_point": 60, "suggest_qty": 55, "needs_replenish": true, "org_id": "o-east" }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.replenish_tasks": [
+          { "id": "rt-1", "period": "2026-11-05", "sku": "P-1001", "warehouse_id": "w-sh1", "qty_now": 5, "suggested_qty": 55, "status": "open", "owner_id": "u-buyer", "org_id": "o-east" },
+          { "id": "rt-2", "period": "2026-11-05", "sku": "P-2001", "warehouse_id": "w-hz2", "qty_now": 3, "suggested_qty": 27, "status": "confirmed", "owner_id": "u-buyer", "org_id": "o-east" }
+        ]
+      },
+      "clock": "2026-11-05T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "挂载取两份数：缺货视图 + 自己的补货单",
+      "steps": [{ "mount": true }],
+      "expect": {
+        "requests": [{ "op": "list", "resource": "modu_app.inventories" }, { "op": "list", "resource": "modu_app.replenish_tasks" }],
+        "state": { "/tasks": [{ "id": "rt-1", "period": "2026-11-05", "sku": "P-1001", "warehouse_id": "w-sh1", "qty_now": 5, "suggested_qty": 55, "status": "open", "owner_id": "u-buyer", "org_id": "o-east" }] }
+      }
+    },
+    {
+      "name": "确认自己的单 → success 通知，命令返回进状态",
+      "steps": [
+        { "event": { "element": "confirmForm", "name": "submit", "payload": { "values": { "taskId": "rt-1", "status": "confirmed" } } } }
+      ],
+      "expect": { "state": { "/confirmResult/ok": true }, "notified": [{ "type": "success", "message": "已处理" }] }
+    },
+    {
+      "name": "重复推进已确认的单 → 拒绝理由点名只有 open 可以确认",
+      "steps": [
+        { "event": { "element": "confirmForm", "name": "submit", "payload": { "values": { "taskId": "rt-2", "status": "ignored" } } } }
+      ],
+      "expect": { "notified": [{ "type": "error", "message": "只有待处理" }] }
+    }
+  ]
+}

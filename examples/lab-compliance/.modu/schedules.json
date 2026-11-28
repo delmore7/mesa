@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lab.person-status-scan",
+  "cron": "20 8 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.person-status.scan",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 08:20 扫人员资格状态（过期硬标 + 续期恢复）。input 不带 today：调度 input 是静态 JSON，命令回退 now() 墙钟。runMissed = 停机错过的补跑一次。actor u-scheduler 挂 r-sched（只有 lab.scan.run 码）。"
+ },
+ {
+  "id": "lab.cert-status-scan",
+  "cron": "25 8 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.cert-status.scan",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 08:25 扫证照有效期（到期仅提醒不阻断——状态只做标识）。"
+ },
+ {
+  "id": "lab.permit-status-scan",
+  "cron": "30 8 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.permit-status.scan",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 08:30 扫排污许可证有效期（临期 ≤90 天提醒、届满前 60 日延续，留展示层与提醒中心）。"
+ },
+ {
+  "id": "lab.sub-status-scan",
+  "cron": "35 8 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.sub-status.scan",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 08:35 扫留样到期（过期 + 临期双标记；阈值 params.lab_sub_keep_warn_days 缺省 7 天）。"
+ },
+ {
+  "id": "lab.plan-gen-mark",
+  "cron": "0 0 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.plan.gen-mark",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 00:00 mark：扫启用计划落建单台账（当日已生成的按 gen_key 去重跳过）。业务日源 = params.today（调度 input 静态传不了日期——G6 约束）；未配置/过期时 mark 空转，运维每日 PUT /api/params 维护 params.today（或用外部时钟写参数表）。"
+ },
+ {
+  "id": "lab.plan-gen-dispatch",
+  "cron": "5 0 * * *",
+  "timeZone": "Asia/Shanghai",
+  "runMissed": true,
+  "command": "lab.plan.gen-dispatch",
+  "actor": "u-scheduler",
+  "input": {
+   "source": "timer"
+  },
+  "note": "每天 00:05 dispatch：对台账待生成行逐行 SP/YP 发号建采样单 + 回写已生成。只处理 status=待生成，mark 空转则本命令自然空跑。"
+ }
+]

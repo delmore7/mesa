@@ -1,0 +1,254 @@
+{
+  "target": {
+    "kind": "page",
+    "id": "order-create"
+  },
+  "tier": "④",
+  "note": "建单页的草稿装配与提交：DataSelect 选中行进 /picked（change 载荷 row），加行表达式对缺价回落商品销售价、line_no 自增；删行按 line_no 过滤；提交把表头 values 与草稿 /items 拼成一条 order.create 输入（$expr 对象构造），成功后清空草稿。命令环境由 setup.commands 提供。",
+  "setup": {
+    "providers": {
+      "pglite": {
+        "modu_app.products": [
+          {
+            "id": "p-1",
+            "sku": "P-1001",
+            "name": "瓶装水 550ml",
+            "sale_price": 2,
+            "cost_price": 1.2,
+            "org_id": "o-sh1"
+          },
+          {
+            "id": "p-2",
+            "sku": "P-1002",
+            "name": "袋装奶 250ml",
+            "sale_price": 3.5,
+            "cost_price": 2.2,
+            "org_id": "o-sh1"
+          }
+        ]
+      }
+    },
+    "commands": {
+      "store": {
+        "modu_app.products": [
+          {
+            "id": "p-1",
+            "sku": "P-1001",
+            "name": "瓶装水 550ml",
+            "sale_price": 2,
+            "cost_price": 1.2,
+            "org_id": "o-sh1"
+          }
+        ],
+        "modu_app.sales_orders": [],
+        "modu_app.sales_order_items": []
+      },
+      "clock": "2026-11-15T00:00:00Z"
+    }
+  },
+  "flows": [
+    {
+      "name": "选中商品并加一行：单价缺位回落 sale_price 2",
+      "steps": [
+        {
+          "event": {
+            "element": "linePicker",
+            "name": "change",
+            "payload": {
+              "value": "P-1001",
+              "row": {
+                "id": "p-1",
+                "sku": "P-1001",
+                "name": "瓶装水 550ml",
+                "sale_price": 2
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "lineForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "qty": 10
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/items": [
+            {
+              "sku": "P-1001",
+              "product_name": "瓶装水 550ml",
+              "qty": 10,
+              "unit_price": 2,
+              "line_no": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "同一流程连加两行：line_no 自增",
+      "steps": [
+        {
+          "event": {
+            "element": "linePicker",
+            "name": "change",
+            "payload": {
+              "value": "P-1001",
+              "row": {
+                "id": "p-1",
+                "sku": "P-1001",
+                "name": "瓶装水 550ml",
+                "sale_price": 2
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "lineForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "qty": 10
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "linePicker",
+            "name": "change",
+            "payload": {
+              "value": "P-1002",
+              "row": {
+                "id": "p-2",
+                "sku": "P-1002",
+                "name": "袋装奶 250ml",
+                "sale_price": 3.5
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "lineForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "qty": 5,
+                "price": 3.5
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/items": [
+            {
+              "sku": "P-1001",
+              "product_name": "瓶装水 550ml",
+              "qty": 10,
+              "unit_price": 2,
+              "line_no": 1
+            },
+            {
+              "sku": "P-1002",
+              "product_name": "袋装奶 250ml",
+              "qty": 5,
+              "unit_price": 3.5,
+              "line_no": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "提交订单 → order.create 落库成功（服务端合计 37.5），草稿清空",
+      "steps": [
+        {
+          "event": {
+            "element": "linePicker",
+            "name": "change",
+            "payload": {
+              "value": "P-1001",
+              "row": {
+                "id": "p-1",
+                "sku": "P-1001",
+                "name": "瓶装水 550ml",
+                "sale_price": 2
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "lineForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "qty": 10
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "linePicker",
+            "name": "change",
+            "payload": {
+              "value": "P-1002",
+              "row": {
+                "id": "p-2",
+                "sku": "P-1002",
+                "name": "袋装奶 250ml",
+                "sale_price": 3.5
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "lineForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "qty": 5,
+                "price": 3.5
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "element": "headerForm",
+            "name": "submit",
+            "payload": {
+              "values": {
+                "orderNo": "SO-2026-11-0105",
+                "customer": "园区食堂集采",
+                "orderDate": "2026-11-15",
+                "orgId": "o-sh1",
+                "remark": ""
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state": {
+          "/result": {
+            "ok": true
+          },
+          "/items": []
+        }
+      }
+    }
+  ]
+}

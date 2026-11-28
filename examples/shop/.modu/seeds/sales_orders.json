@@ -1,0 +1,6 @@
+[
+  { "order_no": "SO-2026-11-0101", "customer": "便利连锁·人民广场店", "order_date": "2026-11-08", "status": "confirmed", "total_amount": 357.0, "remark": "周三前送达", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "order_no": "SO-2026-11-0102", "customer": "杭州大厦超市部", "order_date": "2026-11-10", "status": "draft", "total_amount": 626.0, "remark": "", "org_id": "o-hz2", "owner_id": "u-hz2-manager" },
+  { "order_no": "SO-2026-11-0103", "customer": "园区食堂集采", "order_date": "2026-11-12", "status": "shipped", "total_amount": 2864.4, "remark": "24 行长单：验证打印明细跨页时表头重复（print-templates.md 验收 2）", "org_id": "o-sh1", "owner_id": "u-sh1-keeper" },
+  { "order_no": "SO-2026-11-0104", "customer": "城西副食批发", "order_date": "2026-11-13", "status": "cancelled", "total_amount": 199.5, "remark": "客户取消，留痕备查", "org_id": "o-hz2", "owner_id": "u-hz2-manager" }
+]

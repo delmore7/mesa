@@ -1,0 +1,728 @@
+{
+ "version": 2,
+ "id": "trace-view",
+ "title": "数据溯源",
+ "group": "报告与统计",
+ "description": "单号溯源：输入 采样单/任务/委外/报告 任一单号，同时探四个域把命中的单据与上下游链拉出来（采样计划 → 采样单 → 子单 → 任务 → 委外 → 报告），各域给出可读摘要。",
+ "state": {
+  "/queryNo": "",
+  "/order": [],
+  "/task": [],
+  "/sub": [],
+  "/outsource": [],
+  "/report": [],
+  "/plan": [],
+  "/bottle": [],
+  "/hits": 0
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "callout",
+    "queryCard",
+    "orderCard",
+    "taskCard",
+    "subCard",
+    "osCard",
+    "reportCard",
+    "planCard",
+    "bottleCard"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "props": {
+    "title": "数据溯源",
+    "subTitle": "从任一单号勾连上下游：采样计划 → 采样单 → 分装/留样 → 检测任务 → 委外 → 报告；人/机/物/法/环要素在对应单据详情里",
+    "divider": true
+   }
+  },
+  "callout": {
+   "type": "Callout",
+   "props": {
+    "type": "info",
+    "message": "探针是**等值查询**：单号在哪个域命中，哪张卡出内容；下游（如 采样单 → 任务）按业务键过滤。五要素卡片与导出在本版不做（登记缺口）。",
+    "showIcon": true
+   }
+  },
+  "queryCard": {
+   "type": "Card",
+   "props": {
+    "title": "输入单号（采样单 SP / 样品号 YP / 任务 RW / 委外 WW / 报告 BG / 计划 CY）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "traceFilter"
+   ]
+  },
+  "traceFilter": {
+   "type": "FilterBar",
+   "props": {
+    "fields": [
+     {
+      "name": "no",
+      "label": "单号",
+      "type": "text",
+      "placeholder": "如 SP-20261105-01 / RW-2026-0101"
+     }
+    ],
+    "submitText": "溯源",
+    "resetText": "清空",
+    "inline": true
+   },
+   "events": {
+    "query": [
+     {
+      "kind": "state.set",
+      "path": "/queryNo",
+      "value": {
+       "$expr": "v.no ?? \"\"",
+       "env": {
+        "v": {
+         "$event": "values"
+        }
+       }
+      }
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_order",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/order",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_order",
+      "filter": {
+       "sample_no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/order",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_task",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/task",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_task",
+      "filter": {
+       "sample_no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 50,
+      "into": "/task",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_sub",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/sub",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_sub",
+      "filter": {
+       "parent_no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 50,
+      "into": "/sub",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_outsource",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/outsource",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_report",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/report",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_plan",
+      "filter": {
+       "no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 10,
+      "into": "/plan",
+      "refresh": true
+     },
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.lab_sample_bottle",
+      "filter": {
+       "order_no": {
+        "$state": "/queryNo"
+       }
+      },
+      "pageSize": 50,
+      "into": "/bottle",
+      "refresh": true
+     }
+    ],
+    "reset": [
+     {
+      "kind": "state.set",
+      "path": "/queryNo",
+      "value": ""
+     },
+     {
+      "kind": "state.set",
+      "path": "/order",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/task",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/sub",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/outsource",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/report",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/plan",
+      "value": []
+     },
+     {
+      "kind": "state.set",
+      "path": "/bottle",
+      "value": []
+     }
+    ]
+   }
+  },
+  "orderCard": {
+   "type": "Card",
+   "props": {
+    "title": "采样单（no / 样品号 命中）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "orderTable"
+   ]
+  },
+  "orderTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/order"
+    },
+    "columns": [
+     "no",
+     "sample_no",
+     "plan_no",
+     "point_code",
+     "sampler_name",
+     "sample_date",
+     "status"
+    ],
+    "resource": "modu_app.lab_sample_order",
+    "columnStyle": {
+     "no": {
+      "title": "采样单号",
+      "width": 130
+     },
+     "sample_no": {
+      "title": "样品号",
+      "width": 130
+     },
+     "plan_no": {
+      "title": "计划",
+      "width": 80,
+      "emptyText": "计划外"
+     },
+     "point_code": {
+      "title": "点位",
+      "width": 90
+     },
+     "sampler_name": {
+      "title": "采样人",
+      "width": 80
+     },
+     "sample_date": {
+      "title": "日期",
+      "render": "date",
+      "width": 100
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "pageSize": 10,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  },
+  "bottleCard": {
+   "type": "Card",
+   "props": {
+    "title": "样品瓶（该采样单的瓶清单）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "bottleTable"
+   ]
+  },
+  "bottleTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/bottle"
+    },
+    "columns": [
+     "bottle_no",
+     "items",
+     "container",
+     "qty",
+     "unit",
+     "sealed"
+    ],
+    "resource": "modu_app.lab_sample_bottle",
+    "columnStyle": {
+     "bottle_no": {
+      "title": "瓶号",
+      "width": 170
+     },
+     "items": {
+      "title": "检测项目",
+      "render": "tags",
+      "width": 180
+     },
+     "container": {
+      "title": "容器",
+      "width": 170
+     },
+     "qty": {
+      "title": "采样量",
+      "width": 80
+     },
+     "unit": {
+      "title": "单位",
+      "width": 60
+     },
+     "sealed": {
+      "title": "封样",
+      "render": "tag",
+      "width": 70,
+      "valueMap": {
+       "true": "已封样",
+       "false": "未封样"
+      }
+     }
+    },
+    "pageSize": 50,
+    "size": "small",
+    "emptyText": "未登记瓶清单"
+   },
+   "events": {}
+  },
+  "subCard": {
+   "type": "Card",
+   "props": {
+    "title": "分装 / 留样子单",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "subTable"
+   ]
+  },
+  "subTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/sub"
+    },
+    "columns": [
+     "no",
+     "parent_no",
+     "kind",
+     "qty",
+     "loc",
+     "keep_until",
+     "status"
+    ],
+    "resource": "modu_app.lab_sample_sub",
+    "columnStyle": {
+     "no": {
+      "title": "子单号",
+      "width": 150
+     },
+     "parent_no": {
+      "title": "采样单",
+      "width": 130
+     },
+     "kind": {
+      "title": "类型",
+      "render": "tag",
+      "width": 70
+     },
+     "qty": {
+      "title": "数量",
+      "width": 70
+     },
+     "loc": {
+      "title": "库位",
+      "width": 120,
+      "emptyText": "—"
+     },
+     "keep_until": {
+      "title": "保存到期",
+      "render": "date",
+      "width": 100,
+      "emptyText": "—"
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "pageSize": 50,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  },
+  "taskCard": {
+   "type": "Card",
+   "props": {
+    "title": "检测任务（no / 样品号 命中）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "taskTable"
+   ]
+  },
+  "taskTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/task"
+    },
+    "columns": [
+     "no",
+     "sample_no",
+     "factor_code",
+     "tester_name",
+     "result_value",
+     "qc_verdict",
+     "judge",
+     "status"
+    ],
+    "resource": "modu_app.lab_task",
+    "columnStyle": {
+     "no": {
+      "title": "任务号",
+      "width": 120
+     },
+     "sample_no": {
+      "title": "样品号",
+      "width": 130
+     },
+     "factor_code": {
+      "title": "因子",
+      "width": 80
+     },
+     "tester_name": {
+      "title": "检测人",
+      "width": 80
+     },
+     "result_value": {
+      "title": "测定值",
+      "width": 80,
+      "emptyText": "未录入"
+     },
+     "qc_verdict": {
+      "title": "质控",
+      "render": "tag",
+      "width": 80
+     },
+     "judge": {
+      "title": "判定",
+      "render": "tag",
+      "width": 80
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "pageSize": 50,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  },
+  "osCard": {
+   "type": "Card",
+   "props": {
+    "title": "委外检验",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "osTable"
+   ]
+  },
+  "osTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/outsource"
+    },
+    "columns": [
+     "no",
+     "org_name",
+     "task_no",
+     "sample_no",
+     "due_at",
+     "report_no",
+     "status"
+    ],
+    "resource": "modu_app.lab_outsource",
+    "columnStyle": {
+     "no": {
+      "title": "委外单号",
+      "width": 130
+     },
+     "org_name": {
+      "title": "机构",
+      "width": 150
+     },
+     "task_no": {
+      "title": "关联任务",
+      "width": 120,
+      "emptyText": "散样"
+     },
+     "sample_no": {
+      "title": "样品号",
+      "width": 130,
+      "emptyText": "—"
+     },
+     "due_at": {
+      "title": "要求完成",
+      "render": "date",
+      "width": 100
+     },
+     "report_no": {
+      "title": "外部报告",
+      "width": 120,
+      "emptyText": "未回录"
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "pageSize": 10,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  },
+  "reportCard": {
+   "type": "Card",
+   "props": {
+    "title": "报告",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "reportTable"
+   ]
+  },
+  "reportTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/report"
+    },
+    "columns": [
+     "no",
+     "report_type",
+     "period",
+     "reviewer_name",
+     "status"
+    ],
+    "resource": "modu_app.lab_report",
+    "columnStyle": {
+     "no": {
+      "title": "报告编号",
+      "width": 130
+     },
+     "report_type": {
+      "title": "类型",
+      "width": 90
+     },
+     "period": {
+      "title": "周期",
+      "width": 80
+     },
+     "reviewer_name": {
+      "title": "签发人",
+      "width": 80,
+      "emptyText": "未签发"
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80
+     }
+    },
+    "pageSize": 10,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  },
+  "planCard": {
+   "type": "Card",
+   "props": {
+    "title": "采样计划（上游）",
+    "bordered": true,
+    "bodyPadding": 16
+   },
+   "children": [
+    "planTable"
+   ]
+  },
+  "planTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/plan"
+    },
+    "columns": [
+     "no",
+     "name",
+     "point_code",
+     "freq",
+     "owner_name",
+     "enabled"
+    ],
+    "resource": "modu_app.lab_sample_plan",
+    "columnStyle": {
+     "no": {
+      "title": "计划号",
+      "width": 80
+     },
+     "name": {
+      "title": "名称",
+      "width": 160
+     },
+     "point_code": {
+      "title": "点位",
+      "width": 90
+     },
+     "freq": {
+      "title": "频次",
+      "width": 90
+     },
+     "owner_name": {
+      "title": "负责人",
+      "width": 90
+     },
+     "enabled": {
+      "title": "状态",
+      "render": "tag",
+      "width": 80,
+      "valueMap": {
+       "true": "执行中",
+       "false": "已停用"
+      }
+     }
+    },
+    "pageSize": 10,
+    "size": "small",
+    "emptyText": "未命中"
+   },
+   "events": {}
+  }
+ }
+}

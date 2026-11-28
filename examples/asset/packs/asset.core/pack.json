@@ -1,0 +1,49 @@
+{
+ "version": 1,
+ "id": "asset.core",
+ "title": "资产借还与盘点核心包（模型/状态机/命令/规则/调度/集成/菜单/页面/种子/测试）",
+ "packVersion": "0.2.0",
+ "kind": "data",
+ "minPlatform": "0.1.5",
+ "description": "第三业务域示例的物化核心包（第二波 0.2.0：+调度逾期扫描 +附件凭证 +总览图表页 +事件外联）：3 表 + 1 状态机 + 8 命令 + 7 规则 + 4 页 + 调度/集成 + 种子 + 18 工件用例；不含 iam/project/datasources。",
+ "contributions": {
+  "models": "models.json",
+  "rules": "rules.json",
+  "commands": "commands.json",
+  "machines": "machines.json",
+  "schedules": "schedules.json",
+  "integrations": "integrations.json",
+  "menus": "menus.json",
+  "specs": [
+   "specs/asset-list.json",
+   "specs/borrow-list.json",
+   "specs/stocktake-list.json",
+   "specs/asset-overview.json"
+  ],
+  "seeds": [
+   "seeds/asset_borrows.json",
+   "seeds/asset_stocktakes.json",
+   "seeds/assets.json"
+  ],
+  "tests": [
+   "tests/commands/asset.borrow.test.json",
+   "tests/commands/asset.create.permission.test.json",
+   "tests/commands/asset.create.test.json",
+   "tests/commands/asset.overdue.scan.test.json",
+   "tests/commands/asset.receipt.set.test.json",
+   "tests/commands/asset.retire.test.json",
+   "tests/commands/asset.return.test.json",
+   "tests/commands/asset.stocktake.confirm.test.json",
+   "tests/commands/asset.stocktake.scan.test.json",
+   "tests/pages/asset-list.test.json",
+   "tests/pages/asset-overview.test.json",
+   "tests/pages/borrow-list.test.json",
+   "tests/pages/stocktake-list.test.json",
+   "tests/rules/asset.borrow-check.test.json",
+   "tests/rules/asset.create-check.test.json",
+   "tests/rules/asset.retire-check.test.json",
+   "tests/rules/asset.return-check.test.json",
+   "tests/scenarios/asset-loop.test.json"
+  ]
+ }
+}

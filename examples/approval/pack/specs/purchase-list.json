@@ -1,0 +1,993 @@
+{
+ "version": 2,
+ "id": "purchase-list",
+ "title": "采购申请",
+ "group": "采购审批",
+ "description": "采购申请台账（案例主页面）：建档（含发票/报价附件上传）→ 草稿可编辑 → 行操作「提交审批」（draft→in_review，≥1000 强制附件）→ 审批收件箱发起并跟进 → 行操作「撤回」。状态列六态渲染；详情抽屉展示审批实例引用与关联登记，并给出「业务对象 id」供收件箱发起时复制。",
+ "state": {
+  "/rows": [],
+  "/actRow": null,
+  "/actKey": null,
+  "/actResult": null,
+  "/detailRow": null,
+  "/detailOpen": false,
+  "/theirRecords": [],
+  "/newOpen": false,
+  "/newVals": null,
+  "/newResult": null,
+  "/upload": null,
+  "/editOpen": false,
+  "/editVals": null,
+  "/editResult": null,
+  "/editUpload": null,
+  "/saving": false,
+  "/apprResult": null
+ },
+ "root": "root",
+ "elements": {
+  "root": {
+   "type": "Stack",
+   "props": {
+    "direction": "vertical",
+    "gap": 12,
+    "fullWidth": true
+   },
+   "children": [
+    "header",
+    "loader",
+    "board",
+    "newDrawer",
+    "editDrawer",
+    "detailDrawer"
+   ]
+  },
+  "header": {
+   "type": "PageHeader",
+   "slots": {
+    "extra": [
+     "headerSlot"
+    ]
+   },
+   "props": {
+    "title": "采购申请",
+    "subTitle": "建单 → 提交审批 → 到「审批收件箱」发起并跟进 → 通过后财务登记。≥1000 的单必须先传报价/发票附件"
+   }
+  },
+  "headerSlot": {
+   "type": "Buttons",
+   "props": {
+    "gap": 8
+   },
+   "children": [
+    "addRequest"
+   ]
+  },
+  "addRequest": {
+   "type": "Button",
+   "props": {
+    "label": "新建申请",
+    "type": "primary"
+   },
+   "events": {
+    "press": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": true
+     }
+    ]
+   }
+  },
+  "loader": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "mount": [
+    {
+     "kind": "resource.list",
+     "dataSource": "pglite",
+     "resource": "modu_app.purchase_requests",
+     "pageSize": 50,
+     "into": "/rows",
+     "refresh": true,
+     "sort": [
+      {
+       "field": "code",
+       "order": "desc"
+      }
+     ]
+    }
+   ]
+  },
+  "board": {
+   "type": "Card",
+   "children": [
+    "table"
+   ]
+  },
+  "table": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/rows"
+    },
+    "columns": [
+     "code",
+     "title",
+     "category",
+     "amount",
+     "status",
+     "decided_comment"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "单号",
+      "width": 100
+     },
+     "title": {
+      "title": "事由"
+     },
+     "category": {
+      "title": "品类",
+      "width": 100,
+      "render": "tag",
+      "valueMap": {
+       "office": "办公用品",
+       "travel": "差旅",
+       "it": "IT 设备",
+       "other": "其他"
+      }
+     },
+     "amount": {
+      "title": "金额",
+      "width": 110,
+      "render": "currency"
+     },
+     "status": {
+      "title": "状态",
+      "width": 100,
+      "render": "tag",
+      "valueMap": {
+       "draft": "草稿",
+       "in_review": "审批中",
+       "approved": "已通过",
+       "rejected": "已拒绝",
+       "purchased": "已登记",
+       "cancelled": "已撤回"
+      },
+      "colorMap": {
+       "draft": "default",
+       "in_review": "processing",
+       "approved": "success",
+       "rejected": "error",
+       "purchased": "cyan",
+       "cancelled": "warning"
+      }
+     },
+     "decided_comment": {
+      "title": "审批意见",
+      "ellipsis": true
+     }
+    },
+    "rowActions": [
+     {
+      "key": "edit",
+      "label": "编辑",
+      "when": "row.status == \"draft\""
+     },
+     {
+      "key": "submit",
+      "label": "提交审批",
+      "when": "row.status == \"draft\""
+     },
+     {
+      "key": "cancel",
+      "label": "撤回",
+      "when": "row.status == \"draft\" || row.status == \"in_review\""
+     }
+    ],
+    "emptyText": "还没有申请单：点右上角「新建申请」"
+   },
+   "events": {
+    "rowClick": [
+     {
+      "kind": "state.set",
+      "path": "/detailRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": true
+     }
+    ],
+    "rowAction": [
+     {
+      "kind": "state.set",
+      "path": "/actRow",
+      "value": {
+       "$event": "row"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/actKey",
+      "value": {
+       "$event": "key"
+      }
+     },
+     {
+      "kind": "state.set",
+      "path": "/actResult",
+      "value": null
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$expr": "k == \"edit\"",
+       "env": {
+        "k": {
+         "$state": "/actKey"
+        }
+       }
+      },
+      "then": [
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": true
+       }
+      ],
+      "else": [
+       {
+        "kind": "if",
+        "when": {
+         "$expr": "k == \"submit\"",
+         "env": {
+          "k": {
+           "$state": "/actKey"
+          }
+         }
+        },
+        "then": [
+         {
+          "kind": "command.invoke",
+          "command": "purchase.submit",
+          "input": {
+           "code": {
+            "$state": "/actRow/code"
+           },
+           "reqId": {
+            "$expr": "string(now())",
+            "env": {}
+           }
+          },
+          "into": "/actResult",
+          "loadingInto": "/saving"
+         },
+         {
+          "kind": "if",
+          "when": {
+           "$expr": "cmd == true && appr == true",
+           "env": {
+            "cmd": {
+             "$state": "/actResult/ok"
+            },
+            "appr": {
+             "$state": "/apprResult/ok"
+            }
+           }
+          },
+          "then": [
+           {
+            "kind": "notify",
+            "type": "success",
+            "message": "已提交并发起审批：审批人已收站内信，进展在「审批收件箱」跟进"
+           },
+           {
+            "kind": "if",
+            "when": {
+             "$expr": "cmd == true && appr != true",
+             "env": {
+              "cmd": {
+               "$state": "/actResult/ok"
+              },
+              "appr": {
+               "$state": "/apprResult/ok"
+              }
+             }
+            },
+            "then": [
+             {
+              "kind": "notify",
+              "type": "error",
+              "message": {
+               "$template": "提交成功但发起审批失败：${/apprResult/error/message}"
+              }
+             }
+            ]
+           },
+           {
+            "kind": "approval.submit",
+            "definition": "purchase-approval",
+            "resourceId": {
+             "$state": "/actRow/id"
+            },
+            "payload": {
+             "code": {
+              "$state": "/actRow/code"
+             }
+            },
+            "into": "/apprResult",
+            "loadingInto": "/saving"
+           },
+           {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.purchase_requests",
+            "pageSize": 50,
+            "into": "/rows",
+            "refresh": true,
+            "sort": [
+             {
+              "field": "code",
+              "order": "desc"
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "kind": "command.invoke",
+          "command": "purchase.cancel",
+          "input": {
+           "code": {
+            "$state": "/actRow/code"
+           },
+           "reqId": {
+            "$expr": "string(now())",
+            "env": {}
+           }
+          },
+          "into": "/actResult",
+          "loadingInto": "/saving"
+         },
+         {
+          "kind": "if",
+          "when": {
+           "$state": "/actResult/ok"
+          },
+          "then": [
+           {
+            "kind": "notify",
+            "type": "success",
+            "message": "已撤回。提示：审批中的单撤回后，审批实例还在收件箱挂着，需要再去收件箱撤一次（平台缺口 README G7）"
+           },
+           {
+            "kind": "resource.list",
+            "dataSource": "pglite",
+            "resource": "modu_app.purchase_requests",
+            "pageSize": 50,
+            "into": "/rows",
+            "refresh": true,
+            "sort": [
+             {
+              "field": "code",
+              "order": "desc"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "newDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/newOpen"
+    },
+    "title": "新建采购申请",
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/newOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "newForm",
+    "newUpload",
+    "newUploadInfo"
+   ]
+  },
+  "newForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "建档（草稿）",
+    "fields": [
+     {
+      "name": "code",
+      "label": "申请单号",
+      "required": true,
+      "placeholder": "如 PR-2603"
+     },
+     {
+      "name": "title",
+      "label": "采购事由标题",
+      "required": true
+     },
+     {
+      "name": "category",
+      "label": "品类",
+      "type": "select",
+      "options": [
+       {
+        "label": "办公用品",
+        "value": "office"
+       },
+       {
+        "label": "差旅",
+        "value": "travel"
+       },
+       {
+        "label": "IT 设备",
+        "value": "it"
+       },
+       {
+        "label": "其他",
+        "value": "other"
+       }
+      ]
+     },
+     {
+      "name": "amount",
+      "label": "申请金额",
+      "type": "number",
+      "required": true,
+      "min": 0.01
+     },
+     {
+      "name": "vendor",
+      "label": "意向供应商"
+     },
+     {
+      "name": "reason",
+      "label": "采购说明",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/newVals",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "purchase.create",
+      "input": {
+       "code": {
+        "$state": "/newVals/code"
+       },
+       "title": {
+        "$state": "/newVals/title"
+       },
+       "category": {
+        "$state": "/newVals/category"
+       },
+       "amount": {
+        "$state": "/newVals/amount"
+       },
+       "vendor": {
+        "$state": "/newVals/vendor"
+       },
+       "reason": {
+        "$state": "/newVals/reason"
+       },
+       "invoice": {
+        "$state": "/upload/files/0/id"
+       }
+      },
+      "into": "/newResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/newResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已建档（草稿）。≥1000 的单请在提交前上传报价/发票附件"
+       },
+       {
+        "kind": "state.set",
+        "path": "/newOpen",
+        "value": false
+       },
+       {
+        "kind": "state.set",
+        "path": "/upload",
+        "value": null
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.purchase_requests",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "desc"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "newUpload": {
+   "type": "Upload",
+   "props": {
+    "label": "报价单/发票附件（≤1000 可选，≥1000 提交前必传）",
+    "mode": "server",
+    "accept": ".pdf,.png,.jpg,.jpeg",
+    "multiple": false,
+    "maxCount": 1,
+    "dragger": true
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/upload",
+      "value": {
+       "$event": "."
+      }
+     }
+    ],
+    "error": [
+     {
+      "kind": "notify",
+      "type": "error",
+      "message": {
+       "$event": "message"
+      }
+     }
+    ]
+   }
+  },
+  "newUploadInfo": {
+   "type": "Text",
+   "props": {
+    "text": {
+     "$template": "已上传 ${/upload/files/length} 份附件"
+    }
+   },
+   "when": {
+    "$state": "/upload"
+   }
+  },
+  "editDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/editOpen"
+    },
+    "title": {
+     "$template": "编辑申请：${/actRow/code}"
+    },
+    "width": 560,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/editOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "editForm",
+    "editUpload"
+   ]
+  },
+  "editForm": {
+   "type": "DataForm",
+   "props": {
+    "submitLabel": "保存修改",
+    "initialValues": {
+     "code": {
+      "$state": "/actRow/code"
+     },
+     "title": {
+      "$state": "/actRow/title"
+     },
+     "category": {
+      "$state": "/actRow/category"
+     },
+     "amount": {
+      "$state": "/actRow/amount"
+     },
+     "vendor": {
+      "$state": "/actRow/vendor"
+     },
+     "reason": {
+      "$state": "/actRow/reason"
+     }
+    },
+    "fields": [
+     {
+      "name": "code",
+      "label": "申请单号",
+      "readonly": true
+     },
+     {
+      "name": "title",
+      "label": "采购事由标题",
+      "required": true
+     },
+     {
+      "name": "category",
+      "label": "品类",
+      "type": "select",
+      "options": [
+       {
+        "label": "办公用品",
+        "value": "office"
+       },
+       {
+        "label": "差旅",
+        "value": "travel"
+       },
+       {
+        "label": "IT 设备",
+        "value": "it"
+       },
+       {
+        "label": "其他",
+        "value": "other"
+       }
+      ]
+     },
+     {
+      "name": "amount",
+      "label": "申请金额",
+      "type": "number",
+      "required": true,
+      "min": 0.01
+     },
+     {
+      "name": "vendor",
+      "label": "意向供应商"
+     },
+     {
+      "name": "reason",
+      "label": "采购说明",
+      "type": "textarea"
+     }
+    ]
+   },
+   "events": {
+    "submit": [
+     {
+      "kind": "state.set",
+      "path": "/editVals",
+      "value": {
+       "$event": "values"
+      }
+     },
+     {
+      "kind": "command.invoke",
+      "command": "purchase.update",
+      "input": {
+       "code": {
+        "$state": "/actRow/code"
+       },
+       "title": {
+        "$state": "/editVals/title"
+       },
+       "category": {
+        "$state": "/editVals/category"
+       },
+       "amount": {
+        "$state": "/editVals/amount"
+       },
+       "vendor": {
+        "$state": "/editVals/vendor"
+       },
+       "reason": {
+        "$state": "/editVals/reason"
+       },
+       "invoice": {
+        "$state": "/editUpload/files/0/id"
+       },
+       "reqId": {
+        "$expr": "string(now())",
+        "env": {}
+       }
+      },
+      "into": "/editResult",
+      "loadingInto": "/saving"
+     },
+     {
+      "kind": "if",
+      "when": {
+       "$state": "/editResult/ok"
+      },
+      "then": [
+       {
+        "kind": "notify",
+        "type": "success",
+        "message": "已保存"
+       },
+       {
+        "kind": "state.set",
+        "path": "/editOpen",
+        "value": false
+       },
+       {
+        "kind": "resource.list",
+        "dataSource": "pglite",
+        "resource": "modu_app.purchase_requests",
+        "pageSize": 50,
+        "into": "/rows",
+        "refresh": true,
+        "sort": [
+         {
+          "field": "code",
+          "order": "desc"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "editUpload": {
+   "type": "Upload",
+   "props": {
+    "label": "替换报价单/发票附件（不传则保留原附件）",
+    "mode": "server",
+    "accept": ".pdf,.png,.jpg,.jpeg",
+    "multiple": false,
+    "maxCount": 1,
+    "dragger": true
+   },
+   "events": {
+    "change": [
+     {
+      "kind": "state.set",
+      "path": "/editUpload",
+      "value": {
+       "$event": "."
+      }
+     }
+    ],
+    "error": [
+     {
+      "kind": "notify",
+      "type": "error",
+      "message": {
+       "$event": "message"
+      }
+     }
+    ]
+   }
+  },
+  "detailDrawer": {
+   "type": "Drawer",
+   "props": {
+    "open": {
+     "$state": "/detailOpen"
+    },
+    "title": {
+     "$template": "申请详情：${/detailRow/code}"
+    },
+    "width": 720,
+    "placement": "right",
+    "maskClosable": true
+   },
+   "events": {
+    "close": [
+     {
+      "kind": "state.set",
+      "path": "/detailOpen",
+      "value": false
+     }
+    ]
+   },
+   "children": [
+    "detail",
+    "rowIdHint",
+    "theirHead",
+    "loaderTheirRecords",
+    "theirTable"
+   ]
+  },
+  "detail": {
+   "type": "Descriptions",
+   "props": {
+    "record": {
+     "$state": "/detailRow"
+    },
+    "columns": [
+     "code",
+     "title",
+     "category",
+     "amount",
+     "vendor",
+     "reason",
+     "status",
+     "approved_ref",
+     "decided_comment"
+    ],
+    "columnStyle": {
+     "code": {
+      "title": "单号"
+     },
+     "title": {
+      "title": "事由"
+     },
+     "category": {
+      "title": "品类",
+      "render": "tag",
+      "valueMap": {
+       "office": "办公用品",
+       "travel": "差旅",
+       "it": "IT 设备",
+       "other": "其他"
+      }
+     },
+     "amount": {
+      "title": "金额",
+      "render": "currency"
+     },
+     "vendor": {
+      "title": "意向供应商"
+     },
+     "reason": {
+      "title": "采购说明"
+     },
+     "status": {
+      "title": "状态",
+      "render": "tag",
+      "valueMap": {
+       "draft": "草稿",
+       "in_review": "审批中",
+       "approved": "已通过",
+       "rejected": "已拒绝",
+       "purchased": "已登记",
+       "cancelled": "已撤回"
+      },
+      "colorMap": {
+       "draft": "default",
+       "in_review": "processing",
+       "approved": "success",
+       "rejected": "error",
+       "purchased": "cyan",
+       "cancelled": "warning"
+      }
+     },
+     "approved_ref": {
+      "title": "审批实例"
+     },
+     "decided_comment": {
+      "title": "审批意见"
+     }
+    }
+   }
+  },
+  "rowIdHint": {
+   "type": "Text",
+   "props": {
+    "text": {
+     "$template": "行 id（在「审批收件箱」发起审批时填入「业务对象 id」）：${/detailRow/id}"
+    }
+   }
+  },
+  "theirHead": {
+   "type": "Text",
+   "props": {
+    "strong": true,
+    "text": "关联采购登记"
+   }
+  },
+  "loaderTheirRecords": {
+   "type": "Text",
+   "props": {
+    "text": ""
+   },
+   "when": false,
+   "note": "详情抽屉里的关联登记：/detailRow 变化时按单号重取（写后重取必须 refresh:true，否则命中 30s 查询缓存——pm G8 同款）",
+   "watch": {
+    "/detailRow": [
+     {
+      "kind": "resource.list",
+      "dataSource": "pglite",
+      "resource": "modu_app.purchase_records",
+      "filter": {
+       "request_code": {
+        "$state": "/detailRow/code"
+       }
+      },
+      "pageSize": 50,
+      "into": "/theirRecords",
+      "refresh": true
+     }
+    ]
+   }
+  },
+  "theirTable": {
+   "type": "DataTable",
+   "props": {
+    "rows": {
+     "$state": "/theirRecords"
+    },
+    "columns": [
+     "request_code",
+     "registered_amount",
+     "buyer",
+     "purchased_at",
+     "note"
+    ],
+    "columnStyle": {
+     "request_code": {
+      "title": "单号",
+      "width": 100
+     },
+     "registered_amount": {
+      "title": "登记金额",
+      "render": "currency",
+      "width": 110
+     },
+     "buyer": {
+      "title": "经办采购人",
+      "width": 110
+     },
+     "purchased_at": {
+      "title": "采购完成日",
+      "render": "date",
+      "width": 110
+     },
+     "note": {
+      "title": "备注"
+     }
+    },
+    "size": "small",
+    "emptyText": "该单尚未登记采购结果（财务在「采购登记」页登记）"
+   }
+  }
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "target": {
+  "kind": "command",
+  "id": "purchase.update"
+ },
+ "tier": "④",
+ "note": "编辑草稿单（规则限定 draft）；可选字段 compute 兜底回填当前值；幂等键 reqId。",
+ "setup": {
+  "store": {
+   "modu_app.purchase_requests": [
+    {
+     "id": "r-1",
+     "code": "PR-2590",
+     "title": "打印机耗材补货",
+     "status": "draft",
+     "amount": "320.00",
+     "owner_id": "u-zhang",
+     "category": "office",
+     "vendor": null,
+     "reason": "硒鼓与 A4 纸",
+     "invoice": null
+    },
+    {
+     "id": "r-2",
+     "code": "PR-2591",
+     "title": "绿植租摆",
+     "status": "approved",
+     "owner_id": "u-wang",
+     "category": "office",
+     "amount": "620.00",
+     "vendor": "青叶绿植",
+     "reason": "季度续约",
+     "invoice": "seed-att-2591"
+    }
+   ],
+   "modu_app.purchase_records": []
+  },
+  "params": {},
+  "clock": "2026-11-18T00:00:00Z"
+ },
+ "cases": [
+  {
+   "name": "编辑草稿：标题金额更新",
+   "input": {
+    "code": "PR-2590",
+    "title": "打印机耗材补货（加订订书机）",
+    "amount": 360,
+    "reqId": "q1",
+    "category": null,
+    "vendor": null,
+    "reason": null,
+    "invoice": null
+   },
+   "actor": "u-zhang",
+   "expect": {
+    "ok": true,
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2590",
+       "title": "打印机耗材补货（加订订书机）",
+       "status": "draft"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2591",
+       "title": "绿植租摆"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "ok": 1
+    }
+   }
+  },
+  {
+   "name": "非草稿拒改",
+   "input": {
+    "code": "PR-2591",
+    "title": "试图改已批单",
+    "reqId": "q2",
+    "category": null,
+    "vendor": null,
+    "reason": null,
+    "invoice": null
+   },
+   "actor": "u-wang",
+   "expect": {
+    "ok": false,
+    "error": {
+     "code": "DECISION_REJECTED"
+    },
+    "store": {
+     "modu_app.purchase_requests": [
+      {
+       "id": "r-1",
+       "code": "PR-2590",
+       "title": "打印机耗材补货（加订订书机）"
+      },
+      {
+       "id": "r-2",
+       "code": "PR-2591",
+       "title": "绿植租摆"
+      }
+     ],
+     "modu_app.purchase_records": []
+    },
+    "audit": {
+     "rejected": 1
+    }
+   }
+  }
+ ]
+}

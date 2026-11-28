@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "id": "replenish-list",
+  "title": "补货建议",
+  "group": "进销存",
+  "description": "两件事分开看：① 缺货建议（replenish.scan 扫全表写回库存行，可手动重算）；② 补货单（人工提报，self 档——采购只看得到 owner_id 是自己的行）。确认/忽略走命令 replenish.confirm。",
+  "state": { "/shortage": [], "/tasks": [], "/scanResult": null, "/confirmResult": null },
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": { "direction": "vertical", "gap": 12 },
+      "children": ["loaders", "scanButton", "shortageTable", "taskTitle", "taskTable", "confirmForm", "echo"]
+    },
+    "loaders": {
+      "type": "Text",
+      "props": { "text": "" },
+      "when": false,
+      "mount": [
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.inventories", "pageSize": 100, "into": "/shortage" },
+        { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.replenish_tasks", "pageSize": 100, "into": "/tasks" }
+      ]
+    },
+    "scanButton": {
+      "type": "Button",
+      "props": { "label": "重算补货建议（replenish.scan）", "type": "primary" },
+      "events": {
+        "press": [
+          { "kind": "command.invoke", "command": "replenish.scan", "input": { "scannedAt": "manual" }, "into": "/scanResult" },
+          {
+            "kind": "if",
+            "when": { "$state": "/scanResult/ok" },
+            "then": [{ "kind": "notify", "type": "success", "message": "已重算（建议量写回库存行的 suggest_qty / needs_replenish）" }],
+            "else": [{ "kind": "notify", "type": "error", "message": { "$template": "重算失败：${/scanResult/error/message}" } }]
+          }
+        ]
+      }
+    },
+    "shortageTable": {
+      "type": "DataTable",
+      "props": {
+        "rows": { "$state": "/shortage" },
+        "columns": ["sku", "warehouse_id", "qty", "reorder_point", "suggest_qty", "needs_replenish", "scanned_at", "org_id"]
+      },
+      "watch": {
+        "/scanResult": { "kind": "resource.list", "dataSource": "pglite", "resource": "modu_app.inventories", "pageSize": 100, "into": "/shortage" }
+      }
+    },
+    "taskTitle": {
+      "type": "Text",
+      "props": { "text": "补货单（self 档：这里只有 owner_id = 你自己的行）" }
+    },
+    "taskTable": {
+      "type": "DataTable",
+      "props": { "rows": { "$state": "/tasks" }, "columns": ["period", "sku", "warehouse_id", "qty_now", "suggested_qty", "status", "reason"] }
+    },
+    "confirmForm": {
+      "type": "DataForm",
+      "props": {
+        "fields": [
+          { "name": "taskId", "label": "补货单 id（上表没有显示 id 列，从审计/接口取）", "required": true },
+          { "name": "status", "label": "处理结果", "type": "select", "required": true, "options": [{ "label": "已确认", "value": "confirmed" }, { "label": "忽略", "value": "ignored" }] }
+        ]
+      },
+      "events": {
+        "submit": [
+          {
+            "kind": "command.invoke",
+            "command": "replenish.confirm",
+            "input": { "$event": "values" },
+            "into": "/confirmResult"
+          },
+          {
+            "kind": "if",
+            "when": { "$state": "/confirmResult/ok" },
+            "then": [{ "kind": "notify", "type": "success", "message": "已处理" }],
+            "else": [{ "kind": "notify", "type": "error", "message": { "$template": "处理被拒：${/confirmResult/error/message}" } }]
+          }
+        ]
+      }
+    },
+    "echo": {
+      "type": "JsonViewer",
+      "props": { "value": { "$state": "/scanResult" }, "label": "扫描命令返回" }
+    }
+  }
+}
