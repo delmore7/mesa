@@ -1,3 +1,4 @@
+> **迁移提示（2026-11-28）**：MCP 实现已迁 MESA Pro（`mesa-pro`）；本文的 `scripts/modu-mcp*`、`verify:mcp`、工具路径均为迁移前记录，base 只保留 contracts/文档/`modu mcp` 指路。
 # AI harness：modu 的领域循环供给与量化（ai harness）
 
 > 状态：📋 提案(2026-11-25)。本文件回答三个问题：modu 的 harness 管什么、怎么供给（五入口）、

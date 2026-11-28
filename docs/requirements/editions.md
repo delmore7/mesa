@@ -66,7 +66,7 @@
 
 > **2026-11-27 更新（2026-11-28 已实施基础切分）**：MCP 已迁入 `mesa-pro`（MESA Pro），本文「明确不裁 MCP」一条随迁移失效。见 [open-core-split.md](open-core-split.md)。
 
-- **`modu-mcp` 二进制**：`scripts/mcp-entry.mjs` 静态 import `workspace/scaffold.ts`（`project_create`
+- **`modu-mcp`（历史）**：MCP 已迁 MESA Pro；base 不再产出该二进制。原 `scripts/mcp-entry.mjs` 静态 import `workspace/scaffold.ts`（`project_create`
   需要工程骨架）与 `ai/prompt.ts`，与工具面纠缠——本期不动（📋 follow-up）。
 - **cockpit 壳**：`modu-cockpit/vite.config.ts` 显式 `VITE_EDITION="enterprise"`——它是评审面，独立产物、不进 serve 二进制。
 - explorer/builder/playground/handbook 页面已删（2026-11-11），只剩 builtin 声明，随声明一起切。
@@ -110,5 +110,5 @@ MODU_EDITION=community（构建期 env，缺省 enterprise = 历史产物完全�
   无数据迁移。
 - **兼容**：已铺过 `modu_sys_*` 表的存量项目在社区版二进制下 feature 被 ceiling 拒
   （`FEATURE_DISABLED`，数据保留）——需要管理面的项目用 enterprise 二进制。
-- **边界**：`modu-mcp` 不裁（§3.3）；npm 包分版（community/enterprise 双包线）待商业发布立项；
+- **边界**：MCP 已迁 MESA Pro，base 无 `modu-mcp`；npm 包分版（community/enterprise 双包线）待商业发布立项；
   license 不携带 feature/edition 的欠账不变（release-readiness §3 P1）。

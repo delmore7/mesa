@@ -1,3 +1,4 @@
+> **迁移提示（2026-11-28）**：MCP 实现已迁 MESA Pro（`mesa-pro`）；本文的 `scripts/modu-mcp*`、`verify:mcp`、工具路径均为迁移前记录，base 只保留 contracts/文档/`modu mcp` 指路。
 # AI 对话生成页面（core + MCP）
 
 > 状态：🟡 core 模块 + **MCP 出口已落地**（`verify:ai` / `verify:mcp` 覆盖，条数以脚本输出为准）；**studio 对话页已随 headless 收敛删除（2026-11-01）**，生成入口改为 MCP（默认提案制，`spec_apply` 需显式 `--allow-apply`）；服务端代理仍为规划项。

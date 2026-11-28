@@ -1,3 +1,4 @@
+> **迁移提示（2026-11-28）**：MCP 实现已迁 MESA Pro（`mesa-pro`）；本文的 `scripts/modu-mcp*`、`verify:mcp`、工具路径均为迁移前记录，base 只保留 contracts/文档/`modu mcp` 指路。
 # 页面交互配方与工具边界（authoring recipes）
 
 > 状态：✅ 落地（2026-11-17，本文件即规范；机械保障见 §5 的校验提示与门禁）
