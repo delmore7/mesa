@@ -1,6 +1,6 @@
 # 开源核心（MESA）与商业版（MESA Pro）的划分
 
-> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model + spec/logic/date + datasource 契约已抽；契约包可构建/可 pack；license 校验已迁）· P1/P2 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
+> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model + spec/logic/date + datasource 契约已抽；契约包可构建/可 pack；license 校验已迁）· P2 起步（contract/license CLI）· 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
 > 关联：[AGENTS.md](../../AGENTS.md) 铁律 10 v2.14 · [app-integration-boundary.md](app-integration-boundary.md) · [cli-surface.md](cli-surface.md) §14 · [editions.md](editions.md) §3.3 · [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录）· [platform-stability.md](platform-stability.md)（契约与弃用）
 > 本文只定义边界与迁移顺序，不定义排期；实施前现状不变。
 > **命名**：产品名 **MESA**，商业版 **MESA Pro**；新仓 `mesa` / `mesa-pro`。**代码命名空间在 0.x 仍用 `modu`**（`modu` 二进制、`.modu/`、`MODU_*`、`@modu/contracts`），1.0 再做全量改名。
@@ -149,6 +149,7 @@
 > `logic/types.ts` 已迁：`MbelFunctionDef` 先抽到 `contracts/mbel/types.ts`，`mbel/functions.ts` 只 import type，逻辑 DSL 契约不再拉 wasm/kernel。
 > 契约包已可 `tsc` 构建 `dist/`（JS + d.ts），`npm pack` 不含裸 `.ts`；发布通道（私有 npm/签名下载）与 `private` 开关未定。
 > license 校验已迁 contracts（Node crypto），`modu-server` 启动期改用它；native 不再是唯一路径。pack 验签待做。
+> P2 起步（2026-11-28）：`modu contract --json`（版本/子路径握手）与 `modu license verify|show` 已进 server CLI 与 dispatcher；`verify:contract-cli` 守。
 >
 > 规划中的边界/一致性门禁在实施时注册，不在本文写 `verify:` 名字（避免文档指向不存在的门禁）。
 

@@ -6,18 +6,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { validateMenuItems } from "../packages/contracts/dist/menu/menuSchema.js";
 import { validateDescriptorInput } from "../packages/contracts/dist/datasource/operations.js";
 import { formatDateValue } from "../packages/contracts/dist/logic/dateFormat.js";
 import { parseModelsFile } from "../packages/contracts/dist/model/modelFile.js";
 import { verifyLicense } from "../packages/contracts/dist/license/verify.js";
+import { CONTRACTS_VERSION } from "../packages/contracts/dist/version.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const pkgDir = path.join(root, "packages/contracts");
 assert.equal(existsSync(path.join(pkgDir, "dist/index.js")), true, "dist/index.js missing");
 assert.equal(existsSync(path.join(pkgDir, "dist/index.d.ts")), true, "dist/index.d.ts missing");
+const pkgVersion = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
+assert.equal(CONTRACTS_VERSION, pkgVersion, "dist version must match package version");
 
 assert.equal(validateMenuItems([{ id: "home", label: "首页", kind: "group" }]).ok, true);
 assert.equal(validateDescriptorInput({ id: "demo-pg", kind: "postgrest", label: "Demo", baseUrl: "http://127.0.0.1:3000" }).ok, true);

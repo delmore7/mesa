@@ -19,6 +19,8 @@
  *   modu release    版本记录与备注（未过发布检查时默认拒绝记录，--force 才能压过去）
  *   modu api        对外接口的离线工具面（check/openapi/clients/client create/call；不启动服务）
  *   modu model      业务模型设计面：get / apply（写 models.json）/ migrate（迁移成真表）
+ *   modu license    离线校验 Ed25519 license（verify/show；--json；不启动服务）
+ *   modu contract   契约版本握手（--json；Pro 判断兼容性）
  *   modu validate   PageSpec v2 校验（与浏览器同一 validateSpec；L53 起实现住这，dispatcher 转发）
  *   modu test       DSL 测试工件（跑生产执行器；装配与 scripts/dsl-test 同源）
  *
@@ -42,7 +44,7 @@ await registerServerFeatureDeclarations();
 
 /** 用法总表：help 与「未知命令」共用一份，避免两处漂移（L54） */
 const USAGE =
-  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|show|list|plan|apply|upgrade|rollback|disable|enable|remove> … [--project <目录>] [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu mcp（二进制指路：MCP 由并排 modu-mcp-<platform> 承载） | modu help";
+  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|show|list|plan|apply|upgrade|rollback|disable|enable|remove> … [--project <目录>] [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu license <verify|show> <license 文件> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--json] | modu contract [--json] | modu mcp（二进制指路：MCP 由并排 modu-mcp-<platform> 承载） | modu help";
 
 const command = process.argv[2] ?? "serve";
 
@@ -104,6 +106,12 @@ if (command === "new" || command === "create") {
   // L53：DSL 测试进 server 载体——应用侧研发闭环在安装态成立（跑测试不再回仓库）。
   const { runDslTestCli } = await import("./dslTestCli.ts");
   process.exitCode = await runDslTestCli(process.argv.slice(3));
+} else if (command === "license") {
+  const { runLicense } = await import("./licenseCli.ts");
+  process.exitCode = await runLicense(process.argv.slice(3));
+} else if (command === "contract") {
+  const { runContract } = await import("./contractCli.ts");
+  process.exitCode = await runContract(process.argv.slice(3));
 } else if (command === "generate" || command === "eval") {
   // 研发动词只走仓库态 dispatcher（scripts/modu.mjs）：它们要完整 catalog + zod，
   // R6a 纪律不允许服务端二进制背前端物料表（verify:logic 的 CORE_SERVER_SAFE）。

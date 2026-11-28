@@ -392,6 +392,9 @@ const CORE_SERVER_SAFE = [
   // P1（2026-11-28）：license Ed25519 校验迁入 contracts（Node crypto）；server 经 core 过渡 re-export 使用。
   "packages/core/src/license/verify.ts",
   "packages/contracts/src/license/verify.ts",
+  // P2（2026-11-28）：contract 版本握手（CLI `modu contract --json`）。
+  "packages/core/src/contract/version.ts",
+  "packages/contracts/src/version.ts",
   // L53（2026-11-14，cli-surface.md §14.1）：validate / test 研发动词进 server 载体——
   // 安装态跑「与浏览器同一 validateSpec」与 .modu/tests 不再回仓库。物料词表闭包
   // （catalog + contracts + refineContracts）与 DSL 测试执行器（dsltest/，runner 本就

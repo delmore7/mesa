@@ -93,6 +93,7 @@ const SEQ = [
   "verify:docs",
   "verify:secrets",
   "verify:contracts",
+  "verify:contract-cli",
   "verify:gaps",
   "verify:zcr",
   "verify:pack",
