@@ -1,6 +1,6 @@
 # 商业化边界：开源、闭源与收费点
 
-> 状态：📋 **提案**（2026-11-25）· **2026-11-27 部分被 [open-core-split.md](open-core-split.md) 取代**：已选定 open-core（MESA / MESA Pro，MCP 规划迁入 `mesa-pro`）；本文 §0/§3 的「MCP 免费 / 闭源 MCP 不做」结论不再生效，§4 收费结构与 §6 不收费清单仍作背景。
+> 状态：📋 **提案**（2026-11-25）· **2026-11-27 部分被 [open-core-split.md](open-core-split.md) 取代**：已选定 open-core（MESA / MESA Pro，MCP 已迁入 `mesa-pro`，2026-11-28）；本文 §0/§3 的「MCP 免费 / 闭源 MCP 不做」结论不再生效，§4 收费结构与 §6 不收费清单仍作背景。
 > 配套阅读：[agent-delivery-loop.md](agent-delivery-loop.md)（交付闭环设计，不重复）·
 > [mastra-factory-analysis.md](mastra-factory-analysis.md)（外部对标与证据）。
 > 本文回答一个问题：**在 Apache-2.0 的前提下，钱收在哪一层才不会漏、也不伤信任。**

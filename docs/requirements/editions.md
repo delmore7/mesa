@@ -64,7 +64,7 @@
 
 ### 3.3 明确不裁
 
-> **2026-11-27 更新（决策，未实施）**：MCP 规划迁入 `mesa-pro`（MESA Pro），实施后「明确不裁 MCP」一条失效；迁移前现状不变。见 [open-core-split.md](open-core-split.md)。
+> **2026-11-27 更新（2026-11-28 已实施基础切分）**：MCP 已迁入 `mesa-pro`（MESA Pro），本文「明确不裁 MCP」一条随迁移失效。见 [open-core-split.md](open-core-split.md)。
 
 - **`modu-mcp` 二进制**：`scripts/mcp-entry.mjs` 静态 import `workspace/scaffold.ts`（`project_create`
   需要工程骨架）与 `ai/prompt.ts`，与工具面纠缠——本期不动（📋 follow-up）。

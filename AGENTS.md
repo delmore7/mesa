@@ -511,7 +511,7 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
 
 1. **modu 二进制命令**（`modu-server` 构建出的 `modu-<platform>`；开发态等价的 `node modu-server/src/cli.ts <cmd>`）
    —— 启停（`serve` / `hub`）、校验（`check`）、打包（`build`）。
-2. **MCP 服务**（自 2026-11-27 起规划迁入商业仓 `mesa-pro`（商业发行版 MESA Pro），本仓只保留 `modu mcp` 启动器与公开契约；迁移前仍是仓库态 `scripts/modu-mcp.mjs` / npm 态 `modu mcp` / 二进制态并排的 `modu-mcp-<platform>`；stdio 工具 + 只读 sidecar）
+2. **MCP 服务**（2026-11-28 已迁入商业仓 `mesa-pro` 商业发行版 MESA Pro；本仓只保留 `modu mcp` 启动器与公开契约，不再含 MCP 实现）
    —— 页面/菜单/数据源/模型/种子等**配置类读写**，以及 `project_*` 工程操作。
 
 **禁止第三条通道**：应用侧不得直接改 modu 仓库的任何文件（core / cockpit / workbench / server / scripts / docs），
@@ -534,11 +534,11 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
 **回滚**：应用侧保留上一版二进制与 MCP 启动配置，回退即恢复；提案记录保留备查。
 
 > **v2.14 口径：open-core 拆分（2026-11-27，见 [open-core-split.md](docs/requirements/open-core-split.md)）**：
-> 本仓（产品名 **MESA**）是上游「核心库 + 基础发行版」（Apache-2.0）；MCP 规划迁入独立私有仓 `mesa-pro`（商业发行版 **MESA Pro**），
+> 本仓（产品名 **MESA**）是上游「核心库 + 基础发行版」（Apache-2.0）；MCP 已迁入独立私有仓 `mesa-pro`（商业发行版 **MESA Pro**，2026-11-28），
 > 本仓只保留 `modu mcp` 启动器；依赖单向（Pro → contracts + `modu` CLI），本仓不得包含 Pro 代码/私钥/专有内容；
 > `.modu/` 配置与事实仍只经 `modu` CLI 写入（Pro 只编排，`.modu/mcp/context/` 除外）；
 > 许可只决定 feature/pack/service，不锁数据；校验、门禁、缺口回流、导出、备份、审计读永久免费。
-> **未实施**：迁移顺序与门禁见该文 §9/§15；实施前现有门禁与载体不变。
+> **已实施基础切分（2026-11-28）**：MCP 源/构建/门禁已迁 `mesa-pro`；contracts/CLI 端口（P1/P2）见该文 §9/§15。
 
 ---
 

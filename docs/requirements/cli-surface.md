@@ -10,7 +10,7 @@
 > 上游原则：[app-integration-boundary.md](app-integration-boundary.md)（应用侧唯二通道）
 > 关联：[ai-authoring.md](ai-authoring.md)（MCP 工具面）· [deployment.md](deployment.md)（部署与二进制）· [platform-stability.md](platform-stability.md)（契约不靠手抄）
 
-> **2026-11-27 边界变更（决策，未实施）**：MCP 规划迁入商业仓 `mesa-pro`（MESA Pro）；本仓的 `modu mcp` 将降为启动器。
+> **2026-11-27 边界变更（2026-11-28 已实施基础切分）**：MCP 已迁入商业仓 `mesa-pro`（MESA Pro）；本仓的 `modu mcp` 只做启动器。
 > 本文 §14 的载体描述是**迁移前现状**；迁移后以 [open-core-split.md](open-core-split.md) 为准。
 
 ## 0. 一句话

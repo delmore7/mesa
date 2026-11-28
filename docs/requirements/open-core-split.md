@@ -1,6 +1,6 @@
 # 开源核心（MESA）与商业版（MESA Pro）的划分
 
-> 状态：✅ **决策（2026-11-27）· 未实施**。本文替代 [commercial-boundary.md](commercial-boundary.md) §0/§3 的「MCP 免费 / 闭源 MCP 不做」结论；§4 的收费结构保留，但 L0/L1 重新划界。
+> 状态：✅ **已实施基础切分（2026-11-28）· P1/P2 未完成**。本文替代 [commercial-boundary.md](commercial-boundary.md) §0/§3 的「MCP 免费 / 闭源 MCP 不做」结论；§4 的收费结构保留，但 L0/L1 重新划界。
 > 关联：[AGENTS.md](../../AGENTS.md) 铁律 10 v2.14 · [app-integration-boundary.md](app-integration-boundary.md) · [cli-surface.md](cli-surface.md) §14 · [editions.md](editions.md) §3.3 · [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录）· [platform-stability.md](platform-stability.md)（契约与弃用）
 > 本文只定义边界与迁移顺序，不定义排期；实施前现状不变。
 > **命名**：产品名 **MESA**，商业版 **MESA Pro**；新仓 `mesa` / `mesa-pro`。**代码命名空间在 0.x 仍用 `modu`**（`modu` 二进制、`.modu/`、`MODU_*`、`@modu/contracts`），1.0 再做全量改名。
@@ -13,9 +13,9 @@
 4. 依赖单向：`mesa-pro → contracts + modu CLI`；本仓不依赖、不包含 Pro 代码/私钥/专有内容。
 5. **单一写者**：`.modu/` 配置与事实只经 `modu` CLI 写入；Pro 只编排，`.modu/mcp/context/` 除外。
 6. 许可只决定 feature/pack/service，**不锁数据**；校验、门禁、缺口回流、导出、备份、审计读永久免费。
-7. MCP 进 Pro 是对早期「MCP 免费」结论的变更（规划中，未实施）；这是商业选择，不是对技术判断的推翻。
+7. MCP 进 Pro 是对早期「MCP 免费」结论的变更（2026-11-28 基础切分已落地；P1/P2 未完成）；这是商业选择，不是对技术判断的推翻。
 
-## 1. 事实基线（实施前）
+## 1. 事实基线（切分前）
 
 | 事实 | 现状 |
 |---|---|

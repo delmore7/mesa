@@ -20,7 +20,7 @@
 | **MCP 服务** | `scripts/modu-mcp.mjs` 的 stdio 服务（+ 只读 HTTP sidecar）。应用侧 agent 的唯一写配置通道 |
 | **变更集（ChangeSet）** | 一批配置改动的**信封文件**（`.modu/proposals/changes/<id>.json`）：统一评审、统一应用、统一回滚；不是新通道，也不改任何配置 |
 
-> **2026-11-27 边界变更（决策，未实施）**：MCP 规划迁入商业仓 `mesa-pro`（MESA Pro）；本仓只保留 `modu mcp` 启动器。
+> **2026-11-27 边界变更（2026-11-28 已实施基础切分）**：MCP 已迁入商业仓 `mesa-pro`（MESA Pro）；本仓只保留 `modu mcp` 启动器。
 > 铁律 10 的两条入口与提案流程不变；迁移前载体见 §1。见 [open-core-split.md](open-core-split.md)。
 
 ## 2. 唯二通道（不允许第三条）
