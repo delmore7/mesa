@@ -645,6 +645,7 @@ npm run verify:migrate-pg    # PGlite→真 PG 搬运：参数防呆/DSN 脱敏/
                              # 证据列支持**符号锚点** `路径#标识符`：标识符在文件里搜不到即红；
                              # 已实现/部分实现主张必须至少有一条锚点证据（2026-11-05，防「文件在≠主张真」）
 npm run verify:docs          # 文档-代码一致性：矩阵文档↔capabilities.json 双源一致 / 无退役门禁引用 / 相对链接可达 / 索引已登记 / 纲领数字不写死（零网络）
+npm run verify:contracts     # contracts 包纯度（只允许相对 import）+ 菜单契约一致性（零网络）
 npm run verify:gaps          # 能力目录/缺口台账：catalog 状态/证据/限制 + gaps 引用/来源/状态 + 双向覆盖（零网络）
 npm run verify:zcr           # 零代码指标：ZCR/EIR/PTR/GCR 从 .modu/metrics.json + packs.lock + gaps.json 复算，低于目标即失败（PTR 在 O2 完成前为警告级；零网络）
 npm run verify:pack          # 数据包 v1：manifest/文件清单/模板铺底/冲突拒绝/备份/lockfile/审计（零网络）

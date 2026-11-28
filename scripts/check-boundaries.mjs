@@ -373,6 +373,10 @@ const CORE_SERVER_SAFE = [
   // 服务端要它是因为 `modu check` 与 `changeApply` 都得判 menus.json 的 id/kind/parentId——
   // 在这里再写一遍就是第三套口径（连 parentId 环检测都会抄漏）。
   "packages/core/src/lowcode/menuSchema.ts",
+  // P1（2026-11-28）：菜单类型/校验已迁入 packages/contracts。contracts 是纯模块（相对 import、
+  // 零第三方依赖），base 与 MESA Pro 共用同一份实现，故纳入 server-safe 白名单（R6b 闭包）。
+  "packages/contracts/src/menu/menuTypes.ts",
+  "packages/contracts/src/menu/menuSchema.ts",
   // L53（2026-11-14，cli-surface.md §14.1）：validate / test 研发动词进 server 载体——
   // 安装态跑「与浏览器同一 validateSpec」与 .modu/tests 不再回仓库。物料词表闭包
   // （catalog + contracts + refineContracts）与 DSL 测试执行器（dsltest/，runner 本就

@@ -6,6 +6,8 @@ This is the **MESA base** (Apache-2.0), imported from `modu@7c21499` with MCP re
   `mesa-pro`'s `modu-mcp` on `PATH` or `MODU_MCP_BIN`.
 - `verify:binary` / `verify:npm` are on-demand gates that still contain MCP-era assertions; do not run
   them until the MCP-removal follow-up lands.
-- Next: extract `@modu/contracts`, add CLI read/write capability verbs, then the 1.0 namespace rename
+- P1 (2026-11-28): `packages/contracts` started; menu types/validator moved; `verify:contracts` guards
+  purity + conformance. Remaining: spec/datasource/model/pack/license, package build/publish, CLI verbs.
+- Next: finish `@modu/contracts` extraction, add CLI read/write capability verbs, then the 1.0 namespace rename
   (`mesa` / `.mesa/` / `MESA_*`).
 - Code namespace remains `modu` for 0.x (brand-first decision). Product name: **MESA**.

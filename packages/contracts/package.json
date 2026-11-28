@@ -1,0 +1,12 @@
+{
+  "name": "@modu/contracts",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "MESA contracts: pure schemas and validators shared by the base and MESA Pro",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  }
+}
