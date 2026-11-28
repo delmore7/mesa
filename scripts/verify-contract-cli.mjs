@@ -26,6 +26,8 @@ const specGood = path.join(tmp, "spec.json");
 const specBad = path.join(tmp, "spec-bad.json");
 const reqGood = path.join(tmp, "requirement.json");
 const reqBad = path.join(tmp, "requirement-bad.json");
+const logicGood = path.join(tmp, "logic.json");
+const logicBad = path.join(tmp, "logic-bad.json");
 
 function run(entry, args) {
   return spawnSync(process.execPath, ["--no-warnings", path.join(root, entry), ...args], {
@@ -63,6 +65,8 @@ try {
   writeFileSync(specBad, JSON.stringify({}));
   writeFileSync(reqGood, JSON.stringify({ id: "req-drawer-focus", title: "Drawer focus", problem: "focus is lost", proposal: "restore focus on close", priority: "P1" }));
   writeFileSync(reqBad, JSON.stringify({ title: "" }));
+  writeFileSync(logicGood, JSON.stringify({ rules: [], machines: [], commands: [], integrations: [] }));
+  writeFileSync(logicBad, JSON.stringify({ rules: "nope" }));
 
   const contract = run("modu-server/src/cli.ts", ["contract", "--json"]);
   assert.equal(contract.status, 0, contract.stderr);
@@ -177,7 +181,13 @@ try {
   const logicBadKind = run("modu-server/src/cli.ts", ["logic", "apply", "--project", projectDir, "--kind", "bogus", "--file", path.join(exampleModu, "rules.json"), "--json"]);
   assert.equal(logicBadKind.status, 2);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, logic apply, catalog --json, dispatcher forwarding");
+  const logicValidate = run("modu-server/src/cli.ts", ["validate", "--kind", "logic", logicGood, "--json"]);
+  assert.equal(logicValidate.status, 0, logicValidate.stderr);
+  assert.equal(JSON.parse(logicValidate.stdout).ok, true);
+  const logicValidateBad = run("modu-server/src/cli.ts", ["validate", "--kind", "logic", logicBad, "--json"]);
+  assert.equal(logicValidateBad.status, 1);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

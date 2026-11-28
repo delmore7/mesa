@@ -21,6 +21,8 @@ import { validateMenuItems } from "@modu/core/lowcode/menuSchema.ts";
 import { validateDescriptorInput } from "@modu/core/datasources/operations.ts";
 import { parseModelsFile } from "@modu/core/models/modelFile.ts";
 import { validateModelSpec } from "@modu/core/models/types.ts";
+import type { LogicBundle } from "@modu/core/logic/types.ts";
+import { validateBundle } from "./logicFiles.ts";
 
 const C = {
   red: (s: string) => `\x1b[31m${s}\x1b[0m`,
@@ -132,8 +134,8 @@ function positionalTargets(args: string[]): string[] {
 }
 
 async function runKindValidate(kind: string, args: string[], json: boolean): Promise<number> {
-  if (!["menu", "datasource", "model"].includes(kind)) {
-    console.error(C.red(`--kind 支持 spec|page|menu|datasource|model（logic/test 待迁移）；收到 "${kind}"`));
+  if (!["menu", "datasource", "model", "logic"].includes(kind)) {
+    console.error(C.red(`--kind 支持 spec|page|menu|datasource|model|logic（test 走 modu test）；收到 "${kind}"`));
     return 2;
   }
   const targets = positionalTargets(args);
@@ -163,6 +165,20 @@ async function runKindValidate(kind: string, args: string[], json: boolean): Pro
       const verdict = validateDescriptorInput(raw);
       errors.push(...verdict.errors);
       notices.push(...verdict.notices);
+    } else if (kind === "logic") {
+      const bundle = raw as Record<string, unknown>;
+      for (const key of ["rules", "machines", "commands", "integrations"]) {
+        if (!Array.isArray(bundle?.[key])) errors.push(`${key} 必须是数组`);
+      }
+      if (errors.length === 0) {
+        try {
+          const verdict = await validateBundle(raw as LogicBundle);
+          errors.push(...verdict.errors);
+          notices.push(...verdict.warnings);
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : String(error));
+        }
+      }
     } else {
       try {
         const models = parseModelsFile(raw);
