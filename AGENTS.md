@@ -38,15 +38,16 @@
 |---|---|---|---|---|
 | **server** | `modu-server` | 认证 · 权限 · 数据源代理 · 配置 · 生成 · 审计 · 集成 | — | — |
 | ~~**studio**~~ | ~~`modu-studio`~~ | 已于 2026-11-01 删除（headless）：配置/管理全部转为 headless 通道 | — | — |
-| **cockpit** | `modu-cockpit` | 总览 · 变更评审 · 页面树 + **有界页面设计器**（草稿） · 规则与测试 · 数据与模型 · 权限矩阵（只读 + 勾选产出提案） · 发布检查；**不直接改配置**，只写 `.modu/proposals/` 与 `.modu/audit/` | 实施人员（几人），低频 | 本机回环（`127.0.0.1`）+ Origin 校验；无账号体系 |
+| **cockpit** | UI 在 `mesa-pro`；base 仅 `modu-server/src/cockpit*` | Pro：总览 · 变更评审 · 页面树/设计器 · 权限矩阵 · 发布检查；base：`modu cockpit --api-only` 数据 sidecar + ChangeSet/提案端点 | 实施人员（几人），低频 | Pro UI 消费；base sidecar 本机回环（`127.0.0.1`）+ Origin |
 | **workbench** | `modu-workbench` | 业务页面 · 工作台 · 个人中心 · 嵌入 | 业务用户（几百人），每天，改错只影响自己 | 普通身份 |
 
 **任何改动先回答两个问题：属于哪一层？落在哪一端？** 跨层依赖必须通过 port 隔离（见第六节）。
 
-> 前端是 **workbench + cockpit 两个壳**：workbench 跑业务页；cockpit 只评审（六面只读 + 变更评审 +
-> 权限矩阵勾选产出提案），见 [docs/requirements/studio-cockpit.md](docs/requirements/studio-cockpit.md)（✅ 已实现，N 卡 R2-B/R3）。
-> cockpit 的写面**只有两条端点**（`POST /api/changes`、`POST /api/changes/:id/decision`），且只在
-> `modu cockpit` 起的本机 sidecar 上——应用服务器（`modu serve`）**没有**提案端点。
+> **v2.15 口径（2026-11-28）**：cockpit UI 已迁 MESA Pro；base 删除 `modu-cockpit` 与 `pages/cockpit/**`，只保留
+> `modu cockpit --api-only` 数据 sidecar、ChangeSet/提案端点与 contracts。workbench 仍是 base 唯一业务壳；
+> 前端设计/运营面在 Pro。背景见 [open-core-split.md](docs/requirements/open-core-split.md) 与 Pro `runtime-decision`。
+> cockpit 的写面仍是两条端点（`POST /api/changes`、`POST /api/changes/:id/decision`），只在 base sidecar 上——
+> 应用服务器（`modu serve`）**没有**提案端点。
 > 应用与回滚走 CLI：`modu change apply <id> --target uat|prod` / `modu change rollback <id>`；
 > 环境晋升走 `modu env promote <env>`（按已批准/已应用的 ChangeSet 粒度回写 prod）。
 > **配置写入仍是 headless 三条通道**：MCP（spec/菜单/数据源/项目）、`modu admin iam`（授权，带校验/备份/审计）、
@@ -137,10 +138,9 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
   曾两端都读同一个 `VITE_PORT`、缺省都是 5188，于是后启动的一端**静默顺延**到 5189：
   用户按文档打开 5188，看到的是**另一个端**（或没退干净的旧进程）的界面，
   表现成「我改的东西没生效」——实际服务端早就是新代码。
-  现在端口写在 `vite-plugins/ports.ts`（单一事实源）：cockpit 5191 / workbench 5189
-  （studio 曾占 5188，随 headless 退役，常量仍在文件里待复用），预览 6191 / 6189；
-  **只认按端区分的** `VITE_PORT_COCKPIT` / `VITE_PORT_WORKBENCH`（`resolveDevPort` 按端名拼变量，
-  studio 常量同样可用），刻意不支持共用的 `VITE_PORT`；启动前探测端口，占用即**带可操作提示**失败，绝不顺延。
+  现在端口写在 `vite-plugins/ports.ts`（单一事实源）：workbench 5189，预览 6189；
+  **只认按端区分的** `VITE_PORT_WORKBENCH`（studio/cockpit 壳已不在 base），刻意不支持共用的 `VITE_PORT`；
+  启动前探测端口，占用即**带可操作提示**失败，绝不顺延。
 - **两端 `vite.config.ts` 必须 `optimizeDeps.exclude: ["@electric-sql/pglite"]`**（2026-10-29 踩过）。
   esbuild 预打包会把 PGlite 入口搬到 `node_modules/.vite/deps/`，而它用
   `new URL('./pglite.wasm', import.meta.url)` 定位资产 → 拼成 `.vite/deps/pglite.wasm`，
@@ -152,7 +152,7 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
 
 ### 2.3 端划分的四条硬规则（详见 `docs/archive/requirements/three-surfaces.md`，📦 历史快照）
 
-1. **配置的执行归 headless，评审归 cockpit，业务归 workbench。**
+1. **配置的执行归 headless，评审归 Pro cockpit，业务归 workbench。**
    数据源、元数据 overlay、页面编排、规则、菜单、权限的**写入**一律走 headless 通道
    （MCP / `modu admin iam` / 直接编辑 `.modu/*.json` + `modu check`）；cockpit 只做总览、
    变更评审、权限矩阵只读视图与发布检查，**不直接改配置**；业务页面、工作台、个人中心在 workbench。
@@ -753,10 +753,8 @@ npm run modu -- restore --project <项目目录> --from <备份文件> [--force]
 npm run migrate:pg-data -- --project <项目目录> [--only schema.table] [--dry-run] [--force] [--json]
                            # 存量 PGlite 数据搬到真 PG（DSN 只从 MODU_PG_DSN 取；缺省遇非空目标即拒绝）
 
-# 驾驶舱（只读评审面 + 提案）
-npm run dev:cockpit          # vite dev（127.0.0.1:5191），API 由 sidecar 同源中间件提供
-npm run build:cockpit        # → modu-cockpit/dist（`modu cockpit --dist` 单进程 serve）
-npm run modu -- cockpit --project <项目目录> [--port 5190] [--dist <目录>] [--workbench <hub 地址>]
+# 驾驶舱数据 sidecar（UI 在 MESA Pro）
+npm run modu -- cockpit --api-only --project <项目目录> [--port 5190] [--workbench <hub 地址>]
 npm run modu -- change  <list|show|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod]
 npm run modu -- release <show|note> --project <目录> [--version <v>] [--note "…"]
 npm run modu -- env promote <name> --project <目录> [--id <cs-...>]... [--dry-run]
@@ -1002,7 +1000,7 @@ verify:all 的 SEQ 转入 EXCLUDED（改 seam/常量/版次机制时手动跑）
   ⑦ 与数据源无关：hub 只读项目文件与 workbench 静态产物，**不经手任何数据源凭据**
      （jsondir 文件本身是**项目数据文件**，不是凭据；该端点只读、仅白名单文件）。
   实现：`modu-server/src/cli.ts`（`hub` 子命令）+ `packages/core/src/config/hubSource.ts`（workbench 侧只读远程配置源）。
-- **【窄例外 5】Studio 驾驶舱（cockpit，规划中）**：允许新增一个**只读为主**的前端壳 `modu-cockpit`
+- **【窄例外 5】Studio 驾驶舱（历史；UI 已迁 MESA Pro）**：base 不再有 `modu-cockpit` 前端壳；以下约束保留为 Pro cockpit 的设计依据。
   （与 workbench 同源构建、独立产物），为实施人员提供总览、变更评审、权限矩阵只读视图与发布检查。
   约束（违反任一条即越界）：
   ① **不直接写配置**：页面上的编辑只产出**变更集草稿**（ChangeSet v1），落 `.modu/proposals/changes/`，
