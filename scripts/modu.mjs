@@ -118,6 +118,8 @@ function help() {
   modu serve|hub|admin|backup|restore|env|cockpit|change|release
   modu license verify|show <file>     离线校验 Ed25519 license（--json；不启动服务）
   modu contract [--json]              契约版本握手（Pro 判断兼容性）
+  modu menu replace --project <dir> --file <json|-> [--dry] [--json]      整体替换 menus.json（校验+备份+原子写）
+  modu datasource upsert --project <dir> --file <json|-> [--dry] [--json] 新增/更新数据源（校验+备份+原子写）
   modu check --project <dir>          交付态自检（project/system/theme/datasources/逻辑四键）
                                       不带 --project 显式报错 —— PageSpec 校验已改名 modu validate
 研发：
@@ -930,7 +932,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "generate", "work", "eval"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。

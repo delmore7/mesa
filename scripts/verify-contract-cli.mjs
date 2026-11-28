@@ -6,12 +6,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const tmp = mkdtempSync(path.join(os.tmpdir(), "mesa-cli-"));
+const projectDir = path.join(tmp, "project");
+mkdirSync(path.join(projectDir, ".modu"), { recursive: true });
 const licenseFile = path.join(tmp, "demo.license");
 const badFile = path.join(tmp, "bad.license");
 const menuGood = path.join(tmp, "menus.json");
@@ -103,7 +105,24 @@ try {
     assert.equal(JSON.parse(badResult.stdout).ok, false);
   }
 
-  console.log("✓ contract/license/validate CLI: contract --json, license verify, menu/datasource/model --kind, dispatcher forwarding");
+  const menuWrite = run("modu-server/src/cli.ts", ["menu", "replace", "--project", projectDir, "--file", menuGood, "--json"]);
+  assert.equal(menuWrite.status, 0, menuWrite.stderr);
+  const writtenMenus = JSON.parse(readFileSync(path.join(projectDir, ".modu", "menus.json"), "utf8"));
+  assert.equal(writtenMenus.length, 1);
+  const menuBadWrite = run("modu-server/src/cli.ts", ["menu", "replace", "--project", projectDir, "--file", menuBad, "--json"]);
+  assert.equal(menuBadWrite.status, 1);
+  assert.equal(JSON.parse(readFileSync(path.join(projectDir, ".modu", "menus.json"), "utf8")).length, 1, "invalid menu must not overwrite");
+
+  const dsWrite = run("modu-server/src/cli.ts", ["datasource", "upsert", "--project", projectDir, "--file", dsGood, "--json"]);
+  assert.equal(dsWrite.status, 0, dsWrite.stderr);
+  const writtenDs = JSON.parse(readFileSync(path.join(projectDir, ".modu", "datasources.json"), "utf8"));
+  assert.equal(writtenDs.length, 1);
+  assert.equal(writtenDs[0].id, "demo-pg");
+  const dsBadWrite = run("modu-server/src/cli.ts", ["datasource", "upsert", "--project", projectDir, "--file", dsBad, "--json"]);
+  assert.equal(dsBadWrite.status, 1);
+  assert.equal(JSON.parse(readFileSync(path.join(projectDir, ".modu", "datasources.json"), "utf8")).length, 1, "invalid datasource must not overwrite");
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
