@@ -2028,7 +2028,7 @@
       "status": "open",
       "source": "docs/requirements/trace-debt.md#Trace 债务（T3）",
       "gates": [],
-      "note": "2026-11-28 已知债务：迁移窗口 40 条历史提交缺 Claim 尾注，T3 红；不改历史、不扩 legacyExemptShas。T1/T2/T5 已绿；新提交带 Claim。"
+      "note": "2026-11-28 已知债务：迁移窗口 48 条历史提交缺 Claim 尾注，T3 红；不改历史、不扩 legacyExemptShas。T1/T2/T5 已绿；新提交带 Claim。"
     }
   ]
 }
