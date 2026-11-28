@@ -1,0 +1,148 @@
+{
+  "inst-2026-0042": {
+    "definitionKey": "expense-approval",
+    "definitionVersion": "1.0.0",
+    "formKey": "expense-form",
+    "formVersion": "1.0.0",
+    "taskId": "task-fin-0042",
+    "allowedActions": ["approve", "reject", "transfer"],
+    "form": {
+      "schemaVersion": "1.0",
+      "key": "expense-form",
+      "name": "费用报销单",
+      "version": "1.0.0",
+      "description": "费用报销运行时表单",
+      "jsonSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "reason", "amount", "occurredAt", "backup"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["travel", "meal", "office", "other"],
+            "x-wf": {
+              "widget": "select",
+              "label": "报销类型",
+              "options": [
+                { "value": "travel", "label": "差旅费" },
+                { "value": "meal", "label": "业务招待" },
+                { "value": "office", "label": "办公用品" },
+                { "value": "other", "label": "其他" }
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "x-wf": {
+              "widget": "textarea",
+              "label": "报销事由",
+              "placeholder": "说明费用用途",
+              "colspan": 2
+            }
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000,
+            "x-wf": {
+              "widget": "number",
+              "label": "报销金额（分）",
+              "help": "以最小货币单位存储，避免浮点误差"
+            }
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date",
+            "x-wf": { "widget": "date", "label": "发生日期" }
+          },
+          "attachment": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "type": "string" },
+            "x-wf": {
+              "widget": "attachment",
+              "label": "票据附件",
+              "attachment": {
+                "maxCount": 10,
+                "maxSizeMb": 20,
+                "accept": "image/*,application/pdf"
+              }
+            }
+          },
+          "backup": {
+            "type": "string",
+            "x-wf": {
+              "widget": "person",
+              "label": "主管",
+              "person": { "multiple": false, "scope": "roles", "roles": ["manager"] }
+            }
+          },
+          "costCenter": {
+            "type": "string",
+            "maxLength": 64,
+            "x-wf": {
+              "widget": "input",
+              "label": "成本中心",
+              "help": "报销金额超过 5,000 元时必填",
+              "placeholder": "例如 CC-1024"
+            }
+          }
+        }
+      },
+      "uiSchema": {
+        "layout": [
+          {
+            "type": "section",
+            "title": "报销信息",
+            "columns": 2,
+            "fields": ["type", "occurredAt", "reason"]
+          },
+          {
+            "type": "section",
+            "title": "金额与凭证",
+            "columns": 2,
+            "fields": ["amount", "costCenter", "attachment", "backup"]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "cost-center-required",
+          "target": "costCenter",
+          "effect": "required",
+          "expression": {
+            "schemaVersion": "1.0",
+            "dialect": "standard",
+            "source": "form.amount > 500000",
+            "resultType": "boolean"
+          },
+          "message": "金额超过 5000 元时必须填写成本中心"
+        }
+      ],
+      "settings": {
+        "clearHiddenValues": true,
+        "validateOn": "blur"
+      }
+    },
+    "data": {
+      "type": "travel",
+      "reason": "华东区客户回访：上海—杭州 3 天，含高铁票与两晚住宿。同行 1 人，费用已按差旅标准控制。",
+      "amount": 628000,
+      "occurredAt": "2026-10-18",
+      "attachment": ["高铁电子客票-1024.pdf", "杭州住宿发票-8821.pdf"],
+      "backup": "u-1002",
+      "costCenter": "CC-1024"
+    },
+    "fields": {
+      "type": { "visible": true, "readonly": true, "required": true },
+      "reason": { "visible": true, "readonly": true, "required": true },
+      "amount": { "visible": true, "readonly": true, "required": true },
+      "occurredAt": { "visible": true, "readonly": true, "required": true },
+      "attachment": { "visible": true, "readonly": true, "required": false },
+      "backup": { "visible": true, "readonly": true, "required": true },
+      "costCenter": { "visible": true, "readonly": false, "required": false }
+    }
+  }
+}

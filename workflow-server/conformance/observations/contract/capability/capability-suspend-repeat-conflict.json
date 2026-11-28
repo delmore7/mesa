@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "capability",
+  "scenarioId": "capability-suspend-repeat-conflict",
+  "title": "重复挂起返回冲突",
+  "generatedAt": "2026-11-15T05:02:55.517Z",
+  "trace": {
+    "instanceId": "01a1dd96-45fa-7de2-bf8d-296dc6417f03"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "重复挂起对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "admin-suspends",
+      "action": "suspend",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "suspended",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended"
+      ],
+      "data": {
+        "reason": "重复挂起对拍"
+      }
+    },
+    {
+      "id": "admin-suspends-again",
+      "action": "suspend",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 409,
+      "error": "INSTANCE_STATE_CONFLICT",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "admin-resumes",
+      "action": "resume",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended",
+        "resumed"
+      ],
+      "data": {
+        "reason": "重复挂起对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "reason": "重复挂起对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "suspended",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "resumed",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "suspended",
+      "resumed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "admin-suspends",
+      "path": "status",
+      "expected": "suspended",
+      "actual": "suspended",
+      "ok": true
+    },
+    {
+      "scope": "admin-suspends-again",
+      "path": "error",
+      "expected": "INSTANCE_STATE_CONFLICT",
+      "actual": "INSTANCE_STATE_CONFLICT",
+      "ok": true
+    },
+    {
+      "scope": "admin-resumes",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "capability-suspend-repeat-conflict",
+    "title": "重复挂起返回冲突",
+    "suite": "capability",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-45fa-7de2-bf8d-296dc6417f03"
+  },
+  "errors": []
+}

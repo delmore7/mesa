@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-reject-target",
+  "title": "财务驳回到主管节点",
+  "generatedAt": "2026-10-25T01:19:20.591Z",
+  "trace": {
+    "instanceId": "fc6c9e43-923e-4b04-b961-2020379011ef"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 330,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-fin"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 330,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    },
+    {
+      "id": "finance-rejects-to-manager",
+      "action": "reject",
+      "actor": "u4",
+      "node": "approve-fin",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "rejected"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 330,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 330,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u5",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "rejected",
+        "actor": "u4",
+        "nodeId": "approve-fin",
+        "opinion": "请主管补充票据"
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "rejected"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "finance-rejects-to-manager",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "finance-rejects-to-manager",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.rejected",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-reject-target",
+    "title": "财务驳回到主管节点",
+    "suite": "expense",
+    "checks": 7,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "fc6c9e43-923e-4b04-b961-2020379011ef"
+  },
+  "errors": []
+}

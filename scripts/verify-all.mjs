@@ -132,6 +132,7 @@ const EXCLUDED = {
   "verify:release-manifest": "依赖 dist/npm 产物与生成清单；按需跑",
   "verify:release-signature": "依赖 dist 清单 + 临时 Ed25519 密钥；按需跑",
   "verify:position-derive": "算法住 trend 项目 .modu/scripts/holdings-rebuild.js（L171 迁移，铁律 5/10）；本机无 ~/workspace/trend 时会假红 → 按需跑（MODU_TREND_DIR 指认 trend 项目）",
+  "verify:workflow": "双进程回路（PGlite socket + engine api + modu serve）且需先 workflow:install；慢、占端口；按需跑（改 vendored 引擎/绑定链时必跑；零网络层由 workflow:test 常跑）",
   "verify:formal": "TLC 需要 Java；缺 Java 时整段 SKIP，混进全量会让「全绿」含水分（要跑就 MODU_TLC_OPTIONAL=1 显式降级）",
   "verify:pg": "需要 MODU_PG_DSN 指向真 PG；本机未配时整组 SKIP，全 SKIP 的绿是假绿",
   "verify:native": "需要先 cargo 构建 packages/native 产物",

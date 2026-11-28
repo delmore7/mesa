@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow.dev/schemas/workflow-expression.schema.json",
+  "title": "Workflow Expression",
+  "description": "Expression, functions file and evaluation context contracts. Runtime evaluator is MBEL standard dialect behind the ExpressionEngine port.",
+  "type": "object",
+  "$defs": {
+    "expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "dialect", "source", "resultType"],
+      "properties": {
+        "schemaVersion": { "const": "1.0" },
+        "dialect": {
+          "const": "standard",
+          "description": "Only the MBEL standard dialect is allowed. The Jexl/classic dialect is not part of the contract."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192,
+          "description": "MBEL standard-dialect source. Backslashes in regex literals must be escaped (\\\\d)."
+        },
+        "resultType": {
+          "type": "string",
+          "enum": ["boolean", "int", "float", "string", "array", "map", "any"]
+        },
+        "description": { "type": "string", "maxLength": 500 },
+        "functionsVersion": {
+          "type": "string",
+          "description": "Version/hash of the functions file used when validating this expression."
+        }
+      }
+    },
+    "booleanExpression": {
+      "allOf": [
+        { "$ref": "#/$defs/expression" },
+        {
+          "properties": { "resultType": { "const": "boolean" } },
+          "required": ["resultType"]
+        }
+      ]
+    },
+    "functionsFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "functions"],
+      "properties": {
+        "version": { "const": 1 },
+        "functions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/functionDefinition" }
+        }
+      }
+    },
+    "functionDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "params", "body"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$"
+        },
+        "params": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$"
+          }
+        },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "description": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "form": {
+          "type": "object",
+          "description": "Form values, keyed by form field id. Dates also expose <field>Ns as int64 nanoseconds."
+        },
+        "applicant": {
+          "type": "object",
+          "description": "Applicant snapshot captured at start."
+        },
+        "instance": {
+          "type": "object",
+          "description": "Instance metadata: id, status, definition version."
+        },
+        "current": {
+          "type": "object",
+          "description": "Current node/task metadata: nodeId, taskId, attempt."
+        },
+        "vars": {
+          "type": "object",
+          "description": "Process variables written by integration nodes or actions."
+        },
+        "now": {
+          "type": "integer",
+          "description": "Evaluation clock in int64 nanoseconds. Injected by the host; deterministic in tests."
+        }
+      }
+    },
+    "evaluationError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "EXPR_SYNTAX",
+            "EXPR_UNKNOWN_NAME",
+            "EXPR_TYPE_ERROR",
+            "EXPR_UNDEFINED_VALUE",
+            "EXPR_NON_FINITE",
+            "EXPR_BUDGET_EXCEEDED",
+            "EXPR_TIMEOUT",
+            "EXPR_PROTOCOL_ERROR"
+          ]
+        },
+        "message": { "type": "string", "maxLength": 1024 },
+        "expressionId": { "type": "string" },
+        "field": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,429 @@
+schemaVersion: "1.0"
+suite: procurement
+description: 采购审批：金额分级、类型分支、设备并行会签、法务/财务回写、领导分级与审批撤回。
+fixtures: default
+
+scenarios:
+  - id: procurement-small-amount
+    title: 小额采购直通合同审批
+    definition: procurement-approval
+    start:
+      actor: u3
+      data: &small_purchase
+        applicant: u3
+        purchaseType: office
+        reason: 采购打印纸
+        qty: 1
+        unitPrice: 100
+        supplier: 办公用品商行
+        attachment: quote.pdf
+      expect:
+        status: running
+        currentNodeId: dept-approve
+        data:
+          totalCost: 100
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+        expect:
+          status: running
+          currentNodeId: contract-check
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 条款无风险
+        expect:
+          status: running
+          currentNodeId: finance-approve
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+        expect:
+          status: running
+          currentNodeId: leader-approve
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions:
+        [started, approved, approved, approved, approved, completed]
+
+  - id: procurement-equipment-parallel
+    title: 设备采购并行技术评审与会签
+    definition: procurement-approval
+    start:
+      actor: u3
+      data: &equipment_purchase
+        applicant: u3
+        purchaseType: equipment
+        reason: 采购服务器
+        qty: 10
+        unitPrice: 100
+        supplier: 服务器供应商
+        attachment: spec.pdf
+      expect:
+        status: running
+        currentNodeId: dept-approve
+        data:
+          totalCost: 1000
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意立项
+        expect:
+          status: running
+          currentNodeId: tech-review
+      - id: tech-review-approves
+        action: approve
+        actor: p1
+        opinion: 指标满足
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+      - id: first-purchaser-approves
+        action: approve
+        actor: p2
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+      - id: second-purchaser-approves
+        action: approve
+        actor: p3
+        expect:
+          status: running
+          currentNodeId: contract-check
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 合同可签
+        expect:
+          status: running
+          currentNodeId: finance-approve
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+        expect:
+          status: running
+          currentNodeId: leader-approve
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: procurement-service-bid
+    title: 服务采购走招标评审
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        applicant: u3
+        purchaseType: service
+        reason: 采购年度审计服务
+        qty: 1
+        unitPrice: 1000
+        supplier: 审计事务所
+      expect:
+        status: running
+        currentNodeId: dept-approve
+        data:
+          totalCost: 1000
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: bid-committee-approves
+        action: approve
+        actor: bd
+        opinion: 招标合规
+        expect:
+          status: running
+          currentNodeId: contract-check
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 合同可签
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: procurement-construction-cost
+    title: 工程采购走造价评审
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        applicant: u3
+        purchaseType: construction
+        reason: 办公室改造
+        qty: 1
+        unitPrice: 1000
+        supplier: 建筑工程公司
+      expect:
+        status: running
+        currentNodeId: dept-approve
+        data:
+          totalCost: 1000
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: cost-engineer-approves
+        action: approve
+        actor: ce
+        opinion: 造价合理
+        expect:
+          status: running
+          currentNodeId: contract-check
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 合同可签
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: procurement-boss-level
+    title: 十万采购由董事长批复
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        applicant: u3
+        purchaseType: office
+        reason: 采购办公家具
+        qty: 100
+        unitPrice: 1000
+        supplier: 家具公司
+      expect:
+        status: running
+        currentNodeId: dept-approve
+        data:
+          totalCost: 100000
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 合同可签
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+      - id: boss-approves
+        action: approve
+        actor: boss
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: procurement-withdraw-approval
+    title: 会签人在节点未结束前撤回自己的同意
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        <<: *equipment_purchase
+        reason: 会签撤回测试
+      expect:
+        status: running
+        currentNodeId: dept-approve
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: tech-review-approves
+        action: approve
+        actor: p1
+        opinion: 指标满足
+      - id: purchaser-approves
+        action: approve
+        actor: p2
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+      - id: purchaser-withdraws-approval
+        action: withdraw-approval
+        actor: p2
+        node: purchase-sign
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+          timelineIncludes: [withdraw-approval]
+      - id: purchaser-approves-again
+        action: approve
+        actor: p2
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+      - id: second-purchaser-approves
+        action: approve
+        actor: p3
+        expect:
+          status: running
+          currentNodeId: contract-check
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 合同可签
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: procurement-field-writeback
+    title: 法务与财务审批回写申请单字段
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        <<: *small_purchase
+        reason: 字段回写测试
+      expect:
+        status: running
+        currentNodeId: dept-approve
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: legal-approves
+        action: approve
+        actor: lu
+        opinion: 条款可接受
+        data:
+          contractRisk: 条款可接受，注意违约责任
+        expect:
+          data:
+            contractRisk: 条款可接受，注意违约责任
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 预算内
+        data:
+          budgetCode: BUD-001
+        expect:
+          data:
+            budgetCode: BUD-001
+      - id: vp-approves
+        action: approve
+        actor: vp
+        opinion: 同意
+        expect:
+          status: completed
+    expect:
+      status: completed
+      currentNodeId: end
+      data:
+        contractRisk: 条款可接受，注意违约责任
+        budgetCode: BUD-001
+
+  - id: procurement-dept-opinion-required
+    title: 部门审批缺少意见被拒绝
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        <<: *small_purchase
+        reason: 缺少意见的采购
+      expect:
+        status: running
+        currentNodeId: dept-approve
+    steps:
+      - id: dept-approves-without-opinion
+        action: approve
+        actor: dm
+        expect:
+          error: OPINION_REQUIRED
+    expect:
+      status: running
+      currentNodeId: dept-approve
+
+  - id: procurement-all-signatory-partial
+    title: 会签未全部同意时节点不前进
+    definition: procurement-approval
+    start:
+      actor: u3
+      data:
+        <<: *equipment_purchase
+        reason: 会签部分同意
+      expect:
+        status: running
+        currentNodeId: dept-approve
+    steps:
+      - id: dept-approves
+        action: approve
+        actor: dm
+        opinion: 同意
+      - id: tech-review-approves
+        action: approve
+        actor: p1
+        opinion: 指标满足
+      - id: first-purchaser-approves
+        action: approve
+        actor: p2
+        expect:
+          status: running
+          currentNodeId: purchase-sign
+          timelineIncludes: [approved]
+    expect:
+      status: running
+      currentNodeId: purchase-sign

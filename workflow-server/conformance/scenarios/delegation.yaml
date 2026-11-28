@@ -1,0 +1,31 @@
+schemaVersion: "1.0"
+suite: delegation
+description: 代理委托语义：u5 配置 u4 为代理人（fixtures 阶段自助端点创建），任务创建时改派；u5 不再出现在待办。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: delegation-rewrites-assignee
+    title: 委托生效：任务落给代理人 u4，u5 无待办
+    definition: delegation-flow
+    start:
+      actor: u1
+      data:
+        reason: 委托对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: agent-approves
+        action: approve
+        actor: u4
+        opinion: 代理人通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, completed]
+      views:
+        u4: { todo: false, done: true }
+        u5: { todo: false, done: false }

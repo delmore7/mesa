@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "capability",
+  "scenarioId": "capability-migrate-suspended",
+  "title": "挂起实例可迁移，恢复后按新版本推进",
+  "generatedAt": "2026-11-15T05:02:55.602Z",
+  "trace": {
+    "instanceId": "01a1dd96-4649-7b70-9c8e-582dab47aae6"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "挂起迁移对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "admin-suspends",
+      "action": "suspend",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "suspended",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended"
+      ],
+      "data": {
+        "reason": "挂起迁移对拍"
+      }
+    },
+    {
+      "id": "migrate-while-suspended",
+      "action": "migrate",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "suspended",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended",
+        "migrated"
+      ],
+      "data": {
+        "reason": "挂起迁移对拍"
+      }
+    },
+    {
+      "id": "admin-resumes",
+      "action": "resume",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended",
+        "migrated",
+        "resumed"
+      ],
+      "data": {
+        "reason": "挂起迁移对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "reason": "挂起迁移对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "suspended",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "migrated",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "resumed",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "suspended",
+      "migrated",
+      "resumed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "admin-suspends",
+      "path": "status",
+      "expected": "suspended",
+      "actual": "suspended",
+      "ok": true
+    },
+    {
+      "scope": "migrate-while-suspended",
+      "path": "status",
+      "expected": "suspended",
+      "actual": "suspended",
+      "ok": true
+    },
+    {
+      "scope": "admin-resumes",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "admin-resumes",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "suspended",
+        "migrated",
+        "resumed"
+      ],
+      "actual": [
+        "started",
+        "suspended",
+        "migrated",
+        "resumed"
+      ],
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "capability-migrate-suspended",
+    "title": "挂起实例可迁移，恢复后按新版本推进",
+    "suite": "capability",
+    "checks": 9,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4649-7b70-9c8e-582dab47aae6"
+  },
+  "errors": []
+}

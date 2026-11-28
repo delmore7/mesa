@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "leave",
+  "scenarioId": "leave-short-other-manager",
+  "title": "另一位主管审批通过",
+  "generatedAt": "2026-11-15T05:02:56.462Z",
+  "trace": {
+    "instanceId": "01a1dd96-49b7-7417-ad97-22b0ed445ffc"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "家中有事，请假两天（陈强审批）",
+      "applicant": "u2"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-u5-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "家中有事，请假两天（陈强审批）",
+      "applicant": "u2"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-u5-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "manager-u5-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "approve-mgr",
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "leave-short-other-manager",
+    "title": "另一位主管审批通过",
+    "suite": "leave",
+    "checks": 6,
+    "deviations": 4,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-49b7-7417-ad97-22b0ed445ffc"
+  },
+  "errors": []
+}

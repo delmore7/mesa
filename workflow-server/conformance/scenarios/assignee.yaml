@@ -1,0 +1,50 @@
+schemaVersion: "1.0"
+suite: assignee
+description: 表达式受派人语义：MBEL 表达式求值结果（string = 用户 id）作为审批人。适配器把表达式里的 {username} 占位替换为真实用户 id。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: assignee-expression-approval
+    title: 表达式受派人命中真实用户并完成审批
+    definition: assignee-flow
+    start:
+      actor: u1
+      data:
+        reason: 表达式受派人对拍
+      expect:
+        status: running
+        currentNodeId: approve-expr
+    steps:
+      - id: expression-assignee-approves
+        action: approve
+        actor: u5
+        opinion: 表达式命中
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, completed]
+      views:
+        u5: { todo: false, done: true }
+
+  - id: assignee-expression-nonassignee-blocked
+    title: 表达式未命中的用户不能审批
+    definition: assignee-flow
+    start:
+      actor: u1
+      data:
+        reason: 越权对拍
+      expect:
+        status: running
+        currentNodeId: approve-expr
+    steps:
+      - id: wrong-approver
+        action: approve
+        actor: u4
+        expect:
+          error: NOT_PENDING_APPROVER
+    expect:
+      status: running
+      currentNodeId: approve-expr

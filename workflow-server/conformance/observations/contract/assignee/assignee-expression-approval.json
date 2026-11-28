@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "assignee",
+  "scenarioId": "assignee-expression-approval",
+  "title": "表达式受派人命中真实用户并完成审批",
+  "generatedAt": "2026-11-15T05:02:55.376Z",
+  "trace": {
+    "instanceId": "01a1dd96-4563-7714-8721-5c5e47fd04fd"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-expr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "表达式受派人对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "expression-assignee-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "reason": "表达式受派人对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "表达式受派人对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-expr",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "completed"
+    ],
+    "views": {
+      "u5": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-expr",
+      "actual": "approve-expr",
+      "ok": true
+    },
+    {
+      "scope": "expression-assignee-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "expression-assignee-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "assignee-expression-approval",
+    "title": "表达式受派人命中真实用户并完成审批",
+    "suite": "assignee",
+    "checks": 9,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4563-7714-8721-5c5e47fd04fd"
+  },
+  "errors": []
+}

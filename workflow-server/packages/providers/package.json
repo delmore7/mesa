@@ -1,0 +1,30 @@
+{
+  "name": "@workflow/providers",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@workflow/persistence": "*",
+    "kysely": "^0.28.5"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

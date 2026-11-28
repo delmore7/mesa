@@ -1,0 +1,15 @@
+{
+  "subject": "u-1001",
+  "tenantId": "tenant-acme",
+  "name": "林晓",
+  "email": "lin.xiao@acme.example",
+  "phone": null,
+  "avatarUrl": null,
+  "roles": [
+    { "id": "role-finance", "code": "finance", "name": "财务", "type": "business" },
+    { "id": "role-member", "code": "member", "name": "成员", "type": "system" }
+  ],
+  "orgUnits": [{ "id": "org-fin", "name": "财务中心" }],
+  "provider": "mock-directory",
+  "attributes": { "title": "财务经理", "employeeNo": "A-1001" }
+}

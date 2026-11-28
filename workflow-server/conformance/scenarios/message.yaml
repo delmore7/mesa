@@ -1,0 +1,139 @@
+schemaVersion: "1.0"
+suite: message
+description: 消息等待与关联语义：审批后实例停在 message 节点，投递匹配消息（可携带 data 回填）后继续推进；不匹配/非等待态返回 MESSAGE_NOT_EXPECTED。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: message-delivery-continues
+    title: 投递匹配消息回填数据并完成流程
+    definition: message-flow
+    start:
+      actor: u1
+      data:
+        reason: 消息关联对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 通过
+        expect:
+          status: running
+          currentNodeId: wait-crm
+      - id: deliver-matching-message
+        action: message
+        actor: u1
+        message: crm-audit-done
+        data:
+          externalId: CRM-777
+        expect:
+          status: completed
+          currentNodeId: end
+          data:
+            externalId: CRM-777
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, message-wait, message-received, completed]
+
+  - id: message-wrong-name-conflict
+    title: 投递不匹配的消息名返回冲突
+    definition: message-flow
+    start:
+      actor: u1
+      data:
+        reason: 错名对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        expect:
+          status: running
+          currentNodeId: wait-crm
+      - id: deliver-wrong-name
+        action: message
+        actor: u1
+        message: other-message
+        expect:
+          error: MESSAGE_NOT_EXPECTED
+      - id: deliver-correct-name
+        action: message
+        actor: u1
+        message: crm-audit-done
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: message-before-wait-conflict
+    title: 实例未停在消息节点时投递返回冲突
+    definition: message-flow
+    start:
+      actor: u1
+      data:
+        reason: 非等待态对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: deliver-too-early
+        action: message
+        actor: u1
+        message: crm-audit-done
+        expect:
+          error: MESSAGE_NOT_EXPECTED
+      - id: manager-approves
+        action: approve
+        actor: u5
+        expect:
+          status: running
+          currentNodeId: wait-crm
+      - id: deliver-after-approval
+        action: message
+        actor: u1
+        message: crm-audit-done
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: message-global-route-by-businesskey
+    title: 全局消息路由按 businessKey 定位等待实例
+    definition: message-flow
+    start:
+      actor: u1
+      data:
+        reason: 全局路由对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        expect:
+          status: running
+          currentNodeId: wait-crm
+      - id: route-by-businesskey
+        action: message-route
+        actor: u1
+        message: crm-audit-done
+        data:
+          externalId: CRM-GLOBAL-1
+        expect:
+          status: completed
+          currentNodeId: end
+          data:
+            externalId: CRM-GLOBAL-1
+    expect:
+      status: completed
+      currentNodeId: end

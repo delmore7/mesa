@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow.dev/schemas/workflow-form.schema.json",
+  "title": "Workflow Form",
+  "description": "Versioned form definition: JSON Schema 2020-12 for data, x-wf field metadata, UI layout, and expression rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "key", "name", "version", "jsonSchema", "uiSchema"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "key": { "$ref": "#/$defs/key" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "version": { "$ref": "#/$defs/version" },
+    "description": { "type": "string", "maxLength": 2000 },
+    "jsonSchema": {
+      "type": "object",
+      "description": "JSON Schema 2020-12 describing the form data object. Each property may carry x-wf metadata.",
+      "required": ["type", "properties"],
+      "properties": {
+        "type": { "const": "object" },
+        "properties": { "type": "object" },
+        "required": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "additionalProperties": { "type": ["boolean", "object"] }
+      },
+      "additionalProperties": true
+    },
+    "uiSchema": { "$ref": "#/$defs/uiSchema" },
+    "rules": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "settings": { "$ref": "#/$defs/settings" }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,63}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "uiSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layout"],
+      "properties": {
+        "layout": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "$ref": "#/$defs/layoutItem" }
+        }
+      }
+    },
+    "layoutItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["section", "row", "divider"]
+        },
+        "title": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "section" } } },
+          "then": { "required": ["fields"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "row" } } },
+          "then": { "required": ["fields"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "divider" } } },
+          "then": { "not": { "required": ["fields"] } }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "target", "effect", "expression"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "target": {
+          "type": "string",
+          "description": "Form field id. Detail-table cells use <table>.<column>.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*(\\.[a-zA-Z_][a-zA-Z0-9_]*)?$"
+        },
+        "effect": {
+          "type": "string",
+          "enum": ["visible", "required", "readonly", "value"]
+        },
+        "expression": {
+          "$ref": "workflow-expression.schema.json#/$defs/expression"
+        },
+        "message": { "type": "string", "maxLength": 500 },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 9999 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "effect": { "enum": ["visible", "required", "readonly"] } } },
+          "then": {
+            "properties": {
+              "expression": {
+                "$ref": "workflow-expression.schema.json#/$defs/booleanExpression"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clearHiddenValues": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a field becomes hidden, clear its value before server validation."
+        },
+        "validateOn": {
+          "type": "string",
+          "enum": ["change", "blur", "submit"],
+          "default": "blur"
+        }
+      }
+    },
+    "fieldUi": {
+      "type": "object",
+      "description": "x-wf extension attached to a JSON Schema property. Checked structurally, not by JSON Schema itself.",
+      "additionalProperties": false,
+      "properties": {
+        "widget": {
+          "type": "string",
+          "enum": [
+            "input",
+            "textarea",
+            "number",
+            "date",
+            "dateRange",
+            "time",
+            "select",
+            "multiSelect",
+            "radio",
+            "checkbox",
+            "person",
+            "orgUnit",
+            "attachment",
+            "image",
+            "formula",
+            "description",
+            "detailTable"
+          ]
+        },
+        "label": { "type": "string", "maxLength": 120 },
+        "placeholder": { "type": "string", "maxLength": 200 },
+        "help": { "type": "string", "maxLength": 500 },
+        "dictCode": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "label"],
+            "properties": {
+              "value": { "type": "string" },
+              "label": { "type": "string" },
+              "disabled": { "type": "boolean" }
+            }
+          }
+        },
+        "person": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "multiple": { "type": "boolean" },
+            "scope": { "type": "string", "enum": ["all", "roles", "orgUnit"] },
+            "roles": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "attachment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxCount": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "maxSizeMb": { "type": "integer", "minimum": 1, "maximum": 500 },
+            "accept": { "type": "string" }
+          }
+        },
+        "formula": {
+          "$ref": "workflow-expression.schema.json#/$defs/expression"
+        },
+        "detailTable": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "columns": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "label": { "type": "string" },
+                  "widget": { "type": "string" },
+                  "width": { "type": "integer", "minimum": 40, "maximum": 800 }
+                }
+              }
+            }
+          }
+        },
+        "readonly": { "type": "boolean" },
+        "hidden": { "type": "boolean" },
+        "colspan": { "type": "integer", "minimum": 1, "maximum": 4 }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "modu",
-  "updatedAt": "2026-11-05",
+  "updatedAt": "2026-11-28",
   "capabilities": [
     {
       "id": "L1.iam",
@@ -567,7 +567,7 @@
     {
       "id": "E.gates",
       "area": "工程与自省",
-      "claim": "93 条 verify:* 门禁（68 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发",
+      "claim": "94 条 verify:* 门禁（68 条进 verify:all，26 条按需重跑；2026-11-28 增 verify:workflow）+ 纯二进制 npm 分发",
       "status": "implemented",
       "phase": "done",
       "evidence": {
@@ -909,6 +909,25 @@
         2,
         9
       ]
+    },
+    {
+      "id": "M.workflow",
+      "area": "多应用与分发",
+      "claim": "工作流引擎内化（vendored 收编 + 可插拔部署 + 回路门禁）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:workflow"
+        ],
+        "files": [
+          "workflow-server/VENDORED.md#bbe1ee834d1880fb05aa5b5d18d97d23a246b36d",
+          "scripts/verify-workflow.mjs#verify-workflow",
+          "docs/requirements/workflow-internalization.md#L183"
+        ]
+      },
+      "gap": "引擎事件面无终态事件（instance.completed 等）——终态收敛靠 reconcile 轮询（binding J4-3 预设）；M3 融合批次（身份 DI / 回调 localHandler / persistence 并轨）、终态事件补强与版次归属按证据另行拍板（L182）",
+      "rules": []
     }
   ]
 }

@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "message",
+  "scenarioId": "message-before-wait-conflict",
+  "title": "实例未停在消息节点时投递返回冲突",
+  "generatedAt": "2026-11-15T05:02:56.787Z",
+  "trace": {
+    "instanceId": "01a1dd96-4afc-7346-a3c1-543aa8078bf3"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "非等待态对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "deliver-too-early",
+      "action": "message",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 409,
+      "error": "MESSAGE_NOT_EXPECTED",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "deliver-after-approval",
+      "action": "message",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 409,
+      "error": "MESSAGE_NOT_EXPECTED",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "reason": "非等待态对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "deliver-too-early",
+      "path": "error",
+      "expected": "MESSAGE_NOT_EXPECTED",
+      "actual": "MESSAGE_NOT_EXPECTED",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "manager-approves",
+      "path": "currentNodeId",
+      "expected": "wait-crm",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "deliver-after-approval",
+      "path": "status",
+      "expected": "completed",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "deliver-after-approval",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "approve-mgr",
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "message-before-wait-conflict",
+    "title": "实例未停在消息节点时投递返回冲突",
+    "suite": "message",
+    "checks": 9,
+    "deviations": 6,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4afc-7346-a3c1-543aa8078bf3"
+  },
+  "errors": []
+}

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "expense",
+  "scenarioId": "expense-unknown-field",
+  "title": "表单未知字段应被拒绝",
+  "generatedAt": "2026-11-15T05:02:56.164Z",
+  "trace": {
+    "instanceId": null
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 422,
+    "error": "VALIDATION_ERROR",
+    "errorMessage": "Unprocessable Entity",
+    "state": null,
+    "timelineActions": null,
+    "data": null
+  },
+  "steps": [],
+  "final": null,
+  "checks": [
+    {
+      "scope": "start",
+      "path": "error",
+      "expected": "VALIDATION_ERROR",
+      "actual": "VALIDATION_ERROR",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-unknown-field",
+    "title": "表单未知字段应被拒绝",
+    "suite": "expense",
+    "checks": 1,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": null
+  },
+  "errors": []
+}

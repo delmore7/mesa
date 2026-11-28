@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "functions": [
+    {
+      "name": "addDays",
+      "params": ["timestampNs", "days"],
+      "body": "timestampNs + days * 86400000000000",
+      "description": "Add whole UTC days to an int64 nanosecond timestamp."
+    },
+    {
+      "name": "diffDays",
+      "params": ["laterNs", "earlierNs"],
+      "body": "(laterNs - earlierNs) / 86400000000000",
+      "description": "Difference in whole days between two nanosecond timestamps."
+    }
+  ]
+}

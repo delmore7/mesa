@@ -1,0 +1,52 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "message-form",
+    "name": "消息套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500, "x-wf": { "widget": "textarea", "label": "事由" } },
+        "externalId": { "type": "string", "x-wf": { "widget": "input", "label": "外部单号" } }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        { "type": "section", "title": "申请信息", "fields": ["reason", "externalId"] }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "message-flow",
+    "name": "消息套件流程（conformance）",
+    "version": "1.0.0",
+    "description": "审批通过后停在消息等待节点，投递消息回填 externalId 后完成",
+    "settings": { "initiatorRoles": ["member", "employee"] },
+    "form": { "key": "message-form", "version": "1.0.0" },
+    "nodes": [
+      { "id": "start", "type": "start", "name": "开始" },
+      {
+        "id": "approve-mgr", "type": "approval", "name": "主管审批",
+        "config": {
+          "assignee": { "source": "role", "value": "manager" },
+          "mode": "any",
+          "operations": { "approve": true, "reject": true }
+        }
+      },
+      {
+        "id": "wait-crm", "type": "message", "name": "等待 CRM 回执",
+        "config": { "message": "crm-audit-done" }
+      },
+      { "id": "end", "type": "end", "name": "结束" }
+    ],
+    "edges": [
+      { "id": "e1", "source": "start", "target": "approve-mgr" },
+      { "id": "e2", "source": "approve-mgr", "target": "wait-crm" },
+      { "id": "e3", "source": "wait-crm", "target": "end" }
+    ]
+  }
+}

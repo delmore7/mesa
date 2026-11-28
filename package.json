@@ -138,7 +138,11 @@
     "verify:edition": "node --no-warnings scripts/verify-edition.mjs",
     "verify:editions": "node --no-warnings scripts/verify-editions.mjs",
     "verify:edition-build": "node --no-warnings scripts/verify-edition-build.mjs",
-    "verify:api": "node --no-warnings scripts/verify-api.ts"
+    "verify:api": "node --no-warnings scripts/verify-api.ts",
+    "workflow:install": "npm ci --prefix workflow-server && npm ci --prefix workflow-workbench",
+    "workflow:test": "npm test --prefix workflow-server && npm test --prefix workflow-workbench",
+    "workflow:migrate": "npm run db:migrate --prefix workflow-server",
+    "verify:workflow": "node --no-warnings scripts/verify-workflow.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

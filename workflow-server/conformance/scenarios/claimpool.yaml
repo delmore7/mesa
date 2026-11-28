@@ -1,0 +1,90 @@
+schemaVersion: "1.0"
+suite: claimpool
+description: 任务认领池语义：claimPool 配置的审批节点产出无固定审批人的池任务，候选成员可见、认领后审批；非候选成员不可认领/审批。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: claimpool-claim-then-approve
+    title: 候选成员认领后完成审批
+    definition: claimpool-flow
+    start:
+      actor: u1
+      data:
+        reason: 认领池对拍
+      expect:
+        status: running
+        currentNodeId: approve-pool
+    steps:
+      - id: manager-claims
+        action: claim
+        actor: u5
+        expect:
+          status: running
+          currentNodeId: approve-pool
+      - id: manager-approves-after-claim
+        action: approve
+        actor: u5
+        opinion: 认领后通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, task-claimed, approved, completed]
+      views:
+        u5: { todo: false, done: true }
+
+  - id: claimpool-nonmember-blocked
+    title: 非候选成员不能认领也不能审批
+    definition: claimpool-flow
+    start:
+      actor: u1
+      data:
+        reason: 越权对拍
+      expect:
+        status: running
+        currentNodeId: approve-pool
+    steps:
+      - id: nonmember-claims
+        action: claim
+        actor: u4
+        expect:
+          error: NOT_PENDING_APPROVER
+      - id: nonmember-approves
+        action: approve
+        actor: u4
+        expect:
+          error: NOT_PENDING_APPROVER
+      - id: manager-claims-and-approves
+        action: claim
+        actor: u5
+        expect:
+          status: running
+          currentNodeId: approve-pool
+    expect:
+      status: running
+      currentNodeId: approve-pool
+
+  - id: claimpool-auto-claim-on-approve
+    title: 候选成员直接审批时自动认领
+    definition: claimpool-flow
+    start:
+      actor: u1
+      data:
+        reason: 自动认领对拍
+      expect:
+        status: running
+        currentNodeId: approve-pool
+    steps:
+      - id: manager-approves-directly
+        action: approve
+        actor: u5
+        opinion: 直接审批自动认领
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, completed]

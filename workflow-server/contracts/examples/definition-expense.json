@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "1.0",
+  "key": "expense-approval",
+  "name": "费用报销审批",
+  "version": "1.0.0",
+  "description": "主管审批 → 财务审批 → 抄送归档",
+  "category": "财务类/报销管理",
+  "icon": "receipt",
+  "form": {
+    "key": "expense-form",
+    "version": "1.0.0"
+  },
+  "settings": {
+    "initiatorRoles": ["employee"],
+    "allowAnyone": false,
+    "title": {
+      "schemaVersion": "1.0",
+      "dialect": "standard",
+      "source": "form.reason",
+      "resultType": "string"
+    },
+    "allowWithdraw": true,
+    "allowModify": false,
+    "allowUrge": true,
+    "withdrawPolicy": "beforeFirstApproval"
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "开始"
+    },
+    {
+      "id": "approve-mgr",
+      "type": "approval",
+      "name": "主管审批",
+      "config": {
+        "assignee": {
+          "source": "formField",
+          "field": "backup"
+        },
+        "mode": "any",
+        "samePersonPolicy": "block",
+        "noAssigneePolicy": "block",
+        "opinionRequired": false,
+        "fieldPermissions": [
+          { "field": "amount", "access": "read" },
+          { "field": "reason", "access": "read" }
+        ],
+        "operations": {
+          "approve": true,
+          "reject": true,
+          "transfer": true,
+          "addSignatory": false,
+          "removeSignatory": false,
+          "modify": false
+        },
+        "rejectTargets": ["start"]
+      }
+    },
+    {
+      "id": "approve-fin",
+      "type": "approval",
+      "name": "财务审批",
+      "config": {
+        "assignee": {
+          "source": "role",
+          "value": "finance"
+        },
+        "mode": "any",
+        "samePersonPolicy": "allow",
+        "noAssigneePolicy": "block",
+        "opinionRequired": true,
+        "timeout": {
+          "after": "PT24H",
+          "action": "remind",
+          "maxReminders": 2
+        },
+        "rejectTargets": ["approve-mgr", "start"]
+      }
+    },
+    {
+      "id": "cc-finance",
+      "type": "cc",
+      "name": "抄送财务",
+      "config": {
+        "recipients": [
+          { "source": "role", "value": "finance" }
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "name": "结束"
+    }
+  ],
+  "edges": [
+    { "id": "e-start-mgr", "source": "start", "target": "approve-mgr" },
+    { "id": "e-mgr-fin", "source": "approve-mgr", "target": "approve-fin" },
+    { "id": "e-fin-cc", "source": "approve-fin", "target": "cc-finance" },
+    { "id": "e-cc-end", "source": "cc-finance", "target": "end" }
+  ]
+}

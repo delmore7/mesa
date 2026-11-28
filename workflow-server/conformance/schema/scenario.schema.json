@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow.dev/conformance/scenario.schema.json",
+  "title": "Workflow conformance scenario suite",
+  "description": "Implementation-independent semantic scenarios. A runner executes them against an adapter (oracle or contract implementation) and records normalized observations.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "suite",
+    "scenarios"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "suite": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "fixtures": {
+      "type": "string",
+      "default": "default"
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    }
+  },
+  "$defs": {
+    "scenario": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "definition",
+        "start"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fixtures": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context": {
+          "type": "object",
+          "description": "Adapter hints, for example the token subject used as applicant.",
+          "additionalProperties": true
+        },
+        "start": {
+          "$ref": "#/$defs/start"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        }
+      }
+    },
+    "start": {
+      "type": "object",
+      "required": [
+        "actor",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id",
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "action": {
+          "enum": [
+            "start",
+            "approve",
+            "reject",
+            "withdraw",
+            "cancel",
+            "withdraw-approval",
+            "transfer",
+            "add-signatory",
+            "remove-signatory",
+            "view",
+            "suspend",
+            "resume",
+            "migrate",
+            "terminate",
+            "message",
+            "approve-subprocess",
+            "claim",
+            "unclaim",
+            "message-route"
+          ]
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "node": {
+          "type": "string",
+          "description": "Explicit node id. Omit to use the instance's current node."
+        },
+        "opinion": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "description": "reject rollback target"
+        },
+        "to": {
+          "type": "string",
+          "description": "transfer target person"
+        },
+        "add": {
+          "type": "string",
+          "description": "add-signatory person"
+        },
+        "remove": {
+          "type": "string",
+          "description": "remove-signatory person"
+        },
+        "view": {
+          "enum": [
+            "todo",
+            "done",
+            "cc",
+            "mine"
+          ]
+        },
+        "data": {
+          "type": "object",
+          "description": "Action field edits, or override data for a repeated start.",
+          "additionalProperties": true
+        },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        },
+        "version": {
+          "type": "string",
+          "description": "migrate target definition version (x.y.z)"
+        },
+        "message": {
+          "type": "string",
+          "description": "Message name for a message-delivery step."
+        },
+        "businessKey": {
+          "type": "string",
+          "description": "Business key for a message-route step (global correlation)."
+        }
+      }
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "running",
+            "completed",
+            "rejected",
+            "withdrawn",
+            "cancelled",
+            "failed",
+            "suspended"
+          ]
+        },
+        "currentNodeId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Canonical conformance error code, or null when no error is expected."
+        },
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "included": {
+          "type": "boolean",
+          "description": "For view steps: whether the scenario instance appears in the view."
+        },
+        "timelineActions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timelineIncludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data": {
+          "type": "object",
+          "description": "Subset of instance data that must match exactly.",
+          "additionalProperties": true
+        },
+        "views": {
+          "type": "object",
+          "description": "Per-actor inbox membership for this scenario's instance.",
+          "additionalProperties": {
+            "$ref": "#/$defs/viewExpectation"
+          }
+        }
+      }
+    },
+    "viewExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "todo": {
+          "type": "boolean"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "cc": {
+          "type": "boolean"
+        },
+        "mine": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

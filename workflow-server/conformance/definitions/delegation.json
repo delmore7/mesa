@@ -1,0 +1,102 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "delegation-form",
+    "name": "委托套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-wf": {
+            "widget": "textarea",
+            "label": "事由"
+          }
+        },
+        "amount": {
+          "type": "number",
+          "x-wf": {
+            "widget": "number",
+            "label": "金额"
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        {
+          "type": "section",
+          "title": "申请信息",
+          "fields": [
+            "reason",
+            "amount"
+          ]
+        }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "delegation-flow",
+    "name": "委托套件流程（conformance）",
+    "version": "1.0.0",
+    "description": "审批人 u5 配置委托规则（→u4），任务创建时改派",
+    "settings": {
+      "initiatorRoles": [
+        "member",
+        "employee"
+      ]
+    },
+    "form": {
+      "key": "delegation-form",
+      "version": "1.0.0"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "name": "开始"
+      },
+      {
+        "id": "approve-mgr",
+        "type": "approval",
+        "name": "主管审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "manager"
+          },
+          "mode": "any",
+          "operations": {
+            "approve": true,
+            "reject": true
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "end",
+        "name": "结束"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "target": "approve-mgr"
+      },
+      {
+        "id": "e2",
+        "source": "approve-mgr",
+        "target": "end"
+      }
+    ]
+  }
+}

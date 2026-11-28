@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-unknown-field",
+  "title": "表单未知字段应被拒绝",
+  "generatedAt": "2026-10-25T01:19:20.560Z",
+  "trace": {
+    "instanceId": "afe18666-48a4-4c98-b1e8-918fdd0e3bb5"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 327,
+      "occurredAt": "2026-08-15",
+      "backup": "u5",
+      "unexpectedField": "不应存在"
+    }
+  },
+  "steps": [],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 327,
+      "occurredAt": "2026-08-15",
+      "backup": "u5",
+      "unexpectedField": "不应存在"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "error",
+      "expected": "VALIDATION_ERROR",
+      "actual": null,
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "expense-unknown-field",
+    "title": "表单未知字段应被拒绝",
+    "suite": "expense",
+    "checks": 1,
+    "deviations": 1,
+    "harnessErrors": 0,
+    "instanceId": "afe18666-48a4-4c98-b1e8-918fdd0e3bb5"
+  },
+  "errors": []
+}

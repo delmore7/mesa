@@ -1,0 +1,1106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow.dev/schemas/workflow-definition.schema.json",
+  "title": "Workflow Definition",
+  "description": "Immutable, versioned approval-flow definition. A running instance pins one definition version and one form version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "key",
+    "name",
+    "version",
+    "form",
+    "nodes",
+    "edges"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "key": {
+      "$ref": "#/$defs/key"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "category": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "icon": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "form": {
+      "$ref": "#/$defs/formRef"
+    },
+    "settings": {
+      "$ref": "#/$defs/settings"
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,63}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+    },
+    "formRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "version"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initiatorRoles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowAnyone": {
+          "type": "boolean",
+          "default": false
+        },
+        "title": {
+          "$ref": "#/$defs/stringExpression"
+        },
+        "summary": {
+          "$ref": "#/$defs/stringExpression"
+        },
+        "allowWithdraw": {
+          "type": "boolean",
+          "default": true
+        },
+        "allowModify": {
+          "type": "boolean",
+          "default": false
+        },
+        "allowUrge": {
+          "type": "boolean",
+          "default": true
+        },
+        "allowComment": {
+          "type": "boolean",
+          "default": true
+        },
+        "withdrawPolicy": {
+          "type": "string",
+          "enum": [
+            "always",
+            "beforeFirstApproval",
+            "never"
+          ],
+          "default": "always"
+        },
+        "businessKeyRule": {
+          "$ref": "#/$defs/businessKeyRule"
+        },
+        "businessCalendar": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, approval/message timeouts and dueAt are computed on the tenant business calendar (skip weekends + configured workday/holiday overrides). Default: pure UTC duration."
+        }
+      }
+    },
+    "businessKeyRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "自动生成业务编号的规则。发起流程时若调用方未传 businessKey，服务端按此规则生成一个不冲突的编号。",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否启用自动编号。关闭时 businessKey 完全由调用方提供。"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "编号前缀，例如 EXP。"
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": [
+            "none",
+            "YYYY",
+            "YYYYMM",
+            "YYYYMMDD"
+          ],
+          "default": "YYYYMMDD",
+          "description": "日期段格式。none 表示不包含日期。"
+        },
+        "separator": {
+          "type": "string",
+          "maxLength": 4,
+          "default": "-",
+          "description": "前缀、日期、流水号之间的分隔符。"
+        },
+        "sequenceLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 4,
+          "description": "流水号位数，不足左侧补零。"
+        },
+        "sequenceReset": {
+          "type": "string",
+          "enum": [
+            "never",
+            "daily",
+            "monthly",
+            "yearly"
+          ],
+          "default": "never",
+          "description": "流水号重置周期。需与 dateFormat 匹配：daily→YYYYMMDD，monthly→YYYYMM，yearly→YYYY。"
+        }
+      }
+    },
+    "stringExpression": {
+      "allOf": [
+        {
+          "$ref": "workflow-expression.schema.json#/$defs/expression"
+        },
+        {
+          "properties": {
+            "resultType": {
+              "const": "string"
+            }
+          },
+          "required": [
+            "resultType"
+          ]
+        }
+      ]
+    },
+    "booleanExpression": {
+      "$ref": "workflow-expression.schema.json#/$defs/booleanExpression"
+    },
+    "anyExpression": {
+      "$ref": "workflow-expression.schema.json#/$defs/expression"
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "start",
+            "approval",
+            "cc",
+            "condition",
+            "parallel",
+            "join",
+            "integration",
+            "end",
+            "message",
+            "subprocess"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "config": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "start"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/emptyConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "approval"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/approvalConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cc"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/ccConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "condition"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/emptyConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "parallel"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/emptyConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "join"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/joinConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "integration"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/integrationConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "end"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/emptyConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "message"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/messageConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subprocess"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "config"
+            ],
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/subprocessConfig"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "emptyConfig": {
+      "type": "object",
+      "maxProperties": 0
+    },
+    "approvalConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assignee",
+        "mode"
+      ],
+      "properties": {
+        "assignee": {
+          "$ref": "#/$defs/assignee"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "any",
+            "all",
+            "sequence"
+          ]
+        },
+        "samePersonPolicy": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "autoApprove",
+            "block"
+          ],
+          "default": "allow",
+          "description": "What to do when the only approver is the applicant."
+        },
+        "noAssigneePolicy": {
+          "type": "string",
+          "enum": [
+            "block",
+            "autoApprove",
+            "skip",
+            "admin"
+          ],
+          "default": "block"
+        },
+        "adminFallbackUserIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opinionRequired": {
+          "type": "boolean",
+          "default": false
+        },
+        "fieldPermissions": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/fieldPermission"
+          }
+        },
+        "operations": {
+          "$ref": "#/$defs/operations"
+        },
+        "rejectTargets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "description": "Node id or the literal \"start\"."
+          },
+          "default": [
+            "start"
+          ]
+        },
+        "timeout": {
+          "$ref": "#/$defs/timeout"
+        },
+        "claimPool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "role",
+                "orgUnit"
+              ]
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "description": "Claim pool: creates ONE unassigned task whose candidate group resolves from role/orgUnit; pool members claim it before acting. Pool tasks force mode=any."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "noAssigneePolicy": {
+                "const": "admin"
+              }
+            },
+            "required": [
+              "noAssigneePolicy"
+            ]
+          },
+          "then": {
+            "required": [
+              "adminFallbackUserIds"
+            ],
+            "properties": {
+              "adminFallbackUserIds": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "assignee": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "user",
+            "role",
+            "orgUnit",
+            "formField",
+            "initiator",
+            "initiatorSelect",
+            "external",
+            "initiatorLeader",
+            "orgUnitLeader",
+            "expression"
+          ],
+          "description": " `initiatorLeader` resolves the leader of the initiator's primary org unit; `orgUnitLeader` resolves `value` as an org unit id (falls back up the tree). `expression` evaluates the MBEL `expression` and treats the string|string[] result as user ids."
+        },
+        "value": {
+          "type": "string",
+          "description": "User id, role code, or org unit id, depending on source."
+        },
+        "field": {
+          "type": "string",
+          "description": "Form field id when source=formField."
+        },
+        "includeChildren": {
+          "type": "boolean",
+          "default": true
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "roles"
+          ],
+          "description": "Picker scope when source=initiatorSelect."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "description": "External provider code when source=external."
+        },
+        "params": {
+          "type": "object"
+        },
+        "expression": {
+          "description": "MBEL expression (source=expression) evaluated against {form, initiator} context; result string|string[] are user ids."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "enum": [
+                  "user",
+                  "role",
+                  "orgUnit"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "formField"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "field"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "external"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "provider"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "initiatorSelect"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "scope"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "orgUnitLeader"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "expression"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expression"
+            ]
+          }
+        }
+      ]
+    },
+    "fieldPermission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "access"
+      ],
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "access": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write",
+            "hidden"
+          ]
+        }
+      }
+    },
+    "operations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approve": {
+          "type": "boolean",
+          "default": true
+        },
+        "reject": {
+          "type": "boolean",
+          "default": true
+        },
+        "transfer": {
+          "type": "boolean",
+          "default": false
+        },
+        "addSignatory": {
+          "type": "boolean",
+          "default": false
+        },
+        "removeSignatory": {
+          "type": "boolean",
+          "default": false
+        },
+        "modify": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "timeout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "after",
+        "action"
+      ],
+      "properties": {
+        "after": {
+          "type": "string",
+          "pattern": "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+          "description": "ISO 8601 duration, e.g. PT24H."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "remind",
+            "escalate",
+            "autoApprove",
+            "autoReject"
+          ]
+        },
+        "escalateTo": {
+          "$ref": "#/$defs/assignee"
+        },
+        "maxReminders": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "escalate"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "escalateTo"
+            ]
+          }
+        }
+      ]
+    },
+    "ccConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recipients"
+      ],
+      "properties": {
+        "recipients": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/assignee"
+          }
+        }
+      }
+    },
+    "joinConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ]
+        }
+      }
+    },
+    "integrationConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "channel",
+        "endpoint",
+        "onError"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": [
+            "http",
+            "webhook",
+            "event"
+          ]
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
+          "default": "POST"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "$ref": "#/$defs/anyExpression"
+        },
+        "onError": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "skip",
+            "retry"
+          ]
+        },
+        "retry": {
+          "$ref": "#/$defs/retry"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000,
+          "default": 10000
+        },
+        "responseMapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "pointer": {
+              "type": "string",
+              "maxLength": 256,
+              "description": "JSON pointer into the response body (RFC 6901 style, e.g. /data/id)."
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "onError": {
+                "const": "retry"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "retry"
+            ]
+          }
+        }
+      ]
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 3
+        },
+        "backoffMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "default": 1000
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "target": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "condition": {
+          "$ref": "#/$defs/booleanExpression"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "messageConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message"
+      ],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "timeoutAfter": {
+          "type": "string",
+          "pattern": "^P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$",
+          "description": "Optional wait timeout (ISO-8601 duration). When it elapses, the timer worker auto-delivers this node message and the flow continues. Calendar-aware when settings.businessCalendar is on."
+        }
+      }
+    },
+    "subprocessConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "definitionKey"
+      ],
+      "properties": {
+        "definitionKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Child definition key; resolved to its latest published version at entry time unless version is pinned."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Optional child version pin; omit for latest published."
+        },
+        "outputField": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "When set, the child instance.data is copied into parent instance.data[outputField] on child completion."
+        },
+        "input": {
+          "type": "array",
+          "description": "Parent data -> child formData mapping ({field, pointer?}); pointer defaults to the whole parent data.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "pointer": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

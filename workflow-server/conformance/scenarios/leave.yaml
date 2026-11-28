@@ -1,0 +1,245 @@
+schemaVersion: "1.0"
+suite: leave
+description: 请假审批：天数计算、≤3 天主管审批、>3 天 HR 审批、抄送、撤回与权限边界。
+fixtures: default
+
+scenarios:
+  - id: leave-short-happy-path
+    title: 两天请假由主管审批通过
+    definition: leave-approval
+    start:
+      actor: u2
+      data: &short_leave
+        applicant: u2
+        type: personal
+        start: "2026-08-19"
+        end: "2026-08-20"
+        reason: 家中有事，请假两天
+        backup: u1
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+        data:
+          days: 2
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u1
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineIncludes: [approved, cc, completed]
+      views:
+        u2: { mine: true, todo: false, done: false, cc: false }
+        u1: { todo: false, done: true }
+        u3: { todo: false, cc: true }
+        u4: { todo: false, cc: true }
+        u5: { todo: false, done: false }
+
+  - id: leave-short-other-manager
+    title: 另一位主管审批通过
+    definition: leave-approval
+    start:
+      actor: u2
+      data:
+        <<: *short_leave
+        reason: 家中有事，请假两天（陈强审批）
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-u5-approves
+        action: approve
+        actor: u5
+        opinion: 同意
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: leave-long-routes-to-hr
+    title: 五天请假路由到 HR 审批
+    definition: leave-approval
+    notes: 旧定义在 >3 天时直接进入 HR 节点，不经过主管节点。
+    start:
+      actor: u3
+      data:
+        applicant: u3
+        type: annual
+        start: "2026-08-19"
+        end: "2026-08-23"
+        reason: 年假出行
+        backup: u1
+      expect:
+        status: running
+        currentNodeId: approve-hr
+        data:
+          days: 5
+    steps:
+      - id: hr-approves
+        action: approve
+        actor: u2
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineIncludes: [approved, completed]
+
+  - id: leave-manager-opinion-required
+    title: 主管审批缺少意见被拒绝
+    definition: leave-approval
+    start:
+      actor: u2
+      data:
+        <<: *short_leave
+        reason: 缺少审批意见的请假
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: approve-without-opinion
+        action: approve
+        actor: u1
+        expect:
+          error: OPINION_REQUIRED
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: leave-transfer-any-mode
+    title: 任意模式审批节点转交
+    definition: leave-approval
+    notes: 旧实现仅允许 sequence 节点转交；新契约要求任意审批节点都可转交。
+    start:
+      actor: u2
+      data:
+        <<: *short_leave
+        reason: 转交测试
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: transfer-to-u5
+        action: transfer
+        actor: u1
+        to: u5
+        expect:
+          error: null
+          status: running
+          currentNodeId: approve-mgr
+          timelineIncludes: [transferred]
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: leave-withdraw-after-complete
+    title: 已完成实例不能撤回
+    definition: leave-approval
+    notes: 旧实现配置了 7 天撤销窗口，已完成后仍可撤回；新契约只允许撤回运行中的实例。
+    start:
+      actor: u2
+      data:
+        <<: *short_leave
+        reason: 完成后再撤回
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u1
+        opinion: 同意
+        expect:
+          status: completed
+      - id: initiator-withdraws
+        action: withdraw
+        actor: u2
+        expect:
+          error: INSTANCE_STATE_CONFLICT
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: leave-computed-days
+    title: 请假天数由表达式计算
+    definition: leave-approval
+    start:
+      actor: u2
+      data:
+        applicant: u2
+        type: sick
+        start: "2026-09-01"
+        end: "2026-09-03"
+        reason: 病假三天
+        backup: u1
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+        data:
+          days: 3
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u1
+        opinion: 同意
+    expect:
+      status: completed
+      data:
+        days: 3
+
+  - id: leave-short-reject-default
+    title: 主管驳回未指定回退节点
+    definition: leave-approval
+    notes: 新契约中未指定 target 的驳回终止实例；旧实现回退后继续等待。
+    start:
+      actor: u2
+      data:
+        <<: *short_leave
+        reason: 驳回终止测试
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-rejects
+        action: reject
+        actor: u1
+        opinion: 人手不足
+        expect:
+          status: rejected
+    expect:
+      status: rejected
+
+  - id: leave-withdraw-at-hr
+    title: 发起人撤回等待 HR 审批的实例
+    definition: leave-approval
+    start:
+      actor: u3
+      data:
+        applicant: u3
+        type: annual
+        start: "2026-10-01"
+        end: "2026-10-07"
+        reason: 长假计划取消
+        backup: u1
+      expect:
+        status: running
+        currentNodeId: approve-hr
+        data:
+          days: 7
+    steps:
+      - id: initiator-withdraws
+        action: withdraw
+        actor: u3
+        expect:
+          status: withdrawn
+    expect:
+      status: withdrawn
+      timelineIncludes: [withdrawn]

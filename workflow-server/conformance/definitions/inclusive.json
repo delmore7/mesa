@@ -1,0 +1,157 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "inclusive-form",
+    "name": "包容分支套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-wf": {
+            "widget": "textarea",
+            "label": "事由"
+          }
+        },
+        "amount": {
+          "type": "number",
+          "x-wf": {
+            "widget": "number",
+            "label": "金额"
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        {
+          "type": "section",
+          "title": "申请信息",
+          "fields": [
+            "reason",
+            "amount"
+          ]
+        }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "inclusive-flow",
+    "name": "包容分支套件流程（conformance）",
+    "version": "1.0.0",
+    "description": "fork 出边带条件：仅激活为真的分支，join(all) 等待所有激活分支",
+    "settings": {
+      "initiatorRoles": [
+        "member",
+        "employee"
+      ]
+    },
+    "form": {
+      "key": "inclusive-form",
+      "version": "1.0.0"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "name": "开始"
+      },
+      {
+        "id": "fork",
+        "type": "parallel",
+        "name": "包容分叉"
+      },
+      {
+        "id": "approve-fin",
+        "type": "approval",
+        "name": "财务审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "finance"
+          },
+          "mode": "any",
+          "operations": {
+            "approve": true,
+            "reject": true
+          }
+        }
+      },
+      {
+        "id": "approve-mgr",
+        "type": "approval",
+        "name": "主管审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "manager"
+          },
+          "mode": "any",
+          "operations": {
+            "approve": true,
+            "reject": true
+          }
+        }
+      },
+      {
+        "id": "join",
+        "type": "join",
+        "name": "汇聚",
+        "config": {
+          "mode": "all"
+        }
+      },
+      {
+        "id": "end",
+        "type": "end",
+        "name": "结束"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "target": "fork"
+      },
+      {
+        "id": "e2",
+        "source": "fork",
+        "target": "approve-fin",
+        "condition": {
+          "schemaVersion": "1.0",
+          "dialect": "standard",
+          "source": "form.amount > 1000",
+          "resultType": "boolean"
+        }
+      },
+      {
+        "id": "e3",
+        "source": "fork",
+        "target": "approve-mgr"
+      },
+      {
+        "id": "e4",
+        "source": "approve-fin",
+        "target": "join"
+      },
+      {
+        "id": "e5",
+        "source": "approve-mgr",
+        "target": "join"
+      },
+      {
+        "id": "e6",
+        "source": "join",
+        "target": "end"
+      }
+    ]
+  }
+}

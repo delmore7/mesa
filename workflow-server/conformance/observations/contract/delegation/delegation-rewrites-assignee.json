@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "delegation",
+  "scenarioId": "delegation-rewrites-assignee",
+  "title": "委托生效：任务落给代理人 u4，u5 无待办",
+  "generatedAt": "2026-11-15T05:02:55.850Z",
+  "trace": {
+    "instanceId": "01a1dd96-472f-7afd-b181-3670b0dec1ba"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "委托对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "agent-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "reason": "委托对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "委托对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000004",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000004",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "completed"
+    ],
+    "views": {
+      "u4": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      },
+      "u5": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "agent-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "agent-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "delegation-rewrites-assignee",
+    "title": "委托生效：任务落给代理人 u4，u5 无待办",
+    "suite": "delegation",
+    "checks": 11,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-472f-7afd-b181-3670b0dec1ba"
+  },
+  "errors": []
+}

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-cancel",
+  "title": "取消审批中的实例",
+  "generatedAt": "2026-10-25T01:19:20.545Z",
+  "trace": {
+    "instanceId": "b4947f67-7e2c-48d2-9460-e7c1b1e3c3f0"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 325,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "cancel",
+      "action": "cancel",
+      "actor": "u1",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "cancelled",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "cancelled"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 325,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    }
+  ],
+  "final": {
+    "status": "cancelled",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 325,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cancelled",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cancelled"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "cancel",
+      "path": "status",
+      "expected": "cancelled",
+      "actual": "cancelled",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "cancelled",
+      "actual": "cancelled",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.cancelled",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-cancel",
+    "title": "取消审批中的实例",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "b4947f67-7e2c-48d2-9460-e7c1b1e3c3f0"
+  },
+  "errors": []
+}

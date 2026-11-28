@@ -118,6 +118,7 @@
 | [deployment.md](requirements/deployment.md) | 部署形态与产物保护:分层 · server 产物 · 单文件二进制 · 核心下沉路线 | 🟡 |
 | [integration.md](requirements/integration.md) | L3 外部系统集成:界面/数据/事件三种方式 · SSO · BI/工作流 | 🟡 |
 | [workflow-binding.md](requirements/workflow-binding.md) | **审批引擎深度绑定**:三方契约(引擎管流程状态/平台管绑定与重渲染/应用只见物料) · definition JSON→物料编译四条活 · 身份/事件回路/对账/嵌入四前置件 · 不引入等待态(锁单判据用本地投影列) · 外部缺陷四条 | 📋 规划中(2026-11-02) |
+| [workflow-internalization.md](requirements/workflow-internalization.md) | **工作流引擎内化**：收编进仓（vendored，溯源钉版）· 可插拔部署双形态 · M3 融合候选与版次决策挂起 · verify:workflow 双层门禁 |
 | [embedding.md](requirements/embedding.md) | 平台形态与嵌入:postMessage 协议详解(8 条,面向非前端读者)——契约层已守、双窗口 E2E 📋(见 §5 L6) | 🟡 |
 | [reference-simple-admin.md](requirements/reference-simple-admin.md) | 参考项目:simple-admin-core 骨架(数据模型与权限对象可借鉴) | 📦 |
 | [ui-borrowing.md](requirements/ui-borrowing.md) | **UI 借鉴基准(borrow map)**:一区一参照 · 项目即作用域 · P1–P4 落地(SchemaGraph/权限矩阵 custom 档/我的页面) | 🟡 |

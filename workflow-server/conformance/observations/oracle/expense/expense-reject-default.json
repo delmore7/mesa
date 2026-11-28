@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-reject-default",
+  "title": "主管驳回且未指定回退节点",
+  "generatedAt": "2026-10-25T01:19:20.579Z",
+  "trace": {
+    "instanceId": "f7b49c55-28bb-4d2a-abf0-5bef7e22b938"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 329,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-rejects",
+      "action": "reject",
+      "actor": "u5",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "rejected"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 329,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 329,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "rejected",
+        "actor": "u5",
+        "nodeId": "approve-mgr",
+        "opinion": "金额与票据不符"
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "rejected"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-rejects",
+      "path": "status",
+      "expected": "rejected",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "rejected",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.rejected",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-reject-default",
+    "title": "主管驳回且未指定回退节点",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 2,
+    "harnessErrors": 0,
+    "instanceId": "f7b49c55-28bb-4d2a-abf0-5bef7e22b938"
+  },
+  "errors": []
+}

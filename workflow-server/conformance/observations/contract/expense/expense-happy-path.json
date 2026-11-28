@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "expense",
+  "scenarioId": "expense-happy-path",
+  "title": "费用报销两级审批通过",
+  "generatedAt": "2026-11-15T05:02:55.959Z",
+  "trace": {
+    "instanceId": "01a1dd96-477d-7952-88a7-6341b9024604"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "type": "travel",
+      "amount": 860,
+      "backup": "u5",
+      "reason": "出差高铁与住宿费用",
+      "applicant": "u1",
+      "attachment": "ticket-0815.jpg",
+      "occurredAt": "2026-08-15"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-fin"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "type": "travel",
+        "amount": 860,
+        "backup": "u5",
+        "reason": "出差高铁与住宿费用",
+        "applicant": "u1",
+        "attachment": "ticket-0815.jpg",
+        "occurredAt": "2026-08-15"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-fin",
+    "data": {
+      "type": "travel",
+      "amount": 860,
+      "backup": "u5",
+      "reason": "出差高铁与住宿费用",
+      "applicant": "u1",
+      "attachment": "ticket-0815.jpg",
+      "occurredAt": "2026-08-15"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000004",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved"
+    ],
+    "views": {
+      "u1": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": true
+      },
+      "u5": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": false
+      },
+      "u4": {
+        "todo": true,
+        "done": true,
+        "cc": false,
+        "mine": false
+      },
+      "u3": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "manager-approves",
+      "path": "currentNodeId",
+      "expected": "approve-fin",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "finance-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "finance-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "approve-fin",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "approve-fin",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved"
+      ],
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.mine",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": true,
+      "actual": false,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.todo",
+      "expected": false,
+      "actual": true,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.cc",
+      "expected": true,
+      "actual": false,
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "expense-happy-path",
+    "title": "费用报销两级审批通过",
+    "suite": "expense",
+    "checks": 22,
+    "deviations": 10,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-477d-7952-88a7-6341b9024604"
+  },
+  "errors": []
+}

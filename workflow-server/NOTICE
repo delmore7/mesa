@@ -1,0 +1,23 @@
+workflow-server
+Copyright 2026 The workflow-server contributors
+
+This product includes software developed by the workflow-server contributors.
+
+This product includes MBEL (https://github.com/dimon-83/mbel), licensed under
+the Apache License 2.0. The MBEL wasm artifact is built from a pinned upstream
+commit; see packages/expression-mbel/wasm/BUILD.md for the exact revision and
+build instructions.
+
+This product includes the AWS SDK for JavaScript v3 S3 client
+(@aws-sdk/client-s3, https://github.com/aws/aws-sdk-js-v3), licensed under the
+Apache License 2.0. It is used only to speak the S3 protocol to an
+operator-provided object store (ATTACHMENT_STORAGE=s3).
+
+This product does NOT include, link, or distribute PGSTY Silo or any other
+object storage server. Silo (https://github.com/pgsty/silo, AGPL-3.0-or-later)
+is an optional third-party service that this software talks to over the S3
+network protocol as a separate process, and that users pull from the upstream
+registry themselves; it is fully replaceable by any S3-compatible store or by
+the built-in local filesystem driver. Interacting with it creates no source
+obligation for this product. See AGENTS.md for the license boundary.
+

@@ -1,0 +1,10 @@
+extends:
+  - recommended
+
+rules:
+  # Standalone JSON Schema documents: conditional `then.required` entries refer to
+  # properties declared on the parent object, which this OpenAPI rule does not follow.
+  no-required-schema-properties-undefined: off
+  # Referenced JSON Schema $defs (for example the form's `fieldUi`) are reported as
+  # unused OpenAPI components. Unused OpenAPI components are reviewed manually.
+  no-unused-components: off

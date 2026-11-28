@@ -1,0 +1,74 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "expense-approval-form",
+    "name": "费用报销单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "amount"],
+      "properties": {
+        "applicant": { "type": "string", "x-wf": { "widget": "input", "label": "申请人" } },
+        "type": { "type": "string", "x-wf": { "widget": "select", "label": "费用类型" } },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500, "x-wf": { "widget": "textarea", "label": "事由" } },
+        "amount": { "type": "number", "minimum": 0, "x-wf": { "widget": "number", "label": "金额" } },
+        "occurredAt": { "type": "string", "x-wf": { "widget": "date", "label": "发生日期" } },
+        "attachment": { "type": "string", "x-wf": { "widget": "input", "label": "票据" } },
+        "backup": { "type": "string", "x-wf": { "widget": "person", "label": "备用审批人" } }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        { "type": "section", "title": "报销信息", "columns": 2, "fields": ["applicant", "type", "reason", "amount", "occurredAt", "attachment", "backup"] }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "expense-approval",
+    "name": "费用报销审批（conformance）",
+    "version": "1.0.0",
+    "description": "主管审批 → 财务审批 → 抄送归档",
+    "settings": {
+      "initiatorRoles": ["member", "employee"],
+      "allowWithdraw": true,
+      "withdrawPolicy": "always"
+    },
+    "nodes": [
+      { "id": "start", "type": "start", "name": "开始" },
+      {
+        "id": "approve-mgr", "type": "approval", "name": "主管审批",
+        "config": {
+          "assignee": { "source": "role", "value": "manager" },
+          "mode": "any",
+          "opinionRequired": true,
+          "operations": { "approve": true, "reject": true, "transfer": true },
+          "rejectTargets": ["start"]
+        }
+      },
+      {
+        "id": "approve-fin", "type": "approval", "name": "财务审批",
+        "config": {
+          "assignee": { "source": "role", "value": "finance" },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": { "approve": true, "reject": true, "transfer": true },
+          "rejectTargets": ["approve-mgr", "start"]
+        }
+      },
+      {
+        "id": "cc-archive", "type": "cc", "name": "抄送归档",
+        "config": { "recipients": [{ "source": "user", "value": "u3" }] }
+      },
+      { "id": "end", "type": "end", "name": "结束" }
+    ],
+    "edges": [
+      { "id": "e1", "source": "start", "target": "approve-mgr" },
+      { "id": "e2", "source": "approve-mgr", "target": "approve-fin" },
+      { "id": "e3", "source": "approve-fin", "target": "cc-archive" },
+      { "id": "e4", "source": "cc-archive", "target": "end" }
+    ],
+    "form": { "key": "expense-approval-form", "version": "1.0.0" }
+  }
+}

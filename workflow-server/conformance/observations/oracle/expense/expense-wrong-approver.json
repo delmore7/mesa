@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-wrong-approver",
+  "title": "非当前审批人不能审批",
+  "generatedAt": "2026-10-25T01:19:20.501Z",
+  "trace": {
+    "instanceId": "a66fd44d-7c78-476e-882e-3be2d1d216f6"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 321,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "stranger-approves",
+      "action": "approve",
+      "actor": "u3",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-fin"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 321,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-fin",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 321,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u3",
+        "nodeId": "approve-mgr",
+        "opinion": "我同意"
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "stranger-approves",
+      "path": "error",
+      "expected": "NOT_PENDING_APPROVER",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-fin",
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "expense-wrong-approver",
+    "title": "非当前审批人不能审批",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 2,
+    "harnessErrors": 0,
+    "instanceId": "a66fd44d-7c78-476e-882e-3be2d1d216f6"
+  },
+  "errors": []
+}

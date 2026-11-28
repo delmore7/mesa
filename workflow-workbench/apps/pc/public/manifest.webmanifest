@@ -1,0 +1,20 @@
+{
+  "name": "Workflow Workbench",
+  "short_name": "Workflow",
+  "description": "PC/H5 approval center and contract-driven runtime forms.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f8",
+  "theme_color": "#172033",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

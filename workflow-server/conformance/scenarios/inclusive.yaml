@@ -1,0 +1,60 @@
+schemaVersion: "1.0"
+suite: inclusive
+description: 包容分支语义：fork 出边条件按序求值，仅激活为真的分支（无条件出边恒激活）；join(all) 等待所有激活分支；零激活无 default 拒绝。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: inclusive-single-branch
+    title: 条件为假时仅主管分支激活，join 单分支即过
+    definition: inclusive-flow
+    start:
+      actor: u1
+      data:
+        reason: 单分支对拍
+        amount: 500
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 主管通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, completed]
+
+  - id: inclusive-both-branches
+    title: 条件为真时两分支同开，join 等待全部
+    definition: inclusive-flow
+    start:
+      actor: u1
+      data:
+        reason: 双分支对拍
+        amount: 2000
+      expect:
+        status: running
+        currentNodeId: approve-fin
+    steps:
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 财务通过
+        expect:
+          status: running
+          currentNodeId: approve-mgr
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 主管通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, approved, completed]

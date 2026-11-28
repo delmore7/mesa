@@ -1,0 +1,98 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "claimpool-form",
+    "name": "认领池套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-wf": {
+            "widget": "textarea",
+            "label": "事由"
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        {
+          "type": "section",
+          "title": "申请信息",
+          "fields": [
+            "reason"
+          ]
+        }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "claimpool-flow",
+    "name": "认领池套件流程（conformance）",
+    "version": "1.0.0",
+    "description": "审批节点配置 claimPool(role:manager)：任务落池无固定审批人，候选成员认领后审批",
+    "settings": {
+      "initiatorRoles": [
+        "member",
+        "employee"
+      ]
+    },
+    "form": {
+      "key": "claimpool-form",
+      "version": "1.0.0"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "name": "开始"
+      },
+      {
+        "id": "approve-pool",
+        "type": "approval",
+        "name": "池审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "manager"
+          },
+          "claimPool": {
+            "source": "role",
+            "value": "manager"
+          },
+          "mode": "any",
+          "operations": {
+            "approve": true,
+            "reject": true
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "end",
+        "name": "结束"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "target": "approve-pool"
+      },
+      {
+        "id": "e2",
+        "source": "approve-pool",
+        "target": "end"
+      }
+    ]
+  }
+}

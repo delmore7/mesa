@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "baseUrl": "http://localhost:18082",
+  "startedAt": "2026-10-25T01:19:20.413Z",
+  "finishedAt": "2026-10-25T01:19:20.896Z",
+  "totals": {
+    "scenarios": 30,
+    "passed": 23,
+    "withDeviations": 7,
+    "checks": 236,
+    "deviations": 14,
+    "harnessErrors": 0
+  },
+  "scenarios": [
+    {
+      "id": "expense-happy-path",
+      "title": "费用报销两级审批通过",
+      "suite": "expense",
+      "checks": 22,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "86ed4139-8fbf-4fc9-a89a-bb4967093be7"
+    },
+    {
+      "id": "expense-opinion-required",
+      "title": "主管审批缺少意见被拒绝",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "953ec901-506d-45a1-b9fc-dddfe6e2fba6"
+    },
+    {
+      "id": "expense-wrong-approver",
+      "title": "非当前审批人不能审批",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 2,
+      "harnessErrors": 0,
+      "instanceId": "a66fd44d-7c78-476e-882e-3be2d1d216f6"
+    },
+    {
+      "id": "expense-approve-after-complete",
+      "title": "已完成实例不能再审批",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "dfd258e1-a10b-4cf7-ac4f-82c1cc0e9239"
+    },
+    {
+      "id": "expense-withdraw-waiting",
+      "title": "发起人撤回审批中的实例",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "d5306381-5f7e-4e7a-9ec8-554e8fff56da"
+    },
+    {
+      "id": "expense-withdraw-not-initiator",
+      "title": "非发起人不能撤回",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "a265e998-61db-499a-b518-1464d85e94d4"
+    },
+    {
+      "id": "expense-cancel",
+      "title": "取消审批中的实例",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "b4947f67-7e2c-48d2-9460-e7c1b1e3c3f0"
+    },
+    {
+      "id": "expense-missing-required-field",
+      "title": "缺少必填字段不能发起",
+      "suite": "expense",
+      "checks": 1,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": null
+    },
+    {
+      "id": "expense-unknown-field",
+      "title": "表单未知字段应被拒绝",
+      "suite": "expense",
+      "checks": 1,
+      "deviations": 1,
+      "harnessErrors": 0,
+      "instanceId": "afe18666-48a4-4c98-b1e8-918fdd0e3bb5"
+    },
+    {
+      "id": "expense-dedup-once",
+      "title": "相同申请重复发起应被去重",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 1,
+      "harnessErrors": 0,
+      "instanceId": "0f57f3f3-7f0b-44da-8f58-f848043559f1"
+    },
+    {
+      "id": "expense-reject-default",
+      "title": "主管驳回且未指定回退节点",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 2,
+      "harnessErrors": 0,
+      "instanceId": "f7b49c55-28bb-4d2a-abf0-5bef7e22b938"
+    },
+    {
+      "id": "expense-reject-target",
+      "title": "财务驳回到主管节点",
+      "suite": "expense",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "fc6c9e43-923e-4b04-b961-2020379011ef"
+    },
+    {
+      "id": "leave-short-happy-path",
+      "title": "两天请假由主管审批通过",
+      "suite": "leave",
+      "checks": 22,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "61fabeed-3710-4e4b-b0dd-948eb03180e9"
+    },
+    {
+      "id": "leave-short-other-manager",
+      "title": "另一位主管审批通过",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "09428caa-0b78-4fe2-876f-e542990afed5"
+    },
+    {
+      "id": "leave-long-routes-to-hr",
+      "title": "五天请假路由到 HR 审批",
+      "suite": "leave",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "449dd45f-187d-487a-93df-0ae36e2d5257"
+    },
+    {
+      "id": "leave-manager-opinion-required",
+      "title": "主管审批缺少意见被拒绝",
+      "suite": "leave",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "9050cf87-29b2-41ab-bcbe-c379e99fd7a0"
+    },
+    {
+      "id": "leave-transfer-any-mode",
+      "title": "任意模式审批节点转交",
+      "suite": "leave",
+      "checks": 8,
+      "deviations": 4,
+      "harnessErrors": 0,
+      "instanceId": "5a28d82e-5f42-4704-b402-9a16d9ae5f2e"
+    },
+    {
+      "id": "leave-withdraw-after-complete",
+      "title": "已完成实例不能撤回",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 2,
+      "harnessErrors": 0,
+      "instanceId": "b4c24b0a-b3a3-44ad-a068-1715ec3880be"
+    },
+    {
+      "id": "leave-computed-days",
+      "title": "请假天数由表达式计算",
+      "suite": "leave",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "001079d3-bd37-4bdf-a5e7-3fdfba863cc5"
+    },
+    {
+      "id": "leave-short-reject-default",
+      "title": "主管驳回未指定回退节点",
+      "suite": "leave",
+      "checks": 4,
+      "deviations": 2,
+      "harnessErrors": 0,
+      "instanceId": "8205b686-0c1c-4635-8be5-617413122dbf"
+    },
+    {
+      "id": "leave-withdraw-at-hr",
+      "title": "发起人撤回等待 HR 审批的实例",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "456ec6dc-f9ed-4629-8a66-c176d162a0b4"
+    },
+    {
+      "id": "procurement-small-amount",
+      "title": "小额采购直通合同审批",
+      "suite": "procurement",
+      "checks": 14,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "91ca5edd-0228-43cc-b6a8-50fa3dbe7e25"
+    },
+    {
+      "id": "procurement-equipment-parallel",
+      "title": "设备采购并行技术评审与会签",
+      "suite": "procurement",
+      "checks": 19,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "b0a7f585-05a5-45d0-8878-efe52ee9d983"
+    },
+    {
+      "id": "procurement-service-bid",
+      "title": "服务采购走招标评审",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "5e228c26-9e95-48d4-913a-177077f165b5"
+    },
+    {
+      "id": "procurement-construction-cost",
+      "title": "工程采购走造价评审",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "9cd2ad20-30be-419f-b197-fd6fb4a7ec1c"
+    },
+    {
+      "id": "procurement-boss-level",
+      "title": "十万采购由董事长批复",
+      "suite": "procurement",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "f85ab361-de9b-46c4-a185-73c05e0b8988"
+    },
+    {
+      "id": "procurement-withdraw-approval",
+      "title": "会签人在节点未结束前撤回自己的同意",
+      "suite": "procurement",
+      "checks": 15,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "5d71e5a9-573f-4f57-9108-b54e1e7ff812"
+    },
+    {
+      "id": "procurement-field-writeback",
+      "title": "法务与财务审批回写申请单字段",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "747f0f48-e1d1-49e0-95d6-eab2568ad960"
+    },
+    {
+      "id": "procurement-dept-opinion-required",
+      "title": "部门审批缺少意见被拒绝",
+      "suite": "procurement",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "7d8f20cc-0dfc-4ebd-ae31-c61aad831237"
+    },
+    {
+      "id": "procurement-all-signatory-partial",
+      "title": "会签未全部同意时节点不前进",
+      "suite": "procurement",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "f95d449c-fc6b-497f-bed0-60ca66ac5725"
+    }
+  ]
+}

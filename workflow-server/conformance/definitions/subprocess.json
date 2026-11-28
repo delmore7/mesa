@@ -1,0 +1,173 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "subprocess-form",
+    "name": "子流程套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-wf": {
+            "widget": "textarea",
+            "label": "事由"
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        {
+          "type": "section",
+          "title": "申请信息",
+          "fields": [
+            "reason"
+          ]
+        }
+      ]
+    }
+  },
+  "definitions": [
+    {
+      "schemaVersion": "1.0",
+      "key": "conf-subprocess-child",
+      "name": "子流程子定义（conformance）",
+      "version": "1.0.0",
+      "description": "子流程套件的子定义：单节点审批",
+      "settings": {
+        "initiatorRoles": [
+          "member",
+          "employee"
+        ]
+      },
+      "form": {
+        "key": "subprocess-form",
+        "version": "1.0.0"
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "name": "开始"
+        },
+        {
+          "id": "approve-child",
+          "type": "approval",
+          "name": "子流程审批",
+          "config": {
+            "assignee": {
+              "source": "role",
+              "value": "manager"
+            },
+            "mode": "any",
+            "operations": {
+              "approve": true,
+              "reject": true
+            }
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "name": "结束"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "start",
+          "target": "approve-child"
+        },
+        {
+          "id": "e2",
+          "source": "approve-child",
+          "target": "end"
+        }
+      ]
+    },
+    {
+      "schemaVersion": "1.0",
+      "key": "conf-subprocess-parent",
+      "name": "子流程父定义（conformance）",
+      "version": "1.0.0",
+      "description": "子流程套件的父定义：审批 → 子流程 → 结束",
+      "settings": {
+        "initiatorRoles": [
+          "member",
+          "employee"
+        ]
+      },
+      "form": {
+        "key": "subprocess-form",
+        "version": "1.0.0"
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "name": "开始"
+        },
+        {
+          "id": "approve-mgr",
+          "type": "approval",
+          "name": "主管审批",
+          "config": {
+            "assignee": {
+              "source": "role",
+              "value": "manager"
+            },
+            "mode": "any",
+            "operations": {
+              "approve": true,
+              "reject": true
+            }
+          }
+        },
+        {
+          "id": "call-child",
+          "type": "subprocess",
+          "name": "子流程",
+          "config": {
+            "definitionKey": "conf-subprocess-child",
+            "outputField": "childResult",
+            "input": [
+              {
+                "field": "reason",
+                "pointer": "/reason"
+              }
+            ]
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "name": "结束"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "start",
+          "target": "approve-mgr"
+        },
+        {
+          "id": "e2",
+          "source": "approve-mgr",
+          "target": "call-child"
+        },
+        {
+          "id": "e3",
+          "source": "call-child",
+          "target": "end"
+        }
+      ]
+    }
+  ]
+}

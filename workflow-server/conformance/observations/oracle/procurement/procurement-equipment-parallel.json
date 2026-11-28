@@ -1,0 +1,475 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "procurement",
+  "scenarioId": "procurement-equipment-parallel",
+  "title": "设备采购并行技术评审与会签",
+  "generatedAt": "2026-10-25T01:19:20.770Z",
+  "trace": {
+    "instanceId": "b0a7f585-05a5-45d0-8878-efe52ee9d983"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u3",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "dept-approve"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u3",
+      "purchaseType": "equipment",
+      "reason": "采购服务器",
+      "qty": 10,
+      "unitPrice": 100,
+      "supplier": "服务器供应商",
+      "attachment": "spec.pdf",
+      "totalCost": 1000
+    }
+  },
+  "steps": [
+    {
+      "id": "dept-approves",
+      "action": "approve",
+      "actor": "dm",
+      "node": "dept-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "tech-review"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "tech-review-approves",
+      "action": "approve",
+      "actor": "p1",
+      "node": "tech-review",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "purchase-sign"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "first-purchaser-approves",
+      "action": "approve",
+      "actor": "p2",
+      "node": "purchase-sign",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "purchase-sign"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "second-purchaser-approves",
+      "action": "approve",
+      "actor": "p3",
+      "node": "purchase-sign",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "contract-check"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "legal-approves",
+      "action": "approve",
+      "actor": "lu",
+      "node": "contract-check",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "finance-approve"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": "finance-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "leader-approve"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    },
+    {
+      "id": "vp-approves",
+      "action": "approve",
+      "actor": "vp",
+      "node": "leader-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "equipment",
+        "reason": "采购服务器",
+        "qty": 10,
+        "unitPrice": 100,
+        "supplier": "服务器供应商",
+        "attachment": "spec.pdf",
+        "totalCost": 1000
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u3",
+      "purchaseType": "equipment",
+      "reason": "采购服务器",
+      "qty": 10,
+      "unitPrice": 100,
+      "supplier": "服务器供应商",
+      "attachment": "spec.pdf",
+      "totalCost": 1000
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u3",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "dm",
+        "nodeId": "dept-approve",
+        "opinion": "同意立项"
+      },
+      {
+        "action": "approved",
+        "actor": "p1",
+        "nodeId": "tech-review",
+        "opinion": "指标满足"
+      },
+      {
+        "action": "approved",
+        "actor": "p2",
+        "nodeId": "purchase-sign",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "p3",
+        "nodeId": "purchase-sign",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "lu",
+        "nodeId": "contract-check",
+        "opinion": "合同可签"
+      },
+      {
+        "action": "approved",
+        "actor": "u4",
+        "nodeId": "finance-approve",
+        "opinion": "预算内"
+      },
+      {
+        "action": "approved",
+        "actor": "vp",
+        "nodeId": "leader-approve",
+        "opinion": "同意"
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "approved",
+      "approved",
+      "approved",
+      "approved",
+      "approved",
+      "approved",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "dept-approve",
+      "actual": "dept-approve",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "data.totalCost",
+      "expected": 1000,
+      "actual": 1000,
+      "ok": true
+    },
+    {
+      "scope": "dept-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "dept-approves",
+      "path": "currentNodeId",
+      "expected": "tech-review",
+      "actual": "tech-review",
+      "ok": true
+    },
+    {
+      "scope": "tech-review-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "tech-review-approves",
+      "path": "currentNodeId",
+      "expected": "purchase-sign",
+      "actual": "purchase-sign",
+      "ok": true
+    },
+    {
+      "scope": "first-purchaser-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "first-purchaser-approves",
+      "path": "currentNodeId",
+      "expected": "purchase-sign",
+      "actual": "purchase-sign",
+      "ok": true
+    },
+    {
+      "scope": "second-purchaser-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "second-purchaser-approves",
+      "path": "currentNodeId",
+      "expected": "contract-check",
+      "actual": "contract-check",
+      "ok": true
+    },
+    {
+      "scope": "legal-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "legal-approves",
+      "path": "currentNodeId",
+      "expected": "finance-approve",
+      "actual": "finance-approve",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "currentNodeId",
+      "expected": "leader-approve",
+      "actual": "leader-approve",
+      "ok": true
+    },
+    {
+      "scope": "vp-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "vp-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "procurement-equipment-parallel",
+    "title": "设备采购并行技术评审与会签",
+    "suite": "procurement",
+    "checks": 19,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "b0a7f585-05a5-45d0-8878-efe52ee9d983"
+  },
+  "errors": []
+}

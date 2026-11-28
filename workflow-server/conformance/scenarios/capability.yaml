@@ -1,0 +1,170 @@
+schemaVersion: "1.0"
+suite: capability
+description: 2026-11 新端点语义对拍：挂起/恢复（冻结定时器+阻断审批）、版本迁移（节点兼容+同版本冲突）、管理终止。仅 contract 适配器可执行（oracle 无对应语义）。
+fixtures: default
+
+scenarios:
+  - id: capability-suspend-blocks-approval
+    title: 挂起后审批被拒，恢复后可通过
+    definition: capability-flow
+    start:
+      actor: u1
+      data:
+        reason: 挂起阻断对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: admin-suspends
+        action: suspend
+        actor: u1
+        reason: 等待补充材料
+        expect:
+          status: suspended
+      - id: manager-approve-while-suspended
+        action: approve
+        actor: u5
+        opinion: 不应成功
+        expect:
+          error: INSTANCE_STATE_CONFLICT
+      - id: admin-resumes
+        action: resume
+        actor: u1
+        expect:
+          status: running
+          currentNodeId: approve-mgr
+      - id: manager-approves-after-resume
+        action: approve
+        actor: u5
+        opinion: 恢复后通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, suspended, resumed, approved, cc, completed]
+
+  - id: capability-suspend-repeat-conflict
+    title: 重复挂起返回冲突
+    definition: capability-flow
+    start:
+      actor: u1
+      data:
+        reason: 重复挂起对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: admin-suspends
+        action: suspend
+        actor: u1
+        expect:
+          status: suspended
+      - id: admin-suspends-again
+        action: suspend
+        actor: u1
+        expect:
+          error: INSTANCE_STATE_CONFLICT
+      - id: admin-resumes
+        action: resume
+        actor: u1
+        expect:
+          status: running
+
+  - id: capability-migrate-running
+    title: 运行中实例迁移到新版本并继续审批
+    definition: capability-flow
+    start:
+      actor: u1
+      data:
+        reason: 迁移对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      # 套件发布两个版本，start 默认落在最新已发布版本 1.0.1。
+      - id: migrate-same-version
+        action: migrate
+        actor: u1
+        version: "1.0.1"
+        expect:
+          error: SAME_VERSION
+      - id: migrate-to-prev
+        action: migrate
+        actor: u1
+        version: "1.0.0"
+        expect:
+          status: running
+          currentNodeId: approve-mgr
+      - id: manager-approves-on-new-version
+        action: approve
+        actor: u5
+        opinion: 新版本通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, migrated, approved, completed]
+
+  - id: capability-migrate-suspended
+    title: 挂起实例可迁移，恢复后按新版本推进
+    definition: capability-flow
+    start:
+      actor: u1
+      data:
+        reason: 挂起迁移对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: admin-suspends
+        action: suspend
+        actor: u1
+        expect:
+          status: suspended
+      - id: migrate-while-suspended
+        action: migrate
+        actor: u1
+        version: "1.0.0"
+        expect:
+          status: suspended
+      - id: admin-resumes
+        action: resume
+        actor: u1
+        expect:
+          status: running
+          currentNodeId: approve-mgr
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+      timelineActions: [started, suspended, migrated, resumed]
+
+  - id: capability-terminate
+    title: 管理终止进入 cancelled 终态并落审计事件
+    definition: capability-flow
+    start:
+      actor: u1
+      data:
+        reason: 管理终止对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: admin-terminates
+        action: terminate
+        actor: u1
+        reason: 运营清理
+        expect:
+          status: failed
+      - id: manager-approve-after-terminate
+        action: approve
+        actor: u5
+        expect:
+          error: INSTANCE_STATE_CONFLICT
+    expect:
+      status: failed
+      currentNodeId: approve-mgr
+      timelineActions: [started, cancelled]

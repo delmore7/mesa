@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light;
+
+  --wf-bg: #f4f6f8;
+  --wf-bg-elevated: #fbfcfd;
+  --wf-surface: #ffffff;
+  --wf-surface-2: #f7f8fa;
+  --wf-surface-3: #eef1f5;
+  --wf-input-bg: #ffffff;
+
+  --wf-border: #e7eaf0;
+  --wf-border-strong: #d8dde7;
+  --wf-border-hover: #bcc5d4;
+
+  --wf-text: #172033;
+  --wf-text-2: #5b6577;
+  --wf-text-3: #8490a2;
+
+  --wf-accent: #335cff;
+  --wf-accent-strong: #2448d8;
+  --wf-accent-soft: #eef2ff;
+  --wf-accent-ring: rgba(51, 92, 255, 0.14);
+
+  --wf-green: #16845b;
+  --wf-green-soft: #e8f6ef;
+  --wf-amber: #a8690b;
+  --wf-amber-soft: #fdf3df;
+  --wf-danger: #d94848;
+  --wf-danger-strong: #b93434;
+  --wf-danger-soft: #fdeeee;
+  --wf-slate-soft: #eef1f5;
+
+  /* Category accents: eight slots, one per 大类. Deliberately separate from the
+     semantic green/amber above — these are tuned so every accent keeps >=4.5:1
+     on both its soft background and plain white at 11-13px. */
+  --wf-cat-0: #335cff;
+  --wf-cat-0-soft: #eef2ff;
+  --wf-cat-1: #0e6b48;
+  --wf-cat-1-soft: #e8f6ef;
+  --wf-cat-2: #5f3db0;
+  --wf-cat-2-soft: #f2edff;
+  --wf-cat-3: #8a5406;
+  --wf-cat-3-soft: #fdf3df;
+  --wf-cat-4: #0d6e67;
+  --wf-cat-4-soft: #e6f5f3;
+  --wf-cat-5: #a83c60;
+  --wf-cat-5-soft: #fdecf1;
+  --wf-cat-6: #3a459c;
+  --wf-cat-6-soft: #ecedfb;
+  --wf-cat-7: #14607f;
+  --wf-cat-7-soft: #e6f2f8;
+
+  --wf-radius-sm: 6px;
+  --wf-radius: 10px;
+  --wf-radius-lg: 14px;
+  --wf-shadow: 0 1px 2px rgba(23, 32, 51, 0.04), 0 10px 28px rgba(23, 32, 51, 0.045);
+  --wf-shadow-soft: 0 1px 2px rgba(23, 32, 51, 0.035);
+  --wf-sidebar-width: 236px;
+  --wf-header-height: 62px;
+
+  --wf-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --wf-mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}

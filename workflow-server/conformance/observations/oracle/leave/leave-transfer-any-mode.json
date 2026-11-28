@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "leave",
+  "scenarioId": "leave-transfer-any-mode",
+  "title": "任意模式审批节点转交",
+  "generatedAt": "2026-10-25T01:19:20.687Z",
+  "trace": {
+    "instanceId": "5a28d82e-5f42-4704-b402-9a16d9ae5f2e"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started",
+      "cc"
+    ],
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "转交测试",
+      "backup": "u1",
+      "days": 2
+    }
+  },
+  "steps": [
+    {
+      "id": "transfer-to-u5",
+      "action": "transfer",
+      "actor": "u1",
+      "node": "approve-mgr",
+      "httpStatus": 400,
+      "error": "UNSUPPORTED_OPERATION",
+      "errorMessage": "chain operations only apply to sequence-mode approval nodes",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "转交测试",
+      "backup": "u1",
+      "days": 2
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u2",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cc"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "transfer-to-u5",
+      "path": "error",
+      "expected": null,
+      "actual": "UNSUPPORTED_OPERATION",
+      "ok": false
+    },
+    {
+      "scope": "transfer-to-u5",
+      "path": "status",
+      "expected": "running",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "transfer-to-u5",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "transfer-to-u5",
+      "path": "timelineIncludes.transferred",
+      "expected": true,
+      "actual": false,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-transfer-any-mode",
+    "title": "任意模式审批节点转交",
+    "suite": "leave",
+    "checks": 8,
+    "deviations": 4,
+    "harnessErrors": 0,
+    "instanceId": "5a28d82e-5f42-4704-b402-9a16d9ae5f2e"
+  },
+  "errors": []
+}

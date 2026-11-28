@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "leave",
+  "scenarioId": "leave-manager-opinion-required",
+  "title": "主管审批缺少意见被拒绝",
+  "generatedAt": "2026-11-15T05:02:56.522Z",
+  "trace": {
+    "instanceId": "01a1dd96-49f3-70a3-93cd-af79adb7c20e"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "缺少审批意见的请假",
+      "applicant": "u2"
+    }
+  },
+  "steps": [
+    {
+      "id": "approve-without-opinion",
+      "action": "approve",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 422,
+      "error": "OPINION_REQUIRED",
+      "errorMessage": "Unprocessable Entity",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "缺少审批意见的请假",
+      "applicant": "u2"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "approve-without-opinion",
+      "path": "error",
+      "expected": "OPINION_REQUIRED",
+      "actual": "OPINION_REQUIRED",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-manager-opinion-required",
+    "title": "主管审批缺少意见被拒绝",
+    "suite": "leave",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-49f3-70a3-93cd-af79adb7c20e"
+  },
+  "errors": []
+}

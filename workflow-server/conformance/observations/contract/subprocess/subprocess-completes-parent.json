@@ -1,0 +1,165 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "subprocess",
+  "scenarioId": "subprocess-completes-parent",
+  "title": "子实例完成回写输出，父实例继续到结束",
+  "generatedAt": "2026-11-15T05:02:57.627Z",
+  "trace": {
+    "instanceId": "01a1dd96-4e43-751e-9dfe-0fb36930f307"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "子流程对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "parent-manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "child-manager-approves-via-subprocess",
+      "action": "approve-subprocess",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 500,
+      "error": "HARNESS_ERROR",
+      "errorMessage": "no subprocess-started event on parent timeline",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "reason": "子流程对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "parent-manager-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "parent-manager-approves",
+      "path": "currentNodeId",
+      "expected": "call-child",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "child-manager-approves-via-subprocess",
+      "path": "status",
+      "expected": "completed",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "child-manager-approves-via-subprocess",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "child-manager-approves-via-subprocess",
+      "path": "data.childResult",
+      "expected": {
+        "reason": "子流程对拍"
+      },
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "approve-mgr",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "subprocess-started",
+        "subprocess-completed",
+        "completed"
+      ],
+      "actual": [
+        "started"
+      ],
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "subprocess-completes-parent",
+    "title": "子实例完成回写输出，父实例继续到结束",
+    "suite": "subprocess",
+    "checks": 10,
+    "deviations": 8,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4e43-751e-9dfe-0fb36930f307"
+  },
+  "errors": []
+}

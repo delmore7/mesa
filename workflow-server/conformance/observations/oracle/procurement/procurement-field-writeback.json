@@ -1,0 +1,295 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "procurement",
+  "scenarioId": "procurement-field-writeback",
+  "title": "法务与财务审批回写申请单字段",
+  "generatedAt": "2026-10-25T01:19:20.871Z",
+  "trace": {
+    "instanceId": "747f0f48-e1d1-49e0-95d6-eab2568ad960"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u3",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "dept-approve"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u3",
+      "purchaseType": "office",
+      "reason": "字段回写测试",
+      "qty": 1,
+      "unitPrice": 100,
+      "supplier": "办公用品商行",
+      "attachment": "quote.pdf",
+      "totalCost": 100
+    }
+  },
+  "steps": [
+    {
+      "id": "dept-approves",
+      "action": "approve",
+      "actor": "dm",
+      "node": "dept-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "contract-check"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "office",
+        "reason": "字段回写测试",
+        "qty": 1,
+        "unitPrice": 100,
+        "supplier": "办公用品商行",
+        "attachment": "quote.pdf",
+        "totalCost": 100
+      }
+    },
+    {
+      "id": "legal-approves",
+      "action": "approve",
+      "actor": "lu",
+      "node": "contract-check",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "finance-approve"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "office",
+        "reason": "字段回写测试",
+        "qty": 1,
+        "unitPrice": 100,
+        "supplier": "办公用品商行",
+        "attachment": "quote.pdf",
+        "totalCost": 100,
+        "contractRisk": "条款可接受，注意违约责任"
+      }
+    },
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": "finance-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "leader-approve"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "office",
+        "reason": "字段回写测试",
+        "qty": 1,
+        "unitPrice": 100,
+        "supplier": "办公用品商行",
+        "attachment": "quote.pdf",
+        "totalCost": 100,
+        "contractRisk": "条款可接受，注意违约责任",
+        "budgetCode": "BUD-001"
+      }
+    },
+    {
+      "id": "vp-approves",
+      "action": "approve",
+      "actor": "vp",
+      "node": "leader-approve",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u3",
+        "purchaseType": "office",
+        "reason": "字段回写测试",
+        "qty": 1,
+        "unitPrice": 100,
+        "supplier": "办公用品商行",
+        "attachment": "quote.pdf",
+        "totalCost": 100,
+        "contractRisk": "条款可接受，注意违约责任",
+        "budgetCode": "BUD-001"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u3",
+      "purchaseType": "office",
+      "reason": "字段回写测试",
+      "qty": 1,
+      "unitPrice": 100,
+      "supplier": "办公用品商行",
+      "attachment": "quote.pdf",
+      "totalCost": 100,
+      "contractRisk": "条款可接受，注意违约责任",
+      "budgetCode": "BUD-001"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u3",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "dm",
+        "nodeId": "dept-approve",
+        "opinion": "同意"
+      },
+      {
+        "action": "approved",
+        "actor": "lu",
+        "nodeId": "contract-check",
+        "opinion": "条款可接受"
+      },
+      {
+        "action": "approved",
+        "actor": "u4",
+        "nodeId": "finance-approve",
+        "opinion": "预算内"
+      },
+      {
+        "action": "approved",
+        "actor": "vp",
+        "nodeId": "leader-approve",
+        "opinion": "同意"
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "approved",
+      "approved",
+      "approved",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "dept-approve",
+      "actual": "dept-approve",
+      "ok": true
+    },
+    {
+      "scope": "legal-approves",
+      "path": "data.contractRisk",
+      "expected": "条款可接受，注意违约责任",
+      "actual": "条款可接受，注意违约责任",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "data.budgetCode",
+      "expected": "BUD-001",
+      "actual": "BUD-001",
+      "ok": true
+    },
+    {
+      "scope": "vp-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "data.contractRisk",
+      "expected": "条款可接受，注意违约责任",
+      "actual": "条款可接受，注意违约责任",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "data.budgetCode",
+      "expected": "BUD-001",
+      "actual": "BUD-001",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "procurement-field-writeback",
+    "title": "法务与财务审批回写申请单字段",
+    "suite": "procurement",
+    "checks": 9,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "747f0f48-e1d1-49e0-95d6-eab2568ad960"
+  },
+  "errors": []
+}

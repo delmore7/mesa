@@ -1,0 +1,494 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "procurement-approval-form",
+    "name": "采购申请单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "applicant": {
+          "type": "string",
+          "x-wf": {
+            "widget": "input",
+            "label": "申请人"
+          }
+        },
+        "purchaseType": {
+          "type": "string",
+          "x-wf": {
+            "widget": "select",
+            "label": "采购类型"
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-wf": {
+            "widget": "textarea",
+            "label": "采购事由"
+          }
+        },
+        "qty": {
+          "type": "number",
+          "x-wf": {
+            "widget": "number",
+            "label": "数量"
+          }
+        },
+        "unitPrice": {
+          "type": "number",
+          "x-wf": {
+            "widget": "number",
+            "label": "单价"
+          }
+        },
+        "totalCost": {
+          "type": "number",
+          "x-wf": {
+            "widget": "number",
+            "label": "总成本（适配器计算）"
+          }
+        },
+        "supplier": {
+          "type": "string",
+          "x-wf": {
+            "widget": "input",
+            "label": "供应商"
+          }
+        },
+        "attachment": {
+          "type": "string",
+          "x-wf": {
+            "widget": "input",
+            "label": "报价附件"
+          }
+        },
+        "contractRisk": {
+          "type": "string",
+          "x-wf": {
+            "widget": "textarea",
+            "label": "合同风险评估"
+          }
+        },
+        "budgetCode": {
+          "type": "string",
+          "x-wf": {
+            "widget": "input",
+            "label": "预算科目"
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        {
+          "type": "section",
+          "title": "采购信息",
+          "columns": 2,
+          "fields": [
+            "applicant",
+            "purchaseType",
+            "reason",
+            "qty",
+            "unitPrice",
+            "totalCost",
+            "supplier",
+            "attachment",
+            "contractRisk",
+            "budgetCode"
+          ]
+        }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "procurement-approval",
+    "name": "采购审批（conformance）",
+    "version": "1.0.0",
+    "description": "部门审批 → 类型分支（技术会签/招标/造价）→ 合同 → 财务 → 领导分级",
+    "settings": {
+      "initiatorRoles": [
+        "member",
+        "employee"
+      ],
+      "allowWithdraw": true,
+      "withdrawPolicy": "always"
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "name": "开始"
+      },
+      {
+        "id": "dept-approve",
+        "type": "approval",
+        "name": "部门审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "deptManager"
+          },
+          "mode": "any",
+          "opinionRequired": true,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "special-route",
+        "type": "condition",
+        "name": "类型分支"
+      },
+      {
+        "id": "tech-review",
+        "type": "approval",
+        "name": "技术评审",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "engineer"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "dept-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "purchase-sign",
+        "type": "approval",
+        "name": "采购会签",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "purchaser"
+          },
+          "mode": "all",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true,
+            "addSignatory": true,
+            "removeSignatory": true
+          },
+          "rejectTargets": [
+            "dept-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "bid-review",
+        "type": "approval",
+        "name": "招标评审",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "bidCommittee"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "dept-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "cost-review",
+        "type": "approval",
+        "name": "造价评审",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "costEngineer"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "dept-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "contract-check",
+        "type": "approval",
+        "name": "合同审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "legal"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "dept-approve",
+            "start"
+          ],
+          "fieldPermissions": [
+            {
+              "field": "contractRisk",
+              "access": "write"
+            },
+            {
+              "field": "reason",
+              "access": "read"
+            },
+            {
+              "field": "qty",
+              "access": "read"
+            },
+            {
+              "field": "unitPrice",
+              "access": "read"
+            }
+          ]
+        }
+      },
+      {
+        "id": "finance-approve",
+        "type": "approval",
+        "name": "财务审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "finance"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "contract-check",
+            "start"
+          ],
+          "fieldPermissions": [
+            {
+              "field": "budgetCode",
+              "access": "write"
+            },
+            {
+              "field": "reason",
+              "access": "read"
+            },
+            {
+              "field": "qty",
+              "access": "read"
+            },
+            {
+              "field": "unitPrice",
+              "access": "read"
+            }
+          ]
+        }
+      },
+      {
+        "id": "leader-route",
+        "type": "condition",
+        "name": "领导分级"
+      },
+      {
+        "id": "leader-approve",
+        "type": "approval",
+        "name": "分管副总审批",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "vp"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "finance-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "boss-approve",
+        "type": "approval",
+        "name": "董事长批复",
+        "config": {
+          "assignee": {
+            "source": "role",
+            "value": "boss"
+          },
+          "mode": "any",
+          "opinionRequired": false,
+          "operations": {
+            "approve": true,
+            "reject": true,
+            "transfer": true
+          },
+          "rejectTargets": [
+            "finance-approve",
+            "start"
+          ]
+        }
+      },
+      {
+        "id": "end",
+        "type": "end",
+        "name": "结束"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "target": "dept-approve"
+      },
+      {
+        "id": "e2",
+        "source": "dept-approve",
+        "target": "special-route"
+      },
+      {
+        "id": "e3",
+        "source": "special-route",
+        "target": "tech-review",
+        "condition": {
+          "schemaVersion": "1.0",
+          "dialect": "standard",
+          "source": "form.purchaseType == \"equipment\"",
+          "resultType": "boolean"
+        }
+      },
+      {
+        "id": "e4",
+        "source": "special-route",
+        "target": "bid-review",
+        "condition": {
+          "schemaVersion": "1.0",
+          "dialect": "standard",
+          "source": "form.purchaseType == \"service\"",
+          "resultType": "boolean"
+        }
+      },
+      {
+        "id": "e5",
+        "source": "special-route",
+        "target": "cost-review",
+        "condition": {
+          "schemaVersion": "1.0",
+          "dialect": "standard",
+          "source": "form.purchaseType == \"construction\"",
+          "resultType": "boolean"
+        }
+      },
+      {
+        "id": "e6",
+        "source": "special-route",
+        "target": "contract-check",
+        "isDefault": true
+      },
+      {
+        "id": "e7",
+        "source": "tech-review",
+        "target": "purchase-sign"
+      },
+      {
+        "id": "e8",
+        "source": "purchase-sign",
+        "target": "contract-check"
+      },
+      {
+        "id": "e9",
+        "source": "bid-review",
+        "target": "contract-check"
+      },
+      {
+        "id": "e10",
+        "source": "cost-review",
+        "target": "contract-check"
+      },
+      {
+        "id": "e11",
+        "source": "contract-check",
+        "target": "finance-approve"
+      },
+      {
+        "id": "e12",
+        "source": "finance-approve",
+        "target": "leader-route"
+      },
+      {
+        "id": "e13",
+        "source": "leader-route",
+        "target": "boss-approve",
+        "condition": {
+          "schemaVersion": "1.0",
+          "dialect": "standard",
+          "source": "form.totalCost >= 100000",
+          "resultType": "boolean"
+        }
+      },
+      {
+        "id": "e14",
+        "source": "leader-route",
+        "target": "leader-approve",
+        "isDefault": true
+      },
+      {
+        "id": "e15",
+        "source": "leader-approve",
+        "target": "end"
+      },
+      {
+        "id": "e16",
+        "source": "boss-approve",
+        "target": "end"
+      }
+    ],
+    "form": {
+      "key": "procurement-approval-form",
+      "version": "1.0.0"
+    }
+  }
+}

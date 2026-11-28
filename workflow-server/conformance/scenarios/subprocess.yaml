@@ -1,0 +1,81 @@
+schemaVersion: "1.0"
+suite: subprocess
+description: 子流程语义：父实例推进到 subprocess 节点时以同一发起人启动子定义实例；子实例完成 → 父实例回写 outputField 并继续；子实例驳回 → 父实例同步终止为 cancelled。仅 contract 适配器可执行。
+fixtures: default
+
+scenarios:
+  - id: subprocess-completes-parent
+    title: 子实例完成回写输出，父实例继续到结束
+    definition: subprocess-parent
+    start:
+      actor: u1
+      data:
+        reason: 子流程对拍
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: parent-manager-approves
+        action: approve
+        actor: u5
+        opinion: 父审批通过
+        expect:
+          status: running
+          currentNodeId: call-child
+      - id: child-manager-approves-via-subprocess
+        action: approve-subprocess
+        actor: u5
+        opinion: 子流程审批通过
+        expect:
+          status: completed
+          currentNodeId: end
+          data:
+            childResult:
+              reason: 子流程对拍
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, subprocess-started, subprocess-completed, completed]
+
+  - id: subprocess-child-approval-completes
+    title: 子实例由表达式链路推进到完成（直接对拍子定义）
+    definition: subprocess-child
+    start:
+      actor: u1
+      data:
+        reason: 子定义直跑对拍
+      expect:
+        status: running
+        currentNodeId: approve-child
+    steps:
+      - id: child-manager-approves
+        action: approve
+        actor: u5
+        opinion: 子流程审批通过
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, completed]
+
+  - id: subprocess-child-reject
+    title: 子实例驳回释放（直接对拍子定义的驳回路径）
+    definition: subprocess-child
+    start:
+      actor: u1
+      data:
+        reason: 子定义驳回对拍
+      expect:
+        status: running
+        currentNodeId: approve-child
+    steps:
+      - id: child-manager-rejects
+        action: reject
+        actor: u5
+        opinion: 不通过
+        expect:
+          status: rejected
+    expect:
+      status: rejected

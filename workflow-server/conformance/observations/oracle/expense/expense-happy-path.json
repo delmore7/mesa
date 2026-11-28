@@ -1,0 +1,347 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-happy-path",
+  "title": "费用报销两级审批通过",
+  "generatedAt": "2026-10-25T01:19:20.479Z",
+  "trace": {
+    "instanceId": "86ed4139-8fbf-4fc9-a89a-bb4967093be7"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差高铁与住宿费用",
+      "amount": 860,
+      "occurredAt": "2026-08-15",
+      "attachment": "ticket-0815.jpg",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-fin"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差高铁与住宿费用",
+        "amount": 860,
+        "occurredAt": "2026-08-15",
+        "attachment": "ticket-0815.jpg",
+        "backup": "u5"
+      }
+    },
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": "approve-fin",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差高铁与住宿费用",
+        "amount": 860,
+        "occurredAt": "2026-08-15",
+        "attachment": "ticket-0815.jpg",
+        "backup": "u5"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差高铁与住宿费用",
+      "amount": 860,
+      "occurredAt": "2026-08-15",
+      "attachment": "ticket-0815.jpg",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u5",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "approved",
+        "actor": "u4",
+        "nodeId": "approve-fin",
+        "opinion": "票据齐全"
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "end",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {
+      "u1": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": true
+      },
+      "u5": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      },
+      "u4": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      },
+      "u3": {
+        "todo": false,
+        "done": false,
+        "cc": true,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "currentNodeId",
+      "expected": "approve-fin",
+      "actual": "approve-fin",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.mine",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.cc",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-happy-path",
+    "title": "费用报销两级审批通过",
+    "suite": "expense",
+    "checks": 22,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "86ed4139-8fbf-4fc9-a89a-bb4967093be7"
+  },
+  "errors": []
+}

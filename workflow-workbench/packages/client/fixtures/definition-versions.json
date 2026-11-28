@@ -1,0 +1,69 @@
+{
+  "expense-approval@1.0.0": {
+    "key": "expense-approval",
+    "version": "1.0.0",
+    "status": "published",
+    "revision": 4,
+    "createdAt": "2026-10-20T02:40:00Z",
+    "publishedAt": "2026-10-20T03:10:00Z",
+    "definition": {
+      "schemaVersion": "1.0",
+      "key": "expense-approval",
+      "name": "费用报销审批",
+      "version": "1.0.0",
+      "description": "主管审批 → 财务审批 → 抄送归档",
+      "category": "财务",
+      "icon": "receipt",
+      "form": { "key": "expense-form", "version": "1.0.0" },
+      "settings": {
+        "initiatorRoles": ["employee"],
+        "allowAnyone": false,
+        "allowWithdraw": true,
+        "allowModify": false,
+        "allowUrge": true,
+        "withdrawPolicy": "beforeFirstApproval"
+      },
+      "nodes": [
+        { "id": "start", "type": "start", "name": "开始" },
+        {
+          "id": "approve-mgr",
+          "type": "approval",
+          "name": "主管审批",
+          "config": {
+            "mode": "any",
+            "opinionRequired": false,
+            "operations": { "approve": true, "reject": true, "transfer": true },
+            "rejectTargets": ["start"]
+          }
+        },
+        {
+          "id": "approve-fin",
+          "type": "approval",
+          "name": "财务审批",
+          "config": {
+            "mode": "any",
+            "opinionRequired": true,
+            "operations": { "approve": true, "reject": true, "transfer": true },
+            "rejectTargets": ["approve-mgr", "start"]
+          }
+        },
+        {
+          "id": "cc-finance",
+          "type": "cc",
+          "name": "抄送财务",
+          "config": { "recipients": [{ "source": "role", "value": "finance" }] }
+        },
+        { "id": "end", "type": "end", "name": "结束" }
+      ],
+      "edges": [
+        { "id": "e-start-mgr", "source": "start", "target": "approve-mgr" },
+        { "id": "e-mgr-fin", "source": "approve-mgr", "target": "approve-fin" },
+        { "id": "e-fin-cc", "source": "approve-fin", "target": "cc-finance" },
+        { "id": "e-cc-end", "source": "cc-finance", "target": "end" }
+      ]
+    },
+    "changelog": null,
+    "validation": { "valid": true, "errors": [], "warnings": [], "checkedAt": "2026-10-20T03:08:00Z" },
+    "updatedAt": "2026-10-20T03:10:00Z"
+  }
+}

@@ -1,0 +1,5727 @@
+openapi: 3.1.0
+info:
+  title: Workflow Server API
+  version: 1.0.0
+  summary: Approval workflow runtime and management API.
+  description: |
+    Contract for the open-source workflow server. The server owns execution,
+    persistence, permissions, providers and audit. Designers and management UIs
+    are separate closed-source products that consume this contract.
+
+    Conventions:
+
+    - All resources are versioned under `/v1`; breaking changes require `/v2`.
+    - Identifiers are opaque strings. Clients must not parse them.
+    - Timestamps are RFC 3339 in UTC.
+    - Errors use RFC 7807 `application/problem+json` with a stable `code`.
+    - Mutating operations accept `Idempotency-Key`; replays return the original result.
+    - Draft updates require `If-Match` with the revision returned as `ETag`.
+    - Identity and tenant come from the bearer token. Actor fields in request
+      bodies are never trusted.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  contact:
+    name: Workflow Server maintainers
+    url: https://github.com/workflow-server
+servers:
+  - url: https://api.workflow.local
+    description: Production
+security:
+  - bearerAuth: []
+tags:
+  - name: Admin
+    description: Provider configuration, provider probes and audit queries.
+  - name: Definitions
+    description: Versioned process definitions, draft editing, validation and publication.
+  - name: Dictionaries
+    description: Dictionary lookup for form fields and administrative maintenance.
+  - name: Directory
+    description: Read-only user, role and organization-unit resolution.
+  - name: Expressions
+    description: Server-authoritative expression validation and evaluation.
+  - name: Forms
+    description: Versioned form definitions, draft editing, validation and publication.
+  - name: Health
+    description: Liveness and readiness probes. No authentication required.
+  - name: Instances
+    description: Workflow instances, tasks, timeline, comments and actions.
+  - name: Tasks
+    description: Cross-instance task inbox and task detail.
+  - name: Workbench
+    description: Aggregated counters for the workbench shell.
+paths:
+  /v1/me:
+    get:
+      tags: [Directory]
+      operationId: getCurrentIdentity
+      summary: Get the authenticated identity
+      description: Resolves the bearer token to the local identity view, including roles, org units and attributes as provided by the configured providers.
+      responses:
+        "200":
+          description: Current identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Identity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/me/permissions:
+    get:
+      tags: [Directory]
+      operationId: getMyPermissions
+      summary: Get effective permissions and data scopes
+      description: Returns the permission strings and data scopes the server will enforce for the caller. The workbench uses this to hide unavailable entries; the server still enforces every request.
+      responses:
+        "200":
+          description: Effective permissions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionSet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions:
+    get:
+      tags: [Definitions]
+      operationId: listDefinitions
+      summary: List process definitions
+      description: Lists the latest view of each definition. Versions are listed separately.
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - name: status
+          in: query
+          description: Filter by the status of the latest version.
+          schema:
+            $ref: "#/components/schemas/VersionStatus"
+        - name: category
+          in: query
+          description: |
+            Filters by `category`, a slash-delimited path. The match covers the
+            whole subtree, so `财务类` also returns definitions filed under
+            `财务类/报销管理`. LIKE wildcards in the value are treated literally.
+          schema:
+            type: string
+            maxLength: 120
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Definition page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Definitions]
+      operationId: createDefinition
+      summary: Create a definition and its first draft
+      description: Creates the definition key together with version `1.0.0` in `draft` status. The body must contain a complete definition document; publication is a separate operation.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDefinitionRequest"
+      responses:
+        "201":
+          description: Draft created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}:
+    get:
+      tags: [Definitions]
+      operationId: getDefinition
+      summary: Get a definition
+      description: Returns the latest view of one definition. Use the versions endpoint for the full history.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+      responses:
+        "200":
+          description: Definition summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions:
+    get:
+      tags: [Definitions]
+      operationId: listDefinitionVersions
+      summary: List definition versions
+      description: Lists every version of the definition, newest first.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Version page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersionPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Definitions]
+      operationId: createDefinitionVersion
+      summary: Create a draft definition version
+      description: Creates a new immutable version in `draft` status. The `key` and `version` inside the document must match the path.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDefinitionVersionRequest"
+      responses:
+        "201":
+          description: Draft version created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions/{version}:
+    get:
+      tags: [Definitions]
+      operationId: getDefinitionVersion
+      summary: Get a definition version
+      description: Returns the full definition document and its validation state. The response carries the draft revision in `ETag`.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Definition version.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Definitions]
+      operationId: updateDefinitionDraft
+      summary: Replace a draft definition version
+      description: Replaces the draft document. Only drafts can be edited. `If-Match` must carry the current revision; a mismatch returns 412.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDefinitionDraftRequest"
+      responses:
+        "200":
+          description: Updated draft.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Definitions]
+      operationId: deleteDefinitionDraft
+      summary: Delete a draft definition version
+      description: Deletes a draft that has never been published. Published versions are immutable and cannot be deleted.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Draft deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions/{version}/validate:
+    post:
+      tags: [Definitions]
+      operationId: validateDefinitionVersion
+      summary: Validate a definition version
+      description: Runs schema, graph, form-reference and expression checks. Validation is also run by publish; calling it earlier keeps designer feedback local.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Validation result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions/{version}/publish:
+    post:
+      tags: [Definitions]
+      operationId: publishDefinitionVersion
+      summary: Publish a definition version
+      description: Validates and freezes the version, then makes it the default for new instances. Publication is idempotent when the version is already published.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishRequest"
+      responses:
+        "200":
+          description: Published version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions/{version}/deprecate:
+    post:
+      tags: [Definitions]
+      operationId: deprecateDefinitionVersion
+      summary: Deprecate a definition version
+      description: Keeps the version readable for running instances but stops it from being selected for new starts.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Deprecated version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/definitions/{key}/versions/{version}/archive:
+    post:
+      tags: [Definitions]
+      operationId: archiveDefinitionVersion
+      summary: Archive a definition version
+      description: Hides the version from normal selection. Running instances keep executing the pinned version.
+      parameters:
+        - $ref: "#/components/parameters/DefinitionKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Archived version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefinitionVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms:
+    get:
+      tags: [Forms]
+      operationId: listForms
+      summary: List form definitions
+      description: Lists the latest view of each form.
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - name: status
+          in: query
+          description: Filter by the status of the latest version.
+          schema:
+            $ref: "#/components/schemas/VersionStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Form page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Forms]
+      operationId: createForm
+      summary: Create a form and its first draft
+      description: Creates the form key together with version `1.0.0` in `draft` status.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFormRequest"
+      responses:
+        "201":
+          description: Draft created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}:
+    get:
+      tags: [Forms]
+      operationId: getForm
+      summary: Get a form definition
+      description: Returns the latest view of one form.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+      responses:
+        "200":
+          description: Form summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}/versions:
+    get:
+      tags: [Forms]
+      operationId: listFormVersions
+      summary: List form versions
+      description: Lists every version of the form, newest first.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Version page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersionPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Forms]
+      operationId: createFormVersion
+      summary: Create a draft form version
+      description: Creates a new immutable version in `draft` status. The `key` and `version` inside the document must match the path.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFormVersionRequest"
+      responses:
+        "201":
+          description: Draft version created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}/versions/{version}:
+    get:
+      tags: [Forms]
+      operationId: getFormVersion
+      summary: Get a form version
+      description: Returns the full form document and its validation state. The response carries the draft revision in `ETag`.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Form version.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Forms]
+      operationId: updateFormDraft
+      summary: Replace a draft form version
+      description: Replaces the draft document. Only drafts can be edited. `If-Match` must carry the current revision; a mismatch returns 412.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFormDraftRequest"
+      responses:
+        "200":
+          description: Updated draft.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Forms]
+      operationId: deleteFormDraft
+      summary: Delete a draft form version
+      description: Deletes a draft that has never been published. Published versions are immutable and cannot be deleted.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Draft deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}/versions/{version}/validate:
+    post:
+      tags: [Forms]
+      operationId: validateFormVersion
+      summary: Validate a form version
+      description: Runs schema, UI layout, rule and expression checks.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Validation result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}/versions/{version}/publish:
+    post:
+      tags: [Forms]
+      operationId: publishFormVersion
+      summary: Publish a form version
+      description: Validates and freezes the version. A definition can only reference a published form version.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishRequest"
+      responses:
+        "200":
+          description: Published version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forms/{key}/versions/{version}/archive:
+    post:
+      tags: [Forms]
+      operationId: archiveFormVersion
+      summary: Archive a form version
+      description: Hides the version from normal selection. Instances pinned to it keep rendering and validating against it.
+      parameters:
+        - $ref: "#/components/parameters/FormKey"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Archived version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/dictionaries:
+    get:
+      tags: [Dictionaries]
+      operationId: listDictionaries
+      summary: List dictionaries
+      description: Lists dictionary metadata. Items are read from the items endpoint or resolved in bulk by the form runtime.
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Dictionary page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictionaryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/dictionaries/{code}:
+    get:
+      tags: [Dictionaries]
+      operationId: getDictionary
+      summary: Get a dictionary
+      description: Returns dictionary metadata and its source configuration.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+      responses:
+        "200":
+          description: Dictionary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dictionary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/dictionaries/{code}/items:
+    get:
+      tags: [Dictionaries]
+      operationId: listDictionaryItems
+      summary: List dictionary items
+      description: Supports remote dictionaries through the configured dictionary provider.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+        - name: parentKey
+          in: query
+          description: Return only direct children of this item.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Item page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictionaryItemPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/dictionaries:
+    post:
+      tags: [Dictionaries]
+      operationId: createDictionary
+      summary: Create a dictionary
+      description: Administrative operation. Requires `dictionary:write`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDictionaryRequest"
+      responses:
+        "201":
+          description: Dictionary created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dictionary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/dictionaries/{code}:
+    put:
+      tags: [Dictionaries]
+      operationId: updateDictionary
+      summary: Update a dictionary
+      description: Administrative operation. Requires `dictionary:write`.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDictionaryRequest"
+      responses:
+        "200":
+          description: Dictionary updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dictionary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Dictionaries]
+      operationId: deleteDictionary
+      summary: Delete a dictionary
+      description: Administrative operation. Requires `dictionary:write`. Fails while published forms reference the dictionary.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+      responses:
+        "204":
+          description: Dictionary deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/dictionaries/{code}/items:
+    post:
+      tags: [Dictionaries]
+      operationId: createDictionaryItem
+      summary: Create a dictionary item
+      description: Administrative operation. Requires `dictionary:write`.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDictionaryItemRequest"
+      responses:
+        "201":
+          description: Item created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictionaryItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/dictionaries/{code}/items/{itemKey}:
+    put:
+      tags: [Dictionaries]
+      operationId: updateDictionaryItem
+      summary: Update a dictionary item
+      description: Administrative operation. Requires `dictionary:write`.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+        - $ref: "#/components/parameters/DictionaryItemKey"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDictionaryItemRequest"
+      responses:
+        "200":
+          description: Item updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictionaryItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Dictionaries]
+      operationId: deleteDictionaryItem
+      summary: Delete a dictionary item
+      description: Administrative operation. Requires `dictionary:write`.
+      parameters:
+        - $ref: "#/components/parameters/DictionaryCode"
+        - $ref: "#/components/parameters/DictionaryItemKey"
+      responses:
+        "204":
+          description: Item deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/attachments:
+    get:
+      tags: [Attachments]
+      operationId: listAttachments
+      summary: List attachments of an instance
+      description: Requires `attachment:read` and instance visibility. Newest first.
+      parameters:
+        - name: instanceId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attachment page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Attachments]
+      operationId: uploadAttachment
+      summary: Upload an attachment
+      description: |
+        Requires `attachment:write`. The body is the raw file; pass `name` and
+        `mime` as query parameters. The instance must be visible to the caller
+        and still running. Bytes go to the configured attachment storage
+        (`local` filesystem or an S3-compatible store such as Silo).
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 200
+        - name: mime
+          in: query
+          schema:
+            type: string
+        - name: instanceId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: fieldId
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Stored attachment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/attachments/{id}:
+    get:
+      tags: [Attachments]
+      operationId: downloadAttachment
+      summary: Download an attachment
+      description: Requires `attachment:read`. Returns the raw file with its original content type.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attachment content.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Attachments]
+      operationId: deleteAttachment
+      summary: Delete an attachment
+      description: |
+        Requires `attachment:write`. The uploader may always delete; other
+        callers need tenant scope on `attachment` and a running instance.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/attachments/{id}/meta:
+    get:
+      tags: [Attachments]
+      operationId: getAttachmentMetadata
+      summary: Get attachment metadata
+      description: Requires `attachment:read`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attachment metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/directory/users:
+    get:
+      tags: [Directory]
+      operationId: listUsers
+      summary: Search users
+      description: Resolves users through the configured user provider. Supports id lookup for approver snapshots.
+      parameters:
+        - name: ids
+          in: query
+          description: Comma-separated user identifiers.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Search"
+        - name: roleId
+          in: query
+          schema:
+            type: string
+        - name: orgUnitId
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: User page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/directory/users/{id}:
+    get:
+      tags: [Directory]
+      operationId: getUser
+      summary: Get a user
+      description: Returns one user from the configured provider.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/directory/roles:
+    get:
+      tags: [Directory]
+      operationId: listRoles
+      summary: List roles
+      description: Lists business and system roles visible to the caller.
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Role page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/directory/org-units/tree:
+    get:
+      tags: [Directory]
+      operationId: getOrgUnitTree
+      summary: Get the organization-unit tree
+      description: Returns nested units. Local providers build the tree from `parentId`; HTTP providers may expose an optional `orgUnitTree` endpoint.
+      responses:
+        "200":
+          description: Organization-unit tree.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrgUnitNode"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/directory/org-units:
+    get:
+      tags: [Directory]
+      operationId: listOrgUnits
+      summary: List organization units
+      description: Returns a flat list; clients reconstruct the tree from `parentId`.
+      parameters:
+        - name: parentId
+          in: query
+          description: Return only direct children of this unit.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Organization-unit page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgUnitPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/directory/users:
+    get:
+      tags: [Admin]
+      operationId: adminListUsers
+      summary: List all users for administration
+      description: Requires `workflow.directory.write`. Returns users with their roles and organization units.
+      responses:
+        "200":
+          description: Users with roles and org units.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Admin]
+      operationId: adminCreateUser
+      summary: Create a user
+      description: Requires `workflow.directory.write`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created user id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/directory/users/{id}:
+    put:
+      tags: [Admin]
+      operationId: adminUpdateUser
+      summary: Update a user
+      description: Requires `workflow.directory.write`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdateInput"
+      responses:
+        "200":
+          description: Updated user id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteUser
+      summary: Delete a user
+      description: Requires `workflow.directory.write`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/directory/users/{id}/roles:
+    put:
+      tags: [Admin]
+      operationId: adminAssignUserRoles
+      summary: Replace a user's roles
+      description: Requires `workflow.directory.write`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleCodes]
+              properties:
+                roleCodes:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: Assigned roles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, roleCodes]
+                properties:
+                  userId:
+                    type: string
+                  roleCodes:
+                    type: array
+                    items:
+                      type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/directory/roles:
+    get:
+      tags: [Admin]
+      operationId: adminListRoles
+      summary: List all roles for administration
+      description: Requires `workflow.directory.write`.
+      responses:
+        "200":
+          description: Roles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminRole"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Admin]
+      operationId: adminCreateRole
+      summary: Create a business role
+      description: Requires `workflow.directory.write`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "201":
+          description: Created role.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, code]
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/directory/roles/{id}:
+    put:
+      tags: [Admin]
+      operationId: adminUpdateRole
+      summary: Update a role
+      description: Requires `workflow.directory.write`. Built-in roles cannot be modified.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleUpdateInput"
+      responses:
+        "200":
+          description: Updated role id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteRole
+      summary: Delete a role
+      description: Requires `workflow.directory.write`. Built-in roles cannot be deleted.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/providers:
+    get:
+      tags: [Admin]
+      operationId: listProviders
+      summary: List provider configurations
+      description: Requires `provider:read`. Secrets are never returned; only secret references are exposed.
+      responses:
+        "200":
+          description: Provider configurations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/providers/{kind}:
+    put:
+      tags: [Admin]
+      operationId: updateProvider
+      summary: Configure a provider
+      description: Requires `provider:write`. Configuration changes take effect without a restart and are audited.
+      parameters:
+        - $ref: "#/components/parameters/ProviderKind"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderConfig"
+      responses:
+        "200":
+          description: Updated configuration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderConfig"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/providers/{kind}/test:
+    post:
+      tags: [Admin]
+      operationId: testProvider
+      summary: Probe a provider
+      description: Requires `provider:write`. Performs a bounded live request with the current configuration and reports latency and interpreted fields.
+      parameters:
+        - $ref: "#/components/parameters/ProviderKind"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderTestRequest"
+      responses:
+        "200":
+          description: Probe result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: The upstream provider failed or timed out.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/outbox:
+    get:
+      tags: [Admin]
+      operationId: getOutboxStats
+      summary: Outbox delivery statistics
+      description: Requires `provider:read`. Returns counts grouped by delivery status.
+      responses:
+        "200":
+          description: Status counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/outbox/drain:
+    post:
+      tags: [Admin]
+      operationId: drainOutbox
+      summary: Deliver due outbox events once
+      description: Requires `provider:write`. Processes up to `OUTBOX_BATCH` due events and returns the outcome.
+      responses:
+        "200":
+          description: Drain result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [processed, sent, failed]
+                properties:
+                  processed:
+                    type: integer
+                  sent:
+                    type: integer
+                  failed:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/outbox/{id}/requeue:
+    post:
+      tags: [Admin]
+      operationId: requeueOutboxEntry
+      summary: Requeue a dead-letter outbox entry
+      description: |
+        Requires `provider:write`. Resets a `dead` (or failed) entry to
+        `pending` with attempts zeroed so the worker redelivers it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Entry requeued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/timers:
+    get:
+      tags: [Admin]
+      operationId: getTimerStats
+      summary: Timer statistics
+      description: Requires `provider:read`. Returns counts grouped by timer status.
+      responses:
+        "200":
+          description: Status counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/timers/drain:
+    post:
+      tags: [Admin]
+      operationId: drainTimers
+      summary: Fire due timers once
+      description: Requires `provider:write`. Processes reminders and escalations whose `fire_at` is due.
+      responses:
+        "200":
+          description: Drain result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [processed, fired, rescheduled, failed]
+                properties:
+                  processed:
+                    type: integer
+                  fired:
+                    type: integer
+                  rescheduled:
+                    type: integer
+                  failed:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/notification-channels:
+    get:
+      tags: [Admin]
+      operationId: listNotificationChannels
+      summary: List webhook notification channels
+      description: Requires `provider:read`.
+      responses:
+        "200":
+          description: Channels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationChannel"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Admin]
+      operationId: createNotificationChannel
+      summary: Create a webhook notification channel
+      description: Requires `provider:write`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelInput"
+      responses:
+        "201":
+          description: Created channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/notification-channels/{id}:
+    put:
+      tags: [Admin]
+      operationId: updateNotificationChannel
+      summary: Update a webhook notification channel
+      description: Requires `provider:write`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelInput"
+      responses:
+        "200":
+          description: Updated channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin]
+      operationId: deleteNotificationChannel
+      summary: Delete a webhook notification channel
+      description: Requires `provider:write`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/notification-channels/{id}/test:
+    post:
+      tags: [Admin]
+      operationId: testNotificationChannel
+      summary: Send a test payload to a channel
+      description: Requires `provider:write`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, latencyMs, status, issues]
+                properties:
+                  ok:
+                    type: boolean
+                  latencyMs:
+                    type: integer
+                  status:
+                    type: integer
+                  issues:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/metrics:
+    get:
+      tags: [Admin]
+      operationId: getAdminMetrics
+      summary: Tenant operational metrics
+      description: Requires `provider:read`. Returns instance/task/definition/form/channel counts and a 14-day started/completed series.
+      responses:
+        "200":
+          description: Metrics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [generatedAt, instances, tasks, definitions, forms, channels, outbox, timers, series]
+                properties:
+                  generatedAt:
+                    type: string
+                    format: date-time
+                  instances:
+                    type: object
+                    required: [total, byStatus, running, completed, rejected]
+                    properties:
+                      total:
+                        type: integer
+                      running:
+                        type: integer
+                      completed:
+                        type: integer
+                      rejected:
+                        type: integer
+                      byStatus:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                  tasks:
+                    type: object
+                    properties:
+                      pending:
+                        type: integer
+                  definitions:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      published:
+                        type: integer
+                  forms:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      published:
+                        type: integer
+                  channels:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      enabled:
+                        type: integer
+                  outbox:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                  timers:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                  series:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, started, completed]
+                      properties:
+                        date:
+                          type: string
+                        started:
+                          type: integer
+                        completed:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/audit-events:
+    get:
+      tags: [Admin]
+      operationId: listAuditEvents
+      summary: Query audit events
+      description: Requires `audit:read`. Returns append-only events for administrative and instance actions.
+      parameters:
+        - name: actorId
+          in: query
+          schema:
+            type: string
+        - name: resourceType
+          in: query
+          schema:
+            type: string
+        - name: resourceId
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Audit page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEventPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/admin/audit-events/archive:
+    post:
+      tags: [Admin]
+      operationId: archiveAuditEvents
+      summary: Archive audit events older than N days
+      description: Requires `audit:archive`. Moves old events to `workflow_audit_archive` and leaves an `audit.archive` event in the live table.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [beforeDays]
+              properties:
+                beforeDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 3650
+      responses:
+        "200":
+          description: Archive result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [archived, archivedBefore]
+                properties:
+                  archived:
+                    type: integer
+                  archivedBefore:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances:
+    post:
+      tags: [Instances]
+      operationId: startInstance
+      summary: Start a workflow instance
+      description: |
+        Starts an instance against a published definition version. The instance
+        pins the definition and form versions; later publications do not affect
+        it. If `definitionVersion` is omitted the latest published version is
+        used. The header `Idempotency-Key` is strongly recommended and makes
+        retries safe.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartInstanceRequest"
+      responses:
+        "201":
+          description: Instance started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      tags: [Instances]
+      operationId: listInstances
+      summary: List workflow instances
+      description: Lists instances visible to the caller. `bucket` selects the workbench view; filters combine with AND.
+      parameters:
+        - name: bucket
+          in: query
+          description: Workbench bucket. Defaults to `all` and is further constrained by permissions.
+          schema:
+            type: string
+            enum: [all, todo, initiated, cc, done]
+            default: all
+        - name: businessKey
+          in: query
+          schema: { type: string }
+          description: Exact business key lookup.
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/InstanceStatus"
+        - name: definitionKey
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Search"
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Instance page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstancePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}:
+    get:
+      tags: [Instances]
+      operationId: getInstance
+      summary: Get an instance
+      description: Returns instance metadata, current tasks and the actions allowed for the caller.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+      responses:
+        "200":
+          description: Instance detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/form:
+    get:
+      tags: [Instances]
+      operationId: getInstanceForm
+      summary: Get the form and data visible to the caller
+      description: Returns the pinned form version, its values and field-level permissions for the caller. Hidden fields are omitted from `data`.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - name: taskId
+          in: query
+          description: Render as the assignee of this task so task-specific field permissions apply.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Instance form.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceForm"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/tasks:
+    get:
+      tags: [Instances]
+      operationId: listInstanceTasks
+      summary: List instance tasks
+      description: Lists tasks for the instance, including completed and cancelled tasks.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TaskStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Task page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/timeline:
+    get:
+      tags: [Instances]
+      operationId: getInstanceTimeline
+      summary: Get the instance timeline
+      description: Returns the append-only timeline of actions, comments and system events in chronological order.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - name: type
+          in: query
+          schema:
+            $ref: "#/components/schemas/TimelineEntryType"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Timeline page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelinePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/cc:
+    get:
+      tags: [Instances]
+      operationId: listInstanceCc
+      summary: List CC recipients
+      description: Lists users copied on the instance and their read state.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: CC page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CcPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/cc/read:
+    post:
+      tags: [Instances]
+      operationId: markInstanceCcRead
+      summary: Mark CC entries as read
+      description: Marks the caller's CC entries as read. Only entries belonging to the caller are affected.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CcReadRequest"
+      responses:
+        "204":
+          description: Marked as read.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/suspend:
+    post:
+      tags: [Admin]
+      operationId: suspendInstance
+      summary: Suspend a running instance
+      description: |
+        Requires `instance:suspend`. Freezes timers (they reschedule while
+        suspended), blocks approval actions, and is reversible via resume.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Instance suspended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string }
+                  status: { $ref: "#/components/schemas/InstanceStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instances/{id}/resume:
+    post:
+      tags: [Admin]
+      operationId: resumeInstance
+      summary: Resume a suspended instance
+      description: Requires `instance:suspend`. Frozen timers continue on their next poll.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Instance resumed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string }
+                  status: { $ref: "#/components/schemas/InstanceStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instances/{id}/migrate:
+    post:
+      tags: [Admin]
+      operationId: migrateInstance
+      summary: Migrate a running instance to another published definition version
+      description: |
+        Requires `instance:migrate`. Conservative node-compatibility strategy:
+        every pending task's `nodeId` must exist in the target graph, otherwise
+        the migration is rejected with `MIGRATION_INCOMPATIBLE`.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetVersion]
+              properties:
+                targetVersion:
+                  type: string
+      responses:
+        "200":
+          description: Instance migrated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, definitionVersion, status]
+                properties:
+                  id: { type: string }
+                  definitionVersion: { type: string }
+                  status: { $ref: "#/components/schemas/InstanceStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instances/{id}/messages:
+    post:
+      operationId: deliverInstanceMessage
+      summary: Deliver a message to a waiting instance (message correlation)
+      description: >
+        Continues an instance that is waiting at a node of type "message".
+        The request message must equal the node's configured message name,
+        otherwise 409 MESSAGE_NOT_EXPECTED. body.data is shallow-merged into
+        instance.data before the flow advances. Requires instance visibility
+        and the workflow.instance.act permission.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageDeliveryRequest"
+      responses:
+        '200':
+          description: Message accepted and the flow advanced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageDeliveryResult"
+        '401': { $ref: "#/components/responses/Unauthorized" }
+        '403': { $ref: "#/components/responses/Forbidden" }
+        '404': { $ref: "#/components/responses/NotFound" }
+        '409':
+          description: Instance not running or not waiting for this message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        '422': { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /v1/instances/batch-terminate:
+    post:
+      tags: [Admin]
+      operationId: batchTerminateInstances
+      summary: Terminate up to 100 running instances
+      description: Requires `instance:terminate`. Executes terminate per id; single failures do not abort the batch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string }
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Per-id results.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BatchTerminateResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instance-drafts:
+    get:
+      tags: [Instances]
+      operationId: listInstanceDrafts
+      summary: List the caller's instance drafts
+      responses:
+        "200":
+          description: Draft page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InstanceDraftPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instance-drafts/{definitionKey}:
+    put:
+      tags: [Instances]
+      operationId: saveInstanceDraft
+      summary: Save (upsert) the caller's draft for a definition
+      parameters:
+        - name: definitionKey
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: [string, "null"] }
+                data: { type: object }
+      responses:
+        "200":
+          description: Saved draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InstanceDraft" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [Instances]
+      operationId: deleteInstanceDraft
+      summary: Delete the caller's draft for a definition
+      parameters:
+        - name: definitionKey
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Draft deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/admin/metrics/nodes:
+    get:
+      tags: [Admin]
+      operationId: getNodeMetrics
+      summary: Per-node task metrics (pending/overdue/acted, avg & max dwell seconds)
+      description: Requires `provider:read`.
+      parameters:
+        - name: definitionKey
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Node metrics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [nodeId, nodeName, pending, overdue, acted, avgSeconds, maxSeconds]
+                      properties:
+                        nodeId: { type: string }
+                        nodeName: { type: string }
+                        pending: { type: integer }
+                        overdue: { type: integer }
+                        acted: { type: integer }
+                        avgSeconds: { type: integer }
+                        maxSeconds: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/admin/instances/archive:
+    post:
+      tags: [Admin]
+      operationId: archiveInstances
+      summary: Archive terminal instances older than the retention window
+      description: |
+        Requires `audit:archive`. Moves terminal instances (and their tasks,
+        events, cc entries, branches, timers) older than `beforeDays` into the
+        `*_archive` mirror tables, at most 1000 instances per call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                beforeDays:
+                  type: integer
+                  default: 365
+      responses:
+        "200":
+          description: Archive result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [archived, archivedBefore]
+                properties:
+                  archived: { type: integer }
+                  archivedBefore: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/admin/triggers:
+    get:
+      tags: [Admin]
+      operationId: listTriggers
+      summary: List schedule/webhook triggers
+      description: Requires `trigger:read`.
+      responses:
+        "200":
+          description: Trigger page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TriggerPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Admin]
+      operationId: createTrigger
+      summary: Create a trigger
+      description: Requires `trigger:write`. `schedule` needs intervalSeconds (>= 60); `webhook` needs a unique `code`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TriggerInput" }
+      responses:
+        "201":
+          description: Trigger created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trigger" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/admin/triggers/{id}:
+    put:
+      tags: [Admin]
+      operationId: updateTrigger
+      summary: Update a trigger
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TriggerInput" }
+      responses:
+        "200":
+          description: Trigger updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trigger" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [Admin]
+      operationId: deleteTrigger
+      summary: Delete a trigger
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Trigger deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/triggers/webhook/{code}:
+    post:
+      tags: [Triggers]
+      operationId: fireWebhookTrigger
+      summary: Fire a webhook trigger (public entry, HMAC verified)
+      description: |
+        Public endpoint. When the trigger has a `secret`, requests must carry
+        `x-workflow-timestamp` and `x-workflow-signature: sha256=<hex>` where
+        hex = HMAC-SHA256(secret, `${timestamp}.${body}`). `data` in the body is
+        merged over the trigger's form template.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data: { type: object }
+      responses:
+        "200":
+          description: Instance started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instanceId]
+                properties:
+                  instanceId: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/instances/{id}/terminate:
+    post:
+      tags: [Admin]
+      operationId: terminateInstance
+      summary: Administratively terminate a running instance
+      description: |
+        Requires `instance:terminate`. Force-fails a running instance, cancels
+        its pending tasks and active branches, and records a `cancelled`
+        timeline entry. Idempotent per `Idempotency-Key`.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Instance terminated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    $ref: "#/components/schemas/InstanceStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/comments:
+    post:
+      tags: [Instances]
+      operationId: addInstanceComment
+      summary: Add a comment
+      description: Adds a comment to the instance timeline. Commenting does not change the workflow state.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+      responses:
+        "201":
+          description: Comment added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelineEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/approve:
+    post:
+      tags: [Instances]
+      operationId: approveTask
+      summary: Approve a task
+      description: Approves the caller's pending task. When the node mode is `all` or `sequence` the instance advances only after every required approver has acted.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/reject:
+    post:
+      tags: [Instances]
+      operationId: rejectTask
+      summary: Reject a task
+      description: Rejects the instance or returns it to an earlier approval node when `targetNodeId` is set and allowed by the definition.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/transfer:
+    post:
+      tags: [Instances]
+      operationId: transferTask
+      summary: Transfer a task
+      description: Reassigns the caller's pending task to another user. The original assignee is recorded in the timeline.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/add-signatory:
+    post:
+      tags: [Instances]
+      operationId: addSignatory
+      summary: Add signatories to a task
+      description: Adds approvers to the current task when the definition allows it. Added approvers receive pending tasks.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddSignatoryRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/remove-signatory:
+    post:
+      tags: [Instances]
+      operationId: removeSignatory
+      summary: Remove a signatory from a task
+      description: Removes an approver from the current task when the definition allows it. At least one approver must remain.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoveSignatoryRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/withdraw:
+    post:
+      tags: [Instances]
+      operationId: withdrawInstance
+      summary: Withdraw an instance
+      description: Withdraws a running instance on behalf of the applicant. Withdrawal is terminal.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/cancel:
+    post:
+      tags: [Instances]
+      operationId: cancelInstance
+      summary: Cancel an instance
+      description: Cancels a running instance. Permitted for the applicant and administrators with `instance:cancel`.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/withdraw-approval:
+    post:
+      tags: [Instances]
+      operationId: withdrawApproval
+      summary: Withdraw an approval
+      description: Lets an approver take back their approval while the instance has not advanced past the task.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawApprovalRequest"
+      responses:
+        "200":
+          description: Action accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/instances/{id}/actions/urge:
+    post:
+      tags: [Instances]
+      operationId: urgeInstance
+      summary: Urge pending assignees
+      description: Sends a reminder to every pending assignee of the current node. Rate limited per caller and instance.
+      parameters:
+        - $ref: "#/components/parameters/InstanceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UrgeRequest"
+      responses:
+        "204":
+          description: Reminders queued.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/notifications:
+    get:
+      tags: [Workbench]
+      operationId: listNotifications
+      summary: Pending tasks and unread CC notifications
+      description: Requires `task:read`. Aggregates the caller's pending approval tasks and unread CC entries, newest first.
+      responses:
+        "200":
+          description: Notification page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, unreadCount]
+                properties:
+                  unreadCount:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, instanceId, instanceTitle, definitionKey, summary, at]
+                      properties:
+                        id:
+                          type: string
+                        kind:
+                          type: string
+                          enum: [task, cc]
+                        instanceId:
+                          type: string
+                          format: uuid
+                        instanceTitle:
+                          type: string
+                        definitionKey:
+                          type: string
+                        nodeId:
+                          type: [string, "null"]
+                        summary:
+                          type: string
+                        at:
+                          type: string
+                          format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      summary: List tasks
+      description: Cross-instance task inbox for the caller. `bucket=done` returns completed tasks; the default returns pending tasks.
+      parameters:
+        - name: bucket
+          in: query
+          schema:
+            type: string
+            enum: [todo, done]
+            default: todo
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TaskStatus"
+        - name: definitionKey
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Task page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/messages/{message}:
+    post:
+      tags: [Messages]
+      operationId: deliverMessageByKey
+      summary: Deliver a message by business key (global message correlation)
+      description: >
+        Locates the earliest running instance waiting at a message node whose
+        configured message equals `{message}` and whose `businessKey` equals the
+        body value; merges body.data into instance.data and advances. Callers
+        need instance visibility and workflow.instance.act.
+      parameters:
+        - name: message
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageRouteRequest"
+      responses:
+        "200":
+          description: Message accepted and the flow advanced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageDeliveryResult"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/me/delegations:
+    get:
+      tags: [Me]
+      operationId: listMyDelegations
+      summary: List my delegation rules
+      responses:
+        "200":
+          description: Delegation rules created by the caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DelegationRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Me]
+      operationId: createMyDelegation
+      summary: Create a delegation rule
+      description: >
+        During [startAt, endAt] tasks that would be assigned to the caller are
+        created for `agentId` instead. Single-hop; self-delegation is rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DelegationRuleInput" }
+      responses:
+        "200":
+          description: Created rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DelegationRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+  /v1/me/delegations/{id}:
+    delete:
+      tags: [Me]
+      operationId: deleteMyDelegation
+      summary: Delete one of my delegation rules
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  deleted: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/admin/calendar:
+    get:
+      tags: [Admin]
+      operationId: listCalendarDays
+      summary: List business calendar day overrides for a year
+      description: Requires `workflow.calendar.read`. Absent days follow the default Mon-Fri workweek.
+      parameters:
+        - name: year
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Day overrides.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Admin]
+      operationId: upsertCalendarDays
+      summary: Upsert business calendar day overrides
+      description: >
+        Requires `workflow.calendar.write`. Each entry is `{day, kind}` where
+        kind is `workday`/`holiday` (or null to remove the override).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalendarUpsert" }
+      responses:
+        "200":
+          description: Upserted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /v1/tasks/{id}/claim:
+    post:
+      tags: [Tasks]
+      operationId: claimTask
+      summary: Claim a claim-pool task
+      description: >
+        Assigns an unclaimed claim-pool task (candidateGroup set) to the caller.
+        Requires the caller to be a member of the task's candidate group
+        (role:<code> or orgUnit:<id>) and workflow.instance.act.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Task claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResult"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/tasks/{id}/unclaim:
+    post:
+      tags: [Tasks]
+      operationId: unclaimTask
+      summary: Release a claimed claim-pool task
+      description: >
+        Only the current claimee of a pending claim-pool task can release it.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Claim released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResult"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/tasks/{id}:
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: Get a task
+      description: Returns one task with its instance summary and the actions allowed for the caller.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/workbench/summary:
+    get:
+      tags: [Workbench]
+      operationId: getWorkbenchSummary
+      summary: Get workbench counters
+      description: Returns the counters used by the workbench shell. Counts respect the caller's permissions and data scopes.
+      responses:
+        "200":
+          description: Workbench summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkbenchSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/expressions/validate:
+    post:
+      tags: [Expressions]
+      operationId: validateExpression
+      summary: Validate an expression
+      description: Parses and type-checks the expression with the server's MBEL build. Validation uses the standard dialect only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpressionValidateRequest"
+      responses:
+        "200":
+          description: Validation result. Invalid expressions are reported in the body as invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpressionValidateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/expressions/evaluate:
+    post:
+      tags: [Expressions]
+      operationId: evaluateExpression
+      summary: Evaluate an expression
+      description: Evaluates an expression with a caller-supplied context. This is the fallback path for browsers without WebAssembly js-string support; the server always recomputes expressions on submit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpressionEvaluateRequest"
+      responses:
+        "200":
+          description: Evaluation result. Runtime errors are reported in the body with `error`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpressionEvaluateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /healthz:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Liveness probe
+      description: Returns 200 while the process is running. It does not check dependencies.
+      security: []
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /readyz:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      summary: Readiness probe
+      description: Checks PostgreSQL and required provider connectivity. Returns 503 when a required dependency is unavailable.
+      security: []
+      responses:
+        "200":
+          description: Ready to serve traffic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          description: A required dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        OIDC/OAuth 2.0 access token. The server reads the subject, tenant and
+        scopes from verified claims. Tokens are issued by the deployment's
+        identity provider, not by this API.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor returned as `nextCursor` by the previous page.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of items to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Search:
+      name: q
+      in: query
+      description: Case-insensitive search term.
+      schema:
+        type: string
+        maxLength: 200
+    DefinitionKey:
+      name: key
+      in: path
+      required: true
+      description: Definition key.
+      schema:
+        type: string
+        pattern: "^[a-z][a-z0-9-]{1,63}$"
+    FormKey:
+      name: key
+      in: path
+      required: true
+      description: Form key.
+      schema:
+        type: string
+        pattern: "^[a-z][a-z0-9-]{1,63}$"
+    Version:
+      name: version
+      in: path
+      required: true
+      description: Semantic version.
+      schema:
+        type: string
+        pattern: "^\\d+\\.\\d+\\.\\d+$"
+    TaskId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    InstanceId:
+      name: id
+      in: path
+      required: true
+      description: Opaque instance identifier.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Opaque resource identifier.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    DictionaryCode:
+      name: code
+      in: path
+      required: true
+      description: Dictionary code.
+      schema:
+        type: string
+        pattern: "^[a-z][a-z0-9-]{1,63}$"
+    DictionaryItemKey:
+      name: itemKey
+      in: path
+      required: true
+      description: Dictionary item key.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    ProviderKind:
+      name: kind
+      in: path
+      required: true
+      description: Provider kind.
+      schema:
+        $ref: "#/components/schemas/ProviderKind"
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Current draft revision, as returned in `ETag` with weak quotes accepted.
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated key that makes retries safe. Replays return the original result for 24 hours.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+  headers:
+    ETag:
+      description: Draft revision. Send it back in `If-Match` when updating.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: The caller lacks the required permission or data scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Resource not found or not visible to the caller.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: State conflict, duplicate key or concurrent modification.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    PreconditionFailed:
+      description: The `If-Match` revision does not match the current revision.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UnprocessableEntity:
+      description: The document is structurally valid but violates workflow or form invariants.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Rate limit exceeded.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: A required external provider or dependency is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalError:
+      description: Unexpected server failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: true
+      required: [type, title, status, code]
+      description: RFC 7807 problem document with a stable machine-readable code.
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Problem type URI.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          description: URI of the specific occurrence.
+        code:
+          type: string
+          description: Stable SCREAMING_SNAKE error code, for example `TASK_NOT_PENDING`.
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationIssue"
+    ValidationIssue:
+      type: object
+      required: [path, code, message]
+      properties:
+        path:
+          type: string
+          description: JSON Pointer or dotted path into the submitted document.
+        code:
+          type: string
+        message:
+          type: string
+        severity:
+          type: string
+          enum: [error, warning]
+        nodeId:
+          type: string
+        field:
+          type: string
+        expressionId:
+          type: string
+    VersionStatus:
+      type: string
+      enum: [draft, validating, published, deprecated, archived]
+    IdentityRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+    Identity:
+      type: object
+      required: [subject, tenantId, name, roles, orgUnits, provider]
+      properties:
+        subject:
+          type: string
+        tenantId:
+          type: string
+        name:
+          type: string
+        email:
+          type: [string, "null"]
+          format: email
+        phone:
+          type: [string, "null"]
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleSummary"
+        orgUnits:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgUnitRef"
+        provider:
+          type: string
+          description: Provider that resolved this identity.
+        attributes:
+          type: object
+          additionalProperties: true
+    PermissionSet:
+      type: object
+      required: [subject, tenantId, permissions, dataScopes]
+      properties:
+        subject:
+          type: string
+        tenantId:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        dataScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataScope"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleSummary"
+    DataScope:
+      type: object
+      required: [resource, scope]
+      properties:
+        resource:
+          type: string
+        scope:
+          type: string
+          enum: [self, department, departmentAndChildren, all]
+    DefinitionSummary:
+      type: object
+      required: [key, name, latestVersion, latestPublishedVersion, updatedAt]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        category:
+          type: [string, "null"]
+          description: |
+            Slash-delimited grouping path (`财务类/报销管理`). An empty value
+            means uncategorised; clients render those under a `未分类` bucket.
+        icon:
+          type: [string, "null"]
+        latestVersion:
+          type: [string, "null"]
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        latestPublishedVersion:
+          type: [string, "null"]
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        updatedAt:
+          type: string
+          format: date-time
+    DefinitionVersionRef:
+      type: object
+      required: [key, version, status, revision, createdAt]
+      properties:
+        key:
+          type: string
+        version:
+          type: string
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        status:
+          $ref: "#/components/schemas/VersionStatus"
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+    DefinitionVersion:
+      allOf:
+        - $ref: "#/components/schemas/DefinitionVersionRef"
+        - type: object
+          required: [definition, validation, updatedAt]
+          properties:
+            definition:
+              $ref: "#/components/schemas/WorkflowDefinition"
+            changelog:
+              type: [string, "null"]
+            validation:
+              $ref: "#/components/schemas/ValidationResult"
+            updatedAt:
+              type: string
+              format: date-time
+            createdBy:
+              $ref: "#/components/schemas/IdentityRef"
+    DefinitionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DefinitionSummary"
+        nextCursor:
+          type: [string, "null"]
+    DefinitionVersionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DefinitionVersionRef"
+        nextCursor:
+          type: [string, "null"]
+    CreateDefinitionRequest:
+      type: object
+      required: [definition]
+      properties:
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        changelog:
+          type: string
+          maxLength: 2000
+    CreateDefinitionVersionRequest:
+      type: object
+      required: [definition]
+      properties:
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        changelog:
+          type: string
+          maxLength: 2000
+    UpdateDefinitionDraftRequest:
+      type: object
+      required: [definition]
+      properties:
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        changelog:
+          type: string
+          maxLength: 2000
+    FormSummary:
+      type: object
+      required: [key, name, latestVersion, latestPublishedVersion, updatedAt]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        latestVersion:
+          type: [string, "null"]
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        latestPublishedVersion:
+          type: [string, "null"]
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        updatedAt:
+          type: string
+          format: date-time
+    FormVersionRef:
+      type: object
+      required: [key, version, status, revision, createdAt]
+      properties:
+        key:
+          type: string
+        version:
+          type: string
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        status:
+          $ref: "#/components/schemas/VersionStatus"
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+    FormVersion:
+      allOf:
+        - $ref: "#/components/schemas/FormVersionRef"
+        - type: object
+          required: [form, validation, updatedAt]
+          properties:
+            form:
+              $ref: "#/components/schemas/WorkflowForm"
+            changelog:
+              type: [string, "null"]
+            validation:
+              $ref: "#/components/schemas/ValidationResult"
+            updatedAt:
+              type: string
+              format: date-time
+            createdBy:
+              $ref: "#/components/schemas/IdentityRef"
+    FormPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormSummary"
+        nextCursor:
+          type: [string, "null"]
+    FormVersionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormVersionRef"
+        nextCursor:
+          type: [string, "null"]
+    CreateFormRequest:
+      type: object
+      required: [form]
+      properties:
+        form:
+          $ref: "#/components/schemas/WorkflowForm"
+        changelog:
+          type: string
+          maxLength: 2000
+    CreateFormVersionRequest:
+      type: object
+      required: [form]
+      properties:
+        form:
+          $ref: "#/components/schemas/WorkflowForm"
+        changelog:
+          type: string
+          maxLength: 2000
+    UpdateFormDraftRequest:
+      type: object
+      required: [form]
+      properties:
+        form:
+          $ref: "#/components/schemas/WorkflowForm"
+        changelog:
+          type: string
+          maxLength: 2000
+    PublishRequest:
+      type: object
+      properties:
+        changelog:
+          type: string
+          maxLength: 2000
+    ValidationResult:
+      type: object
+      required: [valid, errors, warnings, checkedAt]
+      properties:
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationIssue"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationIssue"
+        checkedAt:
+          type: string
+          format: date-time
+        contentHash:
+          type: string
+          description: Hash of the checked document; changes invalidate the result.
+    Dictionary:
+      type: object
+      required: [code, name, kind, itemCount, updatedAt]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [local, http]
+        providerCode:
+          type: [string, "null"]
+          description: Provider code when `kind` is `http`.
+        itemCount:
+          type: integer
+          minimum: 0
+        updatedAt:
+          type: string
+          format: date-time
+    DictionaryItem:
+      type: object
+      required: [key, label, value, enabled]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value: {}
+        parentKey:
+          type: [string, "null"]
+        sort:
+          type: integer
+        enabled:
+          type: boolean
+        extra:
+          type: object
+          additionalProperties: true
+    DictionaryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dictionary"
+        nextCursor:
+          type: [string, "null"]
+    DictionaryItemPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DictionaryItem"
+        nextCursor:
+          type: [string, "null"]
+    CreateDictionaryRequest:
+      type: object
+      required: [code, name, kind]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{1,63}$"
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        kind:
+          type: string
+          enum: [local, http]
+        providerCode:
+          type: string
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/CreateDictionaryItemRequest"
+    UpdateDictionaryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        providerCode:
+          type: [string, "null"]
+    CreateDictionaryItemRequest:
+      type: object
+      required: [key, label, value]
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        label:
+          type: string
+          maxLength: 200
+        value: {}
+        parentKey:
+          type: string
+        sort:
+          type: integer
+          default: 0
+        enabled:
+          type: boolean
+          default: true
+        extra:
+          type: object
+          additionalProperties: true
+    UpdateDictionaryItemRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 200
+        value: {}
+        parentKey:
+          type: [string, "null"]
+        sort:
+          type: integer
+        enabled:
+          type: boolean
+        extra:
+          type: object
+          additionalProperties: true
+    UserSummary:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+        username:
+          type: [string, "null"]
+        name:
+          type: string
+        email:
+          type: [string, "null"]
+          format: email
+        phone:
+          type: [string, "null"]
+        avatarUrl:
+          type: [string, "null"]
+          format: uri
+        status:
+          type: string
+          enum: [active, disabled]
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleSummary"
+        orgUnits:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgUnitRef"
+        attributes:
+          type: object
+          additionalProperties: true
+    RoleSummary:
+      type: object
+      required: [id, code, name, type]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [system, business]
+    OrgUnitRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    OrgUnit:
+      allOf:
+        - $ref: "#/components/schemas/OrgUnitRef"
+        - type: object
+          required: [parentId]
+          properties:
+            code:
+              type: [string, "null"]
+            parentId:
+              type: [string, "null"]
+            path:
+              type: [string, "null"]
+              description: Materialized path of ancestor ids.
+    OrgUnitNode:
+      allOf:
+        - $ref: "#/components/schemas/OrgUnit"
+        - type: object
+          required: [children]
+          properties:
+            children:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrgUnitNode"
+    Attachment:
+      type: object
+      required: [id, name, mimeType, size, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mimeType:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+    AttachmentItem:
+      type: object
+      required: [id, instanceId, name, mimeType, size, createdAt]
+      properties:
+        id:
+          type: string
+        instanceId:
+          type: string
+        fieldId:
+          type: [string, "null"]
+        name:
+          type: string
+        mimeType:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        uploader:
+          type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+            name:
+              type: [string, "null"]
+    AttachmentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentItem"
+        nextCursor:
+          type: [string, "null"]
+    UserPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSummary"
+        nextCursor:
+          type: [string, "null"]
+    RolePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleSummary"
+        nextCursor:
+          type: [string, "null"]
+    OrgUnitPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgUnit"
+        nextCursor:
+          type: [string, "null"]
+    AdminUser:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+        username:
+          type: [string, "null"]
+        name:
+          type: string
+        email:
+          type: [string, "null"]
+        mobile:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [active, disabled]
+        roles:
+          type: array
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              kind:
+                type: string
+        orgUnits:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              isPrimary:
+                type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminRole:
+      type: object
+      required: [id, code, name, kind, isBuiltin]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [system, business]
+        isBuiltin:
+          type: boolean
+        description:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    UserInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          maxLength: 128
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        mobile:
+          type: string
+          maxLength: 32
+        status:
+          type: string
+          enum: [active, disabled]
+        orgUnitIds:
+          type: array
+          items:
+            type: string
+        roleCodes:
+          type: array
+          items:
+            type: string
+    UserUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          maxLength: 128
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        mobile:
+          type: string
+          maxLength: 32
+        status:
+          type: string
+          enum: [active, disabled]
+        orgUnitIds:
+          type: array
+          items:
+            type: string
+        roleCodes:
+          type: array
+          items:
+            type: string
+    RoleInput:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,63}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 1000
+    RoleUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 1000
+    ProviderKind:
+      type: string
+      enum: [user, role, orgUnit, dict]
+    NotificationChannelInput:
+      type: object
+      required: [name, endpoint]
+      properties:
+        type:
+          type: string
+          enum: [webhook, feishu, wecom, dingtalk, email]
+          default: webhook
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        endpoint:
+          type: string
+          format: uri
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+          description: Timeline event types; `*` matches all.
+        enabled:
+          type: boolean
+        to:
+          type: [string, "null"]
+          description: Email recipient; required for email channels.
+        subject:
+          type: [string, "null"]
+        template:
+          type: [string, "null"]
+          maxLength: 4000
+        secret:
+          type: [string, "null"]
+          description: |
+            Shared secret for HMAC-SHA256 request signing. When set, deliveries
+            carry `x-workflow-timestamp` and `x-workflow-signature: sha256=<hex>`
+            where <hex> = HMAC-SHA256(secret, `${timestamp}.${body}`).
+    NotificationChannel:
+      allOf:
+        - $ref: "#/components/schemas/NotificationChannelInput"
+        - type: object
+          required: [id, type, enabled, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            type:
+              type: string
+              enum: [webhook, feishu, wecom, dingtalk, email]
+            enabled:
+              type: boolean
+            lastCheckedAt:
+              type: [string, "null"]
+              format: date-time
+            lastError:
+              type: [string, "null"]
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    ProviderConfig:
+      type: object
+      required: [kind, mode, cache, timeoutMs, failOpen, updatedAt]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ProviderKind"
+        mode:
+          type: string
+          enum: [local, http, hybrid]
+        http:
+          $ref: "#/components/schemas/HttpProviderConfig"
+        cache:
+          $ref: "#/components/schemas/ProviderCache"
+        timeoutMs:
+          type: integer
+          minimum: 100
+          maximum: 30000
+        failOpen:
+          type: boolean
+          description: When true, provider failures fall back to local data where available.
+        updatedAt:
+          type: string
+          format: date-time
+    HttpProviderConfig:
+      type: object
+      required: [url, method, mapping]
+      properties:
+        url:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [GET, POST]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        auth:
+          $ref: "#/components/schemas/ProviderAuth"
+        query:
+          type: object
+          additionalProperties:
+            type: string
+        endpoints:
+          type: object
+          properties:
+            users:
+              type: string
+            user:
+              type: string
+            roles:
+              type: string
+            orgUnits:
+              type: string
+            orgUnitTree:
+              type: string
+            dictionaryItems:
+              type: string
+              description: |
+                Endpoint for external dictionary sources (kind=dict providers).
+                Receives `code`, `q`, `parentKey`, `limit`, `offset` query
+                parameters and returns a list of dictionary items.
+        mapping:
+          $ref: "#/components/schemas/ProviderMapping"
+        retry:
+          $ref: "#/components/schemas/ProviderRetry"
+        circuitBreaker:
+          $ref: "#/components/schemas/ProviderCircuitBreaker"
+    ProviderAuth:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [none, bearer, basic, apiKey]
+        secretRef:
+          type: [string, "null"]
+          description: Reference to a deployment secret. Raw secrets are rejected.
+        headerName:
+          type: [string, "null"]
+        username:
+          type: [string, "null"]
+    ProviderMapping:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Path expression for the external identifier.
+        name:
+          type: string
+        email:
+          type: string
+        roles:
+          type: string
+        orgUnits:
+          type: string
+        attributes:
+          type: string
+        itemsPath:
+          type: string
+          description: Path to the result array for list responses.
+    ProviderCache:
+      type: object
+      required: [ttlSeconds]
+      properties:
+        ttlSeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+    ProviderRetry:
+      type: object
+      required: [maxAttempts, backoffMs]
+      properties:
+        maxAttempts:
+          type: integer
+          minimum: 1
+          maximum: 5
+        backoffMs:
+          type: integer
+          minimum: 0
+          maximum: 10000
+    ProviderCircuitBreaker:
+      type: object
+      required: [failureThreshold, resetMs]
+      properties:
+        failureThreshold:
+          type: integer
+          minimum: 1
+          maximum: 100
+        resetMs:
+          type: integer
+          minimum: 1000
+          maximum: 600000
+    ProviderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderConfig"
+    ProviderTestRequest:
+      type: object
+      properties:
+        query:
+          type: object
+          additionalProperties:
+            type: string
+          description: Query parameters passed to the probe.
+        sampleId:
+          type: string
+    ProviderTestResult:
+      type: object
+      required: [ok, latencyMs, checkedAt, issues]
+      properties:
+        ok:
+          type: boolean
+        latencyMs:
+          type: integer
+          minimum: 0
+        checkedAt:
+          type: string
+          format: date-time
+        issues:
+          type: array
+          items:
+            type: string
+        sample:
+          type: object
+          additionalProperties: true
+    InstanceStatus:
+      type: string
+      enum: [running, suspended, completed, rejected, withdrawn, cancelled, failed]
+    TaskStatus:
+      type: string
+      enum: [pending, approved, rejected, transferred, cancelled, skipped]
+    ActionKind:
+      type: string
+      enum:
+        - approve
+        - reject
+        - transfer
+        - add-signatory
+        - remove-signatory
+        - withdraw
+        - withdraw-approval
+        - cancel
+        - urge
+        - comment
+        - cc-read
+        - suspend
+        - resume
+        - migrate
+    MessageRouteRequest:
+      type: object
+      required: [businessKey]
+      properties:
+        businessKey:
+          type: string
+          minLength: 1
+          maxLength: 200
+        data:
+          type: object
+          description: Shallow-merged into instance.data.
+    DelegationRuleInput:
+      type: object
+      required: [agentId, startAt, endAt]
+      properties:
+        agentId: { type: string }
+        definitionKey:
+          type: [string, "null"]
+          description: Scope the rule to one definition; null applies to all.
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+    DelegationRule:
+      allOf:
+        - $ref: "#/components/schemas/DelegationRuleInput"
+        - type: object
+          required: [id, enabled, createdAt, updatedAt]
+          properties:
+            id: { type: string }
+            principalId: { type: string }
+            enabled: { type: boolean }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    CalendarPage:
+      type: object
+      required: [year, days]
+      properties:
+        year: { type: integer }
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, kind]
+            properties:
+              day: { type: string }
+              kind: { type: string, enum: [workday, holiday] }
+    CalendarUpsert:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [day]
+            properties:
+              day: { type: string }
+              kind:
+                type: [string, "null"]
+                enum: [workday, holiday, null]
+                description: Null removes the override (back to default Mon-Fri rule).
+    MessageDeliveryRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Message name; must equal the waiting message node's configured name.
+        data:
+          type: object
+          description: Shallow-merged into instance.data.
+    MessageDeliveryResult:
+      type: object
+      required: [id, status, currentNodeId]
+      properties:
+        id: { type: string }
+        status: { $ref: "#/components/schemas/InstanceStatus" }
+        currentNodeId:
+          type: [string, 'null']
+    StartInstanceRequest:
+      type: object
+      required: [definitionKey, formData]
+      properties:
+        definitionKey:
+          type: string
+        definitionVersion:
+          type: string
+          pattern: "^\\d+\\.\\d+\\.\\d+$"
+        businessKey:
+          type: string
+          maxLength: 200
+          description: Caller-owned business identifier. Unique per definition when set.
+        title:
+          type: string
+          maxLength: 500
+        formData:
+          type: object
+          additionalProperties: true
+        variables:
+          type: object
+          additionalProperties: true
+          description: Process variables available to conditions and integrations.
+        ccUserIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+    InstanceSummary:
+      type: object
+      required:
+        - id
+        - title
+        - definitionKey
+        - definitionVersion
+        - formKey
+        - formVersion
+        - status
+        - applicant
+        - startedAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        businessKey:
+          type: [string, "null"]
+        title:
+          type: string
+        definitionKey:
+          type: string
+        definitionVersion:
+          type: string
+        formKey:
+          type: string
+        formVersion:
+          type: string
+        status:
+          $ref: "#/components/schemas/InstanceStatus"
+        applicant:
+          $ref: "#/components/schemas/IdentityRef"
+        currentNodeId:
+          type: [string, "null"]
+        currentNodeName:
+          type: [string, "null"]
+        startedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: [string, "null"]
+          format: date-time
+    InstanceDetail:
+      allOf:
+        - $ref: "#/components/schemas/InstanceSummary"
+        - type: object
+          required: [tasks, allowedActions]
+          properties:
+            tasks:
+              type: array
+              items:
+                $ref: "#/components/schemas/TaskSummary"
+            allowedActions:
+              type: array
+              items:
+                $ref: "#/components/schemas/ActionKind"
+    InstancePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstanceSummary"
+        nextCursor:
+          type: [string, "null"]
+    ClaimResult:
+      type: object
+      required: [id, claimedAt]
+      properties:
+        id: { type: string }
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/IdentityRef"
+            - type: "null"
+        claimedAt:
+          type: [string, "null"]
+          format: date-time
+    TaskSummary:
+      type: object
+      required:
+        - id
+        - instanceId
+        - nodeId
+        - nodeName
+        - status
+        - mode
+        - total
+        - completed
+        - createdAt
+        - allowedActions
+      properties:
+        id:
+          type: string
+        instanceId:
+          type: string
+        nodeId:
+          type: string
+        nodeName:
+          type: string
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        mode:
+          type: string
+          enum: [any, all, sequence]
+        total:
+          type: integer
+          minimum: 1
+        completed:
+          type: integer
+          minimum: 0
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/IdentityRef"
+            - type: "null"
+          description: Null while the task sits unclaimed in a claim pool.
+        candidateGroup:
+          type: [string, "null"]
+          description: "Claim-pool marker (role:<code> or orgUnit:<id>); set only on unclaimed pool tasks."
+        createdAt:
+          type: string
+          format: date-time
+        claimedAt:
+          type: [string, "null"]
+          format: date-time
+        dueAt:
+          type: [string, "null"]
+          format: date-time
+        actedAt:
+          type: [string, "null"]
+          format: date-time
+        actedBy:
+          $ref: "#/components/schemas/IdentityRef"
+        opinion:
+          type: [string, "null"]
+        allowedActions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionKind"
+    TaskDetail:
+      allOf:
+        - $ref: "#/components/schemas/TaskSummary"
+        - type: object
+          required: [instance]
+          properties:
+            instance:
+              $ref: "#/components/schemas/InstanceSummary"
+            formKey:
+              type: string
+            formVersion:
+              type: string
+    TaskPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskSummary"
+        nextCursor:
+          type: [string, "null"]
+    TimelineEntryType:
+      type: string
+      enum:
+        - started
+        - task-created
+        - approved
+        - rejected
+        - transferred
+        - add-signatory
+        - remove-signatory
+        - cc
+        - comment
+        - timeout
+        - urge
+        - withdrawn
+        - withdraw-approval
+        - cancelled
+        - completed
+        - integration
+        - modified
+    AttachmentRef:
+      type: object
+      required: [id, name, size, mimeType]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+        mimeType:
+          type: string
+        url:
+          type: [string, "null"]
+          format: uri
+          description: Short-lived signed URL, when available.
+        uploadedAt:
+          type: [string, "null"]
+          format: date-time
+    TimelineEntry:
+      type: object
+      required: [id, instanceId, at, type, summary]
+      properties:
+        id:
+          type: string
+        instanceId:
+          type: string
+        at:
+          type: string
+          format: date-time
+        type:
+          $ref: "#/components/schemas/TimelineEntryType"
+        actor:
+          $ref: "#/components/schemas/IdentityRef"
+        nodeId:
+          type: [string, "null"]
+        taskId:
+          type: [string, "null"]
+        summary:
+          type: string
+        detail:
+          type: object
+          additionalProperties: true
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentRef"
+    TimelinePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineEntry"
+        nextCursor:
+          type: [string, "null"]
+    InstanceDraft:
+      type: object
+      required: [id, definitionKey, data, updatedAt]
+      properties:
+        id: { type: string }
+        definitionKey: { type: string }
+        title: { type: [string, "null"] }
+        data: { type: object }
+        updatedAt: { type: string, format: date-time }
+    InstanceDraftPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InstanceDraft" }
+        nextCursor: { type: [string, "null"] }
+    TriggerInput:
+      type: object
+      required: [kind, name, definitionKey, initiatorUserId]
+      properties:
+        kind: { type: string, enum: [schedule, webhook] }
+        name: { type: string, maxLength: 120 }
+        code: { type: [string, "null"] }
+        definitionKey: { type: string }
+        formData: { type: object }
+        initiatorUserId: { type: string }
+        intervalSeconds: { type: integer, minimum: 60, maximum: 31536000 }
+        secret: { type: [string, "null"] }
+        enabled: { type: boolean, default: true }
+    Trigger:
+      allOf:
+        - $ref: "#/components/schemas/TriggerInput"
+        - type: object
+          required: [id, hasSecret, lastFiredAt, lastError, createdAt, updatedAt]
+          properties:
+            id: { type: string }
+            hasSecret: { type: boolean }
+            lastFiredAt: { type: [string, "null"], format: date-time }
+            lastError: { type: [string, "null"] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TriggerPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Trigger" }
+        nextCursor: { type: [string, "null"] }
+    BatchTerminateResult:
+      type: object
+      required: [results, terminated, failed]
+      properties:
+        terminated: { type: integer }
+        failed: { type: integer }
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, ok]
+            properties:
+              id: { type: string }
+              ok: { type: boolean }
+              status: { $ref: "#/components/schemas/InstanceStatus" }
+              error: { type: [string, "null"] }
+    CcEntry:
+      type: object
+      required: [id, user, addedAt]
+      properties:
+        id:
+          type: string
+        user:
+          $ref: "#/components/schemas/IdentityRef"
+        addedAt:
+          type: string
+          format: date-time
+        readAt:
+          type: [string, "null"]
+          format: date-time
+    CcPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CcEntry"
+        nextCursor:
+          type: [string, "null"]
+    FieldPermission:
+      type: object
+      required: [visible, readonly, required]
+      properties:
+        visible:
+          type: boolean
+        readonly:
+          type: boolean
+        required:
+          type: boolean
+    InstanceForm:
+      type: object
+      required:
+        - definitionKey
+        - definitionVersion
+        - formKey
+        - formVersion
+        - form
+        - data
+        - fields
+        - allowedActions
+      properties:
+        definitionKey:
+          type: string
+        definitionVersion:
+          type: string
+        formKey:
+          type: string
+        formVersion:
+          type: string
+        form:
+          $ref: "#/components/schemas/WorkflowForm"
+        data:
+          type: object
+          additionalProperties: true
+        fields:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/FieldPermission"
+        taskId:
+          type: [string, "null"]
+        allowedActions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionKind"
+    ApproveRequest:
+      type: object
+      required: [taskId]
+      properties:
+        taskId:
+          type: string
+        opinion:
+          type: string
+          maxLength: 2000
+        formData:
+          type: object
+          additionalProperties: true
+          description: Field updates submitted with the approval. Only writable fields are accepted.
+        attachmentIds:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    RejectRequest:
+      type: object
+      required: [taskId, opinion]
+      properties:
+        taskId:
+          type: string
+        opinion:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        targetNodeId:
+          type: string
+          description: Return to this earlier approval node instead of terminating the instance.
+        attachmentIds:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    TransferRequest:
+      type: object
+      required: [taskId, toUserId]
+      properties:
+        taskId:
+          type: string
+        toUserId:
+          type: string
+        opinion:
+          type: string
+          maxLength: 2000
+    AddSignatoryRequest:
+      type: object
+      required: [taskId, userIds]
+      properties:
+        taskId:
+          type: string
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+        opinion:
+          type: string
+          maxLength: 2000
+    RemoveSignatoryRequest:
+      type: object
+      required: [taskId, userId]
+      properties:
+        taskId:
+          type: string
+        userId:
+          type: string
+        opinion:
+          type: string
+          maxLength: 2000
+    WithdrawRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    CancelRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    WithdrawApprovalRequest:
+      type: object
+      required: [taskId]
+      properties:
+        taskId:
+          type: string
+        opinion:
+          type: string
+          maxLength: 2000
+    UrgeRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 500
+    CommentRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        taskId:
+          type: string
+        attachmentIds:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    CcReadRequest:
+      type: object
+      required: [ccIds]
+      properties:
+        ccIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+    ActionReceipt:
+      type: object
+      required: [instanceId, instanceStatus, entry, nextTasks]
+      properties:
+        instanceId:
+          type: string
+        instanceStatus:
+          $ref: "#/components/schemas/InstanceStatus"
+        taskId:
+          type: [string, "null"]
+        entry:
+          $ref: "#/components/schemas/TimelineEntry"
+        nextTasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskSummary"
+        completedAt:
+          type: [string, "null"]
+          format: date-time
+    WorkbenchSummary:
+      type: object
+      required: [todo, initiated, ccUnread, done, drafts, generatedAt]
+      properties:
+        todo:
+          type: integer
+          minimum: 0
+        initiated:
+          type: integer
+          minimum: 0
+        ccUnread:
+          type: integer
+          minimum: 0
+        done:
+          type: integer
+          minimum: 0
+        drafts:
+          type: integer
+          minimum: 0
+        generatedAt:
+          type: string
+          format: date-time
+    ExpressionValidateRequest:
+      type: object
+      required: [source, resultType]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        dialect:
+          type: string
+          const: standard
+        resultType:
+          type: string
+          enum: [boolean, int, float, string, array, map, any]
+        context:
+          $ref: "#/components/schemas/ExpressionContext"
+        functions:
+          $ref: "#/components/schemas/ExpressionFunctions"
+    ExpressionEvaluateRequest:
+      type: object
+      required: [source, context]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        dialect:
+          type: string
+          const: standard
+        resultType:
+          type: string
+          enum: [boolean, int, float, string, array, map, any]
+        context:
+          $ref: "#/components/schemas/ExpressionContext"
+        functions:
+          $ref: "#/components/schemas/ExpressionFunctions"
+    ExpressionError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - EXPR_SYNTAX
+            - EXPR_UNKNOWN_NAME
+            - EXPR_TYPE_ERROR
+            - EXPR_UNDEFINED_VALUE
+            - EXPR_NON_FINITE
+            - EXPR_BUDGET_EXCEEDED
+            - EXPR_TIMEOUT
+            - EXPR_PROTOCOL_ERROR
+        message:
+          type: string
+        field:
+          type: string
+    ExpressionValidateResult:
+      type: object
+      required: [valid, errors, warnings]
+      properties:
+        valid:
+          type: boolean
+        inferredType:
+          type: string
+          enum: [boolean, int, float, string, array, map, any, unknown]
+        normalizedSource:
+          type: [string, "null"]
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpressionError"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpressionError"
+        elapsedMicros:
+          type: integer
+          minimum: 0
+    ExpressionEvaluateResult:
+      type: object
+      required: [type, errors]
+      properties:
+        value: {}
+        type:
+          type: string
+          enum: [boolean, int, float, string, array, map, "null", "undefined"]
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpressionError"
+        elapsedMicros:
+          type: integer
+          minimum: 0
+    AuditEvent:
+      type: object
+      required: [id, at, action, resourceType, resourceId, outcome]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        actor:
+          $ref: "#/components/schemas/IdentityRef"
+        action:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type: string
+        outcome:
+          type: string
+          enum: [success, failure]
+        ip:
+          type: [string, "null"]
+        userAgent:
+          type: [string, "null"]
+        detail:
+          type: object
+          additionalProperties: true
+    AuditEventPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEvent"
+        nextCursor:
+          type: [string, "null"]
+    HealthStatus:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        uptimeSeconds:
+          type: integer
+          minimum: 0
+    ReadinessStatus:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not-ready]
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReadinessCheck"
+    ReadinessCheck:
+      type: object
+      required: [name, status]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ok, failed]
+        latencyMs:
+          type: integer
+          minimum: 0
+        message:
+          type: [string, "null"]
+    WorkflowDefinition:
+      $ref: ./schemas/workflow-definition.schema.json
+    WorkflowForm:
+      $ref: ./schemas/workflow-form.schema.json
+    ExpressionContext:
+      $ref: ./schemas/workflow-expression.schema.json#/$defs/context
+    ExpressionFunctions:
+      $ref: ./schemas/workflow-expression.schema.json#/$defs/functionsFile

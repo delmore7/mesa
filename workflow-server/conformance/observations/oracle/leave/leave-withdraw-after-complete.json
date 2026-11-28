@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "leave",
+  "scenarioId": "leave-withdraw-after-complete",
+  "title": "已完成实例不能撤回",
+  "generatedAt": "2026-10-25T01:19:20.700Z",
+  "trace": {
+    "instanceId": "b4c24b0a-b3a3-44ad-a068-1715ec3880be"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started",
+      "cc"
+    ],
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "完成后再撤回",
+      "backup": "u1",
+      "days": 2
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u1",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "cc",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u2",
+        "type": "personal",
+        "start": "2026-08-19",
+        "end": "2026-08-20",
+        "reason": "完成后再撤回",
+        "backup": "u1",
+        "days": 2
+      }
+    },
+    {
+      "id": "initiator-withdraws",
+      "action": "withdraw",
+      "actor": "u2",
+      "node": "end",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "withdrawn",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "cc",
+        "approved",
+        "cc",
+        "completed",
+        "withdrawn"
+      ],
+      "data": {
+        "applicant": "u2",
+        "type": "personal",
+        "start": "2026-08-19",
+        "end": "2026-08-20",
+        "reason": "完成后再撤回",
+        "backup": "u1",
+        "days": 2
+      }
+    }
+  ],
+  "final": {
+    "status": "withdrawn",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "完成后再撤回",
+      "backup": "u1",
+      "days": 2
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u2",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u1",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "cc",
+        "actor": "u4",
+        "nodeId": "end",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "withdrawn",
+        "actor": "u2",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cc",
+      "approved",
+      "cc",
+      "completed",
+      "withdrawn"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "initiator-withdraws",
+      "path": "error",
+      "expected": "INSTANCE_STATE_CONFLICT",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "withdrawn",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-withdraw-after-complete",
+    "title": "已完成实例不能撤回",
+    "suite": "leave",
+    "checks": 6,
+    "deviations": 2,
+    "harnessErrors": 0,
+    "instanceId": "b4c24b0a-b3a3-44ad-a068-1715ec3880be"
+  },
+  "errors": []
+}

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "expense",
+  "scenarioId": "expense-withdraw-not-initiator",
+  "title": "非发起人不能撤回",
+  "generatedAt": "2026-11-15T05:02:56.129Z",
+  "trace": {
+    "instanceId": "01a1dd96-486e-7233-8f4f-57bd56af0c5b"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "type": "travel",
+      "amount": 324,
+      "backup": "u5",
+      "reason": "出差交通费",
+      "applicant": "u1",
+      "occurredAt": "2026-08-15"
+    }
+  },
+  "steps": [
+    {
+      "id": "approver-withdraws",
+      "action": "withdraw",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 403,
+      "error": "FORBIDDEN",
+      "errorMessage": "Forbidden",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "type": "travel",
+      "amount": 324,
+      "backup": "u5",
+      "reason": "出差交通费",
+      "applicant": "u1",
+      "occurredAt": "2026-08-15"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "approver-withdraws",
+      "path": "error",
+      "expected": "FORBIDDEN",
+      "actual": "FORBIDDEN",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-withdraw-not-initiator",
+    "title": "非发起人不能撤回",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-486e-7233-8f4f-57bd56af0c5b"
+  },
+  "errors": []
+}

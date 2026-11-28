@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "id": "inst-2026-0040",
+      "businessKey": "CG-2026-0231",
+      "title": "采购 MacBook Pro 14 英寸",
+      "definitionKey": "purchase-approval",
+      "definitionVersion": "3.0.1",
+      "formKey": "purchase-form",
+      "formVersion": "3.0.1",
+      "status": "running",
+      "applicant": { "id": "u-1001", "name": "林晓" },
+      "currentNodeId": "approve-it",
+      "currentNodeName": "IT 资产审批",
+      "startedAt": "2026-10-23T03:22:00Z",
+      "updatedAt": "2026-10-24T06:05:00Z",
+      "completedAt": null
+    },
+    {
+      "id": "inst-2026-0036",
+      "businessKey": "BG-2026-0089",
+      "title": "Q4 团建费用预支",
+      "definitionKey": "budget-approval",
+      "definitionVersion": "1.4.0",
+      "formKey": "budget-form",
+      "formVersion": "1.4.0",
+      "status": "running",
+      "applicant": { "id": "u-1001", "name": "林晓" },
+      "currentNodeId": "approve-finance",
+      "currentNodeName": "财务复核",
+      "startedAt": "2026-10-22T01:10:00Z",
+      "updatedAt": "2026-10-24T02:35:00Z",
+      "completedAt": null
+    },
+    {
+      "id": "inst-2026-0033",
+      "businessKey": "TX-2026-0064",
+      "title": "差旅标准调整申请",
+      "definitionKey": "travel-approval",
+      "definitionVersion": "1.2.0",
+      "formKey": "travel-form",
+      "formVersion": "1.2.0",
+      "status": "running",
+      "applicant": { "id": "u-1001", "name": "林晓" },
+      "currentNodeId": "approve-admin",
+      "currentNodeName": "行政复核",
+      "startedAt": "2026-10-21T08:00:00Z",
+      "updatedAt": "2026-10-23T05:45:00Z",
+      "completedAt": null
+    }
+  ],
+  "nextCursor": null
+}

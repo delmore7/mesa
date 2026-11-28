@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "leave",
+  "scenarioId": "leave-withdraw-at-hr",
+  "title": "发起人撤回等待 HR 审批的实例",
+  "generatedAt": "2026-10-25T01:19:20.730Z",
+  "trace": {
+    "instanceId": "456ec6dc-f9ed-4629-8a66-c176d162a0b4"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u3",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-hr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u3",
+      "type": "annual",
+      "start": "2026-10-01",
+      "end": "2026-10-07",
+      "reason": "长假计划取消",
+      "backup": "u1",
+      "days": 7
+    }
+  },
+  "steps": [
+    {
+      "id": "initiator-withdraws",
+      "action": "withdraw",
+      "actor": "u3",
+      "node": "approve-hr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "withdrawn",
+        "currentNodeId": "approve-hr"
+      },
+      "timelineActions": [
+        "started",
+        "withdrawn"
+      ],
+      "data": {
+        "applicant": "u3",
+        "type": "annual",
+        "start": "2026-10-01",
+        "end": "2026-10-07",
+        "reason": "长假计划取消",
+        "backup": "u1",
+        "days": 7
+      }
+    }
+  ],
+  "final": {
+    "status": "withdrawn",
+    "currentNodeId": "approve-hr",
+    "data": {
+      "applicant": "u3",
+      "type": "annual",
+      "start": "2026-10-01",
+      "end": "2026-10-07",
+      "reason": "长假计划取消",
+      "backup": "u1",
+      "days": 7
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u3",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "withdrawn",
+        "actor": "u3",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "withdrawn"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-hr",
+      "actual": "approve-hr",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "data.days",
+      "expected": 7,
+      "actual": 7,
+      "ok": true
+    },
+    {
+      "scope": "initiator-withdraws",
+      "path": "status",
+      "expected": "withdrawn",
+      "actual": "withdrawn",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "withdrawn",
+      "actual": "withdrawn",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.withdrawn",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-withdraw-at-hr",
+    "title": "发起人撤回等待 HR 审批的实例",
+    "suite": "leave",
+    "checks": 6,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "456ec6dc-f9ed-4629-8a66-c176d162a0b4"
+  },
+  "errors": []
+}

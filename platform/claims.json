@@ -2073,6 +2073,37 @@
         "verify:docs"
       ],
       "note": "2026-11-28：契约文档补 SlotHandler 可用面表格（ctx 七字段 + db? 仅 afterCommit + call 三条运行期断言；无 store/notify/outbox/fetch）；审批插件的正确形态（spec+可选脚本、pack 只带声明式产物、CALL_IN_TRANSACTION 不开口子、不内建 approve/reject 语义）落档 approval-plugin-layering.md，防两套真相。"
+    },
+    {
+      "id": "L182",
+      "title": "工作流引擎内化口径反转：铁律 8 收编例外 + 决策文档 + 双形态登记",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-internalization.md#一句话",
+      "gates": [
+        "verify:docs"
+      ],
+      "note": "2026-11-28：用户决策（原 workflow-binding 外接路线改为完全内化、可插拔、迁移融合）。铁律 8 加『收编例外』口径注（收编不是重写：代码迁自 workflow-server/workbench，Apache-2.0，上游 commit 钉版）；workflow-binding 增内化部署形态章节（冻结契约不变、绑定资产 L16-L19 复用）；approval-plugin-layering §4 改双形态口径。版次归属挂起到 M3 前（M1/M2 引擎是独立进程，不进 modu-server 产物）。"
+    },
+    {
+      "id": "L183",
+      "title": "M1 收编：workflow-server/workbench vendored 进仓（断 studio 耦合、溯源钉版）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-internalization.md#M1",
+      "gates": [
+        "verify:docs",
+        "verify:workflow"
+      ],
+      "note": "2026-11-28：Apache-2.0 的 workflow-server（~32.5k 行）+ workflow-workbench（~23k 行）收编进 mesa 顶层（不进根 workspaces——依赖树不污染主 lockfile，M3 再定并轨）；workflow-studio 专有不进仓（其 AGENTS.md 硬边界）；LICENSE/NOTICE/边界文档随仓保留；VENDORED.md 钉上游 commit；根编排脚本 workflow:install/up/test/migrate。"
+    },
+    {
+      "id": "L184",
+      "title": "M2 可插拔部署 + verify:workflow 双层门禁（零网络层 + modu↔engine 回路层）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-internalization.md#M2",
+      "gates": [
+        "verify:workflow"
+      ],
+      "note": "2026-11-28：verify:workflow = 零网络层（contracts/conformance/单测，常跑）+ 回路层（真跑双进程：modu IdP RS256/JWKS → engine AUTH_JWKS_URL 验签 → 发起实例 → HMAC webhook 回调 modu → 状态列 transition → reconcile 对账），PGlite socket 供引擎 Postgres 协议、零 docker 零外网；进 verify-all EXCLUDED（双进程+端口，理由在案）。"
     }
   ]
 }

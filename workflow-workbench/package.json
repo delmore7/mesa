@@ -1,0 +1,37 @@
+{
+  "name": "workflow-workbench",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/ensure-port.mjs 5175 workflow-workbench && npm run dev -w @workflow/pc",
+    "dev:pc": "node scripts/ensure-port.mjs 5175 workflow-workbench && npm run dev -w @workflow/pc",
+    "dev:mock": "node scripts/ensure-port.mjs 5175 workflow-workbench && VITE_USE_MOCK=true npm run dev -w @workflow/pc",
+    "dev:h5": "node scripts/ensure-port.mjs 5185 workflow-workbench && npm run dev -w @workflow/h5",
+    "dev:h5:mock": "node scripts/ensure-port.mjs 5185 workflow-workbench && VITE_USE_MOCK=true npm run dev -w @workflow/h5",
+    "build:pc": "npm run build -w @workflow/pc",
+    "build:h5": "npm run build -w @workflow/h5",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node --test packages/form-runtime/test/*.test.ts",
+    "check": "node scripts/check.mjs",
+    "token": "node scripts/dev-token.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "embed:build": "npm run build -w @workflow/embed",
+    "embed:demo": "npm run embed:build && cp apps/embed/demo/index.html apps/embed/dist/index.html && python3 -m http.server 5181 --bind 127.0.0.1 --directory apps/embed/dist"
+  },
+  "devDependencies": {
+    "jose": "^6.2.13",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3",
+    "vue-tsc": "3.3.13"
+  }
+}

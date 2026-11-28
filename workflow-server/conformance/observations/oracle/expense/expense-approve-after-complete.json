@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-approve-after-complete",
+  "title": "已完成实例不能再审批",
+  "generatedAt": "2026-10-25T01:19:20.514Z",
+  "trace": {
+    "instanceId": "dfd258e1-a10b-4cf7-ac4f-82c1cc0e9239"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 322,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-fin"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 322,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    },
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": "approve-fin",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u1",
+        "type": "travel",
+        "reason": "出差交通费",
+        "amount": 322,
+        "occurredAt": "2026-08-15",
+        "backup": "u5"
+      }
+    },
+    {
+      "id": "approve-again",
+      "action": "approve",
+      "actor": "u4",
+      "node": "approve-fin",
+      "httpStatus": 400,
+      "error": "INSTANCE_STATE_CONFLICT",
+      "errorMessage": "approve is only valid for a waiting run",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 322,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u5",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "approved",
+        "actor": "u4",
+        "nodeId": "approve-fin",
+        "opinion": "同意"
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "end",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "approve-again",
+      "path": "error",
+      "expected": "INSTANCE_STATE_CONFLICT",
+      "actual": "INSTANCE_STATE_CONFLICT",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-approve-after-complete",
+    "title": "已完成实例不能再审批",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "dfd258e1-a10b-4cf7-ac4f-82c1cc0e9239"
+  },
+  "errors": []
+}

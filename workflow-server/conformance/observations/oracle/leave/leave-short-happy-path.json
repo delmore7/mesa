@@ -1,0 +1,316 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "leave",
+  "scenarioId": "leave-short-happy-path",
+  "title": "两天请假由主管审批通过",
+  "generatedAt": "2026-10-25T01:19:20.634Z",
+  "trace": {
+    "instanceId": "61fabeed-3710-4e4b-b0dd-948eb03180e9"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started",
+      "cc"
+    ],
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "家中有事，请假两天",
+      "backup": "u1",
+      "days": 2
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u1",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "cc",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u2",
+        "type": "personal",
+        "start": "2026-08-19",
+        "end": "2026-08-20",
+        "reason": "家中有事，请假两天",
+        "backup": "u1",
+        "days": 2
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u2",
+      "type": "personal",
+      "start": "2026-08-19",
+      "end": "2026-08-20",
+      "reason": "家中有事，请假两天",
+      "backup": "u1",
+      "days": 2
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u2",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u1",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "cc",
+        "actor": "u4",
+        "nodeId": "end",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cc",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {
+      "u2": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": true
+      },
+      "u1": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      },
+      "u3": {
+        "todo": false,
+        "done": false,
+        "cc": true,
+        "mine": false
+      },
+      "u4": {
+        "todo": false,
+        "done": false,
+        "cc": true,
+        "mine": false
+      },
+      "u5": {
+        "todo": false,
+        "done": false,
+        "cc": false,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "data.days",
+      "expected": 2,
+      "actual": 2,
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.approved",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.cc",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.completed",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u2.mine",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u2.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u2.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u2.cc",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u1.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u3.cc",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u4.cc",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-short-happy-path",
+    "title": "两天请假由主管审批通过",
+    "suite": "leave",
+    "checks": 22,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "61fabeed-3710-4e4b-b0dd-948eb03180e9"
+  },
+  "errors": []
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@workflow/embed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web Component + iframe embed shell for Workflow Workbench.",
+  "files": ["dist"],
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5"
+  }
+}

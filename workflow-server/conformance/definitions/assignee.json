@@ -1,0 +1,46 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "assignee-form",
+    "name": "受派人套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500, "x-wf": { "widget": "textarea", "label": "事由" } }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        { "type": "section", "title": "申请信息", "fields": ["reason"] }
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": "1.0",
+    "key": "assignee-flow",
+    "name": "受派人套件流程（conformance）",
+    "version": "1.0.0",
+    "description": "表达式受派人：MBEL 表达式求值结果（用户 id）作为审批人",
+    "settings": { "initiatorRoles": ["member", "employee"] },
+    "form": { "key": "assignee-form", "version": "1.0.0" },
+    "nodes": [
+      { "id": "start", "type": "start", "name": "开始" },
+      {
+        "id": "approve-expr", "type": "approval", "name": "表达式审批",
+        "config": {
+          "assignee": { "source": "expression", "expression": { "schemaVersion": "1.0", "dialect": "standard", "source": "\"{u5}\"", "resultType": "any" } },
+          "mode": "any",
+          "operations": { "approve": true, "reject": true }
+        }
+      },
+      { "id": "end", "type": "end", "name": "结束" }
+    ],
+    "edges": [
+      { "id": "e1", "source": "start", "target": "approve-expr" },
+      { "id": "e2", "source": "approve-expr", "target": "end" }
+    ]
+  }
+}

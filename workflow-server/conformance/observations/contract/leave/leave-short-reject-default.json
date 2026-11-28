@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "leave",
+  "scenarioId": "leave-short-reject-default",
+  "title": "主管驳回未指定回退节点",
+  "generatedAt": "2026-11-15T05:02:56.665Z",
+  "trace": {
+    "instanceId": "01a1dd96-4a7c-768d-a6cd-b63d5073bc34"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "驳回终止测试",
+      "applicant": "u2"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-rejects",
+      "action": "reject",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "rejected",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "rejected"
+      ],
+      "data": {
+        "end": "2026-08-20",
+        "days": 2,
+        "type": "personal",
+        "start": "2026-08-19",
+        "backup": "u1",
+        "reason": "驳回终止测试",
+        "applicant": "u2"
+      }
+    }
+  ],
+  "final": {
+    "status": "rejected",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "end": "2026-08-20",
+      "days": 2,
+      "type": "personal",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "驳回终止测试",
+      "applicant": "u2"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "rejected",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "rejected"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-rejects",
+      "path": "status",
+      "expected": "rejected",
+      "actual": "rejected",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "rejected",
+      "actual": "rejected",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-short-reject-default",
+    "title": "主管驳回未指定回退节点",
+    "suite": "leave",
+    "checks": 4,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4a7c-768d-a6cd-b63d5073bc34"
+  },
+  "errors": []
+}

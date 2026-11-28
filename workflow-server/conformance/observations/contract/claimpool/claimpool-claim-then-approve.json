@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "claimpool",
+  "scenarioId": "claimpool-claim-then-approve",
+  "title": "候选成员认领后完成审批",
+  "generatedAt": "2026-11-15T05:02:55.700Z",
+  "trace": {
+    "instanceId": "01a1dd96-46a3-70ea-8a3b-6e5754df7525"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-pool"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "认领池对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-claims",
+      "action": "claim",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-pool"
+      },
+      "timelineActions": [
+        "started",
+        "task-claimed"
+      ],
+      "data": {
+        "reason": "认领池对拍"
+      }
+    },
+    {
+      "id": "manager-approves-after-claim",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "task-claimed",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "reason": "认领池对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "认领池对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "task-claimed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-pool",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-pool",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "task-claimed",
+      "approved",
+      "completed"
+    ],
+    "views": {
+      "u5": {
+        "todo": false,
+        "done": true,
+        "cc": false,
+        "mine": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    },
+    {
+      "scope": "manager-claims",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "manager-claims",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-after-claim",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-after-claim",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "task-claimed",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "task-claimed",
+        "approved",
+        "completed"
+      ],
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.todo",
+      "expected": false,
+      "actual": false,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "views.u5.done",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "claimpool-claim-then-approve",
+    "title": "候选成员认领后完成审批",
+    "suite": "claimpool",
+    "checks": 11,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-46a3-70ea-8a3b-6e5754df7525"
+  },
+  "errors": []
+}

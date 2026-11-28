@@ -1,0 +1,467 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "baseUrl": "http://127.0.0.1:8091",
+  "startedAt": "2026-11-15T05:02:55.162Z",
+  "finishedAt": "2026-11-15T05:02:57.693Z",
+  "totals": {
+    "scenarios": 50,
+    "passed": 35,
+    "withDeviations": 15,
+    "checks": 403,
+    "deviations": 77,
+    "harnessErrors": 0
+  },
+  "scenarios": [
+    {
+      "id": "assignee-expression-approval",
+      "title": "表达式受派人命中真实用户并完成审批",
+      "suite": "assignee",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4563-7714-8721-5c5e47fd04fd"
+    },
+    {
+      "id": "assignee-expression-nonassignee-blocked",
+      "title": "表达式未命中的用户不能审批",
+      "suite": "assignee",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4593-7940-88b5-95ea489d5ce0"
+    },
+    {
+      "id": "capability-suspend-blocks-approval",
+      "title": "挂起后审批被拒，恢复后可通过",
+      "suite": "capability",
+      "checks": 11,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-45c4-7f82-b948-7fdec8c5fc8d"
+    },
+    {
+      "id": "capability-suspend-repeat-conflict",
+      "title": "重复挂起返回冲突",
+      "suite": "capability",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-45fa-7de2-bf8d-296dc6417f03"
+    },
+    {
+      "id": "capability-migrate-running",
+      "title": "运行中实例迁移到新版本并继续审批",
+      "suite": "capability",
+      "checks": 10,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-461f-7a71-b343-55c49b1e7ef6"
+    },
+    {
+      "id": "capability-migrate-suspended",
+      "title": "挂起实例可迁移，恢复后按新版本推进",
+      "suite": "capability",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4649-7b70-9c8e-582dab47aae6"
+    },
+    {
+      "id": "capability-terminate",
+      "title": "管理终止进入 cancelled 终态并落审计事件",
+      "suite": "capability",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4675-78e8-9eb3-69bbd4a978ad"
+    },
+    {
+      "id": "claimpool-claim-then-approve",
+      "title": "候选成员认领后完成审批",
+      "suite": "claimpool",
+      "checks": 11,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-46a3-70ea-8a3b-6e5754df7525"
+    },
+    {
+      "id": "claimpool-nonmember-blocked",
+      "title": "非候选成员不能认领也不能审批",
+      "suite": "claimpool",
+      "checks": 8,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-46d7-7b73-b373-d09ad4f65c43"
+    },
+    {
+      "id": "claimpool-auto-claim-on-approve",
+      "title": "候选成员直接审批时自动认领",
+      "suite": "claimpool",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-46fe-7180-bf10-d8789ada189b"
+    },
+    {
+      "id": "delegation-rewrites-assignee",
+      "title": "委托生效：任务落给代理人 u4，u5 无待办",
+      "suite": "delegation",
+      "checks": 11,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-472f-7afd-b181-3670b0dec1ba"
+    },
+    {
+      "id": "expense-happy-path",
+      "title": "费用报销两级审批通过",
+      "suite": "expense",
+      "checks": 22,
+      "deviations": 10,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-477d-7952-88a7-6341b9024604"
+    },
+    {
+      "id": "expense-opinion-required",
+      "title": "主管审批缺少意见被拒绝",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 1,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-47da-7202-9d99-fa1c05a2b01c"
+    },
+    {
+      "id": "expense-wrong-approver",
+      "title": "非当前审批人不能审批",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-47f2-7dc0-86f7-6f10b8cc03d0"
+    },
+    {
+      "id": "expense-approve-after-complete",
+      "title": "已完成实例不能再审批",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 1,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-480a-793d-918d-ab256963473b"
+    },
+    {
+      "id": "expense-withdraw-waiting",
+      "title": "发起人撤回审批中的实例",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-484f-7b79-b97f-f6dcca8a9c25"
+    },
+    {
+      "id": "expense-withdraw-not-initiator",
+      "title": "非发起人不能撤回",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-486e-7233-8f4f-57bd56af0c5b"
+    },
+    {
+      "id": "expense-cancel",
+      "title": "取消审批中的实例",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4883-7c29-98e8-cc7bb29774b1"
+    },
+    {
+      "id": "expense-missing-required-field",
+      "title": "缺少必填字段不能发起",
+      "suite": "expense",
+      "checks": 1,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": null
+    },
+    {
+      "id": "expense-unknown-field",
+      "title": "表单未知字段应被拒绝",
+      "suite": "expense",
+      "checks": 1,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": null
+    },
+    {
+      "id": "expense-dedup-once",
+      "title": "相同申请重复发起应被去重",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-48a6-74c5-b8ad-3d4220cf41de"
+    },
+    {
+      "id": "expense-reject-default",
+      "title": "主管驳回且未指定回退节点",
+      "suite": "expense",
+      "checks": 5,
+      "deviations": 3,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-48bc-7c4a-bf7b-bef2465d3fd1"
+    },
+    {
+      "id": "expense-reject-target",
+      "title": "财务驳回到主管节点",
+      "suite": "expense",
+      "checks": 7,
+      "deviations": 3,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-48d5-7ce2-a45d-f9a35c5fb6ff"
+    },
+    {
+      "id": "inclusive-single-branch",
+      "title": "条件为假时仅主管分支激活，join 单分支即过",
+      "suite": "inclusive",
+      "checks": 7,
+      "deviations": 6,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4903-749b-b120-cb10a07e0fd0"
+    },
+    {
+      "id": "inclusive-both-branches",
+      "title": "条件为真时两分支同开，join 等待全部",
+      "suite": "inclusive",
+      "checks": 9,
+      "deviations": 7,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-491b-77e2-abd2-acffcb376541"
+    },
+    {
+      "id": "leave-short-happy-path",
+      "title": "两天请假由主管审批通过",
+      "suite": "leave",
+      "checks": 22,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4953-7cce-b177-04f71d1f18ad"
+    },
+    {
+      "id": "leave-short-other-manager",
+      "title": "另一位主管审批通过",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 4,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-49b7-7417-ad97-22b0ed445ffc"
+    },
+    {
+      "id": "leave-long-routes-to-hr",
+      "title": "五天请假路由到 HR 审批",
+      "suite": "leave",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-49d0-7f57-b127-24c309b11be2"
+    },
+    {
+      "id": "leave-manager-opinion-required",
+      "title": "主管审批缺少意见被拒绝",
+      "suite": "leave",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-49f3-70a3-93cd-af79adb7c20e"
+    },
+    {
+      "id": "leave-transfer-any-mode",
+      "title": "任意模式审批节点转交",
+      "suite": "leave",
+      "checks": 8,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4a0c-76de-a75c-6e37c4753f05"
+    },
+    {
+      "id": "leave-withdraw-after-complete",
+      "title": "已完成实例不能撤回",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4a2e-7b6c-ad45-688764db189c"
+    },
+    {
+      "id": "leave-computed-days",
+      "title": "请假天数由表达式计算",
+      "suite": "leave",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4a57-73ba-ab72-c0faaa9e9073"
+    },
+    {
+      "id": "leave-short-reject-default",
+      "title": "主管驳回未指定回退节点",
+      "suite": "leave",
+      "checks": 4,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4a7c-768d-a6cd-b63d5073bc34"
+    },
+    {
+      "id": "leave-withdraw-at-hr",
+      "title": "发起人撤回等待 HR 审批的实例",
+      "suite": "leave",
+      "checks": 6,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4a9c-7b69-ade0-53a4ba837526"
+    },
+    {
+      "id": "message-delivery-continues",
+      "title": "投递匹配消息回填数据并完成流程",
+      "suite": "message",
+      "checks": 10,
+      "deviations": 8,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4aca-7563-a2c0-b9c3d4033f76"
+    },
+    {
+      "id": "message-wrong-name-conflict",
+      "title": "投递不匹配的消息名返回冲突",
+      "suite": "message",
+      "checks": 9,
+      "deviations": 6,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4ae2-7195-9052-70199df603ba"
+    },
+    {
+      "id": "message-before-wait-conflict",
+      "title": "实例未停在消息节点时投递返回冲突",
+      "suite": "message",
+      "checks": 9,
+      "deviations": 6,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4afc-7346-a3c1-543aa8078bf3"
+    },
+    {
+      "id": "message-global-route-by-businesskey",
+      "title": "全局消息路由按 businessKey 定位等待实例",
+      "suite": "message",
+      "checks": 9,
+      "deviations": 7,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4b16-7cd1-b67e-047b800a7d03"
+    },
+    {
+      "id": "procurement-small-amount",
+      "title": "小额采购直通合同审批",
+      "suite": "procurement",
+      "checks": 14,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4b3e-73df-b6f8-f5742cbdd1f7"
+    },
+    {
+      "id": "procurement-equipment-parallel",
+      "title": "设备采购并行技术评审与会签",
+      "suite": "procurement",
+      "checks": 19,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4b8b-7d28-b02a-301a7388f8df"
+    },
+    {
+      "id": "procurement-service-bid",
+      "title": "服务采购走招标评审",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4bff-7f76-9228-5595b46b7f0b"
+    },
+    {
+      "id": "procurement-construction-cost",
+      "title": "工程采购走造价评审",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4c55-7f75-94a0-c000ec161721"
+    },
+    {
+      "id": "procurement-boss-level",
+      "title": "十万采购由董事长批复",
+      "suite": "procurement",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4cad-74c1-87b1-3bbe65f48c48"
+    },
+    {
+      "id": "procurement-withdraw-approval",
+      "title": "会签人在节点未结束前撤回自己的同意",
+      "suite": "procurement",
+      "checks": 15,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4cfb-70d6-8925-9f61ba0b5c9e"
+    },
+    {
+      "id": "procurement-field-writeback",
+      "title": "法务与财务审批回写申请单字段",
+      "suite": "procurement",
+      "checks": 9,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4d96-7e47-b7cb-0c6e7ec7aec9"
+    },
+    {
+      "id": "procurement-dept-opinion-required",
+      "title": "部门审批缺少意见被拒绝",
+      "suite": "procurement",
+      "checks": 5,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4de0-754d-9ede-35dee48fb33d"
+    },
+    {
+      "id": "procurement-all-signatory-partial",
+      "title": "会签未全部同意时节点不前进",
+      "suite": "procurement",
+      "checks": 7,
+      "deviations": 0,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4df4-76fe-899b-c588d9cbfd8c"
+    },
+    {
+      "id": "subprocess-completes-parent",
+      "title": "子实例完成回写输出，父实例继续到结束",
+      "suite": "subprocess",
+      "checks": 10,
+      "deviations": 8,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4e43-751e-9dfe-0fb36930f307"
+    },
+    {
+      "id": "subprocess-child-approval-completes",
+      "title": "子实例由表达式链路推进到完成（直接对拍子定义）",
+      "suite": "subprocess",
+      "checks": 7,
+      "deviations": 5,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4e72-78c8-adbb-a5d3d896438f"
+    },
+    {
+      "id": "subprocess-child-reject",
+      "title": "子实例驳回释放（直接对拍子定义的驳回路径）",
+      "suite": "subprocess",
+      "checks": 4,
+      "deviations": 2,
+      "harnessErrors": 0,
+      "instanceId": "01a1dd96-4e89-7292-a2f2-5a08cda8dde2"
+    }
+  ]
+}

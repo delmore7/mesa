@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "capability",
+  "scenarioId": "capability-migrate-running",
+  "title": "运行中实例迁移到新版本并继续审批",
+  "generatedAt": "2026-11-15T05:02:55.559Z",
+  "trace": {
+    "instanceId": "01a1dd96-461f-7a71-b343-55c49b1e7ef6"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "迁移对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "migrate-same-version",
+      "action": "migrate",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 409,
+      "error": "SAME_VERSION",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "migrate-to-prev",
+      "action": "migrate",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "migrated"
+      ],
+      "data": {
+        "reason": "迁移对拍"
+      }
+    },
+    {
+      "id": "manager-approves-on-new-version",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "migrated",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "reason": "迁移对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "迁移对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "migrated",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "migrated",
+      "approved",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "migrate-same-version",
+      "path": "error",
+      "expected": "SAME_VERSION",
+      "actual": "SAME_VERSION",
+      "ok": true
+    },
+    {
+      "scope": "migrate-to-prev",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "migrate-to-prev",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-on-new-version",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-on-new-version",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "migrated",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "migrated",
+        "approved",
+        "completed"
+      ],
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "capability-migrate-running",
+    "title": "运行中实例迁移到新版本并继续审批",
+    "suite": "capability",
+    "checks": 10,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-461f-7a71-b343-55c49b1e7ef6"
+  },
+  "errors": []
+}

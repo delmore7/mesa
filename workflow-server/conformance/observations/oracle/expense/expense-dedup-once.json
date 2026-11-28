@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-dedup-once",
+  "title": "相同申请重复发起应被去重",
+  "generatedAt": "2026-10-25T01:19:20.568Z",
+  "trace": {
+    "instanceId": "0f57f3f3-7f0b-44da-8f58-f848043559f1"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 328,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    }
+  },
+  "steps": [
+    {
+      "id": "start-again",
+      "action": "start",
+      "actor": "u1",
+      "httpStatus": 201,
+      "error": null,
+      "errorMessage": null,
+      "startedInstanceId": "c50a2d05-8db8-4ab3-be5a-613335d4013a"
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "applicant": "u1",
+      "type": "travel",
+      "reason": "出差交通费",
+      "amount": 328,
+      "occurredAt": "2026-08-15",
+      "backup": "u5"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u1",
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "start-again",
+      "path": "error",
+      "expected": "DUPLICATE_INSTANCE",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-dedup-once",
+    "title": "相同申请重复发起应被去重",
+    "suite": "expense",
+    "checks": 5,
+    "deviations": 1,
+    "harnessErrors": 0,
+    "instanceId": "0f57f3f3-7f0b-44da-8f58-f848043559f1"
+  },
+  "errors": []
+}

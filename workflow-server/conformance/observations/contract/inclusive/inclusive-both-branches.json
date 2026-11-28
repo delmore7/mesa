@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "inclusive",
+  "scenarioId": "inclusive-both-branches",
+  "title": "条件为真时两分支同开，join 等待全部",
+  "generatedAt": "2026-11-15T05:02:56.321Z",
+  "trace": {
+    "instanceId": "01a1dd96-491b-77e2-abd2-acffcb376541"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "fork"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "amount": 2000,
+      "reason": "双分支对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "finance-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "fork"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "amount": 2000,
+        "reason": "双分支对拍"
+      }
+    },
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "fork",
+    "data": {
+      "amount": 2000,
+      "reason": "双分支对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000004",
+        "nodeId": "approve-fin",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-fin",
+      "actual": "fork",
+      "ok": false
+    },
+    {
+      "scope": "finance-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "finance-approves",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "fork",
+      "ok": false
+    },
+    {
+      "scope": "manager-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "manager-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": null,
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "running",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "fork",
+      "ok": false
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved"
+      ],
+      "ok": false
+    }
+  ],
+  "summary": {
+    "id": "inclusive-both-branches",
+    "title": "条件为真时两分支同开，join 等待全部",
+    "suite": "inclusive",
+    "checks": 9,
+    "deviations": 7,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-491b-77e2-abd2-acffcb376541"
+  },
+  "errors": []
+}

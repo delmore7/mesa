@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "capability",
+  "scenarioId": "capability-terminate",
+  "title": "管理终止进入 cancelled 终态并落审计事件",
+  "generatedAt": "2026-11-15T05:02:55.632Z",
+  "trace": {
+    "instanceId": "01a1dd96-4675-78e8-9eb3-69bbd4a978ad"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "管理终止对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "admin-terminates",
+      "action": "terminate",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "failed",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "cancelled"
+      ],
+      "data": {
+        "reason": "管理终止对拍"
+      }
+    },
+    {
+      "id": "manager-approve-after-terminate",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "INSTANCE_STATE_CONFLICT",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    }
+  ],
+  "final": {
+    "status": "failed",
+    "currentNodeId": "approve-mgr",
+    "data": {
+      "reason": "管理终止对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cancelled",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cancelled"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "admin-terminates",
+      "path": "status",
+      "expected": "failed",
+      "actual": "failed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approve-after-terminate",
+      "path": "error",
+      "expected": "INSTANCE_STATE_CONFLICT",
+      "actual": "INSTANCE_STATE_CONFLICT",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "failed",
+      "actual": "failed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "cancelled"
+      ],
+      "actual": [
+        "started",
+        "cancelled"
+      ],
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "capability-terminate",
+    "title": "管理终止进入 cancelled 终态并落审计事件",
+    "suite": "capability",
+    "checks": 7,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4675-78e8-9eb3-69bbd4a978ad"
+  },
+  "errors": []
+}

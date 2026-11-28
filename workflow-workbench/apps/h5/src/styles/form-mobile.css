@@ -1,0 +1,202 @@
+/*
+ * Mobile skin for the shared runtime form.
+ * The H5 app owns this skin; the renderer stays host-agnostic.
+ */
+
+.m-form .wf-form {
+  --wf-control-height: 46px;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.m-form .wf-section {
+  padding: 2px 0 20px;
+}
+
+.m-form .wf-section + .wf-section,
+.m-form .wf-section + .wf-divider + .wf-section {
+  padding-top: 18px;
+}
+
+.m-form .wf-section__header {
+  margin-bottom: 14px;
+}
+
+.m-form .wf-section__title {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+
+.m-form .wf-section__description {
+  margin-left: 11px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.m-form .wf-grid,
+.m-form .wf-grid--1 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.m-form .wf-field,
+.m-form .wf-field--wide {
+  grid-column: span 1;
+}
+
+.m-form .wf-label {
+  min-height: 22px;
+  margin-bottom: 7px;
+  color: var(--m-text-2);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.m-form .wf-label__text {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.m-form .wf-control {
+  height: var(--wf-control-height);
+  padding: 0 12px;
+  border-radius: var(--m-radius);
+  font-size: 16px;
+}
+
+.m-form .wf-textarea {
+  min-height: 108px;
+  padding: 11px 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.m-form .wf-select {
+  font-size: 16px;
+}
+
+.m-form .wf-select--multiple {
+  padding: 6px;
+}
+
+.m-form .wf-static {
+  min-height: var(--wf-control-height);
+  padding: 11px 12px;
+  border-radius: var(--m-radius);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.m-form .wf-help {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.m-form .wf-counter {
+  font-size: 11.5px;
+}
+
+.m-form .wf-error {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.m-form .wf-lock {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  line-height: 17px;
+}
+
+.m-form .wf-choice-group {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: var(--wf-control-height);
+  padding: 4px 12px;
+  border-radius: var(--m-radius);
+}
+
+.m-form .wf-choice {
+  min-height: 46px;
+  gap: 10px;
+  color: var(--m-text);
+  font-size: 15px;
+}
+
+.m-form .wf-choice + .wf-choice {
+  border-top: 1px solid var(--m-border);
+}
+
+.m-form .wf-choice input {
+  width: 20px;
+  height: 20px;
+}
+
+.m-form .wf-person {
+  gap: 9px;
+}
+
+.m-form .wf-person__chips {
+  gap: 7px;
+}
+
+.m-form .wf-chip {
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.m-form .wf-chip__remove {
+  width: 22px;
+  height: 22px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.m-form .wf-picker__input {
+  padding-right: 34px;
+}
+
+.m-form .wf-picker__menu {
+  max-height: 42dvh;
+  padding: 5px;
+  border-radius: var(--m-radius);
+  box-shadow: var(--m-shadow-float);
+}
+
+.m-form .wf-picker__option {
+  min-height: 46px;
+  padding: 11px 10px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+.m-form .wf-picker__empty {
+  padding: 12px 10px;
+  font-size: 13px;
+}
+
+.m-form .wf-upload {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--m-radius);
+  font-size: 13.5px;
+}
+
+.m-form .wf-attachments {
+  gap: 9px;
+}
+
+.m-form .wf-attachments__list {
+  gap: 7px;
+}
+
+.m-form .wf-attachment-error {
+  font-size: 12px;
+}
+
+.m-form .wf-divider {
+  margin: 8px 0 20px;
+}

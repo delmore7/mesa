@@ -145,6 +145,9 @@ const unclaimed = Object.keys(pkg.scripts).filter((name) => name.startsWith("ver
  */
 const EXEMPT = new Map([
   ["verify:formal", "需要 Java（TLC 模型检查）；可用 MODU_TLC_OPTIONAL=1 显式降级"],
+  // 工作流引擎内化（L184）：双进程回路（PGlite socket + engine api + modu serve）+ 需先 workflow:install；
+  // 慢且占端口 → 按需跑（改 vendored 引擎/绑定链时必跑）；零网络层由 workflow:test 常跑。
+  ["verify:workflow", "双进程回路（PGlite socket + engine api + modu serve）且需先 workflow:install；慢、占端口；按需跑"],
   // 版次机制冻结（2026-11-18，L145/L146）：缺省 enterprise、永不构建社区版；两版自包含构建
   // 成本高且日常不产 dist-community。改 seam/常量/版次机制时手动跑（AGENTS §七 版次构建纪律）。
   ["verify:edition-build", "版次机制冻结（2026-11-18）：缺省 enterprise、永不构建社区版；改 seam/常量时手动跑"],

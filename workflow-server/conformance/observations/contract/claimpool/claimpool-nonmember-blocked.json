@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "claimpool",
+  "scenarioId": "claimpool-nonmember-blocked",
+  "title": "非候选成员不能认领也不能审批",
+  "generatedAt": "2026-11-15T05:02:55.739Z",
+  "trace": {
+    "instanceId": "01a1dd96-46d7-7b73-b373-d09ad4f65c43"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-pool"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "越权对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "nonmember-claims",
+      "action": "claim",
+      "actor": "u4",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "nonmember-approves",
+      "action": "approve",
+      "actor": "u4",
+      "node": null,
+      "httpStatus": 409,
+      "error": "NOT_PENDING_APPROVER",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "manager-claims-and-approves",
+      "action": "claim",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-pool"
+      },
+      "timelineActions": [
+        "started",
+        "task-claimed"
+      ],
+      "data": {
+        "reason": "越权对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "approve-pool",
+    "data": {
+      "reason": "越权对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "task-claimed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-pool",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "task-claimed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    },
+    {
+      "scope": "nonmember-claims",
+      "path": "error",
+      "expected": "NOT_PENDING_APPROVER",
+      "actual": "NOT_PENDING_APPROVER",
+      "ok": true
+    },
+    {
+      "scope": "nonmember-approves",
+      "path": "error",
+      "expected": "NOT_PENDING_APPROVER",
+      "actual": "NOT_PENDING_APPROVER",
+      "ok": true
+    },
+    {
+      "scope": "manager-claims-and-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "manager-claims-and-approves",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "claimpool-nonmember-blocked",
+    "title": "非候选成员不能认领也不能审批",
+    "suite": "claimpool",
+    "checks": 8,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-46d7-7b73-b373-d09ad4f65c43"
+  },
+  "errors": []
+}

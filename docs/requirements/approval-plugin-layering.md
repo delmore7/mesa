@@ -46,8 +46,9 @@ pack v1 明确拒绝携带 `scripts/extensions` 贡献（`PACK_PLUGIN_UNSUPPORTE
    **不为插件开口子**——`CALL_IN_TRANSACTION` 拒绝必须继续有效（workflow-binding §5 同一口径）。
 2. **物料与命令名不内建 `approve/reject/待办` 语义**：已登记的零成本约束
    （relations-aggregation-forms-roadmap §1.3）；将来接外部引擎时不会出现两套并行真相。
-3. **内置 DSL 与外部引擎共用同一形状**：一行投影状态列 + 一条回传命令。外部引擎接入时
-   应用侧配置不变，只是状态来源从本地实例表换成引擎 webhook（workflow-binding §5/§7 已铺）。
+3. **内置 DSL 与外部引擎共用同一形状**：一行投影状态列 + 一条回传命令。引擎接入时
+   应用侧配置不变，只是状态来源从本地实例表换成引擎状态——外接形态走引擎 webhook（workflow-binding §5/§7），
+   **内化形态（L182）引擎收编进仓后同一形状成立**，仅部署拓扑从跨主机变回环。
 4. **审批人动态解析**这类纯代码逻辑进 `.modu/scripts/`（SlotHandler 返回步骤所需数据或经
    `patch` 回填），审批**决策本身**永远在引擎/内核里——插件算参数，不算结论。
 

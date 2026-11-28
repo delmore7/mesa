@@ -1,0 +1,19 @@
+{
+  "name": "@workflow/sdk",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Generated TypeScript client pinned to the workflow-server contract version.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "generate": "node ../../scripts/gen-sdk.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

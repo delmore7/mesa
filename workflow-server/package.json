@@ -1,0 +1,45 @@
+{
+  "name": "workflow-server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @workflow/engine && npm run build -w @workflow/persistence && npm run build -w @workflow/providers && npm run build -w @workflow/expression-mbel && npm run build -w @workflow/api && npm run build -w @workflow/worker && npm run gen:sdk",
+    "api:dev": "node scripts/ensure-port.mjs 8090 workflow-server && npm run dev -w @workflow/api",
+    "api:start": "node scripts/ensure-port.mjs 8090 workflow-server && npm run start -w @workflow/api",
+    "api:token": "npm run token -w @workflow/api",
+    "api:smoke": "node apps/api/test/smoke.mjs",
+    "db:migrate": "npm run migrate -w @workflow/persistence",
+    "db:seed": "npm run seed -w @workflow/persistence",
+    "contracts:check": "node contracts/scripts/check.mjs",
+    "contracts:lint": "redocly lint contracts/openapi.yaml",
+    "conformance:check": "node conformance/runner/check.mjs",
+    "conformance:oracle": "node conformance/runner/run.mjs",
+    "conformance:compare": "node conformance/runner/compare.mjs",
+    "test": "npm run contracts:check && npm run contracts:lint && npm run conformance:check && npm test -w @workflow/engine && npm test -w @workflow/providers && npm test -w @workflow/expression-mbel && npm test -w @workflow/sdk",
+    "dev:pg": "node scripts/dev-pg.mjs",
+    "test:expression": "npm test -w @workflow/expression-mbel",
+    "test:auth": "npm run build -w @workflow/api && node --test apps/api/test/jwt.test.mjs",
+    "conformance:contract": "node conformance/runner/run.mjs --adapter=contract",
+    "gen:sdk": "node scripts/gen-sdk.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.11",
+    "@electric-sql/pglite-socket": "^0.2.14",
+    "@redocly/cli": "^2.71.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^10.3.0"
+  }
+}

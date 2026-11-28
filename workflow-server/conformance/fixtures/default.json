@@ -1,0 +1,20 @@
+{
+  "name": "default",
+  "description": "People used by the approval scenarios. Role names mirror the oracle definitions; the contract implementation resolves them through its directory provider.",
+  "people": [
+    { "id": "u1", "name": "李尔", "roles": ["manager", "employee"] },
+    { "id": "u2", "name": "王明", "roles": ["hr", "employee"] },
+    { "id": "u3", "name": "张三", "roles": ["employee"] },
+    { "id": "u4", "name": "李四", "roles": ["finance"] },
+    { "id": "u5", "name": "陈强", "roles": ["manager", "employee"] },
+    { "id": "dm", "name": "赵经理", "roles": ["deptManager", "employee"] },
+    { "id": "p1", "name": "王工", "roles": ["engineer", "employee"] },
+    { "id": "p2", "name": "采购甲", "roles": ["purchaser", "employee"] },
+    { "id": "p3", "name": "采购乙", "roles": ["purchaser", "employee"] },
+    { "id": "bd", "name": "招标委员", "roles": ["bidCommittee", "employee"] },
+    { "id": "ce", "name": "造价师", "roles": ["costEngineer", "employee"] },
+    { "id": "lu", "name": "法务", "roles": ["legal"] },
+    { "id": "vp", "name": "副总", "roles": ["vp"] },
+    { "id": "boss", "name": "董事长", "roles": ["boss"] }
+  ]
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Workflow Workbench 嵌入示例</title>
+    <style>
+      body { margin: 0; padding: 24px; font: 14px/1.6 system-ui, sans-serif; background: #f6f7f9; color: #1f2329; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+      input { width: min(420px, 100%); padding: 7px 9px; border: 1px solid #d0d3d9; border-radius: 6px; }
+      button { padding: 7px 12px; border: 0; border-radius: 6px; background: #3370ff; color: #fff; cursor: pointer; }
+      workflow-workbench { display: block; height: 720px; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px #00000012; }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <strong>宿主页面</strong>
+      <input id="token" type="password" placeholder="粘贴 Bearer Token，然后点击配置" />
+      <button id="apply">配置嵌入</button>
+      <span id="status">等待组件…</span>
+    </div>
+    <workflow-workbench
+      id="workbench"
+      src="http://localhost:5175/?embed=1"
+      api-base="http://localhost:8080"
+    ></workflow-workbench>
+    <script type="module" src="/workflow-embed.js"></script>
+    <script>
+      const element = document.getElementById("workbench");
+      const status = document.getElementById("status");
+      document.getElementById("apply").addEventListener("click", () => {
+        element.token = document.getElementById("token").value.trim();
+        status.textContent = "已下发配置";
+      });
+      element.addEventListener("workflow-ready", () => {
+        status.textContent = "工作台已就绪";
+      });
+      element.addEventListener("workflow-error", (event) => {
+        status.textContent = event.detail?.message ?? "嵌入失败";
+      });
+    </script>
+  </body>
+</html>

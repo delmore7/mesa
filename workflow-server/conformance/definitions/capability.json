@@ -1,0 +1,80 @@
+{
+  "form": {
+    "schemaVersion": "1.0",
+    "key": "capability-form",
+    "name": "能力套件表单（conformance）",
+    "version": "1.0.0",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500, "x-wf": { "widget": "textarea", "label": "事由" } }
+      }
+    },
+    "uiSchema": {
+      "layout": [
+        { "type": "section", "title": "申请信息", "fields": ["reason"] }
+      ]
+    }
+  },
+  "versions": [
+    {
+      "schemaVersion": "1.0",
+      "key": "capability-flow",
+      "name": "能力套件流程（conformance）",
+      "version": "1.0.0",
+      "description": "单节点审批基线版本，供挂起/迁移/终止语义对拍",
+      "settings": { "initiatorRoles": ["member", "employee"] },
+      "form": { "key": "capability-form", "version": "1.0.0" },
+      "nodes": [
+        { "id": "start", "type": "start", "name": "开始" },
+        {
+          "id": "approve-mgr", "type": "approval", "name": "主管审批",
+          "config": {
+            "assignee": { "source": "role", "value": "manager" },
+            "mode": "any",
+            "operations": { "approve": true, "reject": true }
+          }
+        },
+        { "id": "end", "type": "end", "name": "结束" }
+      ],
+      "edges": [
+        { "id": "e1", "source": "start", "target": "approve-mgr" },
+        { "id": "e2", "source": "approve-mgr", "target": "end" }
+      ]
+    },
+    {
+      "schemaVersion": "1.0",
+      "key": "capability-flow",
+      "name": "能力套件流程（conformance）",
+      "version": "1.0.1",
+      "description": "新增归档抄送节点：迁移后图的兼容/差异面",
+      "settings": { "initiatorRoles": ["member", "employee"] },
+      "form": { "key": "capability-form", "version": "1.0.0" },
+      "nodes": [
+        { "id": "start", "type": "start", "name": "开始" },
+        {
+          "id": "approve-mgr", "type": "approval", "name": "主管审批",
+          "config": {
+            "assignee": { "source": "role", "value": "manager" },
+            "mode": "any",
+            "operations": { "approve": true, "reject": true }
+          }
+        },
+        {
+          "id": "cc-archive", "type": "cc", "name": "归档抄送",
+          "config": {
+            "recipients": [{ "source": "role", "value": "manager" }]
+          }
+        },
+        { "id": "end", "type": "end", "name": "结束" }
+      ],
+      "edges": [
+        { "id": "e1", "source": "start", "target": "approve-mgr" },
+        { "id": "e2", "source": "approve-mgr", "target": "cc-archive" },
+        { "id": "e3", "source": "cc-archive", "target": "end" }
+      ]
+    }
+  ]
+}

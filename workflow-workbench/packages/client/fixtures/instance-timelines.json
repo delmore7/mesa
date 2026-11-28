@@ -1,0 +1,73 @@
+{
+  "inst-2026-0042": {
+    "items": [
+      {
+        "id": "tl-0042-1",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T02:15:00Z",
+        "type": "started",
+        "actor": { "id": "u-2001", "name": "沈亦舟" },
+        "nodeId": "start",
+        "summary": "发起费用报销",
+        "detail": { "title": "Q4 客户拜访差旅报销" }
+      },
+      {
+        "id": "tl-0042-2",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T02:15:00Z",
+        "type": "task-created",
+        "nodeId": "approve-mgr",
+        "taskId": "task-mgr-0042",
+        "summary": "提交至主管审批 · 陈明远"
+      },
+      {
+        "id": "tl-0042-3",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T06:20:00Z",
+        "type": "approved",
+        "actor": { "id": "u-1002", "name": "陈明远" },
+        "nodeId": "approve-mgr",
+        "taskId": "task-mgr-0042",
+        "summary": "主管审批通过",
+        "detail": { "opinion": "客户拜访行程属实，同意报销。" }
+      },
+      {
+        "id": "tl-0042-4",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T06:20:00Z",
+        "type": "task-created",
+        "nodeId": "approve-fin",
+        "taskId": "task-fin-0042",
+        "summary": "流转至财务审批 · 林晓"
+      },
+      {
+        "id": "tl-0042-5",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T06:21:00Z",
+        "type": "cc",
+        "nodeId": "cc-finance",
+        "summary": "抄送财务中心：林晓"
+      },
+      {
+        "id": "tl-0042-6",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T08:10:00Z",
+        "type": "comment",
+        "actor": { "id": "u-2001", "name": "沈亦舟" },
+        "summary": "补充了杭州住宿发票",
+        "detail": { "content": "发票抬头已按公司要求开具，请查收。" }
+      },
+      {
+        "id": "tl-0042-7",
+        "instanceId": "inst-2026-0042",
+        "at": "2026-10-24T08:42:00Z",
+        "type": "urge",
+        "actor": { "id": "u-2001", "name": "沈亦舟" },
+        "nodeId": "approve-fin",
+        "summary": "发起催办",
+        "detail": { "message": "本周五前需要完成报销，谢谢。" }
+      }
+    ],
+    "nextCursor": null
+  }
+}

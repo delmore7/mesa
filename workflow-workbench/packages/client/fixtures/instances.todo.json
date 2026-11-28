@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "id": "inst-2026-0042",
+      "businessKey": "BX-2026-0421",
+      "title": "Q4 客户拜访差旅报销",
+      "definitionKey": "expense-approval",
+      "definitionVersion": "1.0.0",
+      "formKey": "expense-form",
+      "formVersion": "1.0.0",
+      "status": "running",
+      "applicant": { "id": "u-2001", "name": "沈亦舟" },
+      "currentNodeId": "approve-fin",
+      "currentNodeName": "财务审批",
+      "startedAt": "2026-10-24T02:15:00Z",
+      "updatedAt": "2026-10-24T08:42:00Z",
+      "completedAt": null
+    },
+    {
+      "id": "inst-2026-0041",
+      "businessKey": "LV-2026-0118",
+      "title": "年假申请 10/28–10/30",
+      "definitionKey": "leave-approval",
+      "definitionVersion": "2.1.0",
+      "formKey": "leave-form",
+      "formVersion": "2.1.0",
+      "status": "running",
+      "applicant": { "id": "u-2002", "name": "周予安" },
+      "currentNodeId": "approve-manager",
+      "currentNodeName": "部门经理审批",
+      "startedAt": "2026-10-24T07:20:00Z",
+      "updatedAt": "2026-10-25T00:12:00Z",
+      "completedAt": null
+    },
+    {
+      "id": "inst-2026-0043",
+      "businessKey": "BG-2026-0092",
+      "title": "双十一市场活动预算申请",
+      "definitionKey": "budget-approval",
+      "definitionVersion": "1.4.0",
+      "formKey": "budget-form",
+      "formVersion": "1.4.0",
+      "status": "running",
+      "applicant": { "id": "u-2003", "name": "唐可" },
+      "currentNodeId": "approve-finance",
+      "currentNodeName": "财务复核",
+      "startedAt": "2026-10-23T09:40:00Z",
+      "updatedAt": "2026-10-24T11:18:00Z",
+      "completedAt": null
+    }
+  ],
+  "nextCursor": null
+}

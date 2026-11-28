@@ -1,0 +1,122 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: workflow-postgres
+    environment:
+      POSTGRES_USER: workflow
+      POSTGRES_PASSWORD: workflow
+      POSTGRES_DB: workflow
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workflow -d workflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - workflow-pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: workflow-api
+    environment:
+      DATABASE_URL: postgres://workflow:workflow@postgres:5432/workflow
+      PORT: "8080"
+      NODE_ENV: production
+      # —— 身份对接外部 IdP（示例：modu 低代码平台作 IdP；引擎不持签名密钥）——
+      # AUTH_JWKS_URL: https://modu.example.com/.well-known/jwks.json
+      # AUTH_ISSUER: https://modu.example.com
+      # —— 事件回传（集成方 hook；生产必配 secret，否则回传无签名）——
+      # OUTBOX_WEBHOOK_URL: https://modu.example.com/api/hooks/<id>
+      # OUTBOX_WEBHOOK_SECRET: ${OUTBOX_WEBHOOK_SECRET:-change-me-32bytes}
+      AUTH_DEV_SECRET: ${AUTH_DEV_SECRET:-local-change-me}
+      AUTO_MIGRATE: "true"
+      SEED_DEMO: ${SEED_DEMO:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      OUTBOX_WORKER: ${OUTBOX_WORKER:-false}
+      TIMER_WORKER: ${TIMER_WORKER:-false}
+      RLS_ENABLED: ${RLS_ENABLED:-false}
+      RLS_ROLE: ${RLS_ROLE:-workflow_app}
+      ATTACHMENT_STORAGE: ${ATTACHMENT_STORAGE:-local}
+      ATTACHMENT_DIR: /var/lib/workflow/attachments
+      ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-20971520}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://silo:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-workflow-attachments}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-silo-admin}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-silo-dev-password}
+      S3_PREFIX: ${S3_PREFIX:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_CREATE_BUCKET: ${S3_CREATE_BUCKET:-true}
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - workflow-attachments:/var/lib/workflow/attachments
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 独立 worker：outbox 投递 + 定时器调度，可与 api 分别扩缩容。
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: workflow-worker
+    command: ["node", "apps/worker/dist/main.js"]
+    environment:
+      DATABASE_URL: postgres://workflow:workflow@postgres:5432/workflow
+      NODE_ENV: production
+      AUTH_DEV_SECRET: ${AUTH_DEV_SECRET:-local-change-me}
+      OUTBOX_WORKER: ${WORKER_OUTBOX:-true}
+      TIMER_WORKER: ${WORKER_TIMER:-true}
+      OUTBOX_POLL_MS: ${OUTBOX_POLL_MS:-2000}
+      TIMER_POLL_MS: ${TIMER_POLL_MS:-2000}
+      ATTACHMENT_STORAGE: ${ATTACHMENT_STORAGE:-local}
+      ATTACHMENT_DIR: /var/lib/workflow/attachments
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://silo:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-workflow-attachments}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-silo-admin}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-silo-dev-password}
+      S3_PREFIX: ${S3_PREFIX:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_CREATE_BUCKET: ${S3_CREATE_BUCKET:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # S3-compatible object storage for attachments (pgsty/silo).
+  # Only starts when ATTACHMENT_STORAGE=s3; the API reaches it as http://silo:9000.
+  silo:
+    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z
+    container_name: workflow-silo
+    profiles: ["s3"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-silo-admin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-silo-dev-password}
+    ports:
+      - "${SILO_PORT:-9000}:9000"
+      - "${SILO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - workflow-silo-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  workflow-pgdata:
+  workflow-attachments:
+  workflow-silo-data:

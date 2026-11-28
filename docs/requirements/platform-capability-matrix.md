@@ -1,6 +1,6 @@
 # 平台能力矩阵与排期（自省）
 
-> 状态：❌ **47/48 条达成（✅47 / 🟡0 / ❌1：MCP 已迁 MESA Pro）**（2026-11-05 追平；2026-11-17 补「能力目录与零代码缺口台账」一行、2026-11-20 补「项目插件与启用清单」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
+> 状态：✅ **48/49 条达成（✅48 / 🟡0 / ❌1：MCP 已迁 MESA Pro）**（2026-11-05 追平；2026-11-28 补「工作流引擎内化」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
 > 门禁：`npm run verify:positioning`（主张 ↔ 代码证据）+ `npm run verify:docs`（本文件 ↔ JSON 双源一致）+ `npm run verify:perf`（性能基线）
 > 定位依据：[AGENTS.md](../../AGENTS.md)（三层两端）与 [requirements/README.md](README.md) 的分层表。
 
@@ -56,6 +56,7 @@
 | 外壳菜单/面包屑/主题 token | ✅ | `verify:shell`<br>`verify:theme` | 无 | done |
 | **多应用与分发** | | | | |
 | 多应用隔离/路由/服务身份 | ✅ | `modu-server/src/apps.ts`<br>`verify:apps`<br>`verify:multi-app` | 无 | done |
+| 工作流引擎内化（vendored 收编 + 可插拔部署 + 回路门禁） | ✅ | `workflow-server/VENDORED.md`<br>`scripts/verify-workflow.mjs`<br>`verify:workflow` | 引擎事件面无终态事件（终态收敛靠 reconcile 轮询，J4-3 预设）；M3 融合批次（身份 DI / 回调 localHandler / persistence 并轨）与版次归属按证据另行拍板（L182） | done |
 | 前端绑定 serve + CORS + appId 路由 | ✅ | `packages/core/src/server/config.ts`<br>`verify:binding` | 无 | done |
 | 应用注册/发现/热加载 | ✅ | `modu-server/src/apps.ts`<br>`modu-server/src/main.ts`<br>`verify:apps`<br>`verify:apps-reload` | 无（重载只重启变化的；坏清单拒绝且不动现有应用；三种触发：`POST /api/apps/reload` / `SIGHUP` / 清单监视；无 GUI 管理页——headless 走 API） | P1 |
 | 本地 hub（静态站 + 只读配置） | ✅ | `verify:hub` | 无 | done |
@@ -68,7 +69,7 @@
 | 凭据引用（env/文件，不进配置，运行态库不进版本库） | ✅ | `packages/core/src/datasources/operations.ts`<br>`modu-server/src/secretStore.ts`<br>`verify:credential`<br>`verify:workspace` | 无（凭据后端可插拔：`MODU_SECRET_BACKEND=env`（默认，行为不变）/`file`（`<REF>_FILE` 约定或 `MODU_SECRET_FILE_DIR`）/`http:<baseUrl>`（Vault/KMS 兼容：Bearer token 只从 env 读、值不进错误/日志、TTL 缓存、失败不缓存、结构化错误码）；轮换/撤销仍由外部系统 + TTL 生效；三条链路（逻辑集成 `tokenRef` / 数据源代理 `tokenRef` / 应用间**出站** `tokenRef`）统一走凭据后端，入站 `inbound.tokenRef` 仍 env（同步匹配路径）） | done |
 | 登录限流/防爆破 | ✅ | `modu-server/src/loginGuard.ts`<br>`modu-server/src/rateLimitStore.ts`<br>`modu-server/src/main.ts`<br>`verify:ratelimit`<br>`verify:instance-lock` | 无（内存 Map 有界 4096 条（超限按最久未活动淘汰）+ 15 分钟失败窗口衰减 + 30s 限频惰性清理、锁过期即清条目；`MODU_RATELIMIT_STORE=file:<path>` 时文件后端**跨进程累计**（临时文件 rename 原子替换 + 按 mtime 重载；写失败降级内存），缺省仍是内存单进程语义——跨主机共享仍需 Redis 等外部存储） | P0 |
 | **工程与自省** | | | | |
-| 93 条 verify:* 门禁（68 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发 | ✅ | `package.json`<br>`verify:logic`<br>`verify:check`<br>`verify:admin`<br>`verify:docker`<br>`verify:npm`<br>`verify:edition-build`（版次冻结转按需） | 门禁覆盖 ≠ 定位覆盖（本矩阵补这一层） | done |
+| 94 条 verify:* 门禁（68 条进 verify:all，26 条按需重跑；2026-11-28 增 verify:workflow）+ 纯二进制 npm 分发 | ✅ | `package.json`<br>`verify:logic`<br>`verify:check`<br>`verify:admin`<br>`verify:docker`<br>`verify:npm`<br>`verify:edition-build`（版次冻结转按需） | 门禁覆盖 ≠ 定位覆盖（本矩阵补这一层） | done |
 | 平台自省：定位能力矩阵 ↔ 代码/门禁/工具证据 | ✅ | `platform/capabilities.json`<br>`scripts/verify-positioning.mjs`<br>`verify:positioning` | 证据核到**符号层**（`路径#标识符`，文件里搜不到即红；已实现/部分实现主张必须至少有一条锚点证据，2026-11-05 升级）。仍不核：主张描述的**行为是否完整成立**（锚点只证明标识符存在）、断言条数、「有门禁但无主张」（当前剩 8 条，全是 trend 项目级门禁，平台侧已无未认领门禁；只警示不失败）。本表 ↔ JSON 一致性由 `verify:docs` 核对 | P0 |
 | 文档-代码一致性检查 | ✅ | `docs/README.md`<br>`scripts/verify-docs.mjs`<br>`verify:docs` | 无（覆盖：矩阵↔JSON 双源一致 / 退役门禁引用 / 相对链接可达 / 索引登记；不核对散文语义） | P0 |
 | 能力目录与零代码缺口台账 | ✅ | `platform/catalog.json`<br>`platform/gaps.json`<br>`verify:gaps` | 无（74 条能力类型状态 + 40 条缺口；MCP `list_capabilities` 消费；不判断主张描述的完整行为，行为仍由 `verify:*` 测试守） | P0 |
@@ -152,7 +153,7 @@ scripts/verify-docs.mjs             ← ② 文档 ↔ 代码（跨源一致）
 ③ 只被 `missing` 主张引用 → 同样判失败（missing 正是缺口本身，不能拿来兜底）。
 铁律清单**从 AGENTS.md 现读**而非硬编码：新增第 11 条铁律时若不补主张，门禁立刻红。
 
-## 4. 当前状态（按 JSON 实时口径：✅ 47 / 🟡 0 / ❌ 1）
+## 4. 当前状态（按 JSON 实时口径：✅ 48 / 🟡 0 / ❌ 1）
 
 > 本节由 `verify:docs` 的 D1 断言与 `platform/capabilities.json` 对齐；改状态请两边同时改。
 

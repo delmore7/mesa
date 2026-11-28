@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "leave",
+  "scenarioId": "leave-computed-days",
+  "title": "请假天数由表达式计算",
+  "generatedAt": "2026-10-25T01:19:20.710Z",
+  "trace": {
+    "instanceId": "001079d3-bd37-4bdf-a5e7-3fdfba863cc5"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u2",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started",
+      "cc"
+    ],
+    "data": {
+      "applicant": "u2",
+      "type": "sick",
+      "start": "2026-09-01",
+      "end": "2026-09-03",
+      "reason": "病假三天",
+      "backup": "u1",
+      "days": 3
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves",
+      "action": "approve",
+      "actor": "u1",
+      "node": "approve-mgr",
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "cc",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "applicant": "u2",
+        "type": "sick",
+        "start": "2026-09-01",
+        "end": "2026-09-03",
+        "reason": "病假三天",
+        "backup": "u1",
+        "days": 3
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "applicant": "u2",
+      "type": "sick",
+      "start": "2026-09-01",
+      "end": "2026-09-03",
+      "reason": "病假三天",
+      "backup": "u1",
+      "days": 3
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "u2",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "u3",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "u1",
+        "nodeId": "approve-mgr",
+        "opinion": "同意"
+      },
+      {
+        "action": "cc",
+        "actor": "u4",
+        "nodeId": "end",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": null,
+        "nodeId": null,
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "cc",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "data.days",
+      "expected": 3,
+      "actual": 3,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "data.days",
+      "expected": 3,
+      "actual": 3,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-computed-days",
+    "title": "请假天数由表达式计算",
+    "suite": "leave",
+    "checks": 5,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "001079d3-bd37-4bdf-a5e7-3fdfba863cc5"
+  },
+  "errors": []
+}

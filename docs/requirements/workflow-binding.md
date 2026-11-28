@@ -4,10 +4,13 @@
 > **2026-11-11 §3 活 1/活 2 落地**——DataForm 的 `readonly`/`readonlyIf` 与 `{expr}` 条件形态、
 > EditableTable 列元数据，门禁 `verify:authoring` §5/§8；
 > 双侧提案包见 §10，modu 侧任务已登记 [platform/claims.json](../../platform/claims.json) L16–L19）
+> **2026-11-28 口径更新（L182）**：引擎**收编进仓**（可插拔独立进程，见
+> [workflow-internalization.md](workflow-internalization.md)）——本文的三方契约与验收链条原样
+> 适用于"外部部署形态"；内化部署形态见 §11，绑定资产（L16–L19）两种形态全量复用
 > 相关代码：`packages/core/src/spec/contracts/data.ts`（DataForm）、`packages/core/src/spec/contracts/kit.ts`（EditableTable）、
 > `packages/core/src/spec/expr.ts`（`$expr` MBEL 求值）、`packages/core/src/logic/command.ts`（事务与插槽边界）、
 > `packages/core/src/pages/business/external-frame/index.tsx`（唯一 iframe）、`modu-server/src/jwtAuth.ts`
-> 外部对手方：`/Users/dexter/workspace/workflow/workflow-server`（Apache-2.0）+ `workflow-workbench`（Apache-2.0）
+> 外部对手方：`workflow-server/`（已收编进本仓，Apache-2.0，溯源见其 `VENDORED.md`）+ `workflow-workbench/`（同）
 > 上游文档：[integration.md](integration.md)（L3 三类集成的总纲，本文只谈「工作流」这一条的深化）
 
 ---
@@ -337,3 +340,22 @@ content-type: application/json
 
 > 全 PASS → 本文件头部状态与引擎侧提案文档各加一行「联合验收完成（日期）」；E5 之后的四项联调里，
 > Embed 实链对测单独走（协议对齐未知数），不阻塞本手册的 J1–J5。
+
+## 11. 内化部署形态（2026-11-28，L182/L184）
+
+引擎已收编进仓（`workflow-server/` + `workflow-workbench/`，溯源见各自 `VENDORED.md`；决策与分层
+路线见 [workflow-internalization.md](workflow-internalization.md)）。本文 §1–§10 的契约、口径与
+验收链条**原样适用于进程外部署形态**；内化形态的差异只有一处——**引擎进程与 modu 同机部署**，
+绑定链路不变、跳数不变，只是网络拓扑从"跨主机"变"回环"：
+
+| 环节 | 外部部署（§1–§10） | 内化部署（缺省叙事） |
+|---|---|---|
+| 引擎部署 | docker compose（postgres/api/worker） | `workflow:install` → `dev-pg`（PGlite socket）→ `db:migrate` → `api:start` |
+| 身份 | 同左（modu IdP，`AUTH_JWKS_URL` 指 modu） | 同左（回环指向；RS256/JWKS 全复用，L16） |
+| 回调 | engine → modu `/api/hooks/<id>`（HMAC，L17） | 同左（回环；M3 候选：Outbox `localHandler` 省一跳，双跑后再切） |
+| 编译/嵌入/对账 | L18/L19/L17 原样 | 同左 |
+| `modu_app.*` 投影列 | 同左 | 同左（§2.2 口径 1/2 不变） |
+
+门禁：`verify:workflow`（双层：零网络契约层 + 双进程回路层——IdP 签发 → JWKS 验签 → 幂等发起 →
+HMAC 回调 → 状态列 transition → reconcile 收敛）。studio（专有）不进仓，经发布 API 对接，
+"闭源设计器是开源后端的客户端"边界不变。

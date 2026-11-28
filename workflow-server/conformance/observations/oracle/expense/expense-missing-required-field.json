@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "oracle",
+  "suite": "expense",
+  "scenarioId": "expense-missing-required-field",
+  "title": "缺少必填字段不能发起",
+  "generatedAt": "2026-10-25T01:19:20.551Z",
+  "trace": {
+    "instanceId": null
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 400,
+    "error": "VALIDATION_ERROR",
+    "errorMessage": "workflow \"form validation failed\" failed validation: 1 issue(s)",
+    "state": null,
+    "timelineActions": null,
+    "data": null
+  },
+  "steps": [],
+  "final": null,
+  "checks": [
+    {
+      "scope": "start",
+      "path": "error",
+      "expected": "VALIDATION_ERROR",
+      "actual": "VALIDATION_ERROR",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "expense-missing-required-field",
+    "title": "缺少必填字段不能发起",
+    "suite": "expense",
+    "checks": 1,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": null
+  },
+  "errors": []
+}

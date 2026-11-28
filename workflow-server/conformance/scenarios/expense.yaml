@@ -1,0 +1,291 @@
+schemaVersion: "1.0"
+suite: expense
+description: 费用报销：指定审批人 + 财务审批 + 结束抄送。覆盖通过、驳回、撤回、取消、校验与幂等/去重语义。
+fixtures: default
+
+scenarios:
+  - id: expense-happy-path
+    title: 费用报销两级审批通过
+    definition: expense-approval
+    context:
+      applicantSub: u1
+    start:
+      actor: u1
+      data:
+        applicant: u1
+        type: travel
+        reason: 出差高铁与住宿费用
+        amount: 860
+        occurredAt: "2026-08-15"
+        attachment: ticket-0815.jpg
+        backup: u5
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 同意
+        expect:
+          status: running
+          currentNodeId: approve-fin
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 票据齐全
+        expect:
+          status: completed
+          currentNodeId: end
+    expect:
+      status: completed
+      currentNodeId: end
+      timelineActions: [started, approved, approved, cc, completed]
+      views:
+        u1: { mine: true, todo: false, done: false, cc: false }
+        u5: { todo: false, done: true, cc: false }
+        u4: { todo: false, done: true, cc: false }
+        u3: { todo: false, done: false, cc: true }
+
+  - id: expense-opinion-required
+    title: 主管审批缺少意见被拒绝
+    definition: expense-approval
+    start:
+      actor: u1
+      data: &expense_data
+        applicant: u1
+        type: travel
+        reason: 出差交通费
+        amount: 320
+        occurredAt: "2026-08-15"
+        backup: u5
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: approve-without-opinion
+        action: approve
+        actor: u5
+        expect:
+          error: OPINION_REQUIRED
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: expense-wrong-approver
+    title: 非当前审批人不能审批
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 321
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: stranger-approves
+        action: approve
+        actor: u3
+        opinion: 我同意
+        expect:
+          error: NOT_PENDING_APPROVER
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: expense-approve-after-complete
+    title: 已完成实例不能再审批
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 322
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 同意
+      - id: finance-approves
+        action: approve
+        actor: u4
+        opinion: 同意
+      - id: approve-again
+        action: approve
+        actor: u4
+        node: approve-fin
+        opinion: 再次同意
+        expect:
+          error: INSTANCE_STATE_CONFLICT
+    expect:
+      status: completed
+      currentNodeId: end
+
+  - id: expense-withdraw-waiting
+    title: 发起人撤回审批中的实例
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 323
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: initiator-withdraws
+        action: withdraw
+        actor: u1
+        expect:
+          status: withdrawn
+    expect:
+      status: withdrawn
+      timelineIncludes: [withdrawn]
+
+  - id: expense-withdraw-not-initiator
+    title: 非发起人不能撤回
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 324
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: approver-withdraws
+        action: withdraw
+        actor: u5
+        expect:
+          error: FORBIDDEN
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: expense-cancel
+    title: 取消审批中的实例
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 325
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: cancel
+        action: cancel
+        actor: u1
+        reason: 重复提交
+        expect:
+          status: cancelled
+    expect:
+      status: cancelled
+      timelineIncludes: [cancelled]
+
+  - id: expense-missing-required-field
+    title: 缺少必填字段不能发起
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        applicant: u1
+        type: travel
+        amount: 326
+        occurredAt: "2026-08-15"
+        backup: u5
+      expect:
+        error: VALIDATION_ERROR
+
+  - id: expense-unknown-field
+    title: 表单未知字段应被拒绝
+    definition: expense-approval
+    notes: 旧实现接受未知字段；新契约要求表单数据按字段定义校验。
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 327
+        unexpectedField: 不应存在
+      expect:
+        error: VALIDATION_ERROR
+
+  - id: expense-dedup-once
+    title: 相同申请重复发起应被去重
+    definition: expense-approval
+    notes: 定义声明 settings.dedup=once；旧实现未强制执行。
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 328
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: start-again
+        action: start
+        actor: u1
+        expect:
+          error: DUPLICATE_INSTANCE
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+
+  - id: expense-reject-default
+    title: 主管驳回且未指定回退节点
+    definition: expense-approval
+    notes: 新契约中未指定 target 的驳回终止实例；旧实现回退到前一审批节点并继续等待。
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 329
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-rejects
+        action: reject
+        actor: u5
+        opinion: 金额与票据不符
+        expect:
+          status: rejected
+    expect:
+      status: rejected
+      timelineIncludes: [rejected]
+
+  - id: expense-reject-target
+    title: 财务驳回到主管节点
+    definition: expense-approval
+    start:
+      actor: u1
+      data:
+        <<: *expense_data
+        amount: 330
+      expect:
+        status: running
+        currentNodeId: approve-mgr
+    steps:
+      - id: manager-approves
+        action: approve
+        actor: u5
+        opinion: 同意
+      - id: finance-rejects-to-manager
+        action: reject
+        actor: u4
+        target: approve-mgr
+        opinion: 请主管补充票据
+        expect:
+          status: running
+          currentNodeId: approve-mgr
+    expect:
+      status: running
+      currentNodeId: approve-mgr
+      timelineIncludes: [rejected]

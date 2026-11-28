@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "leave",
+  "scenarioId": "leave-long-routes-to-hr",
+  "title": "五天请假路由到 HR 审批",
+  "generatedAt": "2026-11-15T05:02:56.496Z",
+  "trace": {
+    "instanceId": "01a1dd96-49d0-7f57-b127-24c309b11be2"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u3",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-hr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "end": "2026-08-23",
+      "days": 5,
+      "type": "annual",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "年假出行",
+      "applicant": "u3"
+    }
+  },
+  "steps": [
+    {
+      "id": "hr-approves",
+      "action": "approve",
+      "actor": "u2",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "end": "2026-08-23",
+        "days": 5,
+        "type": "annual",
+        "start": "2026-08-19",
+        "backup": "u1",
+        "reason": "年假出行",
+        "applicant": "u3"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "end": "2026-08-23",
+      "days": 5,
+      "type": "annual",
+      "start": "2026-08-19",
+      "backup": "u1",
+      "reason": "年假出行",
+      "applicant": "u3"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000003",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": "approve-hr",
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": "cc-archive",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000002",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-hr",
+      "actual": "approve-hr",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "data.days",
+      "expected": 5,
+      "actual": 5,
+      "ok": true
+    },
+    {
+      "scope": "hr-approves",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "hr-approves",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.approved",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineIncludes.completed",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "leave-long-routes-to-hr",
+    "title": "五天请假路由到 HR 审批",
+    "suite": "leave",
+    "checks": 9,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-49d0-7f57-b127-24c309b11be2"
+  },
+  "errors": []
+}

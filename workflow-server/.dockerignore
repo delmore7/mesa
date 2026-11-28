@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+**/dist
+.pglite
+.git
+.github
+docs/screenshots
+conformance/observations
+*.log

@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "claimpool",
+  "scenarioId": "claimpool-auto-claim-on-approve",
+  "title": "候选成员直接审批时自动认领",
+  "generatedAt": "2026-11-15T05:02:55.770Z",
+  "trace": {
+    "instanceId": "01a1dd96-46fe-7180-bf10-d8789ada189b"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-pool"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "自动认领对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "manager-approves-directly",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "data": {
+        "reason": "自动认领对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "自动认领对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-pool",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-pool",
+      "actual": "approve-pool",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-directly",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-directly",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "approved",
+        "completed"
+      ],
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "claimpool-auto-claim-on-approve",
+    "title": "候选成员直接审批时自动认领",
+    "suite": "claimpool",
+    "checks": 7,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-46fe-7180-bf10-d8789ada189b"
+  },
+  "errors": []
+}

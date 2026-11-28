@@ -1,0 +1,65 @@
+{
+  "items": [
+    {
+      "id": "u-1001",
+      "username": "linxiao",
+      "name": "林晓",
+      "email": "lin.xiao@acme.example",
+      "phone": null,
+      "avatarUrl": null,
+      "status": "active",
+      "roles": [{ "id": "role-finance", "code": "finance", "name": "财务", "type": "business" }],
+      "orgUnits": [{ "id": "org-fin", "name": "财务中心" }],
+      "attributes": {}
+    },
+    {
+      "id": "u-1002",
+      "username": "chenmingyuan",
+      "name": "陈明远",
+      "email": "chen.mingyuan@acme.example",
+      "phone": null,
+      "avatarUrl": null,
+      "status": "active",
+      "roles": [{ "id": "role-manager", "code": "manager", "name": "部门主管", "type": "business" }],
+      "orgUnits": [{ "id": "org-sales", "name": "华东销售部" }],
+      "attributes": {}
+    },
+    {
+      "id": "u-2001",
+      "username": "shenyizhou",
+      "name": "沈亦舟",
+      "email": "shen.yizhou@acme.example",
+      "phone": null,
+      "avatarUrl": null,
+      "status": "active",
+      "roles": [{ "id": "role-employee", "code": "employee", "name": "员工", "type": "business" }],
+      "orgUnits": [{ "id": "org-sales", "name": "华东销售部" }],
+      "attributes": {}
+    },
+    {
+      "id": "u-2002",
+      "username": "zhouyuan",
+      "name": "周予安",
+      "email": "zhou.yuan@acme.example",
+      "phone": null,
+      "avatarUrl": null,
+      "status": "active",
+      "roles": [{ "id": "role-employee", "code": "employee", "name": "员工", "type": "business" }],
+      "orgUnits": [{ "id": "org-product", "name": "产品部" }],
+      "attributes": {}
+    },
+    {
+      "id": "u-2003",
+      "username": "tangke",
+      "name": "唐可",
+      "email": "tang.ke@acme.example",
+      "phone": null,
+      "avatarUrl": null,
+      "status": "active",
+      "roles": [{ "id": "role-employee", "code": "employee", "name": "员工", "type": "business" }],
+      "orgUnits": [{ "id": "org-marketing", "name": "市场部" }],
+      "attributes": {}
+    }
+  ],
+  "nextCursor": null
+}

@@ -1,0 +1,276 @@
+{
+  "generatedAt": "2026-11-07T00:50:29.048Z",
+  "engineWasm": {
+    "path": "packages/expression-mbel/wasm/mbel.wasm",
+    "sha256": "82a8f661d603a81fc1fc14519613f2178ec66df326b4a44a60c64ec145ba264e"
+  },
+  "moduWasm": {
+    "path": "/Users/dexter/workspace/modu/packages/core/src/mbel/vendor/mbel-0.5.0.wasm",
+    "sha256": "82a8f661d603a81fc1fc14519613f2178ec66df326b4a44a60c64ec145ba264e"
+  },
+  "corpusSize": 37,
+  "compared": 37,
+  "matches": 37,
+  "mismatches": 0,
+  "results": [
+    {
+      "id": "arith-01",
+      "source": "1 + 2 * 3",
+      "engineRaw": "7",
+      "moduRaw": "7",
+      "match": true
+    },
+    {
+      "id": "arith-02",
+      "source": "(1 + 2) * 3",
+      "engineRaw": "9",
+      "moduRaw": "9",
+      "match": true
+    },
+    {
+      "id": "arith-03",
+      "source": "10 / 4",
+      "engineRaw": "2.5",
+      "moduRaw": "2.5",
+      "match": true
+    },
+    {
+      "id": "arith-04",
+      "source": "7 % 3",
+      "engineRaw": "1",
+      "moduRaw": "1",
+      "match": true
+    },
+    {
+      "id": "arith-05",
+      "source": "-form.amount + 1000",
+      "engineRaw": "140",
+      "moduRaw": "140",
+      "match": true
+    },
+    {
+      "id": "arith-06",
+      "source": "form.amount * (1 + vars.rate)",
+      "engineRaw": "971.8",
+      "moduRaw": "971.8",
+      "match": true
+    },
+    {
+      "id": "arith-07",
+      "source": "1/3",
+      "engineRaw": "0.3333333333333333",
+      "moduRaw": "0.3333333333333333",
+      "match": true
+    },
+    {
+      "id": "cmp-01",
+      "source": "form.amount > 500 && form.type == \"travel\"",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "cmp-02",
+      "source": "form.reason != \"\"",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "cmp-03",
+      "source": "vars.quota >= 100000",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "cmp-04",
+      "source": "form.amount <= 0",
+      "engineRaw": "false",
+      "moduRaw": "false",
+      "match": true
+    },
+    {
+      "id": "cmp-05",
+      "source": "\"a\" < \"b\"",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "logic-01",
+      "source": "true && false",
+      "engineRaw": "false",
+      "moduRaw": "false",
+      "match": true
+    },
+    {
+      "id": "logic-02",
+      "source": "true || false",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "logic-03",
+      "source": "!form.nested.deep.flag",
+      "engineRaw": "false",
+      "moduRaw": "false",
+      "match": true
+    },
+    {
+      "id": "logic-04",
+      "source": "false && 1/0",
+      "engineRaw": "false",
+      "moduRaw": "false",
+      "match": true
+    },
+    {
+      "id": "path-01",
+      "source": "form.amount",
+      "engineRaw": "860",
+      "moduRaw": "860",
+      "match": true
+    },
+    {
+      "id": "path-02",
+      "source": "form.nested.deep.flag",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "path-03",
+      "source": "form.missing",
+      "engineRaw": "{\"$undef\":true}",
+      "moduRaw": "{\"$undef\":true}",
+      "match": true
+    },
+    {
+      "id": "path-04",
+      "source": "form.missing.deeper",
+      "engineRaw": "{\"$undef\":true}",
+      "moduRaw": "{\"$undef\":true}",
+      "match": true
+    },
+    {
+      "id": "path-05",
+      "source": "initiator.id",
+      "engineRaw": "\"u1\"",
+      "moduRaw": "\"u1\"",
+      "match": true
+    },
+    {
+      "id": "path-06",
+      "source": "unknown_root.amount",
+      "engineRaw": "{\"$undef\":true}",
+      "moduRaw": "{\"$undef\":true}",
+      "match": true
+    },
+    {
+      "id": "ternary-01",
+      "source": "form.amount > 500 ? \"high\" : \"low\"",
+      "engineRaw": "\"high\"",
+      "moduRaw": "\"high\"",
+      "match": true
+    },
+    {
+      "id": "ternary-02",
+      "source": "true ? 1 : 1/0",
+      "engineRaw": "1",
+      "moduRaw": "1",
+      "match": true
+    },
+    {
+      "id": "udf-01",
+      "source": "addDays(0, 2)",
+      "engineRaw": "172800000000000",
+      "moduRaw": "172800000000000",
+      "match": true
+    },
+    {
+      "id": "udf-02",
+      "source": "diffDays(86400000000000 * 3, 0)",
+      "engineRaw": "3",
+      "moduRaw": "3",
+      "match": true
+    },
+    {
+      "id": "udf-03",
+      "source": "addDays(form.amount, 1)",
+      "engineRaw": "86400000000860",
+      "moduRaw": "86400000000860",
+      "match": true
+    },
+    {
+      "id": "udf-04",
+      "source": "unknownUdf(1)",
+      "engineRaw": "{\"$error\":\"Jexl Function unknownUdf is not defined.\",\"$code\":\"RUNTIME_UNKNOWN_CALL\"}",
+      "moduRaw": "{\"$error\":\"Jexl Function unknownUdf is not defined.\",\"$code\":\"RUNTIME_UNKNOWN_CALL\"}",
+      "match": true
+    },
+    {
+      "id": "time-01",
+      "source": "date(\"2026-11-07\") - date(\"2026-11-06\")",
+      "engineRaw": "86400000000000",
+      "moduRaw": "86400000000000",
+      "match": true
+    },
+    {
+      "id": "time-02",
+      "source": "date(\"2026-11-06\") + duration(\"24h\") == date(\"2026-11-07\")",
+      "engineRaw": "true",
+      "moduRaw": "true",
+      "match": true
+    },
+    {
+      "id": "time-03",
+      "source": "duration(\"1h\") + duration(\"30m\")",
+      "engineRaw": "5400000000000",
+      "moduRaw": "5400000000000",
+      "match": true
+    },
+    {
+      "id": "err-01",
+      "source": "1/0",
+      "engineRaw": "{\"$inf\":true}",
+      "moduRaw": "{\"$inf\":true}",
+      "match": true
+    },
+    {
+      "id": "err-02",
+      "source": "0/0",
+      "engineRaw": "{\"$nan\":true}",
+      "moduRaw": "{\"$nan\":true}",
+      "match": true
+    },
+    {
+      "id": "err-03",
+      "source": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))…",
+      "engineRaw": "1",
+      "moduRaw": "1",
+      "match": true
+    },
+    {
+      "id": "err-04",
+      "source": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…",
+      "engineRaw": "1",
+      "moduRaw": "1",
+      "match": true
+    },
+    {
+      "id": "err-05",
+      "source": "form.",
+      "engineRaw": "{\"$error\":\"parse error at 1:6: expected identifier after '.'\",\"$code\":\"PARSE_SYNTAX\",\"$pos\":{\"line\":1,\"col\":6}}",
+      "moduRaw": "{\"$error\":\"parse error at 1:6: expected identifier after '.'\",\"$code\":\"PARSE_SYNTAX\",\"$pos\":{\"line\":1,\"col\":6}}",
+      "match": true
+    },
+    {
+      "id": "err-06",
+      "source": "1 +",
+      "engineRaw": "{\"$error\":\"parse error at 1:4: unexpected end of expression\",\"$code\":\"PARSE_SYNTAX\",\"$pos\":{\"line\":1,\"col\":4}}",
+      "moduRaw": "{\"$error\":\"parse error at 1:4: unexpected end of expression\",\"$code\":\"PARSE_SYNTAX\",\"$pos\":{\"line\":1,\"col\":4}}",
+      "match": true
+    }
+  ]
+}

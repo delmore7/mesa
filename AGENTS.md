@@ -498,6 +498,13 @@ hub 命中后把地址注入 `index.html`（`window.__MODU_SERVER_URL__` + 可�
 - 集成不得破坏"页面不知道自己在哪"：业务页不读环境变量判断是否被嵌入，嵌入只影响 shell 层。
 - 跨窗口通信只用受控协议（见 `docs/requirements/embedding.md`），**必须校验来源**，`targetOrigin` 不用 `*`。
 
+> **v2.15 口径：收编例外（2026-11-28，L182，见 [workflow-internalization.md](docs/requirements/workflow-internalization.md)）**：
+> 工作流引擎经用户决策**收编进仓**（workflow-server/workbench，Apache-2.0，上游 commit 钉版于各仓
+> `VENDORED.md`）——**收编不是重造**：代码原样迁入、有溯源、契约冻结纪律不变（openapi/JSON Schema
+> 是唯一真相源）。收编后它不再是"外部系统"，作为**可插拔的独立进程**部署（不进 modu-server 产物，
+> 不启用 = 零存在）；未收编的一切外部系统仍走本条集成路线，进程外适配器（workflow-binding 形态）
+> 保留为引擎的替代部署形态。
+
 ### 铁律 9 · 数据源种类可扩展，内核零改动
 
 - 一种数据源 = 一个 kind = 三个能力：`buildProvider` / `introspect` / `test`。

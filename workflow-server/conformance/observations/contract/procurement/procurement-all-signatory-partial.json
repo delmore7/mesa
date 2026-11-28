@@ -1,0 +1,229 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "procurement",
+  "scenarioId": "procurement-all-signatory-partial",
+  "title": "会签未全部同意时节点不前进",
+  "generatedAt": "2026-11-15T05:02:57.579Z",
+  "trace": {
+    "instanceId": "01a1dd96-4df4-76fe-899b-c588d9cbfd8c"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u3",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "dept-approve"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "qty": 10,
+      "reason": "会签部分同意",
+      "supplier": "服务器供应商",
+      "applicant": "u3",
+      "totalCost": 1000,
+      "unitPrice": 100,
+      "attachment": "spec.pdf",
+      "purchaseType": "equipment"
+    }
+  },
+  "steps": [
+    {
+      "id": "dept-approves",
+      "action": "approve",
+      "actor": "dm",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "tech-review"
+      },
+      "timelineActions": [
+        "started",
+        "approved"
+      ],
+      "data": {
+        "qty": 10,
+        "reason": "会签部分同意",
+        "supplier": "服务器供应商",
+        "applicant": "u3",
+        "totalCost": 1000,
+        "unitPrice": 100,
+        "attachment": "spec.pdf",
+        "purchaseType": "equipment"
+      }
+    },
+    {
+      "id": "tech-review-approves",
+      "action": "approve",
+      "actor": "p1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "purchase-sign"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "qty": 10,
+        "reason": "会签部分同意",
+        "supplier": "服务器供应商",
+        "applicant": "u3",
+        "totalCost": 1000,
+        "unitPrice": 100,
+        "attachment": "spec.pdf",
+        "purchaseType": "equipment"
+      }
+    },
+    {
+      "id": "first-purchaser-approves",
+      "action": "approve",
+      "actor": "p2",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "purchase-sign"
+      },
+      "timelineActions": [
+        "started",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "data": {
+        "qty": 10,
+        "reason": "会签部分同意",
+        "supplier": "服务器供应商",
+        "applicant": "u3",
+        "totalCost": 1000,
+        "unitPrice": 100,
+        "attachment": "spec.pdf",
+        "purchaseType": "equipment"
+      }
+    }
+  ],
+  "final": {
+    "status": "running",
+    "currentNodeId": "purchase-sign",
+    "data": {
+      "qty": 10,
+      "reason": "会签部分同意",
+      "supplier": "服务器供应商",
+      "applicant": "u3",
+      "totalCost": 1000,
+      "unitPrice": 100,
+      "attachment": "spec.pdf",
+      "purchaseType": "equipment"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000003",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "01a1dd93-b5bd-7eea-9f73-2b919eda4748",
+        "nodeId": "dept-approve",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "01a1dd93-b5c3-7428-a564-e9300ad125af",
+        "nodeId": "tech-review",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "01a1dd93-b5ca-730f-ba17-925e90329653",
+        "nodeId": "purchase-sign",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "approved",
+      "approved",
+      "approved"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "dept-approve",
+      "actual": "dept-approve",
+      "ok": true
+    },
+    {
+      "scope": "first-purchaser-approves",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "first-purchaser-approves",
+      "path": "currentNodeId",
+      "expected": "purchase-sign",
+      "actual": "purchase-sign",
+      "ok": true
+    },
+    {
+      "scope": "first-purchaser-approves",
+      "path": "timelineIncludes.approved",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "purchase-sign",
+      "actual": "purchase-sign",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "procurement-all-signatory-partial",
+    "title": "会签未全部同意时节点不前进",
+    "suite": "procurement",
+    "checks": 7,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-4df4-76fe-899b-c588d9cbfd8c"
+  },
+  "errors": []
+}

@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "1.0",
+  "adapter": "contract",
+  "suite": "capability",
+  "scenarioId": "capability-suspend-blocks-approval",
+  "title": "挂起后审批被拒，恢复后可通过",
+  "generatedAt": "2026-11-15T05:02:55.480Z",
+  "trace": {
+    "instanceId": "01a1dd96-45c4-7f82-b948-7fdec8c5fc8d"
+  },
+  "start": {
+    "action": "start",
+    "actor": "u1",
+    "httpStatus": 201,
+    "error": null,
+    "errorMessage": null,
+    "state": {
+      "status": "running",
+      "currentNodeId": "approve-mgr"
+    },
+    "timelineActions": [
+      "started"
+    ],
+    "data": {
+      "reason": "挂起阻断对拍"
+    }
+  },
+  "steps": [
+    {
+      "id": "admin-suspends",
+      "action": "suspend",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "suspended",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended"
+      ],
+      "data": {
+        "reason": "挂起阻断对拍"
+      }
+    },
+    {
+      "id": "manager-approve-while-suspended",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 409,
+      "error": "INSTANCE_STATE_CONFLICT",
+      "errorMessage": "Conflict",
+      "state": null,
+      "timelineActions": null,
+      "data": null
+    },
+    {
+      "id": "admin-resumes",
+      "action": "resume",
+      "actor": "u1",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "running",
+        "currentNodeId": "approve-mgr"
+      },
+      "timelineActions": [
+        "started",
+        "suspended",
+        "resumed"
+      ],
+      "data": {
+        "reason": "挂起阻断对拍"
+      }
+    },
+    {
+      "id": "manager-approves-after-resume",
+      "action": "approve",
+      "actor": "u5",
+      "node": null,
+      "httpStatus": 200,
+      "error": null,
+      "errorMessage": null,
+      "state": {
+        "status": "completed",
+        "currentNodeId": "end"
+      },
+      "timelineActions": [
+        "started",
+        "suspended",
+        "resumed",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "data": {
+        "reason": "挂起阻断对拍"
+      }
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "currentNodeId": "end",
+    "data": {
+      "reason": "挂起阻断对拍"
+    },
+    "timeline": [
+      {
+        "action": "started",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": null,
+        "opinion": null
+      },
+      {
+        "action": "suspended",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "resumed",
+        "actor": "10000000-0000-7000-8000-000000000001",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "approved",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "approve-mgr",
+        "opinion": null
+      },
+      {
+        "action": "cc",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "cc-archive",
+        "opinion": null
+      },
+      {
+        "action": "completed",
+        "actor": "10000000-0000-7000-8000-000000000005",
+        "nodeId": "end",
+        "opinion": null
+      }
+    ],
+    "timelineActions": [
+      "started",
+      "suspended",
+      "resumed",
+      "approved",
+      "cc",
+      "completed"
+    ],
+    "views": {}
+  },
+  "checks": [
+    {
+      "scope": "start",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "start",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "admin-suspends",
+      "path": "status",
+      "expected": "suspended",
+      "actual": "suspended",
+      "ok": true
+    },
+    {
+      "scope": "manager-approve-while-suspended",
+      "path": "error",
+      "expected": "INSTANCE_STATE_CONFLICT",
+      "actual": "INSTANCE_STATE_CONFLICT",
+      "ok": true
+    },
+    {
+      "scope": "admin-resumes",
+      "path": "status",
+      "expected": "running",
+      "actual": "running",
+      "ok": true
+    },
+    {
+      "scope": "admin-resumes",
+      "path": "currentNodeId",
+      "expected": "approve-mgr",
+      "actual": "approve-mgr",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-after-resume",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "manager-approves-after-resume",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "status",
+      "expected": "completed",
+      "actual": "completed",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "currentNodeId",
+      "expected": "end",
+      "actual": "end",
+      "ok": true
+    },
+    {
+      "scope": "final",
+      "path": "timelineActions",
+      "expected": [
+        "started",
+        "suspended",
+        "resumed",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "actual": [
+        "started",
+        "suspended",
+        "resumed",
+        "approved",
+        "cc",
+        "completed"
+      ],
+      "ok": true
+    }
+  ],
+  "summary": {
+    "id": "capability-suspend-blocks-approval",
+    "title": "挂起后审批被拒，恢复后可通过",
+    "suite": "capability",
+    "checks": 11,
+    "deviations": 0,
+    "harnessErrors": 0,
+    "instanceId": "01a1dd96-45c4-7f82-b948-7fdec8c5fc8d"
+  },
+  "errors": []
+}
