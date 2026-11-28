@@ -20,8 +20,8 @@
  *   4. **不生成 delete 类权限码、不写平台准入码**：行的形状由服务端装配（`cockpitMatrix.ts`），
  *      这里只负责把格子状态拼回文件形态。
  */
-import type { CockpitDataScope, CockpitMatrixRow, CockpitPermissions } from "../../cockpit/types.ts";
-import { DATA_SCOPES, SCOPE_LABEL, SUPER_ADMIN_CODE } from "../../iam/model.ts";
+import type { CockpitDataScope, CockpitMatrixRow, CockpitPermissions } from "./types.ts";
+import { DATA_SCOPES, SCOPE_LABEL, SUPER_ADMIN_CODE } from "../iam/model.ts";
 
 /**
  * 勾选新授予时的缺省档位 = **运行时缺省**（`modu-server/src/auth.ts` 里 dataScope 缺省按

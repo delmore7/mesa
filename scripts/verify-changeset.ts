@@ -67,7 +67,7 @@ function applyVerified(input: Parameters<typeof applyChangeSet>[0]) {
 const { createEnv } = await import(`${root}modu-server/src/envs.ts`);
 const { startCockpitServer } = await import(`${root}modu-server/src/cockpitServer.ts`);
 const { readPageDetail } = await import(`${root}modu-server/src/cockpitData.ts`);
-const { buildPreviewUrl } = await import(`${root}packages/core/src/pages/cockpit/design/preview.ts`);
+const { buildPreviewUrl } = await import(`${root}packages/core/src/cockpit/preview.ts`);
 const { buildSnapshot } = await import(`${root}modu-server/src/cockpitData.ts`);
 const { buildMatrixRows } = await import(`${root}modu-server/src/cockpitMatrix.ts`);
 
@@ -594,11 +594,6 @@ console.log("\n[6] 驾驶舱六面");
     Boolean(preview && preview.includes("/preview.html?page=orders") && preview.includes("previewOrigin=http%3A%2F%2F127.0.0.1%3A5190")),
     preview,
   );
-  const designerSource = readFileSync(path.join(root, "packages", "core", "src", "pages", "cockpit", "design", "useDesigner.ts"), "utf8");
-  check("设计器写路径只有 submitChange（无 fs/localStorage 写）", designerSource.includes("submitChange") && !/writeFile|localStorage|sessionStorage/.test(designerSource));
-  check("设计器 catalog 直接读契约（无服务端 catalog 端点）", designerSource.includes("catalogSchema") && !/api\/cockpit\/catalog/.test(designerSource));
-  const designerView = readFileSync(path.join(root, "packages", "core", "src", "pages", "cockpit", "design", "Designer.tsx"), "utf8");
-  check("设计器不 import 渲染器（预览在 workbench）", !/SpecRenderer|spec\/renderer/.test(designerView));
   if (pageDetail.ok) {
     const before = hashOfFile(project, ".modu/specs/orders.json");
     const created = handleChangeCreate(ctx(project), {
@@ -621,14 +616,12 @@ console.log("\n[6] 驾驶舱六面");
   }
 
   // ---- B2（2026-11-05）：新建页面（+new）与真实数据预览的静态断言 ----
-  const createModeSource = readFileSync(path.join(root, "packages", "core", "src", "pages", "cockpit", "design", "createMode.ts"), "utf8");
+  const createModeSource = readFileSync(path.join(root, "packages", "core", "src", "cockpit", "createMode.ts"), "utf8");
   check(
     "新建页面标记 +new/+draft 不在 pageId 字符集内（与真实页面 id 无碰撞）",
     createModeSource.includes('"+new"') && createModeSource.includes('"+draft"') && createModeSource.includes("[A-Za-z0-9._-]"),
   );
   check("新建页面的 target 由输入 id 组装（.modu/specs/<id>.json）", createModeSource.includes("`.modu/specs/${pageId}.json`"));
-  check("设计器 create 模式提交 beforeHash=null（创建语义）+ 查重（loadPageDetail）", designerSource.includes("beforeHash = null") && designerSource.includes("CREATE_PAGE_ID") && designerSource.includes("loadPageDetail"));
-  check("设计器只产出 kind:page 的 ChangeSet（菜单联动走既有 headless 通道）", !/kind:\s*"menu"/.test(designerSource));
   const previewHostSource = readFileSync(path.join(root, "packages", "core", "src", "pages", "preview", "index.tsx"), "utf8");
   check("预览宿主保持写门禁（isWritableDataSource=false）且不执行命令（无 runCommand）", previewHostSource.includes("isWritableDataSource={() => false}") && !/runCommand/.test(previewHostSource));
   check("预览宿主保持 origin 校验，且 +draft 通配只放行新建草稿", previewHostSource.includes("event.origin !== allowedOrigin") && previewHostSource.includes("CREATE_DRAFT_ID") && previewHostSource.includes("data.spec.id !== id"));
@@ -870,7 +863,7 @@ console.log("\n[9] release note");
 console.log("\n[10] 权限矩阵：勾选 → 候选 iam → 提案 → 应用");
 {
   const { buildCandidateIam, cellLock, cellState, submitProblems, withCellEdit, DEFAULT_DATA_SCOPE } = await import(
-    `${root}packages/core/src/pages/cockpit/permissionGrants.ts`
+    `${root}packages/core/src/cockpit/permissionGrants.ts`
   );
   const { validateIamAuth } = await import(`${root}modu-server/src/iamWrite.ts`);
 

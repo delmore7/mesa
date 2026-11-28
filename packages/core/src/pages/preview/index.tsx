@@ -16,7 +16,7 @@ import { Alert, Card, Space, Spin, Tag, Typography } from "antd";
 import { validateSpec } from "../../spec/catalog.ts";
 import { SpecErrors, SpecRenderer } from "../../spec/renderer.tsx";
 import { isPageSpecV2, type PageSpecV2 } from "../../spec/types.ts";
-import { CREATE_DRAFT_ID } from "../cockpit/design/createMode.ts";
+import { CREATE_DRAFT_ID } from "../../cockpit/createMode.ts";
 // 物料实现注册（workbench 产物本来就有；预览需要同一套实现）
 import "../../spec/materials/index.ts";
 import "../materials/refineMaterials.tsx";
