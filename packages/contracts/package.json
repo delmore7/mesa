@@ -12,7 +12,7 @@
     "./*": { "types": "./dist/*.d.ts", "import": "./dist/*.js" },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": ["dist", "README.md", "conformance"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist"

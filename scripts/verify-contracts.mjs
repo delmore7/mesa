@@ -4,12 +4,13 @@
  * package and through the core compatibility re-export.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { validateMenuItems as fromContracts } from "../packages/contracts/src/menu/menuSchema.ts";
 import { validateMenuItems as fromCore } from "../packages/core/src/lowcode/menuSchema.ts";
 import { parseModelsFile } from "../packages/contracts/src/model/modelFile.ts";
 import { parseModelsFile as coreParseModelsFile } from "../packages/core/src/models/modelFile.ts";
-import { sanitizeIdentifier, sqlTypeOf } from "../packages/contracts/src/model/types.ts";
+import { sanitizeIdentifier, sqlTypeOf, validateModelSpec } from "../packages/contracts/src/model/types.ts";
 import * as specContracts from "../packages/contracts/src/spec/types.ts";
 import * as specCore from "../packages/core/src/spec/types.ts";
 import * as logicContracts from "../packages/contracts/src/logic/types.ts";
@@ -115,4 +116,33 @@ const expiredCheck = verifyLicense(expired, rawPublic, nowIso);
 assert.equal(expiredCheck.ok, false);
 assert.match(expiredCheck.reason ?? "", /过期/);
 assert.equal(coreVerifyLicense, verifyLicense, "core re-export must expose the same implementation");
-console.log("✓ contracts: menu + model + spec/logic/date + datasource + license conformance (readOnly / protected id / bad kind / Ed25519 valid+tampered+expired)");
+
+const corpus = JSON.parse(
+  readFileSync(new URL("../packages/contracts/conformance/contracts.json", import.meta.url), "utf8"),
+);
+for (const raw of corpus.menu.valid) {
+  assert.equal(fromContracts(raw).ok, true, "corpus menu valid case rejected");
+}
+for (const item of corpus.menu.invalid) {
+  const verdict = fromContracts(item.items);
+  assert.equal(verdict.ok, false, "corpus menu invalid case accepted");
+  if (item.error) assert.match(verdict.errors.join("\n"), new RegExp(item.error));
+}
+for (const raw of corpus.model.valid) {
+  const models = parseModelsFile(raw);
+  for (const model of models) assert.equal(validateModelSpec(model).ok, true, "corpus model valid case rejected");
+}
+for (const raw of corpus.model.invalid) {
+  const models = parseModelsFile(raw);
+  assert.equal(models.some((model) => !validateModelSpec(model).ok), true, "corpus model invalid case accepted");
+}
+for (const raw of corpus.datasource.valid) {
+  assert.equal(validateDescriptorInput(raw).ok, true, "corpus datasource valid case rejected");
+}
+for (const item of corpus.datasource.invalid) {
+  const verdict = validateDescriptorInput(item.descriptor);
+  assert.equal(verdict.ok, false, "corpus datasource invalid case accepted");
+  if (item.error) assert.match(verdict.errors.join("\n"), new RegExp(item.error));
+}
+
+console.log("✓ contracts: menu + model + spec/logic/date + datasource + license conformance (readOnly / protected id / bad kind / Ed25519 valid+tampered+expired / shared corpus)");

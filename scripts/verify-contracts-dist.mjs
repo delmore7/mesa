@@ -39,6 +39,8 @@ const packed = JSON.parse(
 const files = packed.files.map((file) => file.path);
 assert.equal(files.includes("dist/index.js"), true, "pack missing dist/index.js");
 assert.equal(files.includes("dist/index.d.ts"), true, "pack missing dist/index.d.ts");
+assert.equal(files.includes("conformance/contracts.json"), true, "pack missing conformance/contracts.json");
+assert.equal(files.includes("conformance/README.md"), true, "pack missing conformance/README.md");
 assert.equal(
   files.some((file) => file.endsWith(".ts") && !file.endsWith(".d.ts")),
   false,

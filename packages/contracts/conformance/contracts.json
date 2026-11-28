@@ -1,0 +1,54 @@
+{
+  "menu": {
+    "valid": [
+      [{ "id": "home", "label": "首页", "kind": "group" }],
+      [
+        { "id": "home", "label": "首页", "kind": "group" },
+        { "id": "res", "label": "资源", "kind": "resource", "resourceId": "public.t", "parentId": "home" }
+      ]
+    ],
+    "invalid": [
+      { "items": [{ "id": "res", "label": "资源", "kind": "resource" }], "error": "resourceId" },
+      {
+        "items": [
+          { "id": "x", "label": "一", "kind": "group" },
+          { "id": "x", "label": "二", "kind": "group" }
+        ],
+        "error": "重复"
+      },
+      { "items": [{ "id": "x", "label": "一", "kind": "group", "parentId": "nope" }], "error": "不存在" }
+    ]
+  },
+  "model": {
+    "valid": [
+      {
+        "version": 1,
+        "models": [
+          { "version": 1, "id": "task", "table": "task", "title": "任务", "columns": [{ "name": "title", "type": "string" }] }
+        ]
+      },
+      [{ "version": 1, "id": "task", "table": "task", "title": "任务", "columns": [{ "name": "title", "type": "string" }] }]
+    ],
+    "invalid": [
+      {
+        "version": 1,
+        "models": [
+          { "version": 2, "id": "task", "table": "task", "title": "任务", "columns": [{ "name": "title", "type": "string" }] }
+        ]
+      }
+    ]
+  },
+  "datasource": {
+    "valid": [
+      { "id": "demo-pg", "kind": "postgrest", "label": "Demo", "baseUrl": "http://127.0.0.1:3000" }
+    ],
+    "invalid": [
+      { "descriptor": { "id": "pglite", "kind": "pglite", "label": "内置" }, "error": "内置默认源" },
+      { "descriptor": { "id": "demo", "kind": "mysql", "label": "X" }, "error": "kind" }
+    ]
+  },
+  "logic": {
+    "valid": [{ "rules": [], "machines": [], "commands": [], "integrations": [] }],
+    "invalid": [{ "rules": "nope" }]
+  }
+}
