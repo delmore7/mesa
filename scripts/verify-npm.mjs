@@ -378,14 +378,11 @@ check("modu pack validate（安装态，--json 单文档顶层 ok）", () => {
   assert(parsed.ok === true && parsed.id === "verify.pack", `输出异常：${result.stdout.slice(0, 200)}`);
   return `ok · ${parsed.files.length} 文件`;
 });
-check("modu pack apply（安装态，写 spec + lockfile，与 CLI 同一实现）", () => {
+check("modu pack apply（base 已迁 MESA Pro，必须拒绝）", () => {
   const result = run(bin, ["pack", "apply", packFixtureDir, "--project", fixtureDir, "--json"], { cwd: installDir });
-  assert(result.code === 0, `退出码 ${result.code}：${(result.stdout + result.stderr).slice(0, 300)}`);
-  const parsed = JSON.parse(result.stdout);
-  assert(parsed.ok === true, `未 ok：${result.stdout.slice(0, 200)}`);
-  assert(existsSync(path.join(fixtureDir, ".modu", "specs", "pack-demo.json")), "贡献文件未落盘");
-  assert(existsSync(path.join(fixtureDir, ".modu", "packs.lock.json")), "lockfile 未写");
-  return `写入 ${parsed.written.length} · 跳过 ${parsed.skipped.length}`;
+  assert(result.code !== 0, `base pack apply 不应成功：${result.code}`);
+  assert(/MESA Pro/.test(`${result.stdout}${result.stderr}`), "未指向 MESA Pro");
+  return "Pro-only";
 });
 
 check("modu test 无参数快速失败（L53：DSL 测试安装态可用，坏输入退出 1 不崩溃）", () => {

@@ -56,8 +56,11 @@ try {
   writeFileSync(path.join(packDir, "pack.json"), JSON.stringify({ version: 1, id: "pm.core", title: "PM 基础包", packVersion: "1.0.0", contributions: { models: "models.json", commands: "commands.json", specs: ["task-list.json"] } }, null, 2));
 
   run([path.join(root, "scripts/modu.mjs"), "new", projectDir, "--id", "demo", "--title", "Demo"]);
-  run([path.join(root, "scripts/modu.mjs"), "pack", "apply", packDir, "--project", projectDir, "--json"]);
-  check("new + pack apply 完成", existsSync(path.join(projectDir, ".modu", "models.json")) && existsSync(path.join(projectDir, ".modu", "specs", "task-list.json")));
+  mkdirSync(path.join(projectDir, ".modu", "specs"), { recursive: true });
+  writeFileSync(path.join(projectDir, ".modu", "models.json"), readFileSync(path.join(packDir, "models.json")));
+  writeFileSync(path.join(projectDir, ".modu", "commands.json"), readFileSync(path.join(packDir, "commands.json")));
+  writeFileSync(path.join(projectDir, ".modu", "specs", "task-list.json"), readFileSync(path.join(packDir, "task-list.json")));
+  check("new + 项目配置完成", existsSync(path.join(projectDir, ".modu", "models.json")) && existsSync(path.join(projectDir, ".modu", "specs", "task-list.json")));
 
   writeFileSync(path.join(projectDir, ".modu", "iam.json"), JSON.stringify({
     version: 1,
