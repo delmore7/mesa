@@ -8,8 +8,9 @@ This is the **MESA base** (Apache-2.0), imported from `modu@7c21499` with MCP re
   them until the MCP-removal follow-up lands.
 - P1 (2026-11-28): `packages/contracts` started; menu + model + spec/logic/date moved; `MbelFunctionDef`
   split out so `logic/types.ts` no longer pulls wasm/kernel. Datasource pure types + operations moved;
-  `RegistryFactories` stays in core (Refine DataProvider + postgrest SchemaMeta).
-  Remaining: pack/license, package build/publish, CLI verbs.
+  `RegistryFactories` stays in core (Refine DataProvider + postgrest SchemaMeta). The contracts package
+  now builds `dist/` (JS + d.ts) and `npm pack` contains 24 files without raw `.ts`; still private/unpublished.
+  Remaining: pack/license, distribution channel, CLI verbs.
 - Next: finish `@modu/contracts` extraction, add CLI read/write capability verbs, then the 1.0 namespace rename
   (`mesa` / `.mesa/` / `MESA_*`).
 - Code namespace remains `modu` for 0.x (brand-first decision). Product name: **MESA**.

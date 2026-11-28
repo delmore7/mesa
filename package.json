@@ -99,7 +99,7 @@
     "verify:positioning": "node scripts/verify-positioning.mjs",
     "verify:docs": "node scripts/verify-docs.mjs",
     "verify:secrets": "node scripts/check-secrets.mjs",
-    "verify:contracts": "node --no-warnings scripts/check-contracts-purity.mjs && node --no-warnings scripts/verify-contracts.mjs",
+    "verify:contracts": "node --no-warnings scripts/check-contracts-purity.mjs && node --no-warnings scripts/verify-contracts.mjs && npm run build -w @modu/contracts && node scripts/verify-contracts-dist.mjs",
     "verify:trace": "node scripts/verify-trace.mjs",
     "verify:gaps": "node scripts/verify-gaps.mjs",
     "verify:zcr": "node scripts/verify-zcr.mjs",
