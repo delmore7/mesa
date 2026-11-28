@@ -1,6 +1,6 @@
 # 开源核心（MESA）与商业版（MESA Pro）的划分
 
-> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model 契约已抽）· P1/P2 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
+> 状态：✅ **已实施基础切分（2026-11-28）· P1 起步（menu + model + spec/date 契约已抽）· P1/P2 其余未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
 > 关联：[AGENTS.md](../../AGENTS.md) 铁律 10 v2.14 · [app-integration-boundary.md](app-integration-boundary.md) · [cli-surface.md](cli-surface.md) §14 · [editions.md](editions.md) §3.3 · [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录）· [platform-stability.md](platform-stability.md)（契约与弃用）
 > 本文只定义边界与迁移顺序，不定义排期；实施前现状不变。
 > **命名**：产品名 **MESA**，商业版 **MESA Pro**；新仓 `mesa` / `mesa-pro`。**代码命名空间在 0.x 仍用 `modu`**（`modu` 二进制、`.modu/`、`MODU_*`、`@modu/contracts`），1.0 再做全量改名。
@@ -144,8 +144,9 @@
 | P2 | 建 `mesa-pro` 仓；MCP 平台层改「contracts + CLI」；license 签发器；首个签名 pack；e2e 打基础二进制 | Pro 对 N-2..N 全绿；无源码 import |
 | P3 | 基础仓删 MCP 产物；`mcp` 改启动器；负断言；文档收口 | 基础产物无 `modu-mcp*`；Pro 安装/升级演练 |
 
-> P1 进展（2026-11-28）：`packages/contracts` 已建，menu + model 已迁；`verify:contracts` 守纯度与一致性。
+> P1 进展（2026-11-28）：`packages/contracts` 已建，menu + model + spec/date 已迁；`verify:contracts` 守纯度与一致性。
 > 数据源描述符**不能直接搬**：它依赖 `@refinedev/core` 的 `DataProvider` 与 `postgrest/types.ts` 的 `SchemaMeta`；先拆这两个类型（或改成 type-only 契约）再迁 datasource。
+> `logic/types.ts` 也暂缓：它用 `import("../mbel/functions.ts").MbelFunctionDef`，而后者链到 wasm/kernel；先抽 `MbelFunctionDef` 纯类型再迁。
 >
 > 规划中的边界/一致性门禁在实施时注册，不在本文写 `verify:` 名字（避免文档指向不存在的门禁）。
 

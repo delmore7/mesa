@@ -9,6 +9,10 @@ import { validateMenuItems as fromCore } from "../packages/core/src/lowcode/menu
 import { parseModelsFile } from "../packages/contracts/src/model/modelFile.ts";
 import { parseModelsFile as coreParseModelsFile } from "../packages/core/src/models/modelFile.ts";
 import { sanitizeIdentifier, sqlTypeOf } from "../packages/contracts/src/model/types.ts";
+import * as specContracts from "../packages/contracts/src/spec/types.ts";
+import * as specCore from "../packages/core/src/spec/types.ts";
+import * as dateContracts from "../packages/contracts/src/logic/dateFormat.ts";
+import * as dateCore from "../packages/core/src/logic/dateFormat.ts";
 
 const valid = [
   { id: "home", label: "首页", kind: "group" },
@@ -43,4 +47,15 @@ assert.equal(sanitizeIdentifier("task_table"), "task_table");
 assert.equal(sanitizeIdentifier("bad-name"), null);
 assert.equal(sqlTypeOf("text"), "text");
 assert.equal(coreParseModelsFile, parseModelsFile, "core re-export must expose the same implementation");
-console.log("✓ contracts: menu + model conformance (valid / missing resourceId / duplicate / dangling / bare+envelope models / identifier / type)");
+
+const pageSpec = { version: 2, id: "home", root: "root", elements: {} };
+assert.equal(specContracts.isPageSpecV2(pageSpec), true);
+assert.equal(specContracts.isPageSpecV2({ version: 2 }), false);
+assert.equal(specContracts.toActionList(undefined).length, 0);
+assert.equal(specContracts.toActionList({ type: "navigate" }).length, 1);
+assert.equal(specCore.isPageSpecV2, specContracts.isPageSpecV2);
+assert.equal(specCore.toActionList, specContracts.toActionList);
+assert.equal(dateContracts.formatDateValue({ from: "2026-11-28" }), "2026-11-28");
+assert.equal(dateContracts.formatDateValue({ from: "not-a-date" }), undefined);
+assert.equal(dateCore.formatDateValue, dateContracts.formatDateValue);
+console.log("✓ contracts: menu + model + spec/date conformance (menu/model cases + PageSpec guard + action list + date format)");
