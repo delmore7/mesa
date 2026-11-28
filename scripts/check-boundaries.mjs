@@ -477,6 +477,8 @@ const R6B_ALLOWED_DEPS = {
   // M7：看板/甘特的契约（与其它 contracts 同一形态：props 是 zod 词汇）
   "packages/core/src/spec/contracts/board.ts": ["zod"],
   "packages/core/src/pages/materials/refineContracts.ts": ["zod"],
+  // cockpit 视图契约已迁 contracts；core 仅做纯类型/常量的单一出口（contracts 自身零第三方依赖）。
+  "packages/core/src/cockpit/types.ts": ["@modu/contracts/cockpit/types"],
 };
 
 const safeFiles = [];

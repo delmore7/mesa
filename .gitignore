@@ -12,6 +12,7 @@ dist-community/
 # 可由源码重建。提交它们会让「改了一个 .ts 忘了重编」表现为「仓库里能跑、装完就旧」。
 # 同理也**不要**手工在其中改逻辑——下一次 build:core 会覆盖。
 packages/core/src/**/*.js
+packages/contracts/src/**/*.js
 
 # 凭据与本地运行态（铁律：凭据只存引用名，值绝不进版本库）
 .env

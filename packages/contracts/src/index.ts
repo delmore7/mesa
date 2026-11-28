@@ -10,3 +10,4 @@ export * from "./datasource/types.ts";
 export * from "./datasource/operations.ts";
 export * from "./license/verify.ts";
 export * from "./version.ts";
+export * from "./cockpit/types.ts";

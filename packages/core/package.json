@@ -12,6 +12,7 @@
   "dependencies": {
     "@ant-design/icons": "^5.6.1",
     "@electric-sql/pglite": "^0.5.13",
+    "@modu/contracts": "*",
     "@noble/hashes": "^2.4.0",
     "@refinedev/core": "^5.0.12",
     "@refinedev/supabase": "^6.0.2",
