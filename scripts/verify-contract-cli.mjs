@@ -174,6 +174,14 @@ try {
   assert.equal(writtenSpec.id, "task-board");
   const specBadWrite = run("modu-server/src/cli.ts", ["spec", "apply", "--project", projectDir, "--file", specBad, "--json"]);
   assert.equal(specBadWrite.status, 1);
+  const specList = run("modu-server/src/cli.ts", ["spec", "list", "--project", projectDir, "--json"]);
+  assert.equal(specList.status, 0, specList.stderr);
+  assert.equal(JSON.parse(specList.stdout).specs.some((item) => item.id === "task-board"), true);
+  const specGet = run("modu-server/src/cli.ts", ["spec", "get", "task-board", "--project", projectDir, "--json"]);
+  assert.equal(specGet.status, 0, specGet.stderr);
+  assert.equal(JSON.parse(specGet.stdout).spec.id, "task-board");
+  const specMissing = run("modu-server/src/cli.ts", ["spec", "get", "missing", "--project", projectDir, "--json"]);
+  assert.equal(specMissing.status, 1);
 
   const reqWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqGood, "--json"]);
   assert.equal(reqWrite.status, 0, reqWrite.stderr);
@@ -242,7 +250,7 @@ try {
   const badBuild = run("modu-server/src/cli.ts", ["build", "--project", badBuildProject, "--dist", buildDist, "--out", path.join(tmp, "bad-release"), "--json"]);
   assert.equal(badBuild.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, proposal submit, build, catalog --json, dispatcher forwarding");
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply/list/get, requirement submit, logic apply, proposal submit, build, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

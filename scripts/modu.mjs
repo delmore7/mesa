@@ -121,7 +121,7 @@ function help() {
   modu contract [--json]              契约版本握手（Pro 判断兼容性）
   modu menu replace --project <dir> --file <json|-> [--dry] [--json]      整体替换 menus.json（校验+备份+原子写）
   modu datasource upsert --project <dir> --file <json|-> [--dry] [--json] 新增/更新数据源（校验+备份+原子写）
-  modu spec apply --project <dir> --file <json|-> [--dry] [--json]       PageSpec 校验后落盘（备份+原子写）
+  modu spec <apply --file <json|-> [--dry] | list | get <id>> --project <dir> [--json]       PageSpec 校验后落盘（备份+原子写）
   modu requirement submit --project <dir> --file <json|-> [--force] [--json] 需求提案落盘 + 审计
   modu check --project <dir>          交付态自检（project/system/theme/datasources/逻辑四键）
                                       不带 --project 显式报错 —— PageSpec 校验已改名 modu validate
