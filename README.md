@@ -6,6 +6,7 @@
 
 - 代码命名空间 0.x 仍为 `modu`（`modu` 命令、`.modu/`、`MODU_*`）；1.0 再统一为 MESA。
 - 开源核心：Apache-2.0。MESA Pro：私有商业版，提供企业能力与高级内容。
+- 当前 base 不包含 MCP 本体；`modu mcp` 只指路 MESA Pro 的 `mesa-mcp`。
 
 ## 两个版次
 
@@ -16,7 +17,7 @@
 | 部署 | 自部署 | 私有分发 + license |
 | 价格 | 免费 | 商业授权 |
 
-目标边界与迁移状态见 [edition-boundary.md](docs/requirements/edition-boundary.md)。当前仓库仍在收敛中：部分高级面暂时还在 base，迁移完成前以该文为准。
+目标边界与迁移状态见 [edition-boundary.md](docs/requirements/edition-boundary.md)。当前采用**形状先行 + 运行时暂缓迁移**：MCP、cockpit UI、packs 生命周期已在 Pro；审批引擎、datasource adapter 工厂、cockpit 数据端点仍由 base 持有（明确 defer，见 [runtime-decision](docs/requirements/edition-boundary.md)）。
 
 ## 核心结构
 
