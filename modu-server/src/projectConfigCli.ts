@@ -10,18 +10,18 @@ import path from "node:path";
 import { validateMenuItems } from "@modu/core/lowcode/menuSchema.ts";
 import { validateDescriptorInput } from "@modu/core/datasources/operations.ts";
 
-function flag(argv: string[], name: string): string {
+export function flag(argv: string[], name: string): string {
   const index = argv.indexOf(`--${name}`);
   const value = index >= 0 ? argv[index + 1] : undefined;
   return value && !value.startsWith("--") ? value : "";
 }
 
-function readInput(file: string): unknown {
+export function readInput(file: string): unknown {
   const text = file === "-" ? readFileSync(0, "utf8") : readFileSync(path.resolve(process.cwd(), file), "utf8");
   return JSON.parse(text);
 }
 
-function projectDir(argv: string[]): string {
+export function projectDir(argv: string[]): string {
   return path.resolve(process.cwd(), flag(argv, "project") || process.cwd());
 }
 
@@ -35,7 +35,7 @@ function backupBefore(file: string, kind: string): string | undefined {
   return target;
 }
 
-function writeAtomic(file: string, value: unknown, kind: string): string | undefined {
+export function writeAtomic(file: string, value: unknown, kind: string): string | undefined {
   mkdirSync(path.dirname(file), { recursive: true });
   const backup = backupBefore(file, kind);
   const temp = `${file}.tmp-${process.pid}-${Date.now()}`;

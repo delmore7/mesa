@@ -22,6 +22,8 @@ const dsGood = path.join(tmp, "datasource.json");
 const dsBad = path.join(tmp, "datasource-bad.json");
 const modelGood = path.join(tmp, "models.json");
 const modelBad = path.join(tmp, "models-bad.json");
+const specGood = path.join(tmp, "spec.json");
+const specBad = path.join(tmp, "spec-bad.json");
 
 function run(entry, args) {
   return spawnSync(process.execPath, ["--no-warnings", path.join(root, entry), ...args], {
@@ -55,6 +57,8 @@ try {
     modelBad,
     JSON.stringify({ version: 1, models: [{ version: 2, id: "task", table: "task", title: "任务", columns: [{ name: "title", type: "string" }] }] }),
   );
+  writeFileSync(specGood, readFileSync(path.join(root, "examples/pm/.modu/specs/task-board.json"), "utf8"));
+  writeFileSync(specBad, JSON.stringify({}));
 
   const contract = run("modu-server/src/cli.ts", ["contract", "--json"]);
   assert.equal(contract.status, 0, contract.stderr);
@@ -122,7 +126,14 @@ try {
   assert.equal(dsBadWrite.status, 1);
   assert.equal(JSON.parse(readFileSync(path.join(projectDir, ".modu", "datasources.json"), "utf8")).length, 1, "invalid datasource must not overwrite");
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, dispatcher forwarding");
+  const specWrite = run("modu-server/src/cli.ts", ["spec", "apply", "--project", projectDir, "--file", specGood, "--json"]);
+  assert.equal(specWrite.status, 0, specWrite.stderr);
+  const writtenSpec = JSON.parse(readFileSync(path.join(projectDir, ".modu", "specs", "task-board.json"), "utf8"));
+  assert.equal(writtenSpec.id, "task-board");
+  const specBadWrite = run("modu-server/src/cli.ts", ["spec", "apply", "--project", projectDir, "--file", specBad, "--json"]);
+  assert.equal(specBadWrite.status, 1);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

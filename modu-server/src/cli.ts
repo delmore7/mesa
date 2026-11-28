@@ -23,6 +23,7 @@
  *   modu contract   契约版本握手（--json；Pro 判断兼容性）
  *   modu menu       replace：校验后整体替换 menus.json（备份+原子写）
  *   modu datasource upsert：校验后新增/更新数据源（备份+原子写）
+ *   modu spec       apply：PageSpec 校验后落盘 `.modu/specs/<id>.json`（备份+原子写）
  *   modu validate   PageSpec v2 校验（与浏览器同一 validateSpec；L53 起实现住这，dispatcher 转发）
  *   modu test       DSL 测试工件（跑生产执行器；装配与 scripts/dsl-test 同源）
  *
@@ -46,7 +47,7 @@ await registerServerFeatureDeclarations();
 
 /** 用法总表：help 与「未知命令」共用一份，避免两处漂移（L54） */
 const USAGE =
-  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--kind spec|page|menu|datasource|model] [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|show|list|plan|apply|upgrade|rollback|disable|enable|remove> … [--project <目录>] [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu license <verify|show> <license 文件> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--json] | modu contract [--json] | modu menu replace --project <目录> --file <json|-> [--dry] [--json] | modu datasource upsert --project <目录> --file <json|-> [--dry] [--json] | modu mcp（二进制指路：MCP 由并排 modu-mcp-<platform> 承载） | modu help";
+  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--kind spec|page|menu|datasource|model] [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|show|list|plan|apply|upgrade|rollback|disable|enable|remove> … [--project <目录>] [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu license <verify|show> <license 文件> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--json] | modu contract [--json] | modu menu replace --project <目录> --file <json|-> [--dry] [--json] | modu datasource upsert --project <目录> --file <json|-> [--dry] [--json] | modu spec apply --project <目录> --file <json|-> [--dry] [--json] | modu mcp（二进制指路：MCP 由并排 modu-mcp-<platform> 承载） | modu help";
 
 const command = process.argv[2] ?? "serve";
 
@@ -120,6 +121,9 @@ if (command === "new" || command === "create") {
 } else if (command === "datasource") {
   const { runDatasource } = await import("./projectConfigCli.ts");
   process.exitCode = await runDatasource(process.argv.slice(3));
+} else if (command === "spec") {
+  const { runSpec } = await import("./specApplyCli.ts");
+  process.exitCode = await runSpec(process.argv.slice(3));
 } else if (command === "generate" || command === "eval") {
   // 研发动词只走仓库态 dispatcher（scripts/modu.mjs）：它们要完整 catalog + zod，
   // R6a 纪律不允许服务端二进制背前端物料表（verify:logic 的 CORE_SERVER_SAFE）。
