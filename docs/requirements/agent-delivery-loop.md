@@ -239,7 +239,7 @@ git 的规则是「父目录被排除时，子项的反忽略无效」，所以�
 
 ### 4.4 知识条目（`.modu/mcp/context/<kind>-<slug>.md`）
 
-> ◐ 2026-11-25：最小实现已落（`scripts/mcp-context.mjs` + MCP `context_remember`/`context_get`）——
+> ◐ 2026-11-25：最小实现已落（base 的 `scripts/context-memory.mjs`；MCP `context_remember`/`context_get` 在 Pro）——
 > 一文件一条目、正文必须带 why、≤2KB、预算摘要（超预算标 `truncated`）、不落索引。
 > 已补：`context_bootstrap`（扫 project.json + specs 标题产草稿，默认不写盘）、`modu://context` 资源（与 context_get 同一份摘要）。
 > 已补：`context_lint`（确定性五查：why/长度/workItem 悬空/同 kind 标题唯一/kind 合法；

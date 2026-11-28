@@ -495,7 +495,7 @@ check("上下文记忆：remember/get + 预算截断 + why/kind 闸门（.modu/m
   try {
     mkdirSync(nodePath.join(tmp, ".modu"), { recursive: true });
     writeFileSync(nodePath.join(tmp, ".modu", "project.json"), JSON.stringify({ id: "ctx", title: "ctx" }));
-    const { bootstrapContext, lintContext, rememberContext, reviewContext, getContextSummary } = await import("../scripts/mcp-context.mjs");
+    const { bootstrapContext, lintContext, rememberContext, reviewContext, getContextSummary } = await import("../scripts/context-memory.mjs");
     const first = rememberContext(tmp, { kind: "convention", title: "权限码命名", body: "统一 modu.page.<id>.read。why：keyMatch2 需要固定前缀。" });
     assert.equal(first.ok, true, JSON.stringify(first.problems));
     assert.ok(first.entry?.file?.startsWith(".modu/mcp/context/"), String(first.entry?.file));
