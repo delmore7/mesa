@@ -2026,9 +2026,9 @@
       "id": "L177",
       "title": "MESA Pro 迁移窗口的 trace 尾注债务（T3 历史提交）",
       "status": "open",
-      "source": "docs/requirements/edition-boundary.md#形状先行",
+      "source": "docs/requirements/trace-debt.md#Trace 债务（T3）",
       "gates": [],
-      "note": "2026-11-28 形状先行迁移的 40 条历史提交未带 Claim: 尾注，T3 仍红；不把新提交塞进 legacyExemptShas（违反政策）。后续平台提交补 Claim，债务清理另行决定。"
+      "note": "2026-11-28 已知债务：迁移窗口 40 条历史提交缺 Claim 尾注，T3 红；不改历史、不扩 legacyExemptShas。T1/T2/T5 已绿；新提交带 Claim。"
     }
   ]
 }
