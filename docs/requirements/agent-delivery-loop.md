@@ -3,7 +3,7 @@
 > 状态：📋 **合并方案（提案）**（2026-11-24）· 未排期、不改任何现行约束。
 > 合并来源：① [mastra-factory-analysis.md](mastra-factory-analysis.md) §5 的交付层建议（判决/workItemId/注意力/准入）；
 > ② 「上下文记忆 + 缺口举证」方案（`.modu/mcp/context/` + `.modu/proposals/gaps/` + 反馈通道）。
-> 商业化取舍（哪层收费、哪层必须免费）见 [open-core-split.md](open-core-split.md)（2026-11-27 决策）与 [commercial-boundary.md](commercial-boundary.md)（背景），本文不重复。
+> 商业化取舍（哪层收费、哪层必须免费）见 [open-core-split.md](open-core-split.md)（2026-11-27 决策）；商业层分析在 `mesa-pro`（私有），本文不重复。
 > **2026-11-27 边界更新**：MCP 已迁入 `mesa-pro`（MESA Pro，2026-11-28）；本文「知识层 `.modu/mcp/context/` 归 MCP 侧」不变，MCP 本身成为 Pro 发行版；工作项/提案/缺口仍按 §2 留在平台侧、免费可读。
 > 术语：本文的「交付台」是 harness（驾驭层）的协作件，harness 一词按
 > [ai-harness.md](ai-harness.md) §1.2 的收口使用；领域循环与供给件不在此列。
@@ -438,7 +438,7 @@ open       ← 还没有关联提案
 
 | 块 | 内容 | 证据 |
 |---|---|---|
-| 术语 | harness＝驾驭层，按件分（供给件/领域驾驭/交付台/通用驾驭）；收费边界落在件上 | ai-harness §1.2 · commercial-boundary |
+| 术语 | harness＝驾驭层，按件分（供给件/领域驾驭/交付台/通用驾驭）；收费边界落在件上 | ai-harness §1.2 · open-core-split |
 | 领域循环 | `repair_turn`（MCP）· `runSpecLoop`（core）· `modu generate`（燃料 flag→env→`.modu/ai.json`；借进程 `--a2a` / `--opencode` / `--pi`） | verify:mcp / verify:ai 全绿 |
 | 评估 | 8 条骨架任务 + 12 条案例台账任务（`--tasks` 外挂）· `modu eval` 离线跑 | verify:ai 52 |
 | 语料 | 5 类坏 spec，回放锁「失败理由不变」 | verify:ai 52 |

@@ -1,6 +1,6 @@
 # 开源核心（MESA）与商业版（MESA Pro）的划分
 
-> 状态：✅ **已实施基础切分（2026-11-28）· P1/P2 未完成**。本文替代 [commercial-boundary.md](commercial-boundary.md) §0/§3 的「MCP 免费 / 闭源 MCP 不做」结论；§4 的收费结构保留，但 L0/L1 重新划界。
+> 状态：✅ **已实施基础切分（2026-11-28）· P1/P2 未完成**。本文替代早期「MCP 免费 / 闭源 MCP 不做」结论；商业层分析在 `mesa-pro`（私有，不随公开仓分发）。
 > 关联：[AGENTS.md](../../AGENTS.md) 铁律 10 v2.14 · [app-integration-boundary.md](app-integration-boundary.md) · [cli-surface.md](cli-surface.md) §14 · [editions.md](editions.md) §3.3 · [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录）· [platform-stability.md](platform-stability.md)（契约与弃用）
 > 本文只定义边界与迁移顺序，不定义排期；实施前现状不变。
 > **命名**：产品名 **MESA**，商业版 **MESA Pro**；新仓 `mesa` / `mesa-pro`。**代码命名空间在 0.x 仍用 `modu`**（`modu` 二进制、`.modu/`、`MODU_*`、`@modu/contracts`），1.0 再做全量改名。
@@ -25,7 +25,7 @@
 | 版次 | [platform/editions.json](../../platform/editions.json) community/enterprise 清单；[editions.md](editions.md) 机制冻结，§3.3 明确「MCP 不裁」 |
 | License | [main.ts](../../modu-server/src/main.ts) 有 `MODU_LICENSE_FILE` + Ed25519 验签；验签实现只在原生内核（[native/index.d.ts](../../packages/native/index.d.ts)），Pro bundle 当前不含它 |
 | 应用侧目录 | `.modu/workitems/`、`.modu/proposals/*`、`.modu/mcp/context/` 已有约定（[agent-delivery-loop.md](agent-delivery-loop.md)） |
-| 商业分析 | [commercial-boundary.md](commercial-boundary.md) 的四堵墙评分与收费结构仍作背景 |
+| 商业分析 | 商业层分析在 `mesa-pro`（私有），不随公开仓分发 |
 
 ## 2. 关系图
 
@@ -172,17 +172,16 @@
 - **契约抽取是宽改动**：import 面大，但机械；先加纯度/边界门禁再搬。
 - **Apache 历史**：MCP 旧代码对已接收方仍是 Apache；Pro 是新增代码。
 
-## 13. 未决
+## 13. 未决（架构）
 
-1. Pro 产品名、定价单位（项目/席位/交付数）。
-2. Pro license 是否同时覆盖基础企业 feature（建议同一 payload，`features` 区分）。
-3. pack 签名密钥与 license 签名密钥是否分开（建议分开）。
-4. Pro 分发优先级（私有 npm vs 授权下载）。
-5. `editions.json` 构建期裁剪是否保留为兜底（建议保留冻结，不删）。
+1. pack 签名密钥与 license 签名密钥是否分开（建议分开）。
+2. `editions.json` 构建期裁剪是否保留为兜底（建议保留冻结，不删）。
+
+> Pro 产品名/定价/许可范围/分发渠道在 `mesa-pro` 私有仓维护，不随公开仓分发。
 
 ## 14. 相关
 
-- [commercial-boundary.md](commercial-boundary.md)（四堵墙评分/收费结构背景，结论已被本文部分取代）
+- 商业层分析：`mesa-pro`（私有仓，不随公开仓分发）
 - [agent-delivery-loop.md](agent-delivery-loop.md)（应用侧目录与权威矩阵）
 - [app-integration-boundary.md](app-integration-boundary.md)（铁律 10 两条入口）
 - [platform-stability.md](platform-stability.md)（契约面/弃用）
