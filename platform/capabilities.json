@@ -1,913 +1,889 @@
 {
- "version": 1,
- "project": "modu",
- "updatedAt": "2026-11-05",
- "capabilities": [
-  {
-   "id": "L1.iam",
-   "area": "L1 平台骨架",
-   "claim": "用户/角色/组织/数据权限 + 权限码判定",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:iam",
-     "verify:scope",
-     "verify:iam-migrate"
-    ],
-    "files": [
-     "packages/core/src/iam/model.ts#DATA_SCOPES",
-     "packages/core/src/iam/projectFile.ts"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    1,
-    6,
-    7
-   ]
-  },
-  {
-   "id": "L1.auth",
-   "area": "L1 平台骨架",
-   "claim": "认证档位 none/password/org + JWT + OIDC 门控",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:iam",
-     "verify:runtime",
-     "verify:iam-api"
-    ],
-    "files": [
-     "modu-server/src/jwtAuth.ts#createJwtAuth"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "L1.audit",
-   "area": "L1 平台骨架",
-   "claim": "命令审计（run/actor/来源/耗时/错误）",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/store.ts#modu_audit_log",
-     "modu-server/src/main.ts"
-    ],
-    "gates": [
-     "verify:runtime",
-     "verify:observability"
-    ]
-   },
-   "gap": "无（过滤 command/actor/status/source/since/until + limit/offset/total + traceId 串联；导出 GET /api/logic/audit/export 支持 csv/jsonl（同一套过滤 + RFC4180 转义 + 防公式注入 + 封顶 5000 行、x-modu-truncated）；UI 无独立审计页——headless 走 /api/logic/audit；归档策略仍归外部）",
-   "rules": []
-  },
-  {
-   "id": "L1.params",
-   "area": "L1 平台骨架",
-   "claim": "参数表（改阈值不发版）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "files": [
-     "modu-server/src/runtime.ts#ParamService"
-    ],
-    "gates": [
-     "verify:runtime"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "L2.logic",
-   "area": "L2 逻辑运行时",
-   "claim": "规则/状态机/命令/集成 + 三态 MBEL",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:logic"
-    ],
-    "files": [
-     "packages/core/src/logic/command.ts#registerLogicPlugin"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    5
-   ]
-  },
-  {
-   "id": "L2.plugin",
-   "area": "L2 逻辑运行时",
-   "claim": "项目插件与启用清单（.modu/scripts SlotHandler + .modu/extensions/<scope>/ allowlist）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:logic",
-     "verify:programmability",
-     "verify:plugin",
-     "verify:mcp",
-     "verify:check"
-    ],
-    "files": [
-     "modu-server/src/pluginFiles.ts#analyzeProjectPlugins",
-     "packages/core/src/logic/command.ts#plugins",
-     "scripts/modu-mcp-service.mjs#extensionWrite",
-     "scripts/modu-mcp-service.mjs#extensionList"
-    ],
-    "tools": [
-     "script_write",
-     "extension_list",
-     "extension_write"
-    ]
-   },
-   "gap": "T1 是进程内可信代码（非沙箱：可读 env/fs）；多租户共进程禁用（一应用一进程或进程外适配器）；脚本与清单不热更新（L162 重新评估后维持）；pack v1 不携带插件/清单（PACK_PLUGIN_UNSUPPORTED）；UI 组件脚本不受启用清单管理。",
-   "rules": [
-    5,
-    10
-   ]
-  },
-  {
-   "id": "L2.batch",
-   "area": "L2 逻辑运行时",
-   "claim": "命令批量求值（读表→逐行→写，同事务）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:logic"
-    ],
-    "files": [
-     "packages/core/src/logic/command.ts#batchReader",
-     "docs/requirements/batch-steps.md"
-    ]
-   },
-   "gap": "prev 已支持（batch.prev：按 matchBy 键各取上一份历史 → $prev，单次查询、shapeKey 投影与当日行同源）；无 join/分块进度",
-   "rules": [
-    5
-   ]
-  },
-  {
-   "id": "L2.schedule",
-   "area": "L2 逻辑运行时",
-   "claim": "调度（cron/时区/连续失败停摆/错过窗口补跑/外部告警）",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/runtime.ts",
-     "modu-server/src/logicService.ts",
-     "modu-server/src/runLock.ts#startSchedulerWithLock"
-    ],
-    "gates": [
-     "verify:runtime",
-     "verify:instance-lock"
-    ]
-   },
-   "gap": "无（cron 5 段 + IANA 时区 + 连续失败停摆 + catchUp 补跑（默认关、上限 60）+ MODU_ALERT_WEBHOOK 外部告警；单机多进程单活用调度文件锁 MODU_SCHEDULER_LOCK（原子创建/心跳租约 MODU_LOCK_TTL_MS/陈旧接管/失锁即停调度，/health.observability.schedulerLeader 可见）——跨主机多实例仍需外部编排单活或真分布式锁（Redis/PG advisory lock））",
-   "rules": []
-  },
-  {
-   "id": "L2.outbox",
-   "area": "L2 逻辑运行时",
-   "claim": "outbox 至少一次投递（退避/死信）",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "gates": [
-     "verify:runtime",
-     "verify:pg"
-    ],
-    "files": [
-     "modu-server/src/runtime.ts#OutboxWorker",
-     "modu-server/src/logicService.ts",
-     "packages/core/src/logic/command.ts#applyEmitSteps",
-     "modu-server/src/runtime.ts#claimDue"
-    ]
-   },
-   "gap": "无（生产者两条口：命令级 `emit` 声明（纯配置项目的唯一通道，L10）与代码插件 `patch.events`，同一条提交落 modu_outbox；消费者按需配 MODU_OUTBOX_WEBHOOK；afterCommit 产生的事件不进 outbox——执行器既有语义；死信推 outbox.dead_letter 告警到 MODU_ALERT_WEBHOOK，推送失败不影响投递/死信标记，普通失败与 skipped_no_consumer 不告警；多实例双投防线（postgres 方言 for update skip locked + 租约重认领）由 verify:pg 的 O 组守——需 MODU_PG_DSN 真 PG，PGlite 模拟不了行级锁）",
-   "rules": []
-  },
-  {
-   "id": "L2.replay",
-   "area": "L2 逻辑运行时",
-   "claim": "历史重放 dryRun（零持久化）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:runtime"
-    ],
-    "files": [
-     "modu-server/src/main.ts#api/replay/:command"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "L3.integration",
-   "area": "L3 外部集成",
-   "claim": "http/app 集成 + 服务身份 + traceId",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:peers",
-     "verify:apps"
-    ],
-    "files": [
-     "modu-server/src/peerApps.ts#callPeerCommand"
-    ]
-   },
-   "gap": "无出站重试策略配置（仅调用级）",
-   "rules": [
-    8
-   ]
-  },
-  {
-   "id": "D.proxy",
-   "area": "数据层",
-   "claim": "数据代理（读写网关/字段裁剪/行级/租户）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:runtime",
-     "verify:provider",
-     "verify:pg"
-    ],
-    "files": [
-     "modu-server/src/dataProxy.ts#DataProxy"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    1,
-    2,
-    3,
-    7
-   ]
-  },
-  {
-   "id": "D.models",
-   "area": "数据层",
-   "claim": "模型 DSL → modu_app 真表迁移",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:model"
-    ],
-    "files": [
-     "packages/core/src/models/migrate.ts#planMigrations"
-    ]
-   },
-   "gap": "破坏性变更只提示不执行（需人工 SQL）",
-   "rules": []
-  },
-  {
-   "id": "D.datasources",
-   "area": "数据层",
-   "claim": "数据源类型（postgrest/rest/mock/proxy/pglite/jsondir）",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "packages/core/src/datasources/operations.ts#WRITABLE_DATA_SOURCE_KINDS",
-     "modu-server/src/dataProxy.ts"
-    ],
-    "gates": [
-     "verify:credential",
-     "verify:runtime",
-     "verify:dsn"
-    ]
-   },
-   "gap": "无（统一超时 timeoutMs/env、健康检查 ok/degraded/down/unknown + GET /api/datasources/health；连接池留给真 PG DSN 侧，PGlite 单进程无池概念）",
-   "rules": [
-    2,
-    9
-   ]
-  },
-  {
-   "id": "D.embed",
-   "area": "数据层",
-   "claim": "关联数据读（embed 二级批量解析，按目标资源各自授权）",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "files": [
-     "modu-server/src/dataProxy.ts#planEmbeds",
-     "packages/core/src/datasources/proxyProvider.ts",
-     "packages/core/src/components/ValueCell.tsx"
-    ],
-    "gates": [
-     "verify:embed"
-    ]
-   },
-   "gap": "✅ P1-2 已修（2026-11-03，roadmap §9.7）：`关系(*)` 现在回**该 actor 直接读目标表能看到的列集合**——投影分成「声明列 / 全部可见列」两种取值，`all` 那一支 sub-read 不写 `select`（裁剪交给目标资源自己的读路径，代理不替目标宣布哪些列能给），主键在 `*` 这一支保留；混写 `rel(*,列)` 从静默丢 `*` 改成显式 400。门禁 `verify:embed` §2b ㉗–㉞（`*` 同时不绕过连接键策略与目标数据范围）。（原始边界）消费 models.json 的 relations，不生成 join：主表查完 → 每目标一条 where id = any(...) → 服务端拼回。闸门：深度 1、关联目标 ≤4、单批 FK id ≤1000、主表 >2000 行拒答 EMBED_TOO_MANY_ROWS（>2000 的 embed 不是慢，是拒答）。跨表过滤/排序做不到（按部门名筛主表）是这条路线的固有代价。目标资源对当前 actor 无权限/被数据范围挡住时标 __permission_denied / __scope_denied / __fk_missing，绝不静默补值，也不允许「不过滤」）",
-   "rules": [
-    4,
-    7
-   ]
-  },
-  {
-   "id": "D.aggregate",
-   "area": "数据层",
-   "claim": "服务端聚合与真实总数（group by/sum 白名单下推 + count 三口径）",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "files": [
-     "modu-server/src/pgliteQuery.ts#AGGREGATES",
-     "modu-server/src/dataProxy.ts",
-     "packages/core/src/spec/materials/dataSource.tsx",
-     "scripts/eval-postgrest-upstream.mjs"
-    ],
-    "gates": [
-     "verify:agg",
-     "verify:datastat:browser"
-    ]
-   },
-   "gap": "✅ P1-1 已修（2026-11-03，roadmap §9.7）：字段策略 hidden 的列**不再能借聚合改名绕过**——聚合与分组的**源列**在生成 SQL 前逐个查 `fieldPolicyFor`，命中 hidden 直接 403 并点名这一列，且拒绝发生在计数之前（越权请求不先付 count 的成本）。门禁 `verify:agg` §2b ㉞–㊥（修复前实测 8 条里 5 条红）。**同批带出的 P1-4**：聚合函数表原先用 `fn in AGGREGATES` 判白名单，`in` 连原型链一起放行（`amount(toString)` 把 `Object.prototype.toString` 拼进 SQL，报 500 而不是 400），改 `Object.hasOwn`，算子位同口径收紧（`verify:agg` §3 ㊦–㊨）。**P1-2（原「`where`/`order` 命中 hidden 照样放行」）也已于 2026-11-03 拍板拒绝**：出口裁剪只回答「看不到值」，回答不了「能探测值」——等值探测每次请求漏 1 bit、`gt/lt` 可二分、`order=col:desc` 直接把整列顺序交给调用方。现在过滤列与排序列在**生成 SQL 之前 / 转发上游之前**逐个 `fieldPolicyFor`，命中 hidden 报 403 `HIDDEN_FIELD_FILTER` / `HIDDEN_FIELD_ORDER` 并点名这一列（判据复用解析器自己的列名口径，避免「网关认为的列」与「解析器认为的列」两张名单漂移）；服务端注入的数据范围列不算「客户端点名」，不会自拒。门禁 `verify:agg` §2c ㊩–㊵ + §8 H19b–H19d、`verify:runtime` §4（含上游零命中）。既有页面零影响已实测：全仓 `fieldPolicies` 只存在于 6 份 verify 夹具里（verify-agg/embed/runtime/scope/binding/model），真实项目配置零使用，trend 无 `iam.json`。（原始边界）函数名只从 AGGREGATES 白名单常量取：sum/avg/min/max/count，自由文本报 AGG_FUNC；嵌套聚合、跨表聚合、having 不做；聚合与 embed 互斥且聚合先判（`dept(count)` 会被读成聚合，逃生口是多写一列）。金额一律字符串往返、不过 JS double（decimal/numeric 口径）。**只在本机项目库通道解析**：外部上游不解析——P1-3 已修（2026-11-03），代理在**转发前**按与 cursor 同构的纪律拒 422 `AGGREGATE_UNSUPPORTED_UPSTREAM`（判据复用解析器的片段谓词，`关系(列)` 那种括号仍按上游语义转发，不被误拦），`DataStat` 把这句边界说成界面文案（`statFailureText`，`verify:agg` §9 H26–H28 钉纯函数分支，`verify:datastat:browser` 在发布物 + 真实 chromium 上钉那一屏：项目库卡出合计、外部卡数值位是「—」而不是 0）；`group` 仍在转发前删除。**边界的确切说法由真上游实测（`scripts/eval-postgrest-upstream.mjs`，PostgREST 14.16）**：`列(函数)` 会被读成**关系展开**（400 PGRST200「找不到 sale 与 amount 之间的外键」；若上游真有个叫 `amount` 的关系，这句会静默返回嵌入行=错数据），而它自己的顶层聚合 `列.sum()` 默认关闭（400 PGRST123）、打开 `db-aggregates-enabled` 后回一个对象、键是 `sum`（不是自有库通道的 `amount_sum`）、值 131.0——所以边界不是「上游不会聚合」，是「这条通道不解释 modu 的聚合形态」，改写语法不在代理的职责里。总数口径是查询控制键 ?count=exact|planned|estimated，**不是** PostgREST 的 Prefer 头——入站是控制键，转发外部上游时才换成标准 Prefer: count=；`/api/data` 已把 content-range 写回响应头并加 CORS expose-headers（F2 已合上）。planned/estimated 走 pg_class.reltuples，未 analyze 时总数位回星号（拿不到统计量就不编数字）。**P2-5（2026-11-03 实测登记，未修）**：那句星号只在自有库通道成立——外部通道换成 `Prefer: count=` 交上游，上游回什么显示什么，实测一张 5 行的表在 planned/estimated 下回 `content-range: 0-0/850`；同一个参数在两条通道上一个是「不知道」一个是「一个错的数」，出口（外部通道只认 exact / 总数位标「上游估计」）见 roadmap §9 第 8 项）",
-   "rules": [
-    4
-   ]
-  },
-  {
-   "id": "H.spec",
-   "area": "编排（headless）",
-   "claim": "PageSpec v2 + 物料 + 渲染器",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:authoring",
-     "verify:surfaces"
-    ],
-    "files": [
-     "packages/core/src/spec/catalog.ts#defineMaterial"
-    ]
-   },
-   "gap": "无 WYSIWYG 编辑器（headless 后接受）",
-   "rules": [
-    4
-   ]
-  },
-  {
-   "id": "H.formConstraints",
-   "area": "编排（headless）",
-   "claim": "表单字段约束（min/max/step/precision/pattern/maxLength/unit/currency/format/requiredIf/visibleIf）",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "gates": [
-     "verify:authoring",
-     "verify:check"
-    ],
-    "files": [
-     "packages/core/src/spec/contracts/data.ts#precision",
-     "packages/core/src/spec/materials/data.tsx"
-    ]
-   },
-   "gap": "无（**只做 UX 预检**：服务端命令的 validate/decide 槽仍是唯一裁判，闸门参数继续由服务端从库重算并覆盖请求体——「前端校验过了所以后端跳过」不成立。联动（requiredIf/visibleIf）的值环境只有本表单字段，写 rules 会被 validateSpec 拒绝（业务判断不得进页面，铁律 4）；字段 strict 校验，未知键不静默丢弃。不做表单编排/分步/区块联动/字段级权限渲染——那是外部引擎（铁律 8）；precision 是输入口径，列的 scale 由服务端裁决）",
-   "rules": [
-    4,
-    8
-   ]
-  },
-  {
-   "id": "H.mcp",
-   "area": "编排（headless）",
-   "claim": "MCP 编排/管理通道（工具数以 tools/list 为准）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:mcp"
-    ],
-    "tools": [
-     "list_materials",
-     "validate_spec",
-     "logic_apply",
-     "project_create"
-    ]
-   },
-   "gap": "iam/ai 无写通道（刻意）；logic 写入无 diff/审批",
-   "rules": [
-    4,
-    10
-   ]
-  },
-  {
-   "id": "H.preview",
-   "area": "编排（headless）",
-   "claim": "spec 预览（MCP `preview_spec` → hub 可打开 URL）",
-   "status": "implemented",
-   "phase": "P2",
-   "evidence": {
-    "files": [
-     "packages/core/src/pages/spec-host/index.tsx#SpecPageHost",
-     "scripts/modu-mcp.mjs"
-    ],
-    "gates": [
-     "verify:mcp",
-     "verify:hub"
-    ],
-    "tools": [
-     "preview_spec"
-    ]
-   },
-   "gap": "无（preview_spec 校验前置 + 复用 project_serve 起 hub + 返回 #/pages/<id> 可打开 URL；无独立可视化编排工作台——headless 后接受）",
-   "rules": []
-  },
-  {
-   "id": "M.apps",
-   "area": "多应用与分发",
-   "claim": "多应用隔离/路由/服务身份",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:apps",
-     "verify:multi-app"
-    ],
-    "files": [
-     "modu-server/src/apps.ts#validateAppEntry"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    10
-   ]
-  },
-  {
-   "id": "M.binding",
-   "area": "多应用与分发",
-   "claim": "前端绑定 serve + CORS + appId 路由",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:binding"
-    ],
-    "files": [
-     "packages/core/src/server/config.ts#resolveServerUrl"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "M.registry",
-   "area": "多应用与分发",
-   "claim": "应用注册/发现/热加载",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/apps.ts#startApps",
-     "modu-server/src/main.ts"
-    ],
-    "gates": [
-     "verify:apps",
-     "verify:apps-reload"
-    ]
-   },
-   "gap": "无（重载只重启变化的；坏清单拒绝且不动现有应用；POST /api/apps/reload + SIGHUP + 清单监视三触发；无 GUI 管理页——headless 走 API）",
-   "rules": []
-  },
-  {
-   "id": "O.health",
-   "area": "运维与可观测",
-   "claim": "健康与运行信息（/health）",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/main.ts#/health",
-     "modu-server/src/metrics.ts"
-    ],
-    "gates": [
-     "verify:server",
-     "verify:ratelimit",
-     "verify:logs",
-     "verify:observability"
-    ]
-   },
-   "gap": "无（schedules/outbox 积压 + metrics：uptime/requests/4xx/5xx/commands/路由分布/lastErrorAt；outbox 积压细分 pending/deadLettered + skippedNoConsumer + oldestPendingAgeSeconds（年龄，无积压时 null）；GET /metrics 输出 Prometheus text v0.0.4（up/uptime/version/requests/errors/commands/schedules/outbox/datasource health，route 用模板路径），历史曲线与长期存储仍交给外部采集器）",
-   "rules": []
-  },
-  {
-   "id": "O.logs",
-   "area": "运维与可观测",
-   "claim": "结构化日志/轮转",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/logger.ts#redact",
-     "modu-server/src/main.ts"
-    ],
-    "gates": [
-     "verify:logs"
-    ]
-   },
-   "gap": "无（json/text 双形态同字段、requestId/traceId 贯穿、脱敏、级别过滤、软轮转；外部 sink `MODU_LOG_SINK=http:<url>|file:<path>` 推送/追加，有界队列满丢最旧、端点失败不阻塞不抛错、关服前 flush；归档/检索/保留策略仍归外部采集器）",
-   "rules": []
-  },
-  {
-   "id": "O.backup",
-   "area": "运维与可观测",
-   "claim": "备份/恢复",
-   "status": "implemented",
-   "phase": "P1",
-   "evidence": {
-    "files": [
-     "modu-server/src/backup.ts#backupProject",
-     "modu-server/src/backupCli.ts"
-    ],
-    "gates": [
-     "verify:backup",
-     "verify:backup-pg"
-    ]
-   },
-   "gap": "无（单进程库级快照；多实例共享同一 PG 时应用 DSN 侧备份策略）",
-   "rules": []
-  },
-  {
-   "id": "S.secrets",
-   "area": "安全",
-   "claim": "凭据引用（env/文件，不进配置，运行态库不进版本库）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:credential",
-     "verify:workspace"
-    ],
-    "files": [
-     "packages/core/src/datasources/operations.ts",
-     "modu-server/src/secretStore.ts#createSecretStore"
-    ]
-   },
-   "gap": "无（凭据只存引用名；后端可插拔 `MODU_SECRET_BACKEND=env|file|http:<baseUrl>`——http 为 Vault/KMS 兼容端点（Bearer token 只从 env 读、值不进错误/日志、TTL 缓存、失败不缓存、结构化错误码）；轮换/撤销仍由外部系统 + TTL 生效；三条链路（逻辑集成 tokenRef / 数据源代理 tokenRef / 应用间出站 tokenRef）统一走凭据后端，入站 tokenRef 仍 env（同步匹配路径））",
-   "rules": [
-    1,
-    2
-   ]
-  },
-  {
-   "id": "S.ratelimit",
-   "area": "安全",
-   "claim": "登录限流/防爆破",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "gates": [
-     "verify:ratelimit",
-     "verify:instance-lock"
-    ],
-    "files": [
-     "modu-server/src/loginGuard.ts#recordFailure",
-     "modu-server/src/rateLimitStore.ts",
-     "modu-server/src/main.ts"
-    ]
-   },
-   "gap": "无（内存 Map 有界 4096 条（超限按最久未活动淘汰）+ 15 分钟失败窗口衰减 + 30s 限频惰性清理、锁过期即清条目；MODU_RATELIMIT_STORE=file:<path> 时文件后端跨进程累计（原子替换 + 按 mtime 重载，写失败降级内存），缺省仍是内存单进程语义——跨主机共享仍需 Redis 等外部存储）",
-   "rules": []
-  },
-  {
-   "id": "E.gates",
-   "area": "工程与自省",
-   "claim": "93 条 verify:* 门禁（68 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:logic",
-     "verify:mcp",
-     "verify:check",
-     "verify:admin",
-     "verify:edition-build"
-    ],
-    "files": [
-     "package.json#verify:all"
-    ]
-   },
-   "gap": "门禁覆盖 ≠ 定位覆盖（本矩阵补这一层）",
-   "rules": []
-  },
-  {
-   "id": "E.positioning",
-   "area": "工程与自省",
-   "claim": "平台自省：定位能力矩阵 ↔ 代码/门禁/工具证据",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "files": [
-     "platform/capabilities.json",
-     "scripts/verify-positioning.mjs#IRON_RULES"
-    ],
-    "gates": [
-     "verify:positioning"
-    ]
-   },
-   "gap": "证据核到**符号层**（`路径#标识符`：文件里搜不到即红）、门禁名在 package.json、MCP 工具名在源串里；已实现/部分实现主张必须至少有一条锚点证据。仍不核的：主张描述的**行为是否完整成立**（锚点只证明标识符存在）、断言条数、以及「有门禁但无主张」（反向列出后只警示不失败——当前剩 8 条，全是 trend 项目级门禁，平台侧已无未认领门禁）",
-   "rules": []
-  },
-  {
-   "id": "E.docs",
-   "area": "工程与自省",
-   "claim": "文档-代码一致性检查",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "files": [
-     "docs/README.md",
-     "scripts/verify-docs.mjs#parseMatrixRows"
-    ],
-    "gates": [
-     "verify:docs"
-    ]
-   },
-   "gap": "无（覆盖：矩阵↔JSON 双源一致 / 退役门禁引用 / 相对链接可达 / 索引登记；不核对散文语义）",
-   "rules": []
-  },
-  {
-   "id": "E.gaps",
-   "area": "工程与自省",
-   "claim": "能力目录与零代码缺口台账",
-   "status": "implemented",
-   "phase": "P0",
-   "evidence": {
-    "files": [
-     "platform/catalog.json#capabilities",
-     "platform/gaps.json#gaps",
-     "scripts/verify-gaps.mjs#catalog"
-    ],
-    "gates": [
-     "verify:gaps"
-    ]
-   },
-   "gap": "无（61 条能力类型状态 + 35 条缺口；MCP list_capabilities 消费；不判断主张描述的完整行为，行为仍由 verify:* 测试守）",
-   "rules": [
-    4,
-    5,
-    10
-   ]
-  },
-  {
-   "id": "E.pack",
-   "area": "工程与自省",
-   "claim": "数据包（validate/show/list/plan/apply/upgrade/rollback/disable/enable/remove；lock/审计/merge/依赖/requires/sealed/minPlatform）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "files": [
-     "packages/core/src/pack/packOps.ts#readManifest",
-     "scripts/verify-pack.mjs#validate"
-    ],
-    "gates": [
-     "verify:pack"
-    ]
-   },
-   "gap": "无（生命周期 + lockfile + 审计；新类型执行代码仍属二进制发版）",
-   "rules": [
-    1,
-    4,
-    10
-   ]
-  },
-  {
-   "id": "E.perf",
-   "area": "工程与自省",
-   "claim": "容量/性能基线（启动、查询、批处理、并发与聚合容量口径）",
-   "status": "implemented",
-   "phase": "P2",
-   "evidence": {
-    "files": [
-     "scripts/verify-perf.mjs",
-     "platform/perf-baseline.json#regressionFactor"
-    ],
-    "gates": [
-     "verify:perf"
-    ]
-   },
-   "gap": "无（指标/断言**条数以门禁输出为准**，本文件不再固定数字以免漂移——现覆盖：冷启动/迁移/单命令/批量写/batch 20000 行读取/过滤/审计 traceId 查/分页 + 并发读 1/5/20/50 路 P95/embed 2000 行×4 目标/10 万行 group by+sum/全表 sum+count/count 三口径增量/深翻页/HTTP lane 六项/读写混合，另含不计时断言（错误率、embed 闸门触发点、返回形态、字段裁剪的快照读取次数不随行数增长）。硬阈值 + max(2.5x, 基线+25ms) 回归容忍。边界：单机 PGlite；1–5 节无并发，6 节是**进程内**并发（不含 Fastify 与网络）。只回答「同一台机器能扛多大、有没有退化」，不是生产 QPS，也不含真实用户数口径）",
-   "rules": []
-  },
-  {
-   "id": "E.dsl",
-   "area": "工程与自省",
-   "claim": "DSL 测试工件三层 + modu test runner",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:dsl"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    4
-   ]
-  },
-  {
-   "id": "E.formal",
-   "area": "工程与自省",
-   "claim": "TLA+/PBT/语义语料形式化保障",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:formal"
-    ]
-   },
-   "gap": "需要 Java（TLC），CI 需显式安装",
-   "rules": []
-  },
-  {
-   "id": "E.layout",
-   "area": "工程与自省",
-   "claim": "一页一目录结构约束",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:layout"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "H.ai",
-   "area": "编排（headless）",
-   "claim": "AI 生成链路（提取/校验/diff/SSE）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:ai"
-    ]
-   },
-   "gap": "无 studio 对话入口（headless 后经 MCP/外部 LLM）",
-   "rules": [
-    4
-   ]
-  },
-  {
-   "id": "W.workspace",
-   "area": "编排（headless）",
-   "claim": "工程骨架创建与凭据纪律",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:workspace"
-    ]
-   },
-   "gap": "无 GUI 工作区",
-   "rules": []
-  },
-  {
-   "id": "W.system",
-   "area": "L1 平台骨架",
-   "claim": "项目自带系统管理骨架（用户/角色/菜单/字典）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:system",
-     "verify:system:browser",
-     "verify:system-skeleton",
-     "verify:system-diff"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    6
-   ]
-  },
-  {
-   "id": "E.program",
-   "area": "工程与自省",
-   "claim": "可编程边界（路由/中间件/脚本注册唯一性）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:programmability"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "U.shell",
-   "area": "编排（headless）",
-   "claim": "外壳菜单/面包屑/主题 token",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:shell",
-     "verify:theme"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "O.hub",
-   "area": "多应用与分发",
-   "claim": "本地 hub（静态站 + 只读配置）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:hub"
-    ]
-   },
-   "gap": "无",
-   "rules": [
-    8
-   ]
-  },
-  {
-   "id": "O.release",
-   "area": "多应用与分发",
-   "claim": "发布打包（内联/只读/无 sourcemap）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:release"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "O.native",
-   "area": "部署",
-   "claim": "原生镜像 parity（TS ↔ Rust）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:native"
-    ]
-   },
-   "gap": "无",
-   "rules": []
-  },
-  {
-   "id": "O.binary",
-   "area": "部署",
-   "claim": "三平台单文件二进制",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:binary"
-    ]
-   },
-   "gap": "跨平台产物需在对应平台构建（本机仅 darwin）",
-   "rules": [
-    10
-   ]
-  },
-  {
-   "id": "C.changeset",
-   "area": "变更治理与评审",
-   "claim": "驾驶舱评审与 ChangeSet 治理（提案 → 批准/退回 → 应用 → 回滚 → 环境晋升）",
-   "status": "implemented",
-   "phase": "done",
-   "evidence": {
-    "gates": [
-     "verify:changeset",
-     "verify:env"
-    ],
-    "files": [
-     "modu-server/src/cockpitServer.ts#createCockpitHandler",
-     "modu-server/src/changeApply.ts#applyChangeSet",
-     "modu-server/src/changeCli.ts",
-     "packages/core/src/pages/cockpit/frame.tsx#CockpitFrame"
-    ]
-   },
-   "gap": "驾驶舱六面只读 + 设计器有界草稿已实现；矩阵编辑链路（permissionGrants → 候选 iam 拼装）由 verify:changeset §10 直接断言（勾选 → 候选 → 提案 → 落盘 → 回滚，19 条）；sidecar 不设账号，远程 cockpit 需另立项。",
-   "rules": [
-    4,
-    10
-   ]
-  }
- ]
+  "version": 1,
+  "project": "modu",
+  "updatedAt": "2026-11-05",
+  "capabilities": [
+    {
+      "id": "L1.iam",
+      "area": "L1 平台骨架",
+      "claim": "用户/角色/组织/数据权限 + 权限码判定",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:iam",
+          "verify:scope",
+          "verify:iam-migrate"
+        ],
+        "files": [
+          "packages/core/src/iam/model.ts#DATA_SCOPES",
+          "packages/core/src/iam/projectFile.ts"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        1,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "L1.auth",
+      "area": "L1 平台骨架",
+      "claim": "认证档位 none/password/org + JWT + OIDC 门控",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:iam",
+          "verify:runtime",
+          "verify:iam-api"
+        ],
+        "files": [
+          "modu-server/src/jwtAuth.ts#createJwtAuth"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "L1.audit",
+      "area": "L1 平台骨架",
+      "claim": "命令审计（run/actor/来源/耗时/错误）",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/store.ts#modu_audit_log",
+          "modu-server/src/main.ts"
+        ],
+        "gates": [
+          "verify:runtime",
+          "verify:observability"
+        ]
+      },
+      "gap": "无（过滤 command/actor/status/source/since/until + limit/offset/total + traceId 串联；导出 GET /api/logic/audit/export 支持 csv/jsonl（同一套过滤 + RFC4180 转义 + 防公式注入 + 封顶 5000 行、x-modu-truncated）；UI 无独立审计页——headless 走 /api/logic/audit；归档策略仍归外部）",
+      "rules": []
+    },
+    {
+      "id": "L1.params",
+      "area": "L1 平台骨架",
+      "claim": "参数表（改阈值不发版）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "files": [
+          "modu-server/src/runtime.ts#ParamService"
+        ],
+        "gates": [
+          "verify:runtime"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "L2.logic",
+      "area": "L2 逻辑运行时",
+      "claim": "规则/状态机/命令/集成 + 三态 MBEL",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:logic"
+        ],
+        "files": [
+          "packages/core/src/logic/command.ts#registerLogicPlugin"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        5
+      ]
+    },
+    {
+      "id": "L2.plugin",
+      "area": "L2 逻辑运行时",
+      "claim": "项目插件与启用清单（.modu/scripts SlotHandler + .modu/extensions/<scope>/ allowlist）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:logic",
+          "verify:programmability",
+          "verify:plugin",
+          "verify:check"
+        ],
+        "files": [
+          "modu-server/src/pluginFiles.ts#analyzeProjectPlugins",
+          "packages/core/src/logic/command.ts#plugins"
+        ]
+      },
+      "gap": "T1 是进程内可信代码（非沙箱：可读 env/fs）；多租户共进程禁用（一应用一进程或进程外适配器）；脚本与清单不热更新（L162 重新评估后维持）；pack v1 不携带插件/清单（PACK_PLUGIN_UNSUPPORTED）；UI 组件脚本不受启用清单管理。",
+      "rules": [
+        5,
+        10
+      ]
+    },
+    {
+      "id": "L2.batch",
+      "area": "L2 逻辑运行时",
+      "claim": "命令批量求值（读表→逐行→写，同事务）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:logic"
+        ],
+        "files": [
+          "packages/core/src/logic/command.ts#batchReader",
+          "docs/requirements/batch-steps.md"
+        ]
+      },
+      "gap": "prev 已支持（batch.prev：按 matchBy 键各取上一份历史 → $prev，单次查询、shapeKey 投影与当日行同源）；无 join/分块进度",
+      "rules": [
+        5
+      ]
+    },
+    {
+      "id": "L2.schedule",
+      "area": "L2 逻辑运行时",
+      "claim": "调度（cron/时区/连续失败停摆/错过窗口补跑/外部告警）",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/runtime.ts",
+          "modu-server/src/logicService.ts",
+          "modu-server/src/runLock.ts#startSchedulerWithLock"
+        ],
+        "gates": [
+          "verify:runtime",
+          "verify:instance-lock"
+        ]
+      },
+      "gap": "无（cron 5 段 + IANA 时区 + 连续失败停摆 + catchUp 补跑（默认关、上限 60）+ MODU_ALERT_WEBHOOK 外部告警；单机多进程单活用调度文件锁 MODU_SCHEDULER_LOCK（原子创建/心跳租约 MODU_LOCK_TTL_MS/陈旧接管/失锁即停调度，/health.observability.schedulerLeader 可见）——跨主机多实例仍需外部编排单活或真分布式锁（Redis/PG advisory lock））",
+      "rules": []
+    },
+    {
+      "id": "L2.outbox",
+      "area": "L2 逻辑运行时",
+      "claim": "outbox 至少一次投递（退避/死信）",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "gates": [
+          "verify:runtime",
+          "verify:pg"
+        ],
+        "files": [
+          "modu-server/src/runtime.ts#OutboxWorker",
+          "modu-server/src/logicService.ts",
+          "packages/core/src/logic/command.ts#applyEmitSteps",
+          "modu-server/src/runtime.ts#claimDue"
+        ]
+      },
+      "gap": "无（生产者两条口：命令级 `emit` 声明（纯配置项目的唯一通道，L10）与代码插件 `patch.events`，同一条提交落 modu_outbox；消费者按需配 MODU_OUTBOX_WEBHOOK；afterCommit 产生的事件不进 outbox——执行器既有语义；死信推 outbox.dead_letter 告警到 MODU_ALERT_WEBHOOK，推送失败不影响投递/死信标记，普通失败与 skipped_no_consumer 不告警；多实例双投防线（postgres 方言 for update skip locked + 租约重认领）由 verify:pg 的 O 组守——需 MODU_PG_DSN 真 PG，PGlite 模拟不了行级锁）",
+      "rules": []
+    },
+    {
+      "id": "L2.replay",
+      "area": "L2 逻辑运行时",
+      "claim": "历史重放 dryRun（零持久化）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:runtime"
+        ],
+        "files": [
+          "modu-server/src/main.ts#api/replay/:command"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "L3.integration",
+      "area": "L3 外部集成",
+      "claim": "http/app 集成 + 服务身份 + traceId",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:peers",
+          "verify:apps"
+        ],
+        "files": [
+          "modu-server/src/peerApps.ts#callPeerCommand"
+        ]
+      },
+      "gap": "无出站重试策略配置（仅调用级）",
+      "rules": [
+        8
+      ]
+    },
+    {
+      "id": "D.proxy",
+      "area": "数据层",
+      "claim": "数据代理（读写网关/字段裁剪/行级/租户）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:runtime",
+          "verify:provider",
+          "verify:pg"
+        ],
+        "files": [
+          "modu-server/src/dataProxy.ts#DataProxy"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "id": "D.models",
+      "area": "数据层",
+      "claim": "模型 DSL → modu_app 真表迁移",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:model"
+        ],
+        "files": [
+          "packages/core/src/models/migrate.ts#planMigrations"
+        ]
+      },
+      "gap": "破坏性变更只提示不执行（需人工 SQL）",
+      "rules": []
+    },
+    {
+      "id": "D.datasources",
+      "area": "数据层",
+      "claim": "数据源类型（postgrest/rest/mock/proxy/pglite/jsondir）",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "packages/contracts/src/datasource/operations.ts#WRITABLE_DATA_SOURCE_KINDS",
+          "modu-server/src/dataProxy.ts"
+        ],
+        "gates": [
+          "verify:credential",
+          "verify:runtime",
+          "verify:dsn"
+        ]
+      },
+      "gap": "无（统一超时 timeoutMs/env、健康检查 ok/degraded/down/unknown + GET /api/datasources/health；连接池留给真 PG DSN 侧，PGlite 单进程无池概念）",
+      "rules": [
+        2,
+        9
+      ]
+    },
+    {
+      "id": "D.embed",
+      "area": "数据层",
+      "claim": "关联数据读（embed 二级批量解析，按目标资源各自授权）",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "files": [
+          "modu-server/src/dataProxy.ts#planEmbeds",
+          "packages/core/src/datasources/proxyProvider.ts",
+          "packages/core/src/components/ValueCell.tsx"
+        ],
+        "gates": [
+          "verify:embed"
+        ]
+      },
+      "gap": "✅ P1-2 已修（2026-11-03，roadmap §9.7）：`关系(*)` 现在回**该 actor 直接读目标表能看到的列集合**——投影分成「声明列 / 全部可见列」两种取值，`all` 那一支 sub-read 不写 `select`（裁剪交给目标资源自己的读路径，代理不替目标宣布哪些列能给），主键在 `*` 这一支保留；混写 `rel(*,列)` 从静默丢 `*` 改成显式 400。门禁 `verify:embed` §2b ㉗–㉞（`*` 同时不绕过连接键策略与目标数据范围）。（原始边界）消费 models.json 的 relations，不生成 join：主表查完 → 每目标一条 where id = any(...) → 服务端拼回。闸门：深度 1、关联目标 ≤4、单批 FK id ≤1000、主表 >2000 行拒答 EMBED_TOO_MANY_ROWS（>2000 的 embed 不是慢，是拒答）。跨表过滤/排序做不到（按部门名筛主表）是这条路线的固有代价。目标资源对当前 actor 无权限/被数据范围挡住时标 __permission_denied / __scope_denied / __fk_missing，绝不静默补值，也不允许「不过滤」）",
+      "rules": [
+        4,
+        7
+      ]
+    },
+    {
+      "id": "D.aggregate",
+      "area": "数据层",
+      "claim": "服务端聚合与真实总数（group by/sum 白名单下推 + count 三口径）",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "files": [
+          "modu-server/src/pgliteQuery.ts#AGGREGATES",
+          "modu-server/src/dataProxy.ts",
+          "packages/core/src/spec/materials/dataSource.tsx",
+          "scripts/eval-postgrest-upstream.mjs"
+        ],
+        "gates": [
+          "verify:agg",
+          "verify:datastat:browser"
+        ]
+      },
+      "gap": "✅ P1-1 已修（2026-11-03，roadmap §9.7）：字段策略 hidden 的列**不再能借聚合改名绕过**——聚合与分组的**源列**在生成 SQL 前逐个查 `fieldPolicyFor`，命中 hidden 直接 403 并点名这一列，且拒绝发生在计数之前（越权请求不先付 count 的成本）。门禁 `verify:agg` §2b ㉞–㊥（修复前实测 8 条里 5 条红）。**同批带出的 P1-4**：聚合函数表原先用 `fn in AGGREGATES` 判白名单，`in` 连原型链一起放行（`amount(toString)` 把 `Object.prototype.toString` 拼进 SQL，报 500 而不是 400），改 `Object.hasOwn`，算子位同口径收紧（`verify:agg` §3 ㊦–㊨）。**P1-2（原「`where`/`order` 命中 hidden 照样放行」）也已于 2026-11-03 拍板拒绝**：出口裁剪只回答「看不到值」，回答不了「能探测值」——等值探测每次请求漏 1 bit、`gt/lt` 可二分、`order=col:desc` 直接把整列顺序交给调用方。现在过滤列与排序列在**生成 SQL 之前 / 转发上游之前**逐个 `fieldPolicyFor`，命中 hidden 报 403 `HIDDEN_FIELD_FILTER` / `HIDDEN_FIELD_ORDER` 并点名这一列（判据复用解析器自己的列名口径，避免「网关认为的列」与「解析器认为的列」两张名单漂移）；服务端注入的数据范围列不算「客户端点名」，不会自拒。门禁 `verify:agg` §2c ㊩–㊵ + §8 H19b–H19d、`verify:runtime` §4（含上游零命中）。既有页面零影响已实测：全仓 `fieldPolicies` 只存在于 6 份 verify 夹具里（verify-agg/embed/runtime/scope/binding/model），真实项目配置零使用，trend 无 `iam.json`。（原始边界）函数名只从 AGGREGATES 白名单常量取：sum/avg/min/max/count，自由文本报 AGG_FUNC；嵌套聚合、跨表聚合、having 不做；聚合与 embed 互斥且聚合先判（`dept(count)` 会被读成聚合，逃生口是多写一列）。金额一律字符串往返、不过 JS double（decimal/numeric 口径）。**只在本机项目库通道解析**：外部上游不解析——P1-3 已修（2026-11-03），代理在**转发前**按与 cursor 同构的纪律拒 422 `AGGREGATE_UNSUPPORTED_UPSTREAM`（判据复用解析器的片段谓词，`关系(列)` 那种括号仍按上游语义转发，不被误拦），`DataStat` 把这句边界说成界面文案（`statFailureText`，`verify:agg` §9 H26–H28 钉纯函数分支，`verify:datastat:browser` 在发布物 + 真实 chromium 上钉那一屏：项目库卡出合计、外部卡数值位是「—」而不是 0）；`group` 仍在转发前删除。**边界的确切说法由真上游实测（`scripts/eval-postgrest-upstream.mjs`，PostgREST 14.16）**：`列(函数)` 会被读成**关系展开**（400 PGRST200「找不到 sale 与 amount 之间的外键」；若上游真有个叫 `amount` 的关系，这句会静默返回嵌入行=错数据），而它自己的顶层聚合 `列.sum()` 默认关闭（400 PGRST123）、打开 `db-aggregates-enabled` 后回一个对象、键是 `sum`（不是自有库通道的 `amount_sum`）、值 131.0——所以边界不是「上游不会聚合」，是「这条通道不解释 modu 的聚合形态」，改写语法不在代理的职责里。总数口径是查询控制键 ?count=exact|planned|estimated，**不是** PostgREST 的 Prefer 头——入站是控制键，转发外部上游时才换成标准 Prefer: count=；`/api/data` 已把 content-range 写回响应头并加 CORS expose-headers（F2 已合上）。planned/estimated 走 pg_class.reltuples，未 analyze 时总数位回星号（拿不到统计量就不编数字）。**P2-5（2026-11-03 实测登记，未修）**：那句星号只在自有库通道成立——外部通道换成 `Prefer: count=` 交上游，上游回什么显示什么，实测一张 5 行的表在 planned/estimated 下回 `content-range: 0-0/850`；同一个参数在两条通道上一个是「不知道」一个是「一个错的数」，出口（外部通道只认 exact / 总数位标「上游估计」）见 roadmap §9 第 8 项）",
+      "rules": [
+        4
+      ]
+    },
+    {
+      "id": "H.spec",
+      "area": "编排（headless）",
+      "claim": "PageSpec v2 + 物料 + 渲染器",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:authoring",
+          "verify:surfaces"
+        ],
+        "files": [
+          "packages/core/src/spec/catalog.ts#defineMaterial"
+        ]
+      },
+      "gap": "无 WYSIWYG 编辑器（headless 后接受）",
+      "rules": [
+        4
+      ]
+    },
+    {
+      "id": "H.formConstraints",
+      "area": "编排（headless）",
+      "claim": "表单字段约束（min/max/step/precision/pattern/maxLength/unit/currency/format/requiredIf/visibleIf）",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "gates": [
+          "verify:authoring",
+          "verify:check"
+        ],
+        "files": [
+          "packages/core/src/spec/contracts/data.ts#precision",
+          "packages/core/src/spec/materials/data.tsx"
+        ]
+      },
+      "gap": "无（**只做 UX 预检**：服务端命令的 validate/decide 槽仍是唯一裁判，闸门参数继续由服务端从库重算并覆盖请求体——「前端校验过了所以后端跳过」不成立。联动（requiredIf/visibleIf）的值环境只有本表单字段，写 rules 会被 validateSpec 拒绝（业务判断不得进页面，铁律 4）；字段 strict 校验，未知键不静默丢弃。不做表单编排/分步/区块联动/字段级权限渲染——那是外部引擎（铁律 8）；precision 是输入口径，列的 scale 由服务端裁决）",
+      "rules": [
+        4,
+        8
+      ]
+    },
+    {
+      "id": "H.mcp",
+      "area": "编排（headless）",
+      "claim": "MCP 编排/管理通道（已迁 MESA Pro）",
+      "status": "missing",
+      "phase": "done",
+      "evidence": {},
+      "gap": "base 不再提供 MCP 工具面；MCP 在 mesa-pro（mesa-mcp），base 只保留 contracts + modu CLI。",
+      "rules": [
+        4,
+        10
+      ]
+    },
+    {
+      "id": "H.preview",
+      "area": "编排（headless）",
+      "claim": "spec 预览（hub 可打开 URL）",
+      "status": "implemented",
+      "phase": "P2",
+      "evidence": {
+        "files": [
+          "packages/core/src/pages/spec-host/index.tsx#SpecPageHost"
+        ],
+        "gates": [
+          "verify:hub"
+        ]
+      },
+      "gap": "无（base 提供 spec host/hub；MCP preview_spec 在 mesa-pro）",
+      "rules": []
+    },
+    {
+      "id": "M.apps",
+      "area": "多应用与分发",
+      "claim": "多应用隔离/路由/服务身份",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:apps",
+          "verify:multi-app"
+        ],
+        "files": [
+          "modu-server/src/apps.ts#validateAppEntry"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        10
+      ]
+    },
+    {
+      "id": "M.binding",
+      "area": "多应用与分发",
+      "claim": "前端绑定 serve + CORS + appId 路由",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:binding"
+        ],
+        "files": [
+          "packages/core/src/server/config.ts#resolveServerUrl"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "M.registry",
+      "area": "多应用与分发",
+      "claim": "应用注册/发现/热加载",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/apps.ts#startApps",
+          "modu-server/src/main.ts"
+        ],
+        "gates": [
+          "verify:apps",
+          "verify:apps-reload"
+        ]
+      },
+      "gap": "无（重载只重启变化的；坏清单拒绝且不动现有应用；POST /api/apps/reload + SIGHUP + 清单监视三触发；无 GUI 管理页——headless 走 API）",
+      "rules": []
+    },
+    {
+      "id": "O.health",
+      "area": "运维与可观测",
+      "claim": "健康与运行信息（/health）",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/main.ts#/health",
+          "modu-server/src/metrics.ts"
+        ],
+        "gates": [
+          "verify:server",
+          "verify:ratelimit",
+          "verify:logs",
+          "verify:observability"
+        ]
+      },
+      "gap": "无（schedules/outbox 积压 + metrics：uptime/requests/4xx/5xx/commands/路由分布/lastErrorAt；outbox 积压细分 pending/deadLettered + skippedNoConsumer + oldestPendingAgeSeconds（年龄，无积压时 null）；GET /metrics 输出 Prometheus text v0.0.4（up/uptime/version/requests/errors/commands/schedules/outbox/datasource health，route 用模板路径），历史曲线与长期存储仍交给外部采集器）",
+      "rules": []
+    },
+    {
+      "id": "O.logs",
+      "area": "运维与可观测",
+      "claim": "结构化日志/轮转",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/logger.ts#redact",
+          "modu-server/src/main.ts"
+        ],
+        "gates": [
+          "verify:logs"
+        ]
+      },
+      "gap": "无（json/text 双形态同字段、requestId/traceId 贯穿、脱敏、级别过滤、软轮转；外部 sink `MODU_LOG_SINK=http:<url>|file:<path>` 推送/追加，有界队列满丢最旧、端点失败不阻塞不抛错、关服前 flush；归档/检索/保留策略仍归外部采集器）",
+      "rules": []
+    },
+    {
+      "id": "O.backup",
+      "area": "运维与可观测",
+      "claim": "备份/恢复",
+      "status": "implemented",
+      "phase": "P1",
+      "evidence": {
+        "files": [
+          "modu-server/src/backup.ts#backupProject",
+          "modu-server/src/backupCli.ts"
+        ],
+        "gates": [
+          "verify:backup",
+          "verify:backup-pg"
+        ]
+      },
+      "gap": "无（单进程库级快照；多实例共享同一 PG 时应用 DSN 侧备份策略）",
+      "rules": []
+    },
+    {
+      "id": "S.secrets",
+      "area": "安全",
+      "claim": "凭据引用（env/文件，不进配置，运行态库不进版本库）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:credential",
+          "verify:workspace"
+        ],
+        "files": [
+          "packages/core/src/datasources/operations.ts",
+          "modu-server/src/secretStore.ts#createSecretStore"
+        ]
+      },
+      "gap": "无（凭据只存引用名；后端可插拔 `MODU_SECRET_BACKEND=env|file|http:<baseUrl>`——http 为 Vault/KMS 兼容端点（Bearer token 只从 env 读、值不进错误/日志、TTL 缓存、失败不缓存、结构化错误码）；轮换/撤销仍由外部系统 + TTL 生效；三条链路（逻辑集成 tokenRef / 数据源代理 tokenRef / 应用间出站 tokenRef）统一走凭据后端，入站 tokenRef 仍 env（同步匹配路径））",
+      "rules": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "S.ratelimit",
+      "area": "安全",
+      "claim": "登录限流/防爆破",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "gates": [
+          "verify:ratelimit",
+          "verify:instance-lock"
+        ],
+        "files": [
+          "modu-server/src/loginGuard.ts#recordFailure",
+          "modu-server/src/rateLimitStore.ts",
+          "modu-server/src/main.ts"
+        ]
+      },
+      "gap": "无（内存 Map 有界 4096 条（超限按最久未活动淘汰）+ 15 分钟失败窗口衰减 + 30s 限频惰性清理、锁过期即清条目；MODU_RATELIMIT_STORE=file:<path> 时文件后端跨进程累计（原子替换 + 按 mtime 重载，写失败降级内存），缺省仍是内存单进程语义——跨主机共享仍需 Redis 等外部存储）",
+      "rules": []
+    },
+    {
+      "id": "E.gates",
+      "area": "工程与自省",
+      "claim": "93 条 verify:* 门禁（68 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:logic",
+          "verify:check",
+          "verify:admin",
+          "verify:edition-build"
+        ],
+        "files": [
+          "package.json#verify:all"
+        ]
+      },
+      "gap": "门禁覆盖 ≠ 定位覆盖（本矩阵补这一层）",
+      "rules": []
+    },
+    {
+      "id": "E.positioning",
+      "area": "工程与自省",
+      "claim": "平台自省：定位能力矩阵 ↔ 代码/门禁/工具证据",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "files": [
+          "platform/capabilities.json",
+          "scripts/verify-positioning.mjs#IRON_RULES"
+        ],
+        "gates": [
+          "verify:positioning"
+        ]
+      },
+      "gap": "证据核到**符号层**（`路径#标识符`：文件里搜不到即红）、门禁名在 package.json、MCP 工具名在源串里；已实现/部分实现主张必须至少有一条锚点证据。仍不核的：主张描述的**行为是否完整成立**（锚点只证明标识符存在）、断言条数、以及「有门禁但无主张」（反向列出后只警示不失败——当前剩 8 条，全是 trend 项目级门禁，平台侧已无未认领门禁）",
+      "rules": []
+    },
+    {
+      "id": "E.docs",
+      "area": "工程与自省",
+      "claim": "文档-代码一致性检查",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "files": [
+          "docs/README.md",
+          "scripts/verify-docs.mjs#parseMatrixRows"
+        ],
+        "gates": [
+          "verify:docs"
+        ]
+      },
+      "gap": "无（覆盖：矩阵↔JSON 双源一致 / 退役门禁引用 / 相对链接可达 / 索引登记；不核对散文语义）",
+      "rules": []
+    },
+    {
+      "id": "E.gaps",
+      "area": "工程与自省",
+      "claim": "能力目录与零代码缺口台账",
+      "status": "implemented",
+      "phase": "P0",
+      "evidence": {
+        "files": [
+          "platform/catalog.json#capabilities",
+          "platform/gaps.json#gaps",
+          "scripts/verify-gaps.mjs#catalog"
+        ],
+        "gates": [
+          "verify:gaps"
+        ]
+      },
+      "gap": "无（61 条能力类型状态 + 35 条缺口；MCP list_capabilities 消费；不判断主张描述的完整行为，行为仍由 verify:* 测试守）",
+      "rules": [
+        4,
+        5,
+        10
+      ]
+    },
+    {
+      "id": "E.pack",
+      "area": "工程与自省",
+      "claim": "数据包（validate/show/list/plan/apply/upgrade/rollback/disable/enable/remove；lock/审计/merge/依赖/requires/sealed/minPlatform）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "files": [
+          "packages/core/src/pack/packOps.ts#readManifest",
+          "scripts/verify-pack.mjs#validate"
+        ],
+        "gates": [
+          "verify:pack"
+        ]
+      },
+      "gap": "无（生命周期 + lockfile + 审计；新类型执行代码仍属二进制发版）",
+      "rules": [
+        1,
+        4,
+        10
+      ]
+    },
+    {
+      "id": "E.perf",
+      "area": "工程与自省",
+      "claim": "容量/性能基线（启动、查询、批处理、并发与聚合容量口径）",
+      "status": "implemented",
+      "phase": "P2",
+      "evidence": {
+        "files": [
+          "scripts/verify-perf.mjs",
+          "platform/perf-baseline.json#regressionFactor"
+        ],
+        "gates": [
+          "verify:perf"
+        ]
+      },
+      "gap": "无（指标/断言**条数以门禁输出为准**，本文件不再固定数字以免漂移——现覆盖：冷启动/迁移/单命令/批量写/batch 20000 行读取/过滤/审计 traceId 查/分页 + 并发读 1/5/20/50 路 P95/embed 2000 行×4 目标/10 万行 group by+sum/全表 sum+count/count 三口径增量/深翻页/HTTP lane 六项/读写混合，另含不计时断言（错误率、embed 闸门触发点、返回形态、字段裁剪的快照读取次数不随行数增长）。硬阈值 + max(2.5x, 基线+25ms) 回归容忍。边界：单机 PGlite；1–5 节无并发，6 节是**进程内**并发（不含 Fastify 与网络）。只回答「同一台机器能扛多大、有没有退化」，不是生产 QPS，也不含真实用户数口径）",
+      "rules": []
+    },
+    {
+      "id": "E.dsl",
+      "area": "工程与自省",
+      "claim": "DSL 测试工件三层 + modu test runner",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:dsl"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        4
+      ]
+    },
+    {
+      "id": "E.formal",
+      "area": "工程与自省",
+      "claim": "TLA+/PBT/语义语料形式化保障",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:formal"
+        ]
+      },
+      "gap": "需要 Java（TLC），CI 需显式安装",
+      "rules": []
+    },
+    {
+      "id": "E.layout",
+      "area": "工程与自省",
+      "claim": "一页一目录结构约束",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:layout"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "H.ai",
+      "area": "编排（headless）",
+      "claim": "AI 生成链路（提取/校验/diff/SSE）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:ai"
+        ]
+      },
+      "gap": "无 studio 对话入口（headless 后经 MCP/外部 LLM）",
+      "rules": [
+        4
+      ]
+    },
+    {
+      "id": "W.workspace",
+      "area": "编排（headless）",
+      "claim": "工程骨架创建与凭据纪律",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:workspace"
+        ]
+      },
+      "gap": "无 GUI 工作区",
+      "rules": []
+    },
+    {
+      "id": "W.system",
+      "area": "L1 平台骨架",
+      "claim": "项目自带系统管理骨架（用户/角色/菜单/字典）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:system",
+          "verify:system:browser",
+          "verify:system-skeleton",
+          "verify:system-diff"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        6
+      ]
+    },
+    {
+      "id": "E.program",
+      "area": "工程与自省",
+      "claim": "可编程边界（路由/中间件/脚本注册唯一性）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:programmability"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "U.shell",
+      "area": "编排（headless）",
+      "claim": "外壳菜单/面包屑/主题 token",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:shell",
+          "verify:theme"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "O.hub",
+      "area": "多应用与分发",
+      "claim": "本地 hub（静态站 + 只读配置）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:hub"
+        ]
+      },
+      "gap": "无",
+      "rules": [
+        8
+      ]
+    },
+    {
+      "id": "O.release",
+      "area": "多应用与分发",
+      "claim": "发布打包（内联/只读/无 sourcemap）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:release"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "O.native",
+      "area": "部署",
+      "claim": "原生镜像 parity（TS ↔ Rust）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:native"
+        ]
+      },
+      "gap": "无",
+      "rules": []
+    },
+    {
+      "id": "O.binary",
+      "area": "部署",
+      "claim": "三平台单文件二进制",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:binary"
+        ]
+      },
+      "gap": "跨平台产物需在对应平台构建（本机仅 darwin）",
+      "rules": [
+        10
+      ]
+    },
+    {
+      "id": "C.changeset",
+      "area": "变更治理与评审",
+      "claim": "驾驶舱评审与 ChangeSet 治理（提案 → 批准/退回 → 应用 → 回滚 → 环境晋升）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:changeset",
+          "verify:env"
+        ],
+        "files": [
+          "modu-server/src/cockpitServer.ts#createCockpitHandler",
+          "modu-server/src/changeApply.ts#applyChangeSet",
+          "modu-server/src/changeCli.ts",
+          "packages/core/src/pages/cockpit/frame.tsx#CockpitFrame"
+        ]
+      },
+      "gap": "驾驶舱六面只读 + 设计器有界草稿已实现；矩阵编辑链路（permissionGrants → 候选 iam 拼装）由 verify:changeset §10 直接断言（勾选 → 候选 → 提案 → 落盘 → 回滚，19 条）；sidecar 不设账号，远程 cockpit 需另立项。",
+      "rules": [
+        4,
+        10
+      ]
+    }
+  ]
 }

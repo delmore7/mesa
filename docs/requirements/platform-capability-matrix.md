@@ -1,6 +1,6 @@
 # 平台能力矩阵与排期（自省）
 
-> 状态：✅ **47 条主张全部达成（✅47 / 🟡0 / ❌0）**（2026-11-05 追平；2026-11-17 补「能力目录与零代码缺口台账」一行、2026-11-20 补「项目插件与启用清单」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
+> 状态：❌ **46/47 条达成（✅46 / 🟡0 / ❌1：MCP 已迁 MESA Pro）**（2026-11-05 追平；2026-11-17 补「能力目录与零代码缺口台账」一行、2026-11-20 补「项目插件与启用清单」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
 > 门禁：`npm run verify:positioning`（主张 ↔ 代码证据）+ `npm run verify:docs`（本文件 ↔ JSON 双源一致）+ `npm run verify:perf`（性能基线）
 > 定位依据：[AGENTS.md](../../AGENTS.md)（三层两端）与 [requirements/README.md](README.md) 的分层表。
 
@@ -48,8 +48,8 @@
 | **编排（headless）** | | | | |
 | PageSpec v2 + 物料 + 渲染器 | ✅ | `packages/core/src/spec/catalog.ts`<br>`verify:authoring`<br>`verify:surfaces` | 无 WYSIWYG 编辑器（headless 后接受） | done |
 | 表单字段约束（min/max/step/precision/pattern/maxLength/unit/currency/format/requiredIf/visibleIf） | ✅ | `packages/core/src/spec/contracts/data.ts`<br>`packages/core/src/spec/materials/data.tsx`<br>`verify:authoring`<br>`verify:check` | 无（**只做 UX 预检**：服务端命令的 `validate`/`decide` 槽仍是唯一裁判，闸门参数继续由服务端从库重算并覆盖请求体——「前端校验过了所以后端跳过」不成立。联动（`requiredIf`/`visibleIf`）的值环境只有本表单字段，写 `rules` 会被 `validateSpec` 拒绝（业务判断不得进页面，铁律 4）；字段 `strict()` 校验，未知键不静默丢弃。不做表单编排/分步/区块联动/字段级权限渲染——那是外部引擎（铁律 8）；`precision` 是输入口径，列的 `scale` 由服务端裁决） | P0 |
-| MCP 编排/管理通道（工具数以 tools/list 为准） | ✅ | `verify:mcp`<br>tool `list_materials`<br>tool `validate_spec`<br>tool `logic_apply`<br>tool `project_create` | iam/ai 无写通道（刻意）；logic 写入无 diff/审批 | done |
-| spec 预览（MCP `preview_spec` → hub 可打开 URL） | ✅ | `packages/core/src/pages/spec-host/index.tsx`<br>`scripts/modu-mcp.mjs`<br>tool `preview_spec`<br>`verify:mcp`<br>`verify:hub` | 无（`preview_spec` 先校验——非法 spec 不给 URL——再复用 `project_serve` 起 hub，返回 `#/pages/<id>` 可打开 URL；无独立可视化编排工作台，headless 后接受） | P2 |
+| MCP 编排/管理通道（已迁 MESA Pro） | ❌ | — | base 不再提供 MCP 工具面；MCP 在 mesa-pro（mesa-mcp），base 只保留 contracts + modu CLI | done |
+| spec 预览（hub 可打开 URL） | ✅ | `packages/core/src/pages/spec-host/index.tsx`<br>`verify:hub` | 无（base 提供 spec host/hub；MCP `preview_spec` 在 mesa-pro） | P2 |
 | AI 生成链路（提取/校验/diff/SSE） | ✅ | `verify:ai` | 无 studio 对话入口（headless 后经 MCP/外部 LLM） | done |
 | 工程骨架创建与凭据纪律 | ✅ | `verify:workspace` | 无 GUI 工作区 | done |
 | 外壳菜单/面包屑/主题 token | ✅ | `verify:shell`<br>`verify:theme` | 无 | done |
@@ -151,7 +151,7 @@ scripts/verify-docs.mjs             ← ② 文档 ↔ 代码（跨源一致）
 ③ 只被 `missing` 主张引用 → 同样判失败（missing 正是缺口本身，不能拿来兜底）。
 铁律清单**从 AGENTS.md 现读**而非硬编码：新增第 11 条铁律时若不补主张，门禁立刻红。
 
-## 4. 当前状态（按 JSON 实时口径：✅ 47 / 🟡 0 / ❌ 0）
+## 4. 当前状态（按 JSON 实时口径：✅ 46 / 🟡 0 / ❌ 1）
 
 > 本节由 `verify:docs` 的 D1 断言与 `platform/capabilities.json` 对齐；改状态请两边同时改。
 

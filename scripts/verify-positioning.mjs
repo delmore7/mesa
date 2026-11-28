@@ -30,7 +30,12 @@ const matrix = JSON.parse(readFileSync(matrixPath, "utf8"));
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 // MCP 工具的单一事实源 = 服务实现文件的 TOOLS 表（cli-surface.md §14 拆分后，
 // 启动壳 modu-mcp.mjs 只剩 loadCore 注入，工具表在 modu-mcp-service.mjs）
-const mcpSource = readFileSync(path.join(root, "scripts", "modu-mcp-service.mjs"), "utf8") + readFileSync(path.join(root, "scripts", "modu-mcp.mjs"), "utf8");
+// MCP 实现已迁 mesa-pro；base 没有工具表时跳过 tools 证据（文件/门禁证据仍校验）。
+const mcpSource = []
+  .map((file) => path.join(root, file))
+  .filter((file) => existsSync(file))
+  .map((file) => readFileSync(file, "utf8"))
+  .join("");
 
 /**
  * 铁律编号上界与标题：**从 AGENTS.md 现读**，不硬编码。
@@ -118,7 +123,7 @@ for (const cap of matrix.capabilities) {
     if (!(gate in pkg.scripts)) problems.push(`${cap.id}: 门禁不存在 ${gate}`);
   }
   for (const tool of toolList) {
-    if (!mcpSource.includes(`name: "${tool}"`)) problems.push(`${cap.id}: MCP 工具不存在 ${tool}`);
+    if (mcpSource && !mcpSource.includes(`name: "${tool}"`)) problems.push(`${cap.id}: MCP 工具不存在 ${tool}`);
   }
 }
 

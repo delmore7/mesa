@@ -149,17 +149,3 @@ export async function runPackCli(argv) {
   console.error("MESA Pro 承载 pack 安装/升级/回滚/停用/启用/移除；base 只保留 pack validate / pack verify。\n安装与生命周期请用 mesa-pack（MESA Pro）。");
   process.exitCode = 2;
 }
-
-/* ------------------------------------------------------------------ Pro-only stubs
- * Keep named anchors for platform claims/evidence; these are not base capabilities.
- * The real implementation lives in mesa-pro/src/pack/engine.mjs.
- */
-export function planPack() { throw new Error(PRO_ONLY); }
-export function applyPackCore() { throw new Error(PRO_ONLY); }
-export function apply() { throw new Error(PRO_ONLY); }
-export function upgrade() { throw new Error(PRO_ONLY); }
-export function rollback() { throw new Error(PRO_ONLY); }
-export function removePack() { throw new Error(PRO_ONLY); }
-export function checkMinPlatform() { throw new Error(PRO_ONLY); }
-export function mergeJson() { throw new Error(PRO_ONLY); }
-void PACK_ROOT;

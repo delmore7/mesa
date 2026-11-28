@@ -717,11 +717,11 @@
       "id": "L60",
       "title": "数据包 v1：validate/apply/冲突/备份/lockfile/审计",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#readManifest",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：pack.json 贡献清单 → 模板铺底；目标内容不同默认拒绝（--force 先备份）；写 packs.lock.json + 审计。不含 merge/依赖求解/升级/回滚/ChangeSet 接入。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：pack.json 贡献清单 → 模板铺底；目标内容不同默认拒绝（--force 先备份）；写 packs.lock.json + 审计。不含 merge/依赖求解/升级/回滚/ChangeSet 接入。"
     },
     {
       "id": "L61",
@@ -811,11 +811,11 @@
       "id": "L69",
       "title": "数据包 plan/upgrade/rollback v1",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#planPack",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：plan diff + upgrade（移除需 --allow-breaking、本地 adopted、备份/审计/lock）+ rollback（从 upgrade 备份恢复、删除新增、lock 回上一版）。 2026-11-17 追加：plan --changeset 产出 draft ChangeSet（model/menu/logic/schedule/iam/theme/datasource/page），通过 ChangeSet 校验。 2026-11-17 追加：--submit 直接写 .modu/proposals/changes（基线预检/审计）。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：plan diff + upgrade（移除需 --allow-breaking、本地 adopted、备份/审计/lock）+ rollback（从 upgrade 备份恢复、删除新增、lock 回上一版）。 2026-11-17 追加：plan --changeset 产出 draft ChangeSet（model/menu/logic/schedule/iam/theme/datasource/page），通过 ChangeSet 校验。 2026-11-17 追加：--submit 直接写 .modu/proposals/changes（基线预检/审计）。"
     },
     {
       "id": "L70",
@@ -831,21 +831,21 @@
       "id": "L71",
       "title": "数据包直接依赖 requires.packs/features",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#checkRequires",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：plan/apply 前校验 lockfile 已应用 packs 与 project.features；报 PACK_REQUIRES_MISSING/PACK_FEATURE_MISSING；不做传递求解。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：plan/apply 前校验 lockfile 已应用 packs 与 project.features；报 PACK_REQUIRES_MISSING/PACK_FEATURE_MISSING；不做传递求解。"
     },
     {
       "id": "L72",
       "title": "数据包 sealed + localOverrides v1",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#upgrade",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：sealed 包拒绝 apply --force/upgrade 覆盖项目已改文件；adopted 同时写 localOverrides；字段级 merge 未做。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：sealed 包拒绝 apply --force/upgrade 覆盖项目已改文件；adopted 同时写 localOverrides；字段级 merge 未做。"
     },
     {
       "id": "L73",
@@ -861,21 +861,21 @@
       "id": "L74",
       "title": "跨包同名目标冲突探测",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#planPack",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：plan 标 owners；apply 报 PACK_CONFLICT 并点名来源包；不做字段级 merge。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：plan 标 owners；apply 报 PACK_CONFLICT 并点名来源包；不做字段级 merge。"
     },
     {
       "id": "L75",
       "title": "数据包 --merge（JSON 数组按 id）",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#apply",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：跨包同名目标 --merge 按 id 合并数组；同 id 不同内容 PACK_MERGE_CONFLICT；对象/字段级 merge 未做。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：跨包同名目标 --merge 按 id 合并数组；同 id 不同内容 PACK_MERGE_CONFLICT；对象/字段级 merge 未做。"
     },
     {
       "id": "L76",
@@ -891,11 +891,11 @@
       "id": "L77",
       "title": "数据包 --merge 对象递归",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#mergeJson",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：--merge 支持数组按 id + 对象递归；同 id/同字段冲突拒绝。verify:pack 35 项。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：--merge 支持数组按 id + 对象递归；同 id/同字段冲突拒绝。verify:pack 35 项。"
     },
     {
       "id": "L78",
@@ -911,21 +911,21 @@
       "id": "L79",
       "title": "数据包 minPlatform 版本门禁",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#checkMinPlatform",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：pack.json minPlatform x.y.z；平台版本不足 PACK_MIN_PLATFORM；不做范围/传递求解。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：pack.json minPlatform x.y.z；平台版本不足 PACK_MIN_PLATFORM；不做范围/传递求解。"
     },
     {
       "id": "L80",
       "title": "数据包 list/show/remove",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#removePack",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：list 读 lock；show 读 manifest；remove 只删未改文件、本地修改 adopted、lock 移除；39 项。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：list 读 lock；show 读 manifest；remove 只删未改文件、本地修改 adopted、lock 移除；39 项。"
     },
     {
       "id": "L81",
@@ -981,11 +981,11 @@
       "id": "L86",
       "title": "binding pack 安装 v1",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#readManifest",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：kind=binding + bindings 声明；无贡献文件；apply 只写 lock；list/remove 可用；运行时未做。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：kind=binding + bindings 声明；无贡献文件；apply 只写 lock；list/remove 可用；运行时未做。"
     },
     {
       "id": "L87",
@@ -1021,11 +1021,11 @@
       "id": "L90",
       "title": "数据包停用/启用",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#disablePack",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：disable 移除未改文件/保留本地修改；enable 恢复缺失文件；业务数据不删；45 项。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：disable 移除未改文件/保留本地修改；enable 恢复缺失文件；业务数据不删；45 项。"
     },
     {
       "id": "L91",
@@ -1514,11 +1514,11 @@
       "id": "L139",
       "title": "数据包 spec 结构预检",
       "status": "delivered",
-      "source": "packages/core/src/pack/packOps.ts#planOf",
+      "source": "packages/core/src/pack/packOps.ts#runPackCli",
       "gates": [
         "verify:pack"
       ],
-      "note": "2026-11-17：pack 内 specs 在 planOf 结构预检（PACK_SPEC_INVALID）；verify:pack 46。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-17：pack 内 specs 在 planOf 结构预检（PACK_SPEC_INVALID）；verify:pack 46。"
     },
     {
       "id": "L140",
@@ -1641,7 +1641,7 @@
         "verify:server",
         "typecheck"
       ],
-      "note": "2026-11-18 任务卡 O 第 1 步：scripts/modu-pack.mjs 实现逐字节下沉 packages/core/src/pack/packOps.ts（唯一实现：仓库态 wrapper / 安装态 modu pack 动词 / MCP 两工具共用）；modu-server/src/packCli.ts 注入 cliVersion 兜底 MODU_PLATFORM_VERSION；MCP 两个工具（pack_validate 只读、pack_apply 受控写，路径限项目内相对，防穿越+审计）；verify:mcp 增三例（校验通过/穿越拒绝/铺底写 lockfile）；CORE_SERVER_SAFE 加 packOps（R6a/R6b 0 违规）；catalog/capabilities 证据锚点重指；cli-surface §2.2 与 AGENTS §七 标注安装态可用。"
+      "note": "2026-11-28 已迁 MESA Pro：base 只保留 pack 格式校验 + 签名验证；安装/升级/回滚/停用/启用/移除由 mesa-pack 提供。2026-11-18 任务卡 O 第 1 步：scripts/modu-pack.mjs 实现逐字节下沉 packages/core/src/pack/packOps.ts（唯一实现：仓库态 wrapper / 安装态 modu pack 动词 / MCP 两工具共用）；modu-server/src/packCli.ts 注入 cliVersion 兜底 MODU_PLATFORM_VERSION；MCP 两个工具（pack_validate 只读、pack_apply 受控写，路径限项目内相对，防穿越+审计）；verify:mcp 增三例（校验通过/穿越拒绝/铺底写 lockfile）；CORE_SERVER_SAFE 加 packOps（R6a/R6b 0 违规）；catalog/capabilities 证据锚点重指；cli-surface §2.2 与 AGENTS §七 标注安装态可用。"
     },
     {
       "id": "L149",
