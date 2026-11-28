@@ -128,7 +128,7 @@
 | 环境自检 | `modu doctor [--json] [--ai [--project <dir>]]` | oneshot | read | R I | O | JSON+text | 同左（`--ai`：查 AI 燃料不发请求，齐全才发一条 ping 测连通） | ✅ |
 | **启动 MCP** | `modu mcp [--allow-apply] [--http-port <n>]` | service | read | R I | O | text | 同左（`node scripts/modu-mcp.mjs` 仍可用） | ✅ |
 | **建项目** | `modu new <dir> --id <id> --title <标题> [--dry] [--json]` | oneshot | gated-write | R I B | O+S | JSON+text | 同左 | ✅ |
-| spec 校验 | `modu validate <file\|dir> [--json]` | oneshot | read | R I B | O+S | JSON+text | 同左（消歧后 PageSpec 校验只叫 validate；L53 实现收敛 server 载体，安装态可用） | ✅ |
+| 校验 | `modu validate <file\|dir> [--kind spec\|page\|menu\|datasource\|model] [--json]` | oneshot | read | R I B | O+S | JSON+text | 同左（PageSpec + 菜单/数据源/模型契约 JSON；L53 实现收敛 server 载体，安装态可用） | ✅ |
 | 物料目录 | `modu catalog [--json]` | codegen | read | R | O | JSON+text | `npm run modu -- catalog` | ✅ |
 | LLM 提示词 | `modu prompt` | codegen | read | R | O | text | `npm run modu -- prompt` | ✅ |
 | 接数据源生长 | `modu grow [--schemas a,b]` | codegen | gated-write | R | O | text | `npm run modu -- grow` | ✅ |
@@ -263,7 +263,7 @@
 
 | | 校验对象 | 判据 | 归属 |
 |---|---|---|---|
-| `modu validate <file\|dir>` | 页面 spec 文件（单件或目录） | `validateSpec`（与浏览器同一份） | 研发期 |
+| `modu validate <file\|dir> [--kind …]` | 页面 spec / 菜单 / 数据源 / 模型 JSON | `validateSpec` + contracts 校验器（同一份） | 研发期 |
 | `modu check --project <dir>` | 整个交付态项目 | system / theme / datasources / 逻辑四键 | 交付前 |
 
 `validate` 只做一件事且名字就是它做的事；`check` 带 `--project` 才是项目级。这样一词一义，

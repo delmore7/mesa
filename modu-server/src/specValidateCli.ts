@@ -17,6 +17,10 @@ import "@modu/core/pages/materials/refineContracts.ts";
 import { PRESETS } from "@modu/core/spec/presets.ts";
 import { parseManifest, validateManifest } from "@modu/core/apps/manifestFile.ts";
 import { validateTheme } from "@modu/core/theme/spec.ts";
+import { validateMenuItems } from "@modu/core/lowcode/menuSchema.ts";
+import { validateDescriptorInput } from "@modu/core/datasources/operations.ts";
+import { parseModelsFile } from "@modu/core/models/modelFile.ts";
+import { validateModelSpec } from "@modu/core/models/types.ts";
 
 const C = {
   red: (s: string) => `\x1b[31m${s}\x1b[0m`,
@@ -107,12 +111,95 @@ async function checkProjectManifest(dir: string, forceTheme: boolean) {
   return { file: relative, auth: manifest.auth ?? "org", errors: validation.errors, warnings: validation.warnings };
 }
 
+function kindOf(args: string[]): string {
+  const inline = args.find((item) => item.startsWith("--kind="));
+  if (inline) return inline.slice("--kind=".length);
+  const index = args.indexOf("--kind");
+  return index >= 0 ? args[index + 1] ?? "" : "spec";
+}
+
+function positionalTargets(args: string[]): string[] {
+  const out: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--kind") {
+      index += 1;
+      continue;
+    }
+    if (!arg.startsWith("--")) out.push(arg);
+  }
+  return out;
+}
+
+async function runKindValidate(kind: string, args: string[], json: boolean): Promise<number> {
+  if (!["menu", "datasource", "model"].includes(kind)) {
+    console.error(C.red(`--kind 支持 spec|page|menu|datasource|model（logic/test 待迁移）；收到 "${kind}"`));
+    return 2;
+  }
+  const targets = positionalTargets(args);
+  if (targets.length === 0) {
+    console.error(C.red(`modu validate --kind ${kind} 需要一个 JSON 文件`));
+    return 1;
+  }
+
+  const results: Array<{ file: string; ok: boolean; errors: string[]; notices: string[] }> = [];
+  for (const target of targets) {
+    const file = path.resolve(process.cwd(), target);
+    const relative = path.relative(process.cwd(), file);
+    const errors: string[] = [];
+    const notices: string[] = [];
+    let raw: unknown;
+    try {
+      raw = JSON.parse(readFileSync(file, "utf8"));
+    } catch (error) {
+      results.push({ file: relative, ok: false, errors: [`JSON 解析/读取失败：${error instanceof Error ? error.message : String(error)}`], notices });
+      continue;
+    }
+
+    if (kind === "menu") {
+      const verdict = validateMenuItems(raw);
+      errors.push(...verdict.errors);
+    } else if (kind === "datasource") {
+      const verdict = validateDescriptorInput(raw);
+      errors.push(...verdict.errors);
+      notices.push(...verdict.notices);
+    } else {
+      try {
+        const models = parseModelsFile(raw);
+        for (const [index, model] of models.entries()) {
+          const verdict = validateModelSpec(model);
+          for (const error of verdict.errors) errors.push(`models[${index}]（${String((model as { id?: unknown })?.id ?? "?")}）：${error}`);
+        }
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    results.push({ file: relative, ok: errors.length === 0, errors, notices });
+  }
+
+  const ok = results.every((result) => result.ok);
+  if (json) {
+    console.log(JSON.stringify({ ok, kind, files: results }, null, 2));
+  } else {
+    console.log(`${C.bold("modu validate")} · --kind ${kind}（${results.length} 个文件）\n`);
+    for (const result of results) {
+      const mark = result.ok ? C.green("✓") : C.red("✗");
+      console.log(`${mark} ${result.file}`);
+      for (const error of result.errors) console.log(`    ${C.red("错误")} ${error}`);
+      for (const notice of result.notices) console.log(`    ${C.yellow("提示")} ${notice}`);
+    }
+  }
+  return ok ? 0 : 1;
+}
+
 export async function runSpecValidate(args: string[] = process.argv.slice(3)): Promise<number> {
   const json = args.includes("--json");
+  const kind = kindOf(args);
+  if (kind !== "spec" && kind !== "page") return runKindValidate(kind, args, json);
   const ignoreUnknown = args.includes("--ignore-unknown-materials");
   const wantsPresets = args.includes("--presets");
   const projectFlag = args.find((item) => item.startsWith("--project="));
-  const targets = args.filter((item) => !item.startsWith("--"));
+  const targets = positionalTargets(args);
 
   const sources: Source[] = [];
   if (wantsPresets) {

@@ -96,6 +96,7 @@ function help() {
   modu new <dir> [--id] [--title]     建项目工程（与 MCP project_create 同一份骨架）
 研发：
   modu validate <file|dir|--presets>  校验 PageSpec v2（与浏览器里同一个 validateSpec）
+        --kind spec|menu|datasource|model  校验菜单/数据源/模型 JSON（契约实现）
         --project=<dir>               附带校验该项目的 .modu/project.json 与 theme.json
         --force-theme                 theme.json 的低对比度主色降为 warning（仅 --project 时有效）
         --json                        机器可读输出（单文档，顶层含 ok；供 agent/CI 消费）

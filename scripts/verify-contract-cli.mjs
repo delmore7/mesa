@@ -14,6 +14,12 @@ const root = path.resolve(import.meta.dirname, "..");
 const tmp = mkdtempSync(path.join(os.tmpdir(), "mesa-cli-"));
 const licenseFile = path.join(tmp, "demo.license");
 const badFile = path.join(tmp, "bad.license");
+const menuGood = path.join(tmp, "menus.json");
+const menuBad = path.join(tmp, "menus-bad.json");
+const dsGood = path.join(tmp, "datasource.json");
+const dsBad = path.join(tmp, "datasource-bad.json");
+const modelGood = path.join(tmp, "models.json");
+const modelBad = path.join(tmp, "models-bad.json");
 
 function run(entry, args) {
   return spawnSync(process.execPath, ["--no-warnings", path.join(root, entry), ...args], {
@@ -35,6 +41,18 @@ try {
   const signature = sign(null, Buffer.from(payload), privateKey).toString("base64");
   writeFileSync(licenseFile, `${Buffer.from(payload).toString("base64")}.${signature}`);
   writeFileSync(badFile, "not-a-license");
+  writeFileSync(menuGood, JSON.stringify([{ id: "home", label: "首页", kind: "group" }]));
+  writeFileSync(menuBad, JSON.stringify([{ id: "home", kind: "group" }]));
+  writeFileSync(dsGood, JSON.stringify({ id: "demo-pg", kind: "postgrest", label: "Demo", baseUrl: "http://127.0.0.1:3000" }));
+  writeFileSync(dsBad, JSON.stringify({ id: "pglite", kind: "pglite", label: "内置" }));
+  writeFileSync(
+    modelGood,
+    JSON.stringify({ version: 1, models: [{ version: 1, id: "task", table: "task", title: "任务", columns: [{ name: "title", type: "string" }] }] }),
+  );
+  writeFileSync(
+    modelBad,
+    JSON.stringify({ version: 1, models: [{ version: 2, id: "task", table: "task", title: "任务", columns: [{ name: "title", type: "string" }] }] }),
+  );
 
   const contract = run("modu-server/src/cli.ts", ["contract", "--json"]);
   assert.equal(contract.status, 0, contract.stderr);
@@ -72,7 +90,20 @@ try {
   assert.equal(viaDispatcher.status, 0, viaDispatcher.stderr);
   assert.equal(JSON.parse(viaDispatcher.stdout).package, "@modu/contracts");
 
-  console.log("✓ contract/license CLI: contract --json, valid/invalid license verify, dispatcher forwarding");
+  for (const [kind, good, bad] of [
+    ["menu", menuGood, menuBad],
+    ["datasource", dsGood, dsBad],
+    ["model", modelGood, modelBad],
+  ]) {
+    const goodResult = run("modu-server/src/cli.ts", ["validate", "--kind", kind, good, "--json"]);
+    assert.equal(goodResult.status, 0, `${kind} valid rejected: ${goodResult.stderr || goodResult.stdout}`);
+    assert.equal(JSON.parse(goodResult.stdout).ok, true);
+    const badResult = run("modu-server/src/cli.ts", ["validate", "--kind", kind, bad, "--json"]);
+    assert.equal(badResult.status, 1, `${kind} invalid accepted`);
+    assert.equal(JSON.parse(badResult.stdout).ok, false);
+  }
+
+  console.log("✓ contract/license/validate CLI: contract --json, license verify, menu/datasource/model --kind, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
