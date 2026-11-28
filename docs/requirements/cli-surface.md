@@ -160,6 +160,7 @@
 | 容器 | `modu docker <build\|up>` | oneshot | gated-write | R I | O | text | 同左（`npm run docker` 仍可用） | ✅ |
 | 平台起停 | `modu platform <up\|status\|stop>` | service | gated-write | R I | O | text | 同左（`npm run platform` 仍可用） | ✅ |
 | 能力分发 | `modu skill [--out]` 📋（已迁 mesa-pro） | codegen | read | R I | O | text | 同左（`npm run skill:export` 随 MCP 迁 Pro） | ✅ |
+| 连接器 | `modu connector <list\|show\|validate>` | oneshot | read | R I B | O+S | JSON+text | 只读 `.modu/connectors/`；连接器执行在 MESA Pro | ✅ |
 | 数据包 | `modu pack <validate\|verify>` | oneshot | read | R I B | O+S | JSON+text | 同左（base 只保留格式/签名校验） | ✅ |
 | 数据包 | `modu pack <disable\|enable>` | oneshot | gated-write | R I B | O+S | text | 同左（任务卡 O 第 1 步起**实现收敛 server 载体，安装态/二进制可用**；仓库态 `scripts/modu-pack.mjs` 是同一实现的 thin wrapper；MCP 面 `pack_validate`/`pack_apply`） | ✅ |
 | 数据包安装 | `mesa-pack install\|upgrade\|rollback\|disable\|enable\|remove`（MESA Pro） | oneshot | destructive | 仅 Pro | Pro CLI | JSON+text | `mesa-pack`；license `pack.<id>` | ✅ Pro |

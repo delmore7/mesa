@@ -106,6 +106,7 @@ function help() {
   modu bindings describe <slot> <id>  查一个绑定槽位的来源
   modu prompt                         输出给 LLM 的物料目录提示词（文本交付物，无 --json）
   modu test|migrate <args>            DSL 测试 / PageSpec 迁移（仓库态限定，安装态给出边界说明）
+  modu connector <list|show|validate>             连接器清单（只读；执行在 mesa-pro）
   modu pack validate|verify                       数据包格式校验/签名验证（安装生命周期在 mesa-pro）
   modu grow [--schemas a,b]           接上数据源生长一次（真实只读 introspection）
   modu drift                          合成 schema 变更，验证漂移识别
@@ -848,7 +849,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "connector", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。
