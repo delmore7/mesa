@@ -28,6 +28,8 @@ const reqGood = path.join(tmp, "requirement.json");
 const reqBad = path.join(tmp, "requirement-bad.json");
 const logicGood = path.join(tmp, "logic.json");
 const logicBad = path.join(tmp, "logic-bad.json");
+const proposalGood = path.join(tmp, "changeset.json");
+const proposalBad = path.join(tmp, "changeset-bad.json");
 
 function run(entry, args) {
   return spawnSync(process.execPath, ["--no-warnings", path.join(root, entry), ...args], {
@@ -67,6 +69,26 @@ try {
   writeFileSync(reqBad, JSON.stringify({ title: "" }));
   writeFileSync(logicGood, JSON.stringify({ rules: [], machines: [], commands: [], integrations: [] }));
   writeFileSync(logicBad, JSON.stringify({ rules: "nope" }));
+  writeFileSync(
+    proposalGood,
+    JSON.stringify({
+      version: 1,
+      id: "cs-20261128-01",
+      title: "Demo page",
+      author: { kind: "agent", id: "gate" },
+      createdAt: new Date().toISOString(),
+      status: "submitted",
+      items: [
+        {
+          kind: "page",
+          target: ".modu/specs/demo.json",
+          beforeHash: null,
+          after: { version: 2, id: "demo", root: "root", elements: { root: { type: "Stack" } } },
+        },
+      ],
+    }),
+  );
+  writeFileSync(proposalBad, JSON.stringify({}));
 
   const contract = run("modu-server/src/cli.ts", ["contract", "--json"]);
   assert.equal(contract.status, 0, contract.stderr);
@@ -187,7 +209,17 @@ try {
   const logicValidateBad = run("modu-server/src/cli.ts", ["validate", "--kind", "logic", logicBad, "--json"]);
   assert.equal(logicValidateBad.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, catalog --json, dispatcher forwarding");
+  const proposal = run("modu-server/src/cli.ts", ["proposal", "submit", "--project", projectDir, "--file", proposalGood, "--json"]);
+  assert.equal(proposal.status, 0, proposal.stderr);
+  assert.equal(JSON.parse(proposal.stdout).id, "cs-20261128-01");
+  assert.equal(existsSync(path.join(projectDir, ".modu", "proposals", "changes", "cs-20261128-01.json")), true);
+  assert.equal(readFileSync(path.join(projectDir, ".modu", "audit", "admin.jsonl"), "utf8").includes("proposal.submit"), true);
+  const proposalDuplicate = run("modu-server/src/cli.ts", ["proposal", "submit", "--project", projectDir, "--file", proposalGood, "--json"]);
+  assert.equal(proposalDuplicate.status, 1);
+  const proposalBadWrite = run("modu-server/src/cli.ts", ["proposal", "submit", "--project", projectDir, "--file", proposalBad, "--json"]);
+  assert.equal(proposalBadWrite.status, 1);
+
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply, requirement submit, logic apply, proposal submit, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

@@ -14,7 +14,7 @@ This is the **MESA base** (Apache-2.0), imported from `modu@7c21499` with MCP re
   still needs migration. P2 started: `modu contract --json`, `modu license verify|show`,
   `modu validate --kind menu|datasource|model`, `modu menu replace`, `modu datasource upsert`,
   `modu spec apply`, `modu requirement submit`, `modu catalog --json`, `modu gap list|report`, and
-  `modu logic apply` and `validate --kind logic` in the server CLI/dispatcher
+  `modu logic apply`, `validate --kind logic`, and `modu proposal submit` in the server CLI/dispatcher
   (`verify:contract-cli` / `verify:gap-cli`). Remaining: work/build verbs, pack signing, distribution channel.
 - Node baseline is **24+** (MBEL wasm); CI runs Node 24.
 - Next: finish `@modu/contracts` extraction, add CLI read/write capability verbs, then the 1.0 namespace rename
