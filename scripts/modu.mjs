@@ -106,7 +106,7 @@ function help() {
   modu bindings describe <slot> <id>  查一个绑定槽位的来源
   modu prompt                         输出给 LLM 的物料目录提示词（文本交付物，无 --json）
   modu test|migrate <args>            DSL 测试 / PageSpec 迁移（仓库态限定，安装态给出边界说明）
-  modu pack validate|plan|apply|upgrade|rollback   数据包生命周期（仓库态）
+  modu pack validate|verify                       数据包格式校验/签名验证（安装生命周期在 mesa-pro）
   modu grow [--schemas a,b]           接上数据源生长一次（真实只读 introspection）
   modu drift                          合成 schema 变更，验证漂移识别
   modu compile-workflow <def.json>    外部工作流表单 → PageSpec（提案原料，不落库）

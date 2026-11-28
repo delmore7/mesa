@@ -22,7 +22,7 @@ function check(name, condition, detail) {
 }
 function run(args, expectOk = true) {
   try {
-    const output = execFileSync(process.execPath, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const output = execFileSync(process.execPath, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, MODU_PACK_DEV: "1" } });
     return { ok: true, output };
   } catch (error) {
     const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;

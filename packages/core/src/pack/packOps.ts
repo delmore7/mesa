@@ -788,6 +788,15 @@ function apply(packDir, projectDir, force, json, merge = false) {
 
 export async function runPackCli(argv) {
 const [command, ...rest] = argv;
+// 迁移中：安装器测试仍用 MODU_PACK_DEV=1 跑旧实现；公开 CLI 只留 validate/verify。
+if (process.env.MODU_PACK_DEV !== "1" && command !== "validate" && command !== "verify") {
+  console.error(
+    "MESA Pro 承载 pack 安装/升级/回滚/停用/启用/移除；base 只保留 pack validate / pack verify。\n" +
+      "安装与生命周期请用 mesa-pack（MESA Pro）。",
+  );
+  process.exitCode = 2;
+  return;
+}
 const json = rest.includes("--json");
 const args = rest.filter((arg) => arg !== "--json");
 if (command === "validate") {
@@ -871,7 +880,7 @@ if (command === "validate") {
     process.exitCode = 2;
   } else apply(path.resolve(packArg), path.resolve(project), force, json, merge);
 } else {
-  console.error("用法：modu pack <validate|verify|show|list|plan|apply|upgrade|rollback|disable|enable|remove> ...");
+  console.error("用法：modu pack <validate|verify> ...（安装/升级/回滚在 MESA Pro 的 mesa-pack）");
   process.exitCode = 2;
 }
 }
