@@ -100,6 +100,15 @@ try {
   assert.equal(viaDispatcher.status, 0, viaDispatcher.stderr);
   assert.equal(JSON.parse(viaDispatcher.stdout).package, "@modu/contracts");
 
+  const catalog = run("modu-server/src/cli.ts", ["catalog", "--json"]);
+  assert.equal(catalog.status, 0, catalog.stderr);
+  const catalogJson = JSON.parse(catalog.stdout);
+  assert.equal(catalogJson.ok, true);
+  assert.equal(catalogJson.catalog.materials.length > 0, true);
+  const catalogViaDispatcher = run("scripts/modu.mjs", ["catalog", "--json"]);
+  assert.equal(catalogViaDispatcher.status, 0, catalogViaDispatcher.stderr);
+  assert.equal(JSON.parse(catalogViaDispatcher.stdout).catalog.materials.length > 0, true);
+
   for (const [kind, good, bad] of [
     ["menu", menuGood, menuBad],
     ["datasource", dsGood, dsBad],
@@ -147,7 +156,7 @@ try {
   const reqBadWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqBad, "--json"]);
   assert.equal(reqBadWrite.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, dispatcher forwarding");
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind, menu replace, datasource upsert, spec apply, requirement submit, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

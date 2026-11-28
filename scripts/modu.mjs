@@ -44,7 +44,7 @@ const positionals = argv.slice(1).filter((item) => !item.startsWith("--"));
  * 会被当成「安装坏了」排查——而实际是设计好的载体边界。
  * 集合必须与 §2.2 表里 `载体=R` 的行**双向一致**，差一个 `verify:cli` 就红。
  */
-const REPO_ONLY = new Set(["build", "catalog", "compile-workflow", "drift", "eval", "generate", "grow", "migrate", "prompt", "recipe", "scaffold"]);
+const REPO_ONLY = new Set(["build", "compile-workflow", "drift", "eval", "generate", "grow", "migrate", "prompt", "recipe", "scaffold"]);
 
 const C = {
   dim: (s) => `\x1b[2m${s}\x1b[0m`,
@@ -228,30 +228,6 @@ async function cmdValidate() {
   // L53：实现收敛到 server 载体（modu-server/src/specValidateCli.ts，与安装态二进制同一份），
   // dispatcher 只转发。目标按调用者 cwd 解析（安装态没有仓库根概念）。
   await forwardToServer(["validate", ...positionals, ...argv.slice(1).filter((item) => item.startsWith("--"))]);
-}
-
-async function cmdCatalog() {
-  const catalog = await loadCatalog();
-  if (flags.has("--json")) {
-    // --json 契约（cli-surface.md §2.4）：单个 JSON 文档，顶层含 ok。这里把既有 catalogSchema()
-    // 包一层，避免顶层裸数组/裸对象导致消费方无法区分成败。
-    console.log(JSON.stringify({ ok: true, catalog: catalog.catalogSchema() }, null, 2));
-    return;
-  }
-  const materials = catalog.listMaterials();
-  console.log(`${C.bold("modu catalog")} · ${materials.length} 个物料契约\n`);
-  for (const [category, list] of catalog.materialsByCategory()) {
-    console.log(`${C.bold(category)}（${list.length}）`);
-    for (const material of list) {
-      const props = material.props?.shape ? Object.keys(material.props.shape).join(", ") : "（自由）";
-      console.log(`  ${material.name.padEnd(14)} ${C.dim(material.title)}`);
-      console.log(`      props: ${props}`);
-      if (material.events?.length) console.log(`      events: ${material.events.map((event) => event.name).join(", ")}`);
-      if (material.slots?.length) console.log(`      slots: ${material.slots.map((slot) => slot.name).join(", ")}`);
-    }
-    console.log("");
-  }
-  console.log(C.dim("提示：feature 提供的物料（ResourceList 等）由浏览器侧注册，不在此列表内"));
 }
 
 async function cmdPrompt() {
@@ -914,7 +890,6 @@ const commands = {
   deprecations: cmdDeprecations,
   metrics: cmdMetrics,
   recipe: cmdRecipe,
-  catalog: cmdCatalog,
   prompt: cmdPrompt,
   test: cmdTest,
   migrate: cmdMigrate,
@@ -934,7 +909,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "generate", "work", "eval"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。
