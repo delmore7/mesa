@@ -586,7 +586,7 @@
   {
    "id": "E.gates",
    "area": "工程与自省",
-   "claim": "90 条 verify:* 门禁（65 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发",
+   "claim": "91 条 verify:* 门禁（66 条进 verify:all，25 条按需重跑）+ 纯二进制 npm 分发",
    "status": "implemented",
    "phase": "done",
    "evidence": {

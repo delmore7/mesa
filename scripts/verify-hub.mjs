@@ -57,7 +57,7 @@ writeFileSync(
 );
 writeFileSync(
   path.join(projectDir, "reports", "secret_not_listed.json"),
-  JSON.stringify([{ id: "x", token: "should-not-be-readable" }], null, 2),
+  JSON.stringify([{ id: "x", token: "should-not-be-readable" }], null, 2), // secret-scan: allow (fixture)
 );
 writeFileSync(
   path.join(projectDir, ".modu", "datasources.json"),

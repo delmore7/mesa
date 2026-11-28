@@ -1600,7 +1600,7 @@ section("5g. JWT RS256/JWKS（M1/L16）：modu 作 IdP，缺省 HS256 不变");
   // 半套配置 = 部署事故：启动期直接失败，绝不静默回落
   const half = (() => {
     try {
-      createJwtAuth({ privateKeyPem: "-----BEGIN PRIVATE KEY-----\nx" });
+      createJwtAuth({ privateKeyPem: "-----BEGIN PRIVATE KEY-----\nx" }); // secret-scan: allow (fixture)
       return false;
     } catch {
       return true;

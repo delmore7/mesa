@@ -91,6 +91,7 @@ const SEQ = [
   "verify:multi-app",
   "verify:positioning",
   "verify:docs",
+  "verify:secrets",
   "verify:gaps",
   "verify:zcr",
   "verify:pack",
