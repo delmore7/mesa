@@ -6,6 +6,9 @@
 import assert from "node:assert/strict";
 import { validateMenuItems as fromContracts } from "../packages/contracts/src/menu/menuSchema.ts";
 import { validateMenuItems as fromCore } from "../packages/core/src/lowcode/menuSchema.ts";
+import { parseModelsFile } from "../packages/contracts/src/model/modelFile.ts";
+import { parseModelsFile as coreParseModelsFile } from "../packages/core/src/models/modelFile.ts";
+import { sanitizeIdentifier, sqlTypeOf } from "../packages/contracts/src/model/types.ts";
 
 const valid = [
   { id: "home", label: "首页", kind: "group" },
@@ -30,4 +33,14 @@ const dangling = fromContracts([{ id: "x", label: "一", kind: "group", parentId
 assert.match(dangling.errors.join("\n"), /不存在/);
 
 assert.equal(fromCore, fromContracts, "core re-export must expose the same implementation");
-console.log("✓ contracts: menu conformance (valid / missing resourceId / duplicate / dangling parent)");
+
+const bareModels = parseModelsFile([{ id: "task" }]);
+assert.equal(bareModels.length, 1);
+const envelopeModels = parseModelsFile({ version: 1, models: [{ id: "task" }] });
+assert.equal(envelopeModels.length, 1);
+assert.throws(() => parseModelsFile({ models: "nope" }), /models/);
+assert.equal(sanitizeIdentifier("task_table"), "task_table");
+assert.equal(sanitizeIdentifier("bad-name"), null);
+assert.equal(sqlTypeOf("text"), "text");
+assert.equal(coreParseModelsFile, parseModelsFile, "core re-export must expose the same implementation");
+console.log("✓ contracts: menu + model conformance (valid / missing resourceId / duplicate / dangling / bare+envelope models / identifier / type)");

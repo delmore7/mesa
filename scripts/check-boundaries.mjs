@@ -377,6 +377,9 @@ const CORE_SERVER_SAFE = [
   // 零第三方依赖），base 与 MESA Pro 共用同一份实现，故纳入 server-safe 白名单（R6b 闭包）。
   "packages/contracts/src/menu/menuTypes.ts",
   "packages/contracts/src/menu/menuSchema.ts",
+  // P1（2026-11-28）：模型 DSL 类型/纯函数与 models.json 形态解析已迁入 contracts。
+  "packages/contracts/src/model/types.ts",
+  "packages/contracts/src/model/modelFile.ts",
   // L53（2026-11-14，cli-surface.md §14.1）：validate / test 研发动词进 server 载体——
   // 安装态跑「与浏览器同一 validateSpec」与 .modu/tests 不再回仓库。物料词表闭包
   // （catalog + contracts + refineContracts）与 DSL 测试执行器（dsltest/，runner 本就
