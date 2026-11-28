@@ -1,25 +1,26 @@
-# Trace 债务（T3）
+# Trace 归属（T3）
 
-状态：**已知红**。`verify:trace` 的 T2/T5 已修复；T3 仍有迁移窗口的历史提交未带 `Claim:` 尾注。
+状态：**已清账（2026-11-28）**。`verify:trace` 在本仓全绿；不再有 T3 历史债务。
 
-## 事实
+## 做法
 
-- 形状先行迁移期间有 40 条改到平台路径的提交，消息里没有 `Claim: <id>`；
-- T3 按提交历史扫描，无法靠改当前工作区消除；
-- 政策明确：**新增提交不得加入 `legacyExemptShas`**，因此不把迁移提交塞进豁免表；
-- 新提交从现在起带 `Claim:`（本文件对应债务登记 `L177`）。
+公开 base 从 `modu@7c21499` 导入，`scripts/verify-trace.mjs` 随导入进来；旧仓的 `startsAt=12617aa`
+在本仓不存在。因此本仓的 policy 起点改为导入提交 `627f111`（T4b 仍从 `git log --diff-filter=A`
+派生核对，不能手挪）。
 
-## 选项
+导入后的迁移提交 message 已无法改（不改写公共历史、不扩 `legacyExemptShas`）。这些提交用
+`refs/notes/claims` 追溯归属到 `L178`（形状先行迁移批次），门禁把 notes 里的 `Claim:` 与提交
+message 同等读取。**notes 是归属，不是豁免**：仍要求每一条都命中 claim id。
 
-| 选项 | 评价 |
-|---|---|
-| 改写历史补尾注 | 可行但风险高；公共仓已推送，需 force push，不采用 |
-| git notes 追溯归属 | 不改 hash，但需要额外推送 notes ref；本轮不做 |
-| 扩 `legacyExemptShas` | **违反现有纪律**，不采用 |
-| 接受 T3 红，继续其他迁移 | 当前选择；T3 是已知债务，不是静默忽略 |
+新提交继续在 message 里写 `Claim: <id>`；不要依赖 notes 给新提交补归属。
 
-## 纪律
+## 取 notes
 
-- 新增平台提交必须带 `Claim:` 尾注；
-- 不把 T3 债务当成“全绿”；最终发布前需单独决定如何清账；
-- 本轮优先保证 T1/T2/T5 绿、CI 绿、迁移继续。
+notes 不是默认 fetch 的 ref，完整 clone 后需要：
+
+```bash
+git fetch origin refs/notes/claims:refs/notes/claims
+npm run verify:trace
+```
+
+浅 clone 还需要完整历史（`git fetch --unshallow`），否则 `startsAt` 不可达。

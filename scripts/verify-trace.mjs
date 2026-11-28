@@ -125,14 +125,15 @@ function touchesPlatform(files, platformPaths) {
  * 抽成纯函数是为了 T7 能用**合成提交**证明门禁真的会红——只看历史绿不绿的门禁
  * 和只看 JSON 自洽的自省工具是同一类假绿。
  */
-export function evaluateCommits(commits, { platformPaths, legacyExemptShas = [] }) {
+export function evaluateCommits(commits, { platformPaths, legacyExemptShas = [], claimNotes = {} }) {
   const violations = [];
   const exempt = (sha) => legacyExemptShas.some((prefix) => sha.startsWith(prefix));
   for (const c of commits) {
     if ((c.parents ?? []).length > 1) continue; // merge 提交不承载改动意图
     if (exempt(c.sha)) continue; // 历史豁免：trace 门禁引入前的旧提交，无法补尾注
     if (!touchesPlatform(c.files ?? [], platformPaths)) continue; // 纯文档/案例改动豁免
-    const { refs, unknown } = refsOf(`${c.subject}\n${c.body ?? ""}`);
+    const note = claimNotes[c.sha] ? `\n${claimNotes[c.sha]}` : "";
+    const { refs, unknown } = refsOf(`${c.subject}\n${c.body ?? ""}${note}`);
     if (refs.length === 0) {
       violations.push({ sha: c.sha, kind: "无引用", files: (c.files ?? []).filter((f) => touchesPlatform([f], platformPaths)).slice(0, 4) });
     } else if (unknown.length > 0) {
@@ -203,11 +204,24 @@ check("T3a platformPaths 覆盖 AGENTS §八 点名的三处（modu-server / pac
 })(), platformPaths);
 
 const legacyExemptShas = Array.isArray(policy.legacyExemptShas) ? policy.legacyExemptShas : [];
-const violations = evaluateCommits(realCommits, { platformPaths, legacyExemptShas });
+// 历史迁移提交的追溯归属：commit message 已无法改，用 refs/notes/claims 附 Claim id；不是豁免。
+const claimNotes = (() => {
+  const map = {};
+  try {
+    for (const line of git(["notes", "--ref=claims", "list"]).split("\n").filter(Boolean)) {
+      const [, commit] = line.trim().split(/\s+/);
+      if (commit) map[commit] = git(["notes", "--ref=claims", "show", commit]).trim();
+    }
+  } catch {
+    /* 没有 notes ref 时按无归属处理 */
+  }
+  return map;
+})();
+const violations = evaluateCommits(realCommits, { platformPaths, legacyExemptShas, claimNotes });
 check(
   `T3 范围内 ${realCommits.length} 条提交里，改到平台代码的都指回了 claim / N 卡 / req-* 提案`,
   violations.length === 0,
-  { 违规: violations, 历史豁免: legacyExemptShas.length, 口径: "merge/纯文档不计；trace 引入前的历史提交走显式 legacyExemptShas（含理由）" },
+  { 违规: violations, 历史豁免: legacyExemptShas.length,  "追溯 notes": Object.keys(claimNotes).length, 口径: "merge/纯文档不计；trace 引入前的历史提交走显式 legacyExemptShas；迁移窗口用 refs/notes/claims 追溯归属" },
 );
 
 // ---------------------------------------------------------------- T5 门禁真实存在

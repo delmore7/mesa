@@ -651,7 +651,7 @@ npm run verify:gap-cli       # gap list/report（server 载体 + dispatcher 转�
 npm run verify:gaps          # 能力目录/缺口台账：catalog 状态/证据/限制 + gaps 引用/来源/状态 + 双向覆盖（零网络）
 npm run verify:zcr           # 零代码指标：ZCR/EIR/PTR/GCR 从 .modu/metrics.json + packs.lock + gaps.json 复算，低于目标即失败（PTR 在 O2 完成前为警告级；零网络）
 npm run verify:pack          # 数据包 v1：manifest/文件清单/模板铺底/冲突拒绝/备份/lockfile/审计（零网络）
-npm run verify:trace         # 可追溯性：platform/claims.json 台账形状 + 锚点可达 + 起点后的平台改动逐条指回 claim/N 卡/req-* 提案 + 未批先行漂移 + 合成提交自证非空转（零网络，需 git 历史）
+npm run verify:trace         # 可追溯性（需完整历史；迁移归属 notes 用 `git fetch origin refs/notes/claims:refs/notes/claims`）：platform/claims.json 台账形状 + 锚点可达 + 起点后的平台改动逐条指回 claim/N 卡/req-* 提案 + 未批先行漂移 + 合成提交自证非空转（零网络，需 git 历史）
 npm run verify:backup        # 备份/恢复：库级快照/只读备份/恢复后数据回来/默认拒绝覆盖/--force 安全网/坏文件/--dry-run/清单无凭据（真跑 PGlite）
 npm run verify:perf          # 性能基线：冷启动/迁移/单命令/批量写/batch 20000 行/审计 traceId 查与分页；硬阈值 + 2.5x 回归容忍（真跑 PGlite）
 npm run verify:apps-reload   # 应用热加载：只重启变化的 / 坏清单不动手 / 新增移除变更语义 / 管理 API 来源校验（零外网）
