@@ -380,8 +380,11 @@ const CORE_SERVER_SAFE = [
   // P1（2026-11-28）：模型 DSL 类型/纯函数与 models.json 形态解析已迁入 contracts。
   "packages/contracts/src/model/types.ts",
   "packages/contracts/src/model/modelFile.ts",
-  // P1（2026-11-28）：PageSpec 类型/判定与日期格式化已迁入 contracts。
+  // P1（2026-11-28）：PageSpec 类型/判定、MBEL 函数定义类型、逻辑 DSL 类型/构造器、
+  // 日期格式化已迁入 contracts。
   "packages/contracts/src/spec/types.ts",
+  "packages/contracts/src/mbel/types.ts",
+  "packages/contracts/src/logic/types.ts",
   "packages/contracts/src/logic/dateFormat.ts",
   // L53（2026-11-14，cli-surface.md §14.1）：validate / test 研发动词进 server 载体——
   // 安装态跑「与浏览器同一 validateSpec」与 .modu/tests 不再回仓库。物料词表闭包

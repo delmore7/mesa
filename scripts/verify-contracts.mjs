@@ -11,6 +11,8 @@ import { parseModelsFile as coreParseModelsFile } from "../packages/core/src/mod
 import { sanitizeIdentifier, sqlTypeOf } from "../packages/contracts/src/model/types.ts";
 import * as specContracts from "../packages/contracts/src/spec/types.ts";
 import * as specCore from "../packages/core/src/spec/types.ts";
+import * as logicContracts from "../packages/contracts/src/logic/types.ts";
+import * as logicCore from "../packages/core/src/logic/types.ts";
 import * as dateContracts from "../packages/contracts/src/logic/dateFormat.ts";
 import * as dateCore from "../packages/core/src/logic/dateFormat.ts";
 
@@ -55,7 +57,11 @@ assert.equal(specContracts.toActionList(undefined).length, 0);
 assert.equal(specContracts.toActionList({ type: "navigate" }).length, 1);
 assert.equal(specCore.isPageSpecV2, specContracts.isPageSpecV2);
 assert.equal(specCore.toActionList, specContracts.toActionList);
+assert.equal(logicContracts.asMbelExpr("x"), "x");
+assert.equal(logicContracts.asStepRef("s"), "s");
+assert.equal(logicCore.asMbelExpr, logicContracts.asMbelExpr);
+assert.equal(logicCore.STEP_REF_ROOTS, logicContracts.STEP_REF_ROOTS);
 assert.equal(dateContracts.formatDateValue({ from: "2026-11-28" }), "2026-11-28");
 assert.equal(dateContracts.formatDateValue({ from: "not-a-date" }), undefined);
 assert.equal(dateCore.formatDateValue, dateContracts.formatDateValue);
-console.log("✓ contracts: menu + model + spec/date conformance (menu/model cases + PageSpec guard + action list + date format)");
+console.log("✓ contracts: menu + model + spec/logic/date conformance (menu/model cases + PageSpec guard + action list + MBEL ctor + date format)");

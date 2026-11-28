@@ -13,15 +13,9 @@
  */
 import { codeFromMessage } from "./errorCodes.ts";
 import { getKernelSync } from "./kernel.ts";
+import type { MbelFunctionDef } from "../../../contracts/src/mbel/types.ts";
 
-/** functions file 里的单条定义（v1） */
-export interface MbelFunctionDef {
-  name: string;
-  /** 省略 = 从 body 的自由标识符按首次出现顺序自动抽取 */
-  params?: string[];
-  body: string;
-  description?: string;
-}
+export type { MbelFunctionDef };
 
 /** 已校验、可直接交给 wasm 的函数集 */
 export interface MbelFunctions {
