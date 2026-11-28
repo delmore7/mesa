@@ -18,7 +18,7 @@
 | **cockpit**（评审/配置面） | — | ✅ | 高级运营面；base 只保留 CLI/文件契约 |
 | **审批引擎/审批 UI** | — | ✅ | 含 `approvals.json` 运行时与驾驶舱页面 |
 | **多数据源连接器**（PostgREST/REST/OPC UA/MQTT/jsondir 等） | 仅接口/最小示例 | ✅ | 连接器实现、凭据、连接健康检查 |
-| **packs**（数据包/绑定包/分发） | 仅格式契约/目录约定 | ✅ | 包校验、安装、升级、回滚 |
+| **packs**（数据包/绑定包/分发） | 仅格式契约 + `pack validate/verify` | ✅ | 安装、升级、回滚、停用/启用/移除 |
 | **MCP 编排面 + context 记忆** | 仅目录/路径契约 | ✅ | `mesa-mcp`、工具面、context 实现 |
 | license 签发 / pack 签名 | 仅验签 | ✅ | 签发私钥永不进 base |
 | 高级 packs/行业模板/连接器 | — | ✅ | 商业内容 |

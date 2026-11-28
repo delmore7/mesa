@@ -41,6 +41,6 @@ the operator explicitly keeps it.
 
 ## Roadmap
 
-- Optional: `modu pack apply` refuses unsigned packs when `MODU_PACK_PUBLIC_KEY` is set.
+- MESA Pro pack install should refuse unsigned packs when a pack public key is configured (next slice).
 - Optional: include the signer key id/`kid` in the envelope for rotation.
 - Optional: attach the verified public key/fingerprint to `.modu/audit/pack.jsonl`.

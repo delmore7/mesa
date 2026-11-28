@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Clean-room 验收（P4）：空目录 modu new → pack apply → modu check → 幂等 apply。
- * 全程不碰仓库源码、不启动服务；验证「数据包 + 项目骨架」能独立成立。
+ * Clean-room 验收（P4）：空目录 modu new → pack validate → modu check。
+ * 数据包安装生命周期在 MESA Pro；base 只验证格式与项目骨架。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ function check(name, condition, detail) {
 }
 function run(args, expectOk = true) {
   try {
-    const output = execFileSync(process.execPath, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, MODU_PACK_DEV: "1" } });
+    const output = execFileSync(process.execPath, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return { ok: true, output };
   } catch (error) {
     const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
@@ -54,22 +54,14 @@ try {
   const created = run([path.join(root, "scripts/modu.mjs"), "new", projectDir, "--id", "demo", "--title", "Demo"]);
   check("modu new：空目录生成工程", created.ok && existsSync(path.join(projectDir, ".modu", "project.json")));
 
-  const applied = run([path.join(root, "scripts/modu.mjs"), "pack", "apply", packDir, "--project", projectDir, "--json"]);
-  const appliedJson = JSON.parse(applied.output);
-  check("pack apply：物化模型/命令/页面", appliedJson.ok === true && existsSync(path.join(projectDir, ".modu", "models.json")) && existsSync(path.join(projectDir, ".modu", "specs", "task-list.json")), appliedJson);
-  check("pack apply：写 lockfile", existsSync(path.join(projectDir, ".modu", "packs.lock.json")));
+  const validated = JSON.parse(run([path.join(root, "scripts/modu.mjs"), "pack", "validate", packDir, "--json"]).output);
+  check("pack validate：包格式/贡献文件合法", validated.ok === true && validated.files.length === 3, validated);
 
   const checked = run([path.join(root, "scripts/modu.mjs"), "check", "--project", projectDir]);
-  check("modu check：交付态自检通过", checked.ok && checked.output.includes("modu check：全部通过"));
+  check("modu check：项目骨架自检通过", checked.ok && checked.output.includes("modu check：全部通过"));
 
-  const again = JSON.parse(run([path.join(root, "scripts/modu.mjs"), "pack", "apply", packDir, "--project", projectDir, "--json"]).output);
-  check("pack apply：幂等（全部 skipped）", again.ok === true && again.written.length === 0 && again.skipped.length === 3, again);
-
-  const plan = JSON.parse(run([path.join(root, "scripts/modu.mjs"), "pack", "plan", packDir, "--project", projectDir, "--json"]).output);
-  check("pack plan：无差异全部 same", plan.ok === true && plan.changes.every((item) => item.action === "same"), plan);
-
-  const lock = JSON.parse(readFileSync(path.join(projectDir, ".modu", "packs.lock.json"), "utf8"));
-  check("lockfile：记录 pack 版本与文件 hash", lock.packs["pm.core"]?.packVersion === "1.0.0" && Object.keys(lock.packs["pm.core"].files).length === 3, lock);
+  const rejected = run([path.join(root, "scripts/modu.mjs"), "pack", "apply", packDir, "--project", projectDir], false);
+  check("pack apply：base 明确指向 MESA Pro", rejected.ok === false && rejected.output.includes("MESA Pro"));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
