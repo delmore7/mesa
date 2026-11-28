@@ -78,6 +78,9 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 ## 运行时归属决定（2026-11-28）
 
 **暂缓把审批引擎、datasource adapter 工厂、cockpit 数据端点搬进 Pro**；base 仍是这些运行时的 owner。
+
+> Pro 侧对应记录：`mesa-pro/docs/runtime-decision.md`（私有仓）；机器标志 `RUNTIME_DECISION = defer`。
+> 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
 - 这是**有意 defer**，不是迁移遗漏；删除清单在 trigger 出现前不执行。
