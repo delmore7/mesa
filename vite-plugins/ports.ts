@@ -16,16 +16,12 @@
 export const DEV_PORTS = {
   studio: 5188,
   workbench: 5189,
-  // 驾驶舱（N 卡 R2-B）：只读评审面，与业务台/配置台各占一个端口。
-  // 它的 sidecar 默认在 5190（`modu cockpit --port 5190`），dev 走 vite 中间件同源挂载，不需要代理。
-  cockpit: 5191,
 } as const;
 
 /** 预览端口：dev 端口 + 1000（保持既有习惯，且同样各端不同） */
 export const PREVIEW_PORTS = {
   studio: 6188,
   workbench: 6189,
-  cockpit: 6191,
 } as const;
 
 export type SurfaceName = keyof typeof DEV_PORTS;

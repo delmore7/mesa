@@ -151,7 +151,7 @@ export function createCockpitHandler(options: CockpitHandlerOptions): Handler {
         sendJson(response, 404, {
           ok: false,
           error: "NO_DIST",
-          problems: ["驾驶舱前端还没构建：npm run build -w modu-cockpit；或改用 npm run dev:cockpit"],
+          problems: ["base 只提供 cockpit API；UI 由 MESA Pro 的 mesa-cockpit 提供（--api-only 时不会读 dist）"],
         });
         return true;
       }

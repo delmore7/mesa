@@ -59,7 +59,6 @@ COPY packages/persistence/package.json packages/persistence/
 COPY packages/providers/package.json packages/providers/
 COPY modu-server/package.json modu-server/
 COPY modu-workbench/package.json modu-workbench/
-COPY modu-cockpit/package.json modu-cockpit/
 RUN npm ci
 
 COPY . .
