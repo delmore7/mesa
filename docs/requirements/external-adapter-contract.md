@@ -104,6 +104,8 @@ createServer((req, res) => {
 }).listen(7100, "127.0.0.1");
 ```
 
+Pro 连接器清单放 `.modu/connectors/<id>.json`（`version/id/kind/title/plugin`）；base `modu check` 只校验形状与 `plugin` 是否匹配 `datasource.<kind>`。
+
 声明（`.modu/datasources.json`）：
 
 ```json

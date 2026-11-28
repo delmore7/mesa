@@ -15,10 +15,11 @@
  *
  * 为什么进二进制：studio 删除后，应用侧要在交付态自证配置合法，不能依赖仓库里的 dev 脚本。
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { parseManifest, validateManifest } from "@modu/core/apps/manifestFile.ts";
+import { parseConnectorFile } from "@modu/core/datasources/connector.ts";
 import { validateApiSpec } from "@modu/core/api/spec.ts";
 import { loadProjectModels } from "./logicService.ts";
 import { SHELL_LOCALES } from "@modu/core/apps/types.ts";
@@ -108,6 +109,30 @@ function datasourcesSection(projectDir: string): Section | undefined {
   } catch (error) {
     return { name: "datasources.json", errors: [`JSON 解析失败：${error instanceof Error ? error.message : String(error)}`], warnings: [] };
   }
+}
+
+function connectorsSection(projectDir: string): Section | undefined {
+  const dir = path.join(projectDir, ".modu", "connectors");
+  if (!existsSync(dir)) return undefined;
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const ids = new Set<string>();
+  let files: string[] = [];
+  try { files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort(); }
+  catch (error) { return { name: "connectors", errors: [String(error)], warnings }; }
+  for (const file of files) {
+    try {
+      const parsed = parseConnectorFile(JSON.parse(readFileSync(path.join(dir, file), "utf8")));
+      if (parsed.errors.length > 0) errors.push(`${file}: ${parsed.errors.join("；")}`);
+      const id = parsed.connector?.id;
+      if (id && ids.has(id)) errors.push(`${file}: id 重复：${id}`);
+      if (id) ids.add(id);
+    } catch (error) {
+      errors.push(`${file}: JSON 解析失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (files.length === 0) warnings.push("connectors/ 为空：删除目录或放入连接器清单");
+  return { name: "connectors", errors, warnings };
 }
 
 function menusSection(projectDir: string): Section | undefined {
@@ -419,6 +444,8 @@ export async function collectCheckSections(projectDir: string, options: { fix?: 
   if (theme) sections.push(theme);
   const datasources = datasourcesSection(projectDir);
   if (datasources) sections.push(datasources);
+  const connectors = connectorsSection(projectDir);
+  if (connectors) sections.push(connectors);
   const menus = menusSection(projectDir);
   if (menus) sections.push(menus);
   const api = apiSection(projectDir);

@@ -329,6 +329,7 @@ const CORE_SERVER_SAFE = [
   // 或安静地放开。operations.ts 零第三方依赖（唯一 import 是 `import type ./types.ts`，
   // 会被 TS 擦除，R6b 按 type-only 跳过）。
   "packages/core/src/datasources/operations.ts",
+  "packages/core/src/datasources/connector.ts",
   // 系统骨架（N 卡 R2-A）：菜单/字典的不变式与服务端共用同一份实现。
   // 以前它们只能在浏览器跑（数据在 IndexedDB），现在服务端就是唯一执行者，
   // 因此必须进白名单——否则「规则一处实现」这条纪律会退化成「服务端再写一遍」。
@@ -480,6 +481,7 @@ const R6B_ALLOWED_DEPS = {
   // cockpit 视图契约已迁 contracts；core 仅做纯类型/常量的单一出口（contracts 自身零第三方依赖）。
   "packages/core/src/cockpit/types.ts": ["@modu/contracts/cockpit/types"],
   "packages/core/src/logic/approvals.ts": ["@modu/contracts/approvals/types"],
+  "packages/core/src/datasources/connector.ts": ["@modu/contracts/datasource/connector"],
 };
 
 const safeFiles = [];

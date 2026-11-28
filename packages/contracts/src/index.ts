@@ -12,3 +12,4 @@ export * from "./license/verify.ts";
 export * from "./version.ts";
 export * from "./cockpit/types.ts";
 export * from "./approvals/types.ts";
+export * from "./datasource/connector.ts";
