@@ -1,6 +1,6 @@
 # Contracts distribution (MESA Pro consumes `@modu/contracts`)
 
-Status: **public release `contracts-v0.3.0` published (2026-11-28)**; repo is public and contracts are
+Status: **public release `contracts-v0.4.0` published (2026-11-28)**; repo is public and contracts are
 Apache-2.0. Registry publication not chosen.
 
 ## Options
@@ -14,17 +14,17 @@ Apache-2.0. Registry publication not chosen.
 ## Release (public)
 
 ```bash
-git tag contracts-v0.3.0
-git push origin contracts-v0.3.0
+git tag contracts-v0.4.0
+git push origin contracts-v0.4.0
 ```
 
 The workflow runs `npm run verify:contracts`, packs `@modu/contracts`, and uploads:
 
-- `modu-contracts-0.3.0.tgz`
+- `modu-contracts-0.4.0.tgz`
 - `SHA256SUMS`
 
-to the public release `contracts-v0.3.0` (verified assets: `modu-contracts-0.3.0.tgz` sha256
-`765f552e34f3508fa8e975bb59a0dec69290358e7706aff34fe4d1643136ceb4`, plus `SHA256SUMS`).
+to the public release `contracts-v0.4.0` (verified assets: `modu-contracts-0.4.0.tgz` sha256
+`f56d76e4afe5fb2c8e69f2788616ea02f38563bd2172fb193aa1af638ef974ee`, plus `SHA256SUMS`).
 
 ## Consume in MESA Pro
 
@@ -32,11 +32,11 @@ Pro must install the exact tarball and verify the checksum before use:
 
 ```bash
 curl -L \
-  https://github.com/delmore7/mesa/releases/download/contracts-v0.3.0/modu-contracts-0.3.0.tgz \
-  -o modu-contracts-0.3.0.tgz
-curl -L https://github.com/delmore7/mesa/releases/download/contracts-v0.3.0/SHA256SUMS -o SHA256SUMS
+  https://github.com/delmore7/mesa/releases/download/contracts-v0.4.0/modu-contracts-0.4.0.tgz \
+  -o modu-contracts-0.4.0.tgz
+curl -L https://github.com/delmore7/mesa/releases/download/contracts-v0.4.0/SHA256SUMS -o SHA256SUMS
 sha256sum -c SHA256SUMS
-npm install ./modu-contracts-0.3.0.tgz
+npm install ./modu-contracts-0.4.0.tgz
 ```
 
 Pin the version in Pro's lockfile; do not use `latest`. A future signed-pack flow replaces the checksum
