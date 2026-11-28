@@ -182,6 +182,12 @@ try {
   assert.equal(JSON.parse(specGet.stdout).spec.id, "task-board");
   const specMissing = run("modu-server/src/cli.ts", ["spec", "get", "missing", "--project", projectDir, "--json"]);
   assert.equal(specMissing.status, 1);
+  const resources = run("modu-server/src/cli.ts", ["resource", "list", "--project", projectDir, "--json"]);
+  assert.equal(resources.status, 0, resources.stderr);
+  assert.equal(JSON.parse(resources.stdout).resources.some((item) => item.resource === "modu_iam.user"), true);
+  const describe = run("modu-server/src/cli.ts", ["resource", "describe", "modu_iam.user", "--project", projectDir, "--json"]);
+  assert.equal(describe.status, 0, describe.stderr);
+  assert.equal(JSON.parse(describe.stdout).resource.table, "user");
 
   const reqWrite = run("modu-server/src/cli.ts", ["requirement", "submit", "--project", projectDir, "--file", reqGood, "--json"]);
   assert.equal(reqWrite.status, 0, reqWrite.stderr);
@@ -250,7 +256,7 @@ try {
   const badBuild = run("modu-server/src/cli.ts", ["build", "--project", badBuildProject, "--dist", buildDist, "--out", path.join(tmp, "bad-release"), "--json"]);
   assert.equal(badBuild.status, 1);
 
-  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply/list/get, requirement submit, logic apply, proposal submit, build, catalog --json, dispatcher forwarding");
+  console.log("✓ contract/license/validate/write CLI: contract --json, license verify, --kind (menu/datasource/model/logic), menu replace, datasource upsert, spec apply/list/get, resource list/describe, requirement submit, logic apply, proposal submit, build, catalog --json, dispatcher forwarding");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
