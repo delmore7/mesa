@@ -151,49 +151,13 @@ function help() {
 }
 
 /**
- * MCP 服务（stdio JSON-RPC 2.0）—— `modu mcp`。
- *
- * **stdout 纯净是硬约束**：MCP 客户端把本进程的 stdout 当协议流按行解析，
- * 任何装饰性输出（欢迎语、颜色码、进度）都会插进帧里让客户端解析失败。
- * 所以本分支：
- *   ① 不打印任何启动信息（stderr 也尽量安静）；
- *   ② 用 stdio:"inherit" 让子进程直接写调用方的 fd 1，协议帧不经过本进程的任何缓冲；
- *   ③ 不调 help()，不碰 C.* 彩色函数。
- *
- * 为什么 spawn 而不是 import：modu-mcp.mjs 是顶层即刻执行的长驻服务，同进程加载会让
- * 它的 process.exit 与 dispatcher 的退出路径互相干扰；分进程还能让它的崩溃不带崩 dispatcher。
- * 代价是必须**显式转发信号** —— 否则调用方 SIGTERM 后子进程变孤儿，stdio 与提案端口都不释放。
- *
- * `--http-port` 只在这里转成 `MODU_MCP_HTTP_PORT`（modu-mcp.mjs 读环境变量，不解析该参数），
- * 不传给子进程，避免它看到自己不认识的参数。
+ * MCP 已迁 MESA Pro：基础包只做指路，不再 spawn `modu-mcp`。
+ * 保持 `modu mcp` 动词存在，给旧客户端一个明确出口（退出 1），而不是「未知命令」。
  */
 async function cmdMcp() {
-  const { spawn } = await import("node:child_process");
-  const bin = process.env.MODU_MCP_BIN || "modu-mcp";
-  const child = spawn(bin, argv.slice(1), { stdio: "inherit", env: process.env });
-
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.on(signal, () => {
-      try {
-        child.kill(signal);
-      } catch {
-        /* 子进程已退出：忽略 */
-      }
-    });
-  }
-
-  child.on("error", () => {
-    console.error("modu mcp 需要 MESA Pro：安装 mesa-pro 后把 modu-mcp 放到 PATH，或设置 MODU_MCP_BIN。");
-    console.error("基础版（MESA）不包含 MCP 本体；见 docs/requirements/open-core-split.md。");
-    process.exitCode = 1;
-  });
-
-  await new Promise((resolve) => {
-    child.on("close", (code) => {
-      process.exitCode = code ?? 1;
-      resolve();
-    });
-  });
+  console.error("MESA 基础包不含 MCP 本体：MCP 在 MESA Pro（mesa-mcp）。");
+  console.error("安装 mesa-pro 后使用 `mesa-mcp`（stdio JSON-RPC），或设置 MESA_MODU_BIN 指向 base CLI。");
+  process.exitCode = 1;
 }
 
 /**

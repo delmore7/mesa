@@ -43,7 +43,7 @@ const DEFAULT_ACTOR = "cockpit-local";
 
 export interface CockpitHandlerOptions {
   projectDir: string;
-  /** 已构建的前端目录（`modu-cockpit/dist`）；不给就只提供 API */
+  /** 迁移期可选前端目录；缺省只提供 API（Pro UI 消费） */
   distDir?: string;
   /** 业务端地址（`--workbench` 显式给出）；只用于「打开业务端」链接，不做任何请求 */
   workbenchUrl?: string;
@@ -332,7 +332,7 @@ export function startCockpitServer(options: CockpitServerOptions): Promise<Cockp
   const server = createServer((request, response) => {
     void handler(request, response).catch((error: unknown) => {
       // 不把堆栈回给调用方：可能含项目绝对路径；日志留一份
-      console.error(`[modu-cockpit] 处理 ${request.method} ${request.url} 失败：`, error);
+      console.error(`[cockpit] 处理 ${request.method} ${request.url} 失败：`, error);
       if (!response.headersSent) {
         sendJson(response, 500, {
           ok: false,

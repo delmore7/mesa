@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 离线包验收（P5，按需）：把已构建的主/ MCP 二进制打成 tar.gz，解压后不依赖仓库跑 new/serve。
+ * 离线包验收（P5，按需）：把已构建的 modu 二进制打成 tar.gz，解压后不依赖仓库跑 new/serve。
  * 前置：npm run build:binary（dist/bin 产物）。
  */
 import { execFileSync } from "node:child_process";
@@ -14,7 +14,6 @@ const root = path.resolve(import.meta.dirname, "..");
 const tmp = mkdtempSync(path.join(os.tmpdir(), "modu-offline-"));
 const platform = `${process.platform}-${process.arch}`;
 const bin = path.join(root, "modu-server", "dist", "bin", `modu-${platform}`);
-const mcp = path.join(root, "modu-server", "dist", "bin", `modu-mcp-${platform}`);
 let passed = 0;
 let failed = 0;
 function check(name, condition, detail) {
@@ -49,13 +48,12 @@ async function waitHealth(base) {
 
 try {
   console.log(`offline bundle v1 (${platform})`);
-  if (!existsSync(bin) || !existsSync(mcp)) {
-    throw new Error(`缺少 ${bin} / ${mcp}：先跑 npm run build:binary`);
+  if (!existsSync(bin)) {
+    throw new Error(`缺少 ${bin}：先跑 npm run build:binary`);
   }
   const bundleDir = path.join(tmp, "bundle");
   execFileSync("mkdir", ["-p", bundleDir]);
   run("cp", [bin, path.join(bundleDir, "modu")]);
-  run("cp", [mcp, path.join(bundleDir, "modu-mcp")]);
   run("cp", [path.join(root, "LICENSE"), path.join(bundleDir, "LICENSE")]);
   const archive = path.join(tmp, "modu-offline.tar.gz");
   run("tar", ["-czf", archive, "-C", bundleDir, "."]);
@@ -64,7 +62,7 @@ try {
   const install = path.join(tmp, "install");
   execFileSync("mkdir", ["-p", install]);
   run("tar", ["-xzf", archive, "-C", install]);
-  check("离线包：解压得到 modu/modu-mcp", existsSync(path.join(install, "modu")) && existsSync(path.join(install, "modu-mcp")));
+  check("离线包：解压得到 modu", existsSync(path.join(install, "modu")));
 
   const project = path.join(tmp, "demo");
   const newResult = run(path.join(install, "modu"), ["new", "--dir", project, "--id", "demo", "--title", "Offline"]);
