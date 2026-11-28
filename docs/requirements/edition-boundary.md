@@ -74,6 +74,20 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 - 严格防破解仍靠服务端配额/签发；本地 license 是**授权控制项**，不是绝对锁。
 - Pro 不实现第二份验签：验证统一经 base CLI / contracts。
 
+## base 删除清单（Pro 替代绿后才动）
+
+先列清单，**Pro 对应实现与 e2e 全绿前不删**；避免“删了 base、Pro 还没接上”。
+
+| 区域 | 可删对象 | 保留/前置条件 |
+|---|---|---|
+| context | `scripts/context-memory.mjs`（已删） | `.modu/mcp/context/` 约定保留 |
+| packs | `packages/core/src/pack/packOps.ts` 旧安装器（已删） | `validate/verify` + lock/signature 契约保留 |
+| cockpit | `modu-cockpit/`（已删）、`pages/cockpit/**`（已删） | `modu cockpit --api-only` 数据 sidecar、contracts 保留 |
+| cockpit 数据 | `modu-server/src/cockpitData.ts` / `cockpitServer.ts` / `cockpitMatrix.ts` | 先决定数据端点迁 Pro 还是长期由 base 提供；Pro UI 依赖它 |
+| approvals | `modu-server/src/logicService.ts` 审批方法/状态机、`routes.ts` 审批/委托 handler、相关测试 | Pro 引擎/路由替代绿后；`.modu/approvals.json` 契约与 parse 保留 |
+| datasource | `packages/core/src/datasources/factories.ts` 内置 connector 装配、`rest/supabase/pglite/jsondir` 适配器 | connector registry/接口、`.modu/connectors`、contracts 保留；先决定 plugin host |
+| cleanup | 旧门禁/证据/文档 | 双仓 CI + e2e 绿 |
+
 ## 迁移顺序（每批必须两边都绿）
 
 **原则：先形状/契约，后运行时；不要求一个批次内完成全部实现。**
