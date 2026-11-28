@@ -74,6 +74,15 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 - 严格防破解仍靠服务端配额/签发；本地 license 是**授权控制项**，不是绝对锁。
 - Pro 不实现第二份验签：验证统一经 base CLI / contracts。
 
+## 运行时归属决定（2026-11-28）
+
+**暂缓把审批引擎、datasource adapter 工厂、cockpit 数据端点搬进 Pro**；base 仍是这些运行时的 owner。
+Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
+
+- 这是**有意 defer**，不是迁移遗漏；删除清单在 trigger 出现前不执行。
+- 复核触发：客户要求 base 运行时不可见、base 阻碍 Pro 能力、合规物理分离、必须执行删除。
+- 触发后试点顺序：datasource plugin host → cockpit data endpoints → approval engine。
+
 ## base 删除清单（Pro 替代绿后才动）
 
 先列清单，**Pro 对应实现与 e2e 全绿前不删**；避免“删了 base、Pro 还没接上”。
