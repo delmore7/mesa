@@ -151,7 +151,7 @@
 > license 校验已迁 contracts（Node crypto），`modu-server` 启动期改用它；native 不再是唯一路径。pack 验签待做。
 > P2 起步（2026-11-28）：`modu contract --json`（版本/子路径握手）、`modu license verify|show`、`modu validate --kind menu|datasource|model`、`modu menu replace`、`modu datasource upsert`、`modu spec apply`、`modu requirement submit`、`modu catalog --json`、`modu gap list|report`、`modu logic apply`、`validate --kind logic` 已进 server CLI 与 dispatcher；`verify:contract-cli` / `verify:gap-cli` 守。
 > 共享语料：`packages/contracts/conformance/contracts.json`（menu/model/datasource/logic 用例），本仓 `verify:contracts` 与 Pro CI 复用。
-> 分发：`.github/workflows/contracts-release.yml`（`contracts-v*` tag → 私有 Release tarball + SHA256SUMS），见 [contracts-distribution.md](contracts-distribution.md)。
+> 分发：`.github/workflows/contracts-release.yml`（`contracts-v*` tag → 私有 Release tarball + SHA256SUMS）；首个 release `contracts-v0.3.0` 已发布，见 [contracts-distribution.md](contracts-distribution.md)。
 >
 > 规划中的边界/一致性门禁在实施时注册，不在本文写 `verify:` 名字（避免文档指向不存在的门禁）。
 

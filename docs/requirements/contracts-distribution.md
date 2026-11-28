@@ -1,6 +1,6 @@
 # Contracts distribution (MESA Pro consumes `@modu/contracts`)
 
-Status: **private release tarball workflow implemented (2026-11-28); registry publication not chosen.**
+Status: **private release `contracts-v0.3.0` published (2026-11-28)**; registry publication not chosen.
 
 ## Options
 
@@ -22,7 +22,8 @@ The workflow runs `npm run verify:contracts`, packs `@modu/contracts`, and uploa
 - `modu-contracts-0.3.0.tgz`
 - `SHA256SUMS`
 
-to the private release `contracts-v0.3.0`.
+to the private release `contracts-v0.3.0` (verified assets: `modu-contracts-0.3.0.tgz` sha256
+`765f552e34f3508fa8e975bb59a0dec69290358e7706aff34fe4d1643136ceb4`, plus `SHA256SUMS`).
 
 ## Consume in MESA Pro
 
