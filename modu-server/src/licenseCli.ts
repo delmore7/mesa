@@ -62,6 +62,7 @@ export async function runLicense(argv: string[]): Promise<number> {
               issuedAt: payload?.issuedAt,
               expiresAt: payload?.expiresAt,
               features: payload?.features,
+              limits: payload?.limits,
             }
           : { ok: false, reason: check.reason },
         null,
@@ -71,6 +72,7 @@ export async function runLicense(argv: string[]): Promise<number> {
   } else if (check.ok) {
     console.log(`✓ license 有效（${payload?.customer ?? "?"}）`);
     if (payload?.expiresAt) console.log(`  expiresAt: ${payload.expiresAt}`);
+    if (payload?.limits) console.log(`  limits: ${JSON.stringify(payload.limits)}`);
   } else {
     console.error(`✗ license 无效：${check.reason}`);
   }

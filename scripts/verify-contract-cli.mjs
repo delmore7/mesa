@@ -47,6 +47,7 @@ try {
     customer: "cli-conformance",
     issuedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    limits: { projects: 3, plugins: ["approvals"] },
   });
   const signature = sign(null, Buffer.from(payload), privateKey).toString("base64");
   writeFileSync(licenseFile, `${Buffer.from(payload).toString("base64")}.${signature}`);
@@ -110,6 +111,8 @@ try {
   const validJson = JSON.parse(valid.stdout);
   assert.equal(validJson.ok, true);
   assert.equal(validJson.customer, "cli-conformance");
+  assert.equal(validJson.limits.projects, 3);
+  assert.deepEqual(validJson.limits.plugins, ["approvals"]);
 
   const invalid = run("modu-server/src/cli.ts", [
     "license",

@@ -45,6 +45,32 @@ base 侧保留：
 - 目录初始化与文档约定（`modu new` 不因 Pro 缺失而报错）；
 - 不得在 base 里实现 Pro 的运行时（cockpit 服务、审批执行器、真实连接器、pack 安装器、MCP context 写入）。
 
+## 插件与授权（Pro 命令必须对应 license）
+
+Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授权。license payload 增加：
+
+```json
+{
+  "customer": "ACME",
+  "expiresAt": "2027-12-31T23:59:59Z",
+  "limits": {
+    "projects": 10,
+    "plugins": ["approvals", "datasource.postgrest", "pack.finance"]
+  }
+}
+```
+
+- `limits.projects`：可创建项目数上限；由 Pro 的项目创建命令检查。
+- `limits.plugins`：已授权插件 id；支持 `*` 通配。
+- 插件 id 约定：`approvals`、`datasource.<kind>`、`pack.<id>`、`cockpit`（企业版 UI）。
+- base 只提供**插件宿主接口与目录约定**（`.modu/plugins/`、`.modu/approvals.json`、多数据源描述符、packs 格式），不实现插件运行时。
+- Pro 命令执行前调用 `loadEntitlements`（base `modu license verify --json` 的包装）：
+  - license 缺失/无效 → 拒绝；
+  - 插件未授权 → 拒绝，错误码 `PLUGIN_NOT_LICENSED`；
+  - 项目数超限 → 拒绝，错误码 `PROJECT_QUOTA_EXCEEDED`。
+- 严格防破解仍靠服务端配额/签发；本地 license 是**授权控制项**，不是绝对锁。
+- Pro 不实现第二份验签：验证统一经 base CLI / contracts。
+
 ## 迁移顺序（每批必须两边都绿）
 
 1. **边界 + README + context 实现移出**（本批）：base 删 context 写入实现，只留目录/文档；Pro 已有 `context_*` 工具。
