@@ -884,6 +884,27 @@
         4,
         10
       ]
+    },
+    {
+      "id": "D.resources",
+      "area": "L2 数据源生成",
+      "claim": "只读项目发现：模型 / 数据源声明 / 静态 IAM / spec 清单与详情（不做网络 introspection）",
+      "status": "implemented",
+      "phase": "done",
+      "evidence": {
+        "gates": [
+          "verify:contract-cli"
+        ],
+        "files": [
+          "modu-server/src/resourceCli.ts#readResources",
+          "modu-server/src/specApplyCli.ts#listSpecs"
+        ]
+      },
+      "gap": "不做网络 introspection；连接器执行/凭据在 MESA Pro；只读发现不写配置。",
+      "rules": [
+        2,
+        9
+      ]
     }
   ]
 }

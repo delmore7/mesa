@@ -1,6 +1,6 @@
 # 平台能力矩阵与排期（自省）
 
-> 状态：❌ **46/47 条达成（✅46 / 🟡0 / ❌1：MCP 已迁 MESA Pro）**（2026-11-05 追平；2026-11-17 补「能力目录与零代码缺口台账」一行、2026-11-20 补「项目插件与启用清单」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
+> 状态：❌ **47/48 条达成（✅47 / 🟡0 / ❌1：MCP 已迁 MESA Pro）**（2026-11-05 追平；2026-11-17 补「能力目录与零代码缺口台账」一行、2026-11-20 补「项目插件与启用清单」一行，见 §0 与 §8）· **本文件是矩阵的唯一人读形态，与 [`platform/capabilities.json`](../../platform/capabilities.json) 必须逐行一致**
 > 门禁：`npm run verify:positioning`（主张 ↔ 代码证据）+ `npm run verify:docs`（本文件 ↔ JSON 双源一致）+ `npm run verify:perf`（性能基线）
 > 定位依据：[AGENTS.md](../../AGENTS.md)（三层两端）与 [requirements/README.md](README.md) 的分层表。
 
@@ -42,6 +42,7 @@
 | **数据层** | | | | |
 | 数据代理（读写网关/字段裁剪/行级/租户） | ✅ | `modu-server/src/dataProxy.ts`<br>`verify:runtime`<br>`verify:provider` | 无 | done |
 | 模型 DSL → modu_app 真表迁移 | ✅ | `packages/core/src/models/migrate.ts`<br>`modu-server/src/seedImport.ts`<br>`verify:model`<br>`verify:seeds` | 破坏性变更只提示不执行（需人工 SQL）。种子铺底按外键拓扑序（父先于子）、非刷新表幂等不覆盖人工事实、可刷新表按指纹重灌，只写 `modu_app.*` | done |
+| 只读项目发现：模型 / 数据源声明 / 静态 IAM / spec 清单与详情（不做网络 introspection） | ✅ | `modu-server/src/resourceCli.ts`<br>`modu-server/src/specApplyCli.ts`<br>`verify:contract-cli` | 不做网络 introspection；连接器执行/凭据在 MESA Pro；只读发现不写配置 | done |
 | 数据源类型（postgrest/rest/mock/proxy/pglite/jsondir） | ✅ | `packages/core/src/datasources/operations.ts`<br>`modu-server/src/dataProxy.ts`<br>`verify:credential`<br>`verify:runtime` | 无（统一超时 `timeoutMs`/`MODU_DS_TIMEOUT_MS`、健康检查 ok/degraded/down/unknown + `GET /api/datasources/health`；连接池属真 PG DSN 侧，PGlite 单进程无池概念。新增 kind 仍要改代码注册——那是铁律 9 刻意的设计） | P1 |
 | 关联数据读（embed 二级批量解析，按目标资源各自授权） | ✅ | `modu-server/src/dataProxy.ts`<br>`packages/core/src/datasources/proxyProvider.ts`<br>`packages/core/src/components/ValueCell.tsx`<br>`verify:embed` | 无（消费 models.json 的 relations，不生成 join：主表查完 → 每目标一条 `where id = any(…)` → 服务端拼回。闸门：深度 1、关联目标 ≤4、单批 FK id ≤1000、主表 >2000 行拒答 `EMBED_TOO_MANY_ROWS`（>2000 的 embed 不是慢，是拒答）。**跨表过滤/排序做不到**（按部门名筛主表）是这条路线的固有代价。目标资源对当前 actor 无权限/被数据范围挡住时标 `__permission_denied`/`__scope_denied`/`__fk_missing`，绝不静默补值，也不允许「不过滤」） | P0 |
 | 服务端聚合与真实总数（group by/sum 白名单下推 + count 三口径） | ✅ | `modu-server/src/pgliteQuery.ts`<br>`modu-server/src/dataProxy.ts`<br>`packages/core/src/spec/materials/dataSource.tsx`<br>`verify:agg`<br>`verify:datastat:browser` | 无（函数名只从 `AGGREGATES` 白名单常量取：sum/avg/min/max/count，自由文本报 `AGG_FUNC`；嵌套聚合、跨表聚合、having 不做。金额一律字符串往返、不过 JS double（decimal/numeric 口径）。总数口径是查询控制键 `?count=exact / planned / estimated` 三口径，**不是** PostgREST 的 `Prefer` 头——`/api/data` 只转发 query 收不到请求头；转发外部上游时才换成标准 `Prefer: count=`。planned/estimated 走 `pg_class.reltuples`，未 analyze 时总数位回星号（拿不到统计量就不编数字）——**这句只适用于自有库通道**：外部通道把口径换成 `Prefer` 交上游，上游回什么显示什么，实测 5 行的表在 planned/estimated 下回 `0-0/850`（roadmap §9 的 P2-5，已登记未修）） | P0 |
@@ -151,7 +152,7 @@ scripts/verify-docs.mjs             ← ② 文档 ↔ 代码（跨源一致）
 ③ 只被 `missing` 主张引用 → 同样判失败（missing 正是缺口本身，不能拿来兜底）。
 铁律清单**从 AGENTS.md 现读**而非硬编码：新增第 11 条铁律时若不补主张，门禁立刻红。
 
-## 4. 当前状态（按 JSON 实时口径：✅ 46 / 🟡 0 / ❌ 1）
+## 4. 当前状态（按 JSON 实时口径：✅ 47 / 🟡 0 / ❌ 1）
 
 > 本节由 `verify:docs` 的 D1 断言与 `platform/capabilities.json` 对齐；改状态请两边同时改。
 
