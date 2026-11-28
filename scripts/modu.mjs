@@ -691,69 +691,6 @@ function cmdVersion() {
   else console.log(`${pkg.name} ${pkg.version}`);
 }
 
-/**
- * 项目缺口台账 CLI（P6）：读 `.modu/proposals/gaps/*.json`，list/聚合 report。
- * 只读项目提案目录，不写平台台账。
- */
-function cmdGap() {
-  const args = positionals;
-  const projectIndex = argv.indexOf("--project");
-  const project = projectIndex >= 0 ? argv[projectIndex + 1] : process.cwd();
-  const json = flags.has("--json");
-  const outIndex = argv.indexOf("--out");
-  const out = outIndex >= 0 ? argv[outIndex + 1] : undefined;
-  const dir = path.join(path.resolve(project), ".modu", "proposals", "gaps");
-  const files = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".json")) : [];
-  const items = [];
-  const problems = [];
-  for (const file of files) {
-    try {
-      const raw = JSON.parse(readFileSync(path.join(dir, file), "utf8"));
-      if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || typeof raw.title !== "string") {
-        problems.push(`${file}: 缺 id/title`);
-        continue;
-      }
-      items.push(raw);
-    } catch (error) {
-      problems.push(`${file}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-  items.sort((a, b) => String(a.priority ?? "P2").localeCompare(String(b.priority ?? "P2")) || String(a.id).localeCompare(String(b.id)));
-  const sub = args[0] ?? "list";
-  if (sub !== "list" && sub !== "report") {
-    console.error("用法：modu gap list --project <dir> [--json] | modu gap report --project <dir> [--out <file>] [--json]");
-    process.exitCode = 2;
-    return;
-  }
-  if (sub === "list") {
-    if (json) { console.log(JSON.stringify({ ok: problems.length === 0, count: items.length, items, problems }, null, 2)); return; }
-    for (const item of items) console.log(`${String(item.priority ?? "P2").padEnd(3)} ${String(item.layer ?? "?").padEnd(3)} ${item.id}  ${item.title}`);
-    if (items.length === 0) console.log("项目里没有缺口记录（report_gap 写入 .modu/proposals/gaps/）");
-    if (problems.length > 0) console.error(`! ${problems.length} 个文件未解析：${problems.join("；")}`);
-    return;
-  }
-  const countBy = (key) => items.reduce((acc, item) => {
-    const value = String(item[key] ?? "?");
-    acc[value] = (acc[value] ?? 0) + 1;
-    return acc;
-  }, {});
-  const report = {
-    version: 1,
-    generatedAt: new Date().toISOString(),
-    project: path.resolve(project),
-    total: items.length,
-    byStatus: countBy("status"),
-    byLayer: countBy("layer"),
-    byPriority: countBy("priority"),
-    byCapability: countBy("capability"),
-    items,
-    problems,
-  };
-  if (out) writeFileSync(path.resolve(out), `${JSON.stringify(report, null, 2)}\n`);
-  if (json) { console.log(JSON.stringify({ ok: problems.length === 0, out: out ?? null, report }, null, 2)); return; }
-  console.log(`缺口 ${report.total} 条 · layer ${JSON.stringify(report.byLayer)} · priority ${JSON.stringify(report.byPriority)}`);
-  if (out) console.log(`✓ 聚合报告 → ${out}`);
-}
 
 /**
  * 模型 → 页面脚手架（P4/P6）：读 .modu/models.json，把列 label/ui 消费进 list-detail 配方。
@@ -885,7 +822,6 @@ const commands = {
   pack: cmdPack,
   bindings: cmdBindings,
   version: cmdVersion,
-  gap: cmdGap,
   scaffold: cmdScaffold,
   deprecations: cmdDeprecations,
   metrics: cmdMetrics,
@@ -909,7 +845,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "model", "license", "contract", "menu", "datasource", "spec", "requirement", "catalog", "gap", "generate", "work", "eval"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。

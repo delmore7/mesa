@@ -165,7 +165,7 @@
 | 数据包 | `modu pack <apply\|upgrade\|rollback\|remove>` | oneshot | destructive | R I B | O+S | text | 同左（任务卡 O 第 1 步起**实现收敛 server 载体，安装态/二进制可用**；仓库态 `scripts/modu-pack.mjs` 是同一实现的 thin wrapper；MCP 面 `pack_validate`/`pack_apply`） | ✅ |
 | 绑定槽位 | `modu bindings <list\|describe\|export>` | oneshot | read | R I | O | text | 同左 | ✅ |
 | 版本 | `modu version [--json]` / `modu --version` | oneshot | read | R I B | O+S | JSON+text | 同左 | ✅ |
-| 缺口台账 | `modu gap <list\|report> [--json]` | oneshot | read | R I | O | JSON+text | 同左 | ✅ |
+| 缺口台账 | `modu gap <list\|report> [--json]` | oneshot | read | R I B | S | JSON+text | 同左（gap 进 server 载体，安装态可用） | ✅ |
 | 模型→页面 | `modu scaffold --project <dir> --model <id>` | codegen | gated-write | R | O | text | 同左 | ✅ |
 | 弃用登记 | `modu deprecations [--json]` | oneshot | read | R I | O | text | 同左 | ✅ |
 | 指标快照 | `modu metrics [--json]` | oneshot | read | R I | O | JSON+text | 同左 | ✅ |
