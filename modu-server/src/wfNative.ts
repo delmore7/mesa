@@ -192,6 +192,8 @@ export type AssigneeResolver = (assignee: WfAssignee, ctx: { form: Record<string
 export interface WfProblem {
   code: string;
   message: string;
+  /** 问题归属节点（N9：设计器点击问题定位节点） */
+  nodeId?: string;
 }
 
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
@@ -204,8 +206,8 @@ const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "para
  *  N1/N2 未实现的节点类型显式报 NODE_TYPE_NOT_SUPPORTED，绝不静默跳过） */
 export function validateDefinition(def: WfDefinition): WfProblem[] {
   const problems: WfProblem[] = [];
-  const push = (code: string, message: string): void => {
-    problems.push({ code, message });
+  const push = (code: string, message: string, nodeId?: string): void => {
+    problems.push({ code, message, ...(nodeId ? { nodeId } : {}) });
   };
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
@@ -287,71 +289,71 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   const edges = Array.isArray(def?.edges) ? def.edges : [];
   const ids = new Set<string>();
   for (const node of nodes) {
-    if (!node || typeof node.id !== "string" || node.id === "") push("DUPLICATE_NODE", "节点缺 id");
-    else if (ids.has(node.id)) push("DUPLICATE_NODE", `节点 id 重复：${node.id}`);
+    if (!node || typeof node.id !== "string" || node.id === "") push("DUPLICATE_NODE", "节点缺 id", node.id);
+    else if (ids.has(node.id)) push("DUPLICATE_NODE", `节点 id 重复：${node.id}`, node.id);
     else ids.add(node.id);
     if (!node?.type || !WF_SUPPORTED_NODE_TYPES.has(node.type)) {
-      push("NODE_TYPE_NOT_SUPPORTED", `节点 ${node?.id} 类型 ${node?.type} 在 N1/N2 未实现（支持 start/approval/condition/end；并行/汇合/消息/子流程见 N4）`);
+      push("NODE_TYPE_NOT_SUPPORTED", `节点 ${node?.id} 类型 ${node?.type} 在 N1/N2 未实现（支持 start/approval/condition/end；并行/汇合/消息/子流程见 N4）`, node?.id);
     }
     if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0) && !node.config?.claimGroup) {
-      push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees（或用 claimGroup 认领池）`);
+      push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees（或用 claimGroup 认领池）`, node.id);
     }
     if (node?.type === "approval" && node.config?.claimGroup && !["role", "orgUnit"].includes(node.config.claimGroup.source as string)) {
-      push("INVALID_CLAIM_GROUP", `节点 ${node.id} 的 claimGroup.source 必须是 role/orgUnit`);
+      push("INVALID_CLAIM_GROUP", `节点 ${node.id} 的 claimGroup.source 必须是 role/orgUnit`, node.id);
     }
     if (node?.type === "parallel") {
       const out = edges.filter((edge) => edge.source === node.id).length;
-      if (out < 2) push("INVALID_PARALLEL", `并行节点 ${node.id} 至少需要两条出边（当前 ${out}）`);
+      if (out < 2) push("INVALID_PARALLEL", `并行节点 ${node.id} 至少需要两条出边（当前 ${out}）`, node.id);
     }
     if (node?.type === "join") {
       const inbound = edges.filter((edge) => edge.target === node.id).length;
-      if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`);
+      if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`, node.id);
     }
     if (node?.type === "integration") {
       if (typeof node.config?.integration !== "string" || node.config.integration === "") {
-        push("INVALID_INTEGRATION", `集成节点 ${node.id} 必须声明 config.integration`);
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 必须声明 config.integration`, node.id);
       }
       if (node.config?.onError !== undefined && !["fail", "skip"].includes(node.config.onError)) {
-        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`);
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`, node.id);
       }
       if (node.config?.maxAttempts !== undefined && (!Number.isInteger(node.config.maxAttempts) || (node.config.maxAttempts as number) < 1 || (node.config.maxAttempts as number) > 5)) {
-        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 maxAttempts 必须是 1..5 的整数`);
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 maxAttempts 必须是 1..5 的整数`, node.id);
       }
     }
     if (node?.type === "timer" && (!Number.isFinite(node.config?.hours) || (node.config?.hours as number) <= 0)) {
-      push("INVALID_TIMER", `定时等待节点 ${node.id} 必须声明正数 config.hours`);
+      push("INVALID_TIMER", `定时等待节点 ${node.id} 必须声明正数 config.hours`, node.id);
     }
     if (node?.type === "decision") {
       if (typeof node.config?.decisionTable !== "string" || node.config.decisionTable === "") {
-        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 必须声明 config.decisionTable`);
+        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 必须声明 config.decisionTable`, node.id);
       } else if (!(def?.decisionTables ?? []).some((table) => table.id === node.config!.decisionTable)) {
-        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 引用了不存在的决策表：${node.config.decisionTable}`);
+        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 引用了不存在的决策表：${node.config.decisionTable}`, node.id);
       }
     }
     if (node?.type === "subprocess" && (typeof node.config?.definitionKey !== "string" || node.config.definitionKey === "")) {
-      push("INVALID_SUBPROCESS", `子流程节点 ${node.id} 必须声明 config.definitionKey`);
+      push("INVALID_SUBPROCESS", `子流程节点 ${node.id} 必须声明 config.definitionKey`, node.id);
     }
     if (Array.isArray(node?.config?.fieldPermissions)) {
       for (const item of node.config!.fieldPermissions!) {
         if (!item || typeof item.field !== "string" || item.field === "" || !["read", "write", "hidden"].includes(item.access)) {
-          push("INVALID_FIELD_PERMISSION", `节点 ${node.id} 的 fieldPermissions 非法（需要 {field, access: read|write|hidden}）`);
+          push("INVALID_FIELD_PERMISSION", `节点 ${node.id} 的 fieldPermissions 非法（需要 {field, access: read|write|hidden}）`, node.id);
         }
       }
     }
     if (node?.config?.timeoutHours !== undefined && (!Number.isFinite(node.config.timeoutHours) || node.config.timeoutHours <= 0)) {
-      push("INVALID_TIMEOUT", `节点 ${node.id} 的 timeoutHours 必须是正数`);
+      push("INVALID_TIMEOUT", `节点 ${node.id} 的 timeoutHours 必须是正数`, node.id);
     }
     if (node?.config?.timeoutAction !== undefined && !["remind", "escalate", "autoApprove", "autoReject"].includes(node.config.timeoutAction)) {
-      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction 必须是 remind/escalate/autoApprove/autoReject`);
+      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction 必须是 remind/escalate/autoApprove/autoReject`, node.id);
     }
     if (node?.config?.timeoutAction === "escalate" && (typeof node.config.escalateTo !== "string" || node.config.escalateTo === "")) {
-      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction=escalate 时必须给 escalateTo`);
+      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction=escalate 时必须给 escalateTo`, node.id);
     }
     if (Array.isArray(node?.config?.rejectTargets)) {
       for (const target of node.config!.rejectTargets!) {
         const targetNode = nodes.find((item) => item.id === target);
         if (!targetNode || targetNode.type !== "approval") {
-          push("INVALID_REJECT_TARGET", `节点 ${node.id} 的回退目标 ${target} 不存在或不是审批节点`);
+          push("INVALID_REJECT_TARGET", `节点 ${node.id} 的回退目标 ${target} 不存在或不是审批节点`, node.id);
         }
       }
     }

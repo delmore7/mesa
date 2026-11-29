@@ -2741,6 +2741,18 @@
         "verify:docs"
       ],
       "note": "POST workflow/definitions/validate（wfValidateDefinition 仅 validateDefinition，不落库；422 返回结构化 problems）；设计器「验证」改调纯校验（不隐式保存），头部加 ↶/↷ 撤销重做按钮；门禁 196 断言（合法 200/非法 MISSING_START 422）；E2E 29 断言（按钮撤销重做、验证显示未保存）。"
+    },
+    {
+      "id": "L239",
+      "kind": "delivered",
+      "title": "校验问题带 nodeId + 设计器点击定位节点",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfProblem 增加可选 nodeId；节点级校验（重复/类型/受派人/认领池/并行汇合/集成/定时/子流程/决策/字段权限/超时/回退目标）统一带 nodeId；设计器 renderProblemList 渲染可点击行，focusNode 选中节点并平移视图+检查器；门禁 197 断言（MISSING_ASSIGNEES→nodeId=mgr）；E2E 30 断言（点击问题定位 appr）。"
     }
   ]
 }

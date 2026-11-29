@@ -253,6 +253,38 @@ const DEFAULT_DEF = {
   ],
 };
 
+function focusNode(nodeId) {
+  if (!nodeId || !state.def?.nodes?.some((node) => node.id === nodeId)) return;
+  state.selNode = nodeId;
+  state.selEdge = null;
+  state.selNodes = new Set([nodeId]);
+  const point = posOf(nodeId);
+  state.panX = 1400 / 2 - (point.x + CARD_W / 2) * state.zoom;
+  state.panY = 800 / 2 - (point.y + CARD_H / 2) * state.zoom;
+  applyViewport(); render(); renderInspector();
+  log(`已定位到节点 ${nodeId}`, true);
+}
+function renderProblemList(issuesEl, problems, fallbackMessage) {
+  issuesEl.innerHTML = "";
+  if (problems.length === 0) {
+    const line = document.createElement("div");
+    line.textContent = `• ${fallbackMessage}`;
+    issuesEl.append(line);
+    $("issueCount").textContent = "1";
+    return;
+  }
+  for (const item of problems) {
+    const line = document.createElement("div");
+    line.textContent = `• [${item.code}] ${item.message}${item.nodeId ? `（点击定位 ${item.nodeId}）` : ""}`;
+    line.style.cursor = item.nodeId ? "pointer" : "default";
+    if (item.nodeId) {
+      line.title = "点击定位到节点";
+      line.onclick = () => focusNode(item.nodeId);
+    }
+    issuesEl.append(line);
+  }
+  $("issueCount").textContent = String(problems.length);
+}
 function log(message, ok) {
   const line = document.createElement("div");
   line.textContent = `${new Date().toLocaleTimeString()} ${message}`;
@@ -1223,15 +1255,7 @@ $("validate").onclick = async () => {
     log("校验通过（未保存）", true);
     return;
   }
-  issuesEl.innerHTML = "";
-  const list = problems.length > 0 ? problems.map((item) => `[${item.code}] ${item.message}`) : [String(result.body?.error?.message ?? "校验失败")];
-  for (const item of list) {
-    const line = document.createElement("div");
-    line.textContent = `• ${item}`;
-    issuesEl.append(line);
-  }
-  $("issueCount").textContent = String(list.length);
-  log(`校验失败（${list.length} 处，未保存）`, false);
+  renderProblemList(issuesEl, problems, String(result.body?.error?.message ?? "校验失败"));
 };
 $("save").onclick = validateAndSave;
 for (const [id, action] of [["publish", "publish"], ["deprecate", "deprecate"], ["archive", "archive"]]) {

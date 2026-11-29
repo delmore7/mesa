@@ -1237,6 +1237,12 @@ try {
       check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
       const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });
       check("POST definitions/validate：非法定义返回结构化 problems（含错误码）", validateBad.status === 422 && (validateBad.body?.problems ?? []).some((problem) => problem.code === "MISSING_START"), validateBad.body);
+      const validateNodeIssue = await call("POST", "/api/app/wf-native/workflow/definitions/validate", {
+        definition: { ...baseDefinition, key: "validate-node", nodes: baseDefinition.nodes.map((node) => node.id === "mgr" ? { ...node, config: { mode: "any" } } : node) },
+      });
+      check("POST definitions/validate：节点级问题带 nodeId（设计器可定位）",
+        validateNodeIssue.status === 422 && (validateNodeIssue.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
+        validateNodeIssue.body);
       const definitionsHttp = await call("GET", "/api/app/wf-native/workflow/definitions");
       const definedKeys = (definitionsHttp.body?.definitions ?? []).map((item) => item.key);
       check("GET definitions：定义清单（key/version/status/name）供设计器打开", definitionsHttp.status === 200 && definedKeys.includes("expense-approval") && (definitionsHttp.body?.definitions ?? []).every((item) => typeof item.version === "string" && typeof item.status === "string"), definitionsHttp.body?.definitions);

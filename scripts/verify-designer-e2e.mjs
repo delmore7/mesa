@@ -320,6 +320,36 @@ try {
   check("另存新版本：历史版本复制为 1.0.2 并落库", forkMeta.includes("1.0.2") && forkedVersion?.status === "published", { forkMeta, forkedVersion });
   await versionPage.close();
 
+  // ---- 校验问题点击定位节点 ----
+  const focusPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await focusPage.addInitScript(() => {
+    localStorage.setItem("modu-actor", "u-fin");
+    localStorage.setItem("wf-designer-def", JSON.stringify({
+      schemaVersion: "1.0", key: "bad-focus", name: "坏定义", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "缺审批人节点", config: { mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "bf1", source: "start", target: "appr" },
+        { id: "bf2", source: "appr", target: "end" },
+      ],
+    }));
+  });
+  await focusPage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
+  await focusPage.waitForTimeout(600);
+  await focusPage.locator("#validate").click();
+  await focusPage.waitForTimeout(600);
+  const issueText = await focusPage.locator("#issues").innerText();
+  const issueLine = focusPage.locator("#issues div").filter({ hasText: "MISSING_ASSIGNEES" }).first();
+  await issueLine.click();
+  await focusPage.waitForTimeout(400);
+  const selectedName = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
+  const selectedCard = await focusPage.locator('[data-node="appr"] .node-card.sel').count();
+  check("校验问题点击定位节点（MISSING_ASSIGNEES → appr 选中）", issueText.includes("点击定位 appr") && selectedName === "缺审批人节点" && selectedCard === 1, { issueText: issueText.slice(0, 160), selectedName, selectedCard });
+  await focusPage.close();
+
   // ---- ?def= 深链：直接载入指定定义 ----
   const deepPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await deepPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
