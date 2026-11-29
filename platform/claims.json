@@ -2621,6 +2621,18 @@
         "verify:docs"
       ],
       "note": "verify-designer-e2e.mjs 扩到 15 断言：流程设计器保存/发起/审批/运行态着色；决策表编辑（构建器生成条件+输出）保存后经 API 校验落库；表单设计器载入并保存 formSpec（API 断言 4 字段）；iframe 嵌入保存后父页面收到 oct-modu-embed:event(saved)；?def= 深链载入。仍为人工/里程碑脚本（不进 verify:all，避免浏览器抖动）。 注：真机 E2E 为人工/里程碑脚本 scripts/verify-designer-e2e.mjs（不进 verify:all）；台账门禁只列 package.json 里存在的 verify:workflow-native / verify:docs。"
+    },
+    {
+      "id": "L229",
+      "kind": "delivered",
+      "title": "设计器运行态回放（事件时间轴逐步高亮）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "刷新实例后按 instance.node.entered 事件构建回放时间轴（滑杆 + ←/→），已走过节点标绿、当前步虚线橙环高亮、标签显示回放 N/M + nodeId；E2E 扩到 16 断言（回放可见/逐步切换），截图 designer-replay.png；门禁页面标记含 applyReplay。"
     }
   ]
 }

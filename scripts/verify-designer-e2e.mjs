@@ -125,6 +125,20 @@ try {
   const doneBadges = await page.locator(".node-card.run-done").count();
   const activeBadges = await page.locator(".node-card.run-active").count();
   check("运行态着色：已完成审批节点出现绿框/勾（run-done）", doneBadges >= 1 && activeBadges === 0, { doneBadges, activeBadges });
+
+  // ---- 运行态回放：时间轴逐步高亮 ----
+  const replayVisible = await page.locator("#replayBar").isVisible();
+  const replayMax = Number(await page.locator("#replayRange").getAttribute("max"));
+  await page.locator("#replayRange").fill("0");
+  await page.locator("#replayRange").dispatchEvent("input");
+  await page.waitForTimeout(300);
+  const replayStep0 = await page.locator(".node-card.run-replay").count();
+  const replayLabel = await page.locator("#replayLabel").innerText();
+  await page.locator("#replayNext").click();
+  await page.waitForTimeout(200);
+  const replayStep1 = await page.locator(".node-card.run-replay").count();
+  check("运行态回放：时间轴可逐步高亮节点", replayVisible && replayMax >= 1 && replayStep0 === 1 && replayStep1 === 1 && replayLabel.includes("回放 1/"), { replayVisible, replayMax, replayStep0, replayStep1, replayLabel });
+  await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-replay.png") });
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
 
   // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----

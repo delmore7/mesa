@@ -41,6 +41,10 @@
   .edge-plus{fill:#fff;stroke:var(--pri);stroke-width:1.4;cursor:pointer}
   .edge-plus-text{font:700 11px -apple-system,system-ui;fill:var(--pri);pointer-events:none}
   .edge-plus:hover{fill:#e8f0ff}
+  .node-card.run-replay{stroke:#f6a700;stroke-width:3;stroke-dasharray:6 3}
+  #replayBar{display:none;grid-template-columns:auto 1fr auto auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fffbef}
+  #replayBar label{font-size:11px;color:var(--muted);white-space:nowrap}
+  #replayBar input[type=range]{width:100%}
   #insertMenu{position:absolute;z-index:20;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:5px;display:none;min-width:132px}
   #insertMenu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:5px 9px;border-radius:6px;font-size:12px}
   #insertMenu button:hover{background:#f2f5fb;color:var(--pri)}
@@ -127,6 +131,12 @@
         <h4 style="border:0;padding:0;color:var(--muted);font-size:12px;margin-bottom:6px">实例 / 操作</h4>
         <div class="field"><label>businessKey</label><input id="bizKey" value="WF-DESIGNER-1"></div>
         <div class="field"><label>表单数据</label><textarea id="formData" rows="3">{"amount":100}</textarea></div>
+        <div id="replayBar">
+          <label id="replayLabel">回放</label>
+          <input id="replayRange" type="range" min="0" max="0" value="0" step="1">
+          <button class="mini" id="replayPrev">←</button>
+          <button class="mini" id="replayNext">→</button>
+        </div>
         <div id="log">就绪。保存后可在右列发起实例并处理待办。</div>
       </div>
     </div>
@@ -161,7 +171,7 @@ const readonly = params.get("readonly") === "1";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const CARD_W = 150, CARD_H = 60, HEADER_H = 20;
 const NODE_LABEL = { start: "开始", end: "结束", approval: "审批", condition: "条件", parallel: "并行", join: "汇合", message: "消息", timer: "定时", integration: "集成", subprocess: "子流程", decision: "决策" };
-const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {} };
+const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {}, replay: [] };
 const history = { undo: [], redo: [] };
 let clipboard = null;
 let pendingSnapshot = null;
@@ -333,7 +343,7 @@ function render() {
     const group = el("g", { transform: `translate(${p.x},${p.y})`, "data-node": node.id, style: "cursor:pointer" });
     const selected = state.selNode === node.id || state.selNodes.has(node.id);
     const run = state.runState[node.id];
-    const runClass = run === "done" ? " run-done" : run === "active" ? " run-active" : run === "rejected" ? " run-rejected" : "";
+    const runClass = run === "replay" ? " run-replay" : run === "done" ? " run-done" : run === "active" ? " run-active" : run === "rejected" ? " run-rejected" : "";
     group.append(el("rect", { width: CARD_W, height: CARD_H, rx: 8, class: `node-card${selected ? " sel" : ""}${runClass}` }));
     group.append(el("rect", { width: CARD_W, height: HEADER_H, rx: 8, class: `node-strip ${node.type}` }));
     group.append(el("rect", { width: CARD_W, height: 6, y: HEADER_H - 6, class: `node-strip ${node.type}` }));
@@ -1098,6 +1108,21 @@ $("run").onclick = async () => {
   log(`已发起：${state.running}`, true);
   await refreshInstance();
 };
+function applyReplay(step) {
+  if (state.replay.length === 0) return;
+  const index = Math.max(0, Math.min(step, state.replay.length - 1));
+  const runState = {};
+  for (let i = 0; i < index; i += 1) runState[state.replay[i].node] = "done";
+  runState[state.replay[index].node] = "replay";
+  state.runState = runState;
+  $("replayRange").value = String(index);
+  $("replayLabel").textContent = `回放 ${index + 1}/${state.replay.length} · ${state.replay[index].node}`;
+  render();
+}
+$("replayRange").addEventListener("input", (event) => applyReplay(Number(event.target.value)));
+$("replayPrev").onclick = () => applyReplay(Number($("replayRange").value) - 1);
+$("replayNext").onclick = () => applyReplay(Number($("replayRange").value) + 1);
+
 async function refreshInstance() {
   if (!state.running) { log("还没有发起实例", false); return; }
   const detail = await api(`/workflow/instances/${state.running}`);
@@ -1119,6 +1144,18 @@ async function refreshInstance() {
     if (rejected?.payload?.node) runState[rejected.payload.node] = "rejected";
   }
   state.runState = runState;
+  state.replay = events
+    .filter((event) => event.type === "instance.node.entered" && event.payload?.node)
+    .map((event) => ({ node: event.payload.node, label: `${event.payload.node} · ${event.payload.type ?? ""}`.trim() }));
+  if (state.replay.length > 0) {
+    $("replayBar").style.display = "grid";
+    const range = $("replayRange");
+    range.max = String(state.replay.length - 1);
+    range.value = String(state.replay.length - 1);
+    applyReplay(state.replay.length - 1);
+  } else {
+    $("replayBar").style.display = "none";
+  }
   render();
   log(`实例 ${instance.status}，当前节点 ${instance.current_node ?? "-"}${tasks.length ? `；待办 ${tasks.map((task) => `${task.assignee}@${task.node_id}`).join(", ")}` : ""}`, true);
   const box = document.createElement("div");
