@@ -168,6 +168,7 @@
         <div style="display:flex;gap:6px;align-items:center">
           <button class="mini" id="listInstances">实例列表</button>
           <button class="mini" id="withdrawInstance" title="发起人撤回当前实例">撤回实例</button>
+          <button class="mini" id="addComment" title="给当前实例加评论">加评论</button>
           <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
           <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
           <select class="mini" id="tasksStatus" title="待办状态" style="width:110px">
@@ -1851,6 +1852,18 @@ function applyWithdrawable(withdrawable) {
   button.title = allowed ? "发起人撤回当前实例" : (withdrawable?.reason ?? "撤回不可用");
   button.style.opacity = allowed ? "" : "0.5";
 }
+$("addComment").onclick = async () => {
+  if (!state.running) { log("先发起或打开一个实例再加评论", false); return; }
+  const text = prompt("评论内容", "");
+  if (!text || text.trim() === "") return;
+  const result = await api(`/workflow/instances/${state.running}/comments`, { method: "POST", body: JSON.stringify({ text: text.trim() }) });
+  if (result.status !== 200) {
+    log(`评论失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  log("评论已添加", true);
+  await refreshInstance();
+};
 $("withdrawInstance").onclick = async () => {
   if (!state.running) { log("先在配置区发起或打开一个实例再撤回", false); return; }
   const reason = prompt("撤回原因（可空）", "") ?? "";

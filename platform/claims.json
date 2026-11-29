@@ -3090,6 +3090,18 @@
         "verify:docs"
       ],
       "note": "InstanceView 增加 initiator/definition_key/definition_version；wfInstance(id, actor) 返回 withdrawable{allowed,reason}（定义 allowWithdraw=false → 禁止；非发起人 → 禁止；非 running/suspended → 禁止）；实例详情路由传 actor；设计器 applyWithdrawable 控制按钮禁用/title；门禁 219 断言（发起人 allowed/他人 reason 只有发起人）；E2E 52 断言（撤回后按钮 disabled）。"
+    },
+    {
+      "id": "L268",
+      "kind": "delivered",
+      "title": "设计器实例评论（POST comments + 事件时间线可见）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实例面板「加评论」：需已打开实例，prompt 内容 → POST instances/:id/comments（decide 权限）→ 成功日志 + refreshInstance；评论进事件流（回放/详情）；门禁页面标记 addComment；E2E 53 断言（WF-E2E-COMMENT 评论事件含内容）。"
     }
   ]
 }

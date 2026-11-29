@@ -230,6 +230,21 @@ try {
   check("批量终止：列表刷新后该实例为 cancelled", bulkRowText.includes("cancelled"), bulkRowText);
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
 
+  // ---- 实例评论：加评论 → 事件可见 ----
+  await page.locator("#bizKey").fill("WF-E2E-COMMENT");
+  await page.locator("#run").click();
+  await page.waitForTimeout(900);
+  const commentAnswers = ["E2E 评论：金额由主管确认"];
+  const onCommentDialog = async (dialog) => { await dialog.accept(commentAnswers.shift() ?? ""); };
+  page.on("dialog", onCommentDialog);
+  await page.locator("#addComment").click();
+  await page.waitForTimeout(800);
+  page.off("dialog", onCommentDialog);
+  const commentLog = await page.locator("#log").innerText();
+  const commentDetail = await call("GET", "/api/app/wf-native/workflow/instances/" + (await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-E2E-COMMENT")).body.instances[0].id);
+  const commentEvents = (commentDetail.body?.events ?? []).filter((event) => event.type === "instance.comment" || String(event.type).includes("comment"));
+  check("实例评论：添加后事件可见", commentLog.includes("评论已添加") && commentEvents.some((event) => JSON.stringify(event).includes("金额由主管确认")), commentEvents);
+
   // ---- 撤回实例：发起 → 撤回 → 状态 cancelled ----
   await page.locator("#bizKey").fill("WF-E2E-WITHDRAW");
   await page.locator("#run").click();
