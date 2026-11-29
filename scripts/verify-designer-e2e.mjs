@@ -150,6 +150,24 @@ try {
   const instanceLabel = await page.locator("#runHint").innerText();
   const replayAfterSwitch = await page.locator("#replayBar").isVisible();
   check("实例列表：点击切换实例并加载运行态/回放", instanceLabel.includes("当前实例") && replayAfterSwitch, { instanceLabel, replayAfterSwitch });
+
+  // ---- 批量终止：起一个新实例 → 勾选 running 行 → 终止 ----
+  await page.locator("#bizKey").fill("WF-E2E-BULK");
+  await page.locator("#run").click();
+  await page.waitForTimeout(900);
+  await page.locator("#listInstances").click();
+  await page.waitForTimeout(700);
+  const runningRow = page.locator("#instanceList div").filter({ hasText: "running" }).first();
+  await runningRow.locator("input[type=checkbox]").check();
+  await page.locator("#bulkTerminate").click();
+  await page.waitForTimeout(900);
+  const bulkLog = await page.locator("#log").innerText();
+  check("批量终止：勾选 running 实例并终止成功", bulkLog.includes("批量终止") && bulkLog.includes("1/1 成功"), bulkLog.slice(0, 240));
+  await page.locator("#listInstances").click();
+  await page.waitForTimeout(600);
+  const bulkRow = page.locator("#instanceList div").filter({ hasText: "WF-E2E-BULK" }).first();
+  const bulkRowText = await bulkRow.innerText();
+  check("批量终止：列表刷新后该实例为 cancelled", bulkRowText.includes("cancelled"), bulkRowText);
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
 
   // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----

@@ -2645,6 +2645,18 @@
         "verify:docs"
       ],
       "note": "listInstances/wfList/GET workflow/instances 新增 definitionKey 过滤；设计器实例面板「实例列表」拉取该定义实例（状态+businessKey），点击切换当前实例并加载运行态着色与回放，当前实例标签显示短 id；门禁 183 断言（HTTP definitionKey 过滤）；E2E 18 断言（列表渲染/切换/回放可见）。"
+    },
+    {
+      "id": "L231",
+      "kind": "delivered",
+      "title": "设计器实例面板：状态过滤 + 勾选批量终止",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实例面板加状态过滤下拉（复传 GET instances?status）与行复选框；「批量终止」调用 terminate-bulk 并显示成功数、刷新列表；E2E 扩到 20 断言（起新实例→勾 running 行→1/1 成功→列表变 cancelled）；页面标记含 bulkTerminate。"
     }
   ]
 }
