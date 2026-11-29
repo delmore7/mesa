@@ -405,7 +405,28 @@ async function loadDef() {
   }
   render();
 }
-function persist() { localStorage.setItem("wf-designer-def", JSON.stringify(state.def)); }
+let liveValidateTimer = null;
+let liveValidateSeq = 0;
+function scheduleValidate() {
+  clearTimeout(liveValidateTimer);
+  liveValidateTimer = setTimeout(() => { void runLiveValidate(); }, 650);
+}
+async function runLiveValidate() {
+  if (!state.def || state.versionLocked) return;
+  const seq = ++liveValidateSeq;
+  const result = await api("/workflow/definitions/validate", { method: "POST", body: JSON.stringify({ definition: state.def }) });
+  if (seq !== liveValidateSeq) return; // 只采纳最后一次
+  const issuesEl = $("issues");
+  const problems = result.body?.problems ?? [];
+  if (result.status === 200) {
+    issuesEl.innerHTML = '<span class="none">✓ 实时校验通过</span>';
+    $("issueCount").textContent = "0";
+    return;
+  }
+  renderProblemList(issuesEl, problems, String(result.body?.error?.message ?? "实时校验失败"));
+  $("issueCount").textContent = String(problems.length || 1);
+}
+function persist() { localStorage.setItem("wf-designer-def", JSON.stringify(state.def)); scheduleValidate(); }
 function posOf(id) {
   state.def.layout.nodes[id] ??= { x: 120 + (Object.keys(state.def.layout.nodes).length % 4) * 200, y: 80 + Math.floor(Object.keys(state.def.layout.nodes).length / 4) * 120 };
   return state.def.layout.nodes[id];
@@ -1269,6 +1290,7 @@ $("forkVersion").onclick = async () => {
   persist(); render();
 };
 $("validate").onclick = async () => {
+  clearTimeout(liveValidateTimer);
   const result = await api("/workflow/definitions/validate", { method: "POST", body: JSON.stringify({ definition: state.def }) });
   const issuesEl = $("issues");
   const problems = result.body?.problems ?? [];

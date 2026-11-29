@@ -2765,6 +2765,18 @@
         "verify:docs"
       ],
       "note": "WfNativeError 增加 problems；wfImportDefinition 校验失败抛错带 problems；导入路由 422 响应含 problems（nodeId 可定位）；设计器保存失败与验证共用 renderProblemList/点击定位；同时修复检查器查看节点时 ??= 默认 config 造成的静默修复（仅编辑控件时写回）。门禁 198 断言；E2E 31 断言（保存失败可点击定位）。"
+    },
+    {
+      "id": "L241",
+      "kind": "delivered",
+      "title": "设计器实时校验（防抖 + 只采纳最后一次结果）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "persist() 触发 scheduleValidate（650ms 防抖）→ POST definitions/validate；结果以序号丢弃过期响应；通过显示'实时校验通过'，失败渲染可点击问题列表；版本只读时跳过；E2E 32 断言（删节点实时出现错误、撤销后回到真实问题列表）。"
     }
   ]
 }

@@ -357,6 +357,16 @@ try {
   await focusPage.waitForTimeout(300);
   const selectedAfterSave = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
   check("保存失败也返回结构化 problems 并可点击定位", saveIssueText.includes("点击定位 appr") && selectedAfterSave === "缺审批人节点", { saveIssueText: saveIssueText.slice(0, 160), selectedAfterSave });
+  // 实时校验：删掉 start 节点 → 650ms 后自动出现 MISSING_START → 撤销后自动恢复
+  await focusPage.evaluate(() => document.querySelectorAll('[data-node="start"]').forEach((node) => node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))));
+  await focusPage.keyboard.press("Delete");
+  await focusPage.waitForTimeout(1400);
+  const liveIssues = await focusPage.locator("#issues").innerText();
+  await focusPage.keyboard.press("Control+z");
+  await focusPage.waitForTimeout(1400);
+  const restoredIssues = await focusPage.locator("#issues").innerText();
+  const liveDetected = ["UNREACHABLE_NODE", "MISSING_START", "DEAD_END"].some((code) => liveIssues.includes(code));
+  check("实时校验：编辑后自动校验并可用撤销恢复", liveDetected && restoredIssues.includes("MISSING_ASSIGNEES"), { liveIssues: liveIssues.slice(0, 120), restoredIssues: restoredIssues.slice(0, 120) });
   await focusPage.close();
 
   // ---- ?def= 深链：直接载入指定定义 ----
