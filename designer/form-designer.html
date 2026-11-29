@@ -4,67 +4,98 @@
 <meta charset="utf-8">
 <title>表单设计器（原生 · 零依赖）</title>
 <style>
-  :root{--ink:#1f2329;--muted:#8a919f;--line:#e5e6eb;--bg:#f6f7f9;--pri:#3370ff;--ok:#00a870;--bad:#f54a45}
+  :root{--ink:#1f2329;--muted:#8a919f;--line:#e5e6eb;--bg:#f6f7f9;--pri:#3370ff;--ok:#00a870;--bad:#f54a45;--warn:#d97706}
   *{box-sizing:border-box}
-  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:grid;grid-template-columns:340px 1fr;background:var(--bg);color:var(--ink)}
+  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:grid;grid-template-columns:360px 1fr;background:var(--bg);color:var(--ink);overflow:hidden}
   aside{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-  aside h4{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
-  #fields{padding:10px;overflow:auto;flex:1}
-  .field{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .field .wide{grid-column:1 / -1;display:flex;gap:6px}
-  label{color:var(--muted);font-size:12px}
-  input,select,textarea{padding:4px 8px;border:1px solid #c9cdd4;border-radius:6px;font:inherit;width:100%}
+  aside h4{margin:0;padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  #fields{padding:10px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+  .field{border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .field .wide{grid-column:1 / -1;display:flex;gap:6px;align-items:center}
+  .field label{color:var(--muted);font-size:11px;display:flex;flex-direction:column;gap:2px}
+  input,select,textarea{padding:4px 7px;border:1px solid #c9cdd4;border-radius:6px;font:inherit;width:100%;background:#fff}
+  textarea{resize:vertical}
   button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer;font:inherit}
   button.primary{background:var(--pri);border-color:var(--pri);color:#fff}
-  button.danger{color:var(--bad)}
+  button.mini{padding:2px 7px;font-size:12px}
+  button.danger{color:var(--bad);border-color:#f7b7b4}
   main{display:flex;flex-direction:column;min-height:0}
-  .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .bar strong{font-size:13px}
   .bar .spacer{flex:1}
+  .bar label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+  .bar input{width:150px}
+  #meta{font-size:12px;color:var(--muted)}
   #preview{padding:14px;overflow:auto;flex:1}
-  #preview .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;max-width:640px}
+  #preview .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;max-width:680px}
   #preview .row{margin-bottom:12px}
-  #preview .err{color:var(--bad);font-size:12px;min-height:16px}
-  pre{margin:0;padding:12px;background:#fff;border-top:1px solid var(--line);font:12px/1.6 ui-monospace,Menlo,monospace;max-height:220px;overflow:auto}
+  #preview .row.readonly input,#preview .row.readonly select,#preview .row.readonly textarea{background:#f7f8fa;color:#4e5969}
+  #preview .tag{font-size:10px;color:var(--muted);margin-left:6px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  #preview .row.hidden{display:none}
+  #issues{font:11px/1.6 ui-monospace,Menlo,monospace;color:var(--bad);padding:0 14px 10px;white-space:pre-wrap}
+  pre{margin:0;padding:12px 14px;background:#fff;border-top:1px solid var(--line);font:12px/1.6 ui-monospace,Menlo,monospace;max-height:220px;overflow:auto}
+  .hint{color:var(--muted);font-size:11px}
 </style>
 </head>
 <body>
 <aside>
-  <h4>字段（formSpec v1）</h4>
+  <h4>字段（formSpec v1）<span id="count" class="hint" style="margin-left:auto"></span></h4>
   <div id="fields"></div>
-  <div style="padding:10px;display:flex;gap:6px"><button id="add">+ 字段</button><button id="reset">恢复示例</button></div>
+  <div style="padding:10px;display:flex;gap:6px;border-top:1px solid var(--line)">
+    <button id="add">+ 字段</button><button id="reset">恢复示例</button>
+  </div>
 </aside>
 <main>
   <div class="bar">
-    <strong>表单设计器</strong><span style="color:var(--muted)">编辑字段 → 预览 → 保存到定义（formSpec）</span>
+    <strong>表单设计器</strong>
+    <span class="hint">字段约束（min/max/maxLength/options）会在发起实例时由运行时校验</span>
     <span class="spacer"></span>
-    <label style="display:flex;gap:6px;align-items:center">定义 key <input id="defKey" value="expense-approval" style="width:170px"></label>
-    <label style="display:flex;gap:6px;align-items:center">版本 <input id="defVersion" value="1.0.0" style="width:90px"></label>
+    <label>定义 key <input id="defKey" value="expense-approval"></label>
+    <label>版本 <input id="defVersion" value="1.0.0"></label>
     <button class="primary" id="save">保存到定义</button>
     <button id="load">从定义载入</button>
+    <label>预览节点视角 <select id="nodeView" style="width:170px"><option value="">默认（无约束）</option></select></label>
   </div>
+  <div id="issues"></div>
   <div id="preview"></div>
   <pre id="json"></pre>
 </main>
-<script>
-const appId = new URLSearchParams(location.search).get("app") || "";
+<script type="module">
+const params = new URLSearchParams(location.search);
+const appId = params.get("app") || "";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const DEFAULT = {
   version: 1,
   fields: [
-    { name: "reason", label: "事由", type: "text", required: true },
-    { name: "amount", label: "金额", type: "number", required: true },
-    { name: "secret", label: "保密备注", type: "text", required: false }
-  ]
+    { name: "reason", label: "事由", type: "text", required: true, maxLength: 200, placeholder: "请填写事由" },
+    { name: "amount", label: "金额", type: "number", required: true, min: 0, max: 100000 },
+    { name: "kind", label: "类型", type: "select", required: true, options: [{ value: "travel", label: "差旅" }, { value: "other", label: "其他" }] },
+    { name: "secret", label: "保密备注", type: "textarea", required: false },
+  ],
 };
 let spec = JSON.parse(localStorage.getItem("wf-form-spec") || "null") || JSON.parse(JSON.stringify(DEFAULT));
 let definition = null;
 const fieldsEl = document.getElementById("fields");
 const previewEl = document.getElementById("preview");
 const jsonEl = document.getElementById("json");
+const issuesEl = document.getElementById("issues");
+const nodeView = document.getElementById("nodeView");
+let nodePermissions = {}; // nodeId -> {field: access}
+
 function persist() { localStorage.setItem("wf-form-spec", JSON.stringify(spec)); }
+function escapeHtml(text) { return String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+function optionsText(options) { return (options ?? []).map((option) => `${option.value}=${option.label ?? ""}`).join("\n"); }
+function parseOptions(text) {
+  return text.split(/\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [value, label] = line.split(/=(.*)/s);
+    return { value: value.trim(), ...(label?.trim() ? { label: label.trim() } : {}) };
+  }).filter((option) => option.value !== "");
+}
+
 function render() {
   fieldsEl.innerHTML = "";
   spec.fields.forEach((field, index) => {
+    field.type ??= "text";
     const row = document.createElement("div");
     row.className = "field";
     row.innerHTML = `
@@ -74,55 +105,112 @@ function render() {
         ${["text", "number", "textarea", "select"].map((type) => `<option value="${type}" ${field.type === type ? "selected" : ""}>${type}</option>`).join("")}
       </select></label>
       <label>必填<select data-i="${index}" data-k="required">
-        <option value="true" ${field.required ? "selected" : ""}>是</option>
         <option value="false" ${field.required ? "" : "selected"}>否</option>
+        <option value="true" ${field.required ? "selected" : ""}>是</option>
       </select></label>
-      <div class="wide"><button data-del="${index}" class="danger">删除字段</button></div>`;
+      <label class="wide">占位提示<input data-i="${index}" data-k="placeholder" value="${escapeHtml(field.placeholder ?? "")}" placeholder="可选"></label>
+      ${field.type === "number" ? `
+        <label>min<input data-i="${index}" data-k="min" type="number" value="${field.min ?? ""}"></label>
+        <label>max<input data-i="${index}" data-k="max" type="number" value="${field.max ?? ""}"></label>` : ""}
+      ${field.type === "text" || field.type === "textarea" ? `
+        <label class="wide">maxLength<input data-i="${index}" data-k="maxLength" type="number" min="1" value="${field.maxLength ?? ""}" placeholder="可选"></label>` : ""}
+      ${field.type === "select" ? `
+        <label class="wide">options（每行 value=显示名）<textarea data-i="${index}" data-k="options" rows="3">${escapeHtml(optionsText(field.options))}</textarea></label>` : ""}
+      <div class="wide"><button data-del="${index}" class="mini danger">删除字段</button></div>`;
     fieldsEl.append(row);
   });
   fieldsEl.querySelectorAll("[data-k]").forEach((input) => {
     input.addEventListener("input", () => {
       const index = Number(input.dataset.i);
       const key = input.dataset.k;
-      if (key === "required") spec.fields[index].required = input.value === "true";
-      else if (key === "type") spec.fields[index].type = input.value;
-      else spec.fields[index][key] = input.value;
-      persist(); renderPreview(); jsonEl.textContent = JSON.stringify(spec, null, 2);
+      const field = spec.fields[index];
+      if (key === "required") field.required = input.value === "true";
+      else if (key === "type") field.type = input.value;
+      else if (key === "options") field.options = parseOptions(input.value);
+      else if (key === "min" || key === "max" || key === "maxLength") {
+        if (input.value === "") delete field[key];
+        else field[key] = Number(input.value);
+      } else field[key] = input.value;
+      persist();
+      if (key === "type" || key === "options") render(); else renderPreview();
+      jsonEl.textContent = JSON.stringify(spec, null, 2);
     });
   });
   fieldsEl.querySelectorAll("[data-del]").forEach((button) => {
     button.addEventListener("click", () => { spec.fields.splice(Number(button.dataset.del), 1); persist(); render(); });
   });
+  document.getElementById("count").textContent = `${spec.fields.length} 个字段`;
   renderPreview();
   jsonEl.textContent = JSON.stringify(spec, null, 2);
 }
-function escapeHtml(text) { return String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+
+function renderNodeView() {
+  nodeView.innerHTML = '<option value="">默认（无约束）</option>';
+  nodePermissions = {};
+  for (const node of definition?.nodes ?? []) {
+    const permissions = node.config?.fieldPermissions;
+    if (!Array.isArray(permissions) || permissions.length === 0) continue;
+    const map = {};
+    for (const item of permissions) map[item.field] = item.access;
+    nodePermissions[node.id] = map;
+    const option = document.createElement("option");
+    option.value = node.id;
+    option.textContent = `${node.name ?? node.id}（${node.type}）`;
+    nodeView.append(option);
+  }
+}
+
 function renderPreview() {
   previewEl.innerHTML = "";
+  const nodeId = nodeView.value;
+  const permissions = nodeId ? nodePermissions[nodeId] ?? {} : {};
   const card = document.createElement("div");
   card.className = "card";
   for (const field of spec.fields) {
+    const access = permissions[field.name];
+    if (access === "hidden") continue;
     const row = document.createElement("div");
-    row.className = "row";
+    row.className = `row${access === "read" ? " readonly" : ""}`;
     const label = document.createElement("label");
     label.textContent = `${field.label || field.name}${field.required ? " *" : ""}`;
+    if (access) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = access === "read" ? "只读" : "可写";
+      label.append(tag);
+    }
     row.append(label);
     let input;
-    if (field.type === "textarea") input = document.createElement("textarea");
+    if (field.type === "textarea") { input = document.createElement("textarea"); input.rows = 2; }
     else if (field.type === "select") {
       input = document.createElement("select");
-      input.innerHTML = `<option value="">请选择</option>` + (field.options ?? []).map((option) => `<option>${escapeHtml(option.value)}</option>`).join("");
-    } else input = document.createElement("input");
-    if (input.tagName === "INPUT") input.type = field.type === "number" ? "number" : "text";
-    input.dataset.field = field.name;
+      input.innerHTML = '<option value="">请选择</option>' + (field.options ?? []).map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label ?? option.value)}</option>`).join("");
+    } else { input = document.createElement("input"); input.type = field.type === "number" ? "number" : "text"; }
+    if (field.placeholder) input.placeholder = field.placeholder;
+    if (field.min !== undefined) input.min = String(field.min);
+    if (field.max !== undefined) input.max = String(field.max);
+    if (field.maxLength !== undefined && input.tagName !== "SELECT") input.maxLength = field.maxLength;
+    if (access === "read") input.disabled = true;
     row.append(input);
     card.append(row);
   }
-  const error = document.createElement("div");
-  error.className = "err"; error.id = "formError";
-  card.append(error);
+  const hidden = spec.fields.filter((field) => permissions[field.name] === "hidden");
+  if (hidden.length > 0) {
+    const note = document.createElement("div");
+    note.className = "hint";
+    note.textContent = `该节点隐藏字段：${hidden.map((field) => field.label || field.name).join("、")}`;
+    card.append(note);
+  }
+  if (nodeId && Object.keys(permissions).length === 0) {
+    const note = document.createElement("div");
+    note.className = "hint";
+    note.textContent = "该节点未声明字段级权限（全部可写）。";
+    card.append(note);
+  }
   previewEl.append(card);
 }
+nodeView.addEventListener("change", renderPreview);
+
 document.getElementById("add").addEventListener("click", () => {
   const name = prompt("字段名（英文标识）", `field${spec.fields.length + 1}`);
   if (!name) return;
@@ -130,6 +218,15 @@ document.getElementById("add").addEventListener("click", () => {
   persist(); render();
 });
 document.getElementById("reset").addEventListener("click", () => { spec = JSON.parse(JSON.stringify(DEFAULT)); persist(); render(); });
+
+function showIssues(lines) {
+  issuesEl.innerHTML = "";
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = `• ${line}`;
+    issuesEl.append(div);
+  }
+}
 async function api(path, options) {
   const devActor = localStorage.getItem("modu-actor") || "";
   const response = await fetch(base + path, { headers: { "content-type": "application/json", ...(devActor ? { "x-modu-actor": devActor } : {}) }, ...options });
@@ -140,21 +237,29 @@ async function api(path, options) {
 document.getElementById("load").addEventListener("click", async () => {
   const key = document.getElementById("defKey").value.trim();
   const result = await api(`/workflow/definitions/${encodeURIComponent(key)}`);
-  if (result.status !== 200) { document.getElementById("formError")?.replaceChildren(`载入失败：${JSON.stringify(result.body?.error ?? result.body)}`); return; }
+  if (result.status !== 200) { showIssues([`载入失败：${JSON.stringify(result.body?.error ?? result.body)}`]); return; }
   definition = result.body.definition;
+  renderNodeView();
   if (definition.formSpec) { spec = definition.formSpec; persist(); render(); }
-  document.getElementById("formError")?.replaceChildren(`已载入定义 ${definition.key}@${definition.version}`);
+  showIssues([`已载入定义${definition.key}@${definition.version}${definition.formSpec ? "" : "（该定义尚无 formSpec）"}`]);
 });
 document.getElementById("save").addEventListener("click", async () => {
   const key = document.getElementById("defKey").value.trim();
   const version = document.getElementById("defVersion").value.trim();
   const current = await api(`/workflow/definitions/${encodeURIComponent(key)}`);
-  if (current.status !== 200) { document.getElementById("formError")?.replaceChildren(`定义不存在：${key}@${version}（先用流程设计器保存）`); return; }
+  if (current.status !== 200) { showIssues([`定义不存在：${key}（先用流程设计器保存）`]); return; }
   definition = current.body.definition;
-  if (definition.version !== version) { document.getElementById("formError")?.replaceChildren(`版本不匹配：定义是 ${definition.version}，输入是 ${version}`); return; }
+  if (definition.version !== version) { showIssues([`版本不匹配：定义是 ${definition.version}，输入是 ${version}`]); return; }
   const merged = { ...definition, formSpec: spec };
   const saved = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: merged }) });
-  document.getElementById("formError")?.replaceChildren(saved.status === 200 ? "✓ 已保存 formSpec 到定义（运行时按 required/type 校验）" : `保存失败：${JSON.stringify(saved.body?.error ?? saved.body)}`);
+  if (saved.status === 200) {
+    renderNodeView();
+    showIssues([`✓ 已保存 formSpec 到定义 ${saved.body.key}@${saved.body.version}（发起时按 required/min/max/maxLength/options 校验）`]);
+    if (window.parent !== window) window.parent.postMessage({ type: "oct-modu-embed:event", name: "saved", payload: { key: saved.body.key, version: saved.body.version, action: "save" } }, "*");
+  } else {
+    const message = String(saved.body?.error?.message ?? saved.body?.error ?? saved.body ?? "保存失败");
+    showIssues(message.split(/[；;\n]/).filter(Boolean));
+  }
 });
 render();
 </script>

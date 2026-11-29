@@ -136,7 +136,13 @@ export interface WfFormField {
   label?: string;
   type?: "text" | "number" | "textarea" | "select";
   required?: boolean;
+  placeholder?: string;
   options?: Array<{ value: string; label?: string }>;
+  /** 数字范围（仅 type=number） */
+  min?: number;
+  max?: number;
+  /** 字符串长度上限（text/textarea） */
+  maxLength?: number;
 }
 
 export interface WfFormSpec {
@@ -235,12 +241,21 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
       push("INVALID_FORM_SPEC", "formSpec 必须是 { version:1, fields: [] }");
     } else {
       const names = new Set<string>();
-      for (const field of (formSpec.fields as Array<{ name?: string; type?: string }>)) {
+      for (const field of (formSpec.fields as Array<{ name?: string; type?: string; min?: number; max?: number; maxLength?: number; options?: unknown[] }>)) {
         if (!field || typeof field.name !== "string" || field.name === "") push("INVALID_FORM_SPEC", "formSpec 字段缺 name");
         else if (names.has(field.name)) push("INVALID_FORM_SPEC", `formSpec 字段名重复：${field.name}`);
         else names.add(field.name);
         if (field?.type !== undefined && !["text", "number", "textarea", "select"].includes(field.type)) {
           push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 类型非法：${field.type}`);
+        }
+        if (field?.min !== undefined && field?.max !== undefined && Number(field.min) > Number(field.max)) {
+          push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 的 min 不能大于 max`);
+        }
+        if (field?.maxLength !== undefined && (!Number.isInteger(field.maxLength) || (field.maxLength as number) <= 0)) {
+          push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 的 maxLength 必须是正整数`);
+        }
+        if (field?.type === "select" && (!Array.isArray(field.options) || field.options.length === 0)) {
+          push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 类型为 select 时必须给 options`);
         }
       }
     }
@@ -1337,6 +1352,15 @@ export function validateFormData(formSpec: WfFormSpec | undefined, data: Record<
     }
     if (value !== undefined && value !== null && field.type === "number" && typeof value !== "number" && Number.isNaN(Number(value))) {
       problems.push(`表单字段 ${field.name} 必须是数字`);
+      continue;
+    }
+    if (value !== undefined && value !== null && field.type === "number") {
+      const numeric = Number(value);
+      if (field.min !== undefined && numeric < field.min) problems.push(`表单字段 ${field.name} 不能小于 ${field.min}`);
+      if (field.max !== undefined && numeric > field.max) problems.push(`表单字段 ${field.name} 不能大于 ${field.max}`);
+    }
+    if (typeof value === "string" && field.maxLength !== undefined && value.length > field.maxLength) {
+      problems.push(`表单字段 ${field.name} 长度不能超过 ${field.maxLength}`);
     }
   }
   return problems;

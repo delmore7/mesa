@@ -2561,6 +2561,18 @@
         "verify:docs"
       ],
       "note": "embedHost 新增 oct-modu-embed:event（readEmbedEvent 形状校验，非法不 emit）；FlowDesigner 契约新增 saved 事件（{key,version,action}），物料在 allowDomains 校验后 emit；设计器保存/发布/弃用/归档成功回传 saved；页面可用 events.saved 接 resource.invalidate/state.set；verify:authoring 198 断言（事件形状/契约声明/编排无告警）。"
+    },
+    {
+      "id": "L224",
+      "kind": "delivered",
+      "title": "表单设计器 v2 + 运行时表单约束（min/max/maxLength/options）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfFormField 增加 placeholder/min/max/maxLength；validateFormData 校验数字范围/字符串长度/select 选项；formSpec 结构校验拒绝 select 缺 options、min>max、maxLength 非正；表单设计器重写（约束编辑、options、节点字段权限视角只读/可写/隐藏、保存后通过 embed 桥回传 saved）；门禁 169 断言（7q 九项 + 页面标记）。"
     }
   ]
 }

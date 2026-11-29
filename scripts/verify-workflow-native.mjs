@@ -51,6 +51,7 @@ import {
   runTimers,
   startInstance,
   validateDefinition,
+  validateFormData,
 } from "../modu-server/src/wfNative.ts";
 
 let passed = 0;
@@ -1021,6 +1022,41 @@ try {
     check("插入菜单声明了条件/并行/审批等入口", ops.NODE_INSERT_MENU.some((item) => item.kind === "exclusive") && ops.NODE_INSERT_MENU.some((item) => item.kind === "parallel"), ops.NODE_INSERT_MENU.map((item) => item.kind));
   }
 
+  console.log("=== 7q. 表单约束（min/max/maxLength/options） ===");
+  {
+    const spec = {
+      version: 1,
+      fields: [
+        { name: "amount", type: "number", required: true, min: 10, max: 1000 },
+        { name: "reason", type: "text", required: true, maxLength: 5 },
+        { name: "kind", type: "select", required: true, options: [{ value: "a" }, { value: "b" }] },
+      ],
+    };
+    check("validateFormData：min 下界拦截", validateFormData(spec, { amount: 5, reason: "ok", kind: "a" }).some((message) => message.includes("不能小于 10")));
+    check("validateFormData：max 上界拦截", validateFormData(spec, { amount: 5000, reason: "ok", kind: "a" }).some((message) => message.includes("不能大于 1000")));
+    check("validateFormData：maxLength 拦截", validateFormData(spec, { amount: 100, reason: "这段文本超过五个字", kind: "a" }).some((message) => message.includes("长度不能超过 5")));
+    check("validateFormData：约束内数据通过", validateFormData(spec, { amount: 100, reason: "ok", kind: "a" }).length === 0, validateFormData(spec, { amount: 100, reason: "ok", kind: "a" }));
+
+    const badSpecDef = (formSpec) => ({
+      ...baseDefinition,
+      key: `form-bad-${Math.random().toString(36).slice(2, 6)}`,
+      formSpec,
+    });
+    check("formSpec 校验：select 缺 options → INVALID_FORM_SPEC", validateDefinition(badSpecDef({ version: 1, fields: [{ name: "k", type: "select" }] })).map((p) => p.code).includes("INVALID_FORM_SPEC"));
+    check("formSpec 校验：min > max → INVALID_FORM_SPEC", validateDefinition(badSpecDef({ version: 1, fields: [{ name: "n", type: "number", min: 10, max: 1 }] })).map((p) => p.code).includes("INVALID_FORM_SPEC"));
+    check("formSpec 校验：maxLength 非正整数 → INVALID_FORM_SPEC", validateDefinition(badSpecDef({ version: 1, fields: [{ name: "t", type: "text", maxLength: 0 }] })).map((p) => p.code).includes("INVALID_FORM_SPEC"));
+
+    const constraintDef = {
+      ...baseDefinition,
+      key: "form-constraints",
+      formSpec: spec,
+      nodes: baseDefinition.nodes.map((node) => node.id === "mgr" ? { ...node, config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } } : node),
+    };
+    await saveDefinition(db, constraintDef);
+    const boundary = await startInstance(db, constraintDef, { businessKey: "WF-BOUNDARY", data: { amount: 5, reason: "ok", kind: "a" }, initiator: "u1", resolver }).catch((error) => error);
+    check("发起实例：违反 min 约束 → WF_FORM_INVALID（运行时执行器同源）", boundary?.code === "WF_FORM_INVALID", String(boundary));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1132,7 +1168,10 @@ try {
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
-      check("GET designers/form：原生表单设计器页面（可落定义 formSpec）", designerForm.status === 200 && String(designerForm.body).includes("保存到定义") && String(designerForm.body).includes("formSpec"), designerForm.status);
+      check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
+        designerForm.status === 200
+        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event"].every((marker) => String(designerForm.body).includes(marker)),
+        designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验
       const layoutDef = {
         schemaVersion: "1.0", key: "layout-flow", name: "布局往返", version: "1.0.0",
