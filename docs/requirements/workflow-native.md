@@ -77,7 +77,7 @@ modu-server（单进程）
 
 | 设计器 | 入口 | 能力 |
 | --- | --- | --- |
-| 流程设计器（画布 v3） | `GET /api/.../workflow/designers/process` | SVG 画布（零依赖）：**边中点"+"插入**（审批/条件分支/并行分支/消息/定时/集成/决策/结束）、节点拖拽、右侧**节点配置检查器**（受派人/模式/顺序会签/超时/抄送/合流/子流程/决策表）、**自动布局**、缩放/平移/适配画布、JSON 预览/加载、**校验问题面板**、发布/弃用/归档、发起与待办审批——全部调原生工作流 API |
+| 流程设计器（画布 v4） | `GET /api/.../workflow/designers/process` | SVG 画布（零依赖）：边中点"+"插入（审批/条件分支/并行分支/消息/定时/集成/决策/结束）、节点拖拽、**正交连线**、右侧节点配置检查器、自动布局、缩放/平移/适配画布、**小地图**、**多选/框选/复制粘贴**、**撤销重做**、JSON 预览/加载、校验问题面板、**运行态着色**（当前/已完成/驳回，数据来自 `tasksAll`）、发布/弃用/归档、发起与待办审批——全部调原生工作流 API |
 | 表单设计器 | `GET /api/.../workflow/designers/form` | 字段编辑（name/label/type/required）+ 实时预览 + **从定义载入 / 保存 formSpec 到定义**（运行时按 required/type 校验） |
 
 设计器产物落定义：`layout`（画布坐标，仅 UI 用途）与 `formSpec`（运行时表单 schema）随定义一起
@@ -110,3 +110,6 @@ modu-server（单进程）
   JSON 预览/加载、校验问题面板（错误按 `；` 分行）。
 - 门禁：`verify:workflow-native` 7p 段直接 import `graph-ops.js` 验证六个操作与布局产物，
   并用运行时 `validateDefinition` 校验产物（插入/并行的图必须可直接保存）。
+- 画布 v4（X6 类交互的零依赖等价）：正交折线 + 小地图视口、Shift 框选/多选、Ctrl+C/V 复制粘贴、
+  Ctrl+Z/Y 撤销重做（快照栈）、运行态节点着色（`GET instance` 的 `tasksAll` + `current_node` + 驳回事件）；
+  门禁断言 `tasksAll` 返回已处理任务，设计器页面标记覆盖 minimap/撤销/粘贴。

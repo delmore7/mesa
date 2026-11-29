@@ -1127,7 +1127,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：原生表单设计器页面（可落定义 formSpec）", designerForm.status === 200 && String(designerForm.body).includes("保存到定义") && String(designerForm.body).includes("formSpec"), designerForm.status);
@@ -1159,6 +1159,11 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+      const detailAfterDone = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+      const tasksAll = detailAfterDone.body?.tasksAll ?? [];
+      check("GET instance：tasksAll 返回全量任务（含已通过，供设计器运行态着色）",
+        tasksAll.filter((task) => task.status === "approved").length >= 2 && tasksAll.every((task) => typeof task.node_id === "string"),
+        tasksAll.map((task) => task.status));
 
       // ---- N6：评论 / 终止 / 列表 / 字段隐藏 ----
       await call("POST", "/api/app/wf-native/workflow/definitions", {

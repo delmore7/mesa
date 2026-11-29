@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listAllTasks, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -986,15 +986,15 @@ export class CommandService {
     };
   }
 
-  async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
+  async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; tasksAll: Awaited<ReturnType<typeof listAllTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
     const instance = await getInstance(this.db, instanceId);
     if (!instance) throw new WfNativeError("WF_INSTANCE_MISSING", `实例不存在：${instanceId}`);
-    const [tasks, events] = await Promise.all([listPendingTasks(this.db, instanceId), listEvents(this.db, instanceId)]);
+    const [tasks, tasksAll, events] = await Promise.all([listPendingTasks(this.db, instanceId), listAllTasks(this.db, instanceId), listEvents(this.db, instanceId)]);
     // N6：当前节点字段权限的 hidden 字段不出现在返回里
     const definitionKey = await this.wfInstanceDefinitionKey(instanceId);
     const def = definitionKey ? (await getDefinitionRecord(this.db, definitionKey))?.definition : undefined;
     const visible = def ? visibleData(def, instance.current_node, instance.data) : instance.data;
-    return { instance: { ...instance, data: visible }, tasks, events };
+    return { instance: { ...instance, data: visible }, tasks, tasksAll, events };
   }
 
   private async wfInstanceDefinitionKey(instanceId: string): Promise<string> {

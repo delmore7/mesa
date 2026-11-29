@@ -62,6 +62,14 @@
   #modal pre{margin:0;padding:14px;overflow:auto;font:12px/1.6 ui-monospace,Menlo,monospace}
   #modal .head strong{flex:1}
   #legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:11px;color:var(--muted)}
+  .node-card.run-done{stroke:#00a870;stroke-width:2}
+  .node-card.run-active{stroke:var(--pri);stroke-width:2.6}
+  .node-card.run-rejected{stroke:var(--bad);stroke-width:2.6}
+  .badge{font:700 9px -apple-system,system-ui;fill:#fff;pointer-events:none}
+  .badge-bg.done{fill:#00a870}.badge-bg.active{fill:var(--pri)}.badge-bg.rejected{fill:var(--bad)}
+  #minimap{position:absolute;right:10px;bottom:10px;width:190px;height:112px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+  #minimap svg{width:100%;height:100%;display:block}
+  #marquee{fill:rgba(51,112,255,.08);stroke:var(--pri);stroke-dasharray:3 3;stroke-width:1;display:none}
 </style>
 </head>
 <body>
@@ -105,7 +113,8 @@
         <g id="overlays"></g>
       </g>
     </svg>
-    <div id="legend">滚轮缩放 · 空白拖拽平移 · 边中点 + 插入</div>
+    <div id="legend">滚轮缩放 · 空白拖拽平移 · Shift 框选 · 边中点 + 插入 · Ctrl+Z/Y 撤销重做</div>
+    <div id="minimap"><svg viewBox="0 0 190 112"><g id="miniNodes"></g><rect id="miniViewport" x="0" y="0" width="0" height="0" fill="rgba(51,112,255,.12)" stroke="#3370ff" stroke-width="1"/></svg></div>
     <div id="insertMenu"></div>
   </section>
   <section class="panel">
@@ -129,7 +138,34 @@ const appId = new URLSearchParams(location.search).get("app") || "";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const CARD_W = 150, CARD_H = 60, HEADER_H = 20;
 const NODE_LABEL = { start: "开始", end: "结束", approval: "审批", condition: "条件", parallel: "并行", join: "汇合", message: "消息", timer: "定时", integration: "集成", subprocess: "子流程", decision: "决策" };
-const state = { def: null, selNode: null, selEdge: null, running: null, zoom: 1, panX: 0, panY: 0 };
+const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {} };
+const history = { undo: [], redo: [] };
+let clipboard = null;
+let pendingSnapshot = null;
+function snapshot() {
+  history.undo.push(JSON.stringify(state.def));
+  if (history.undo.length > 80) history.undo.shift();
+  history.redo = [];
+  pendingSnapshot = null;
+}
+function beginEdit() {
+  if (pendingSnapshot !== null) clearTimeout(pendingSnapshot);
+  pendingSnapshot = setTimeout(() => { pendingSnapshot = null; history.undo.push(JSON.stringify(state.def)); if (history.undo.length > 80) history.undo.shift(); history.redo = []; }, 500);
+}
+function undo() {
+  if (history.undo.length === 0) return;
+  history.redo.push(JSON.stringify(state.def));
+  state.def = JSON.parse(history.undo.pop());
+  state.selNode = null; state.selNodes.clear(); persist(); render(); renderInspector();
+  log("已撤销", true);
+}
+function redo() {
+  if (history.redo.length === 0) return;
+  history.undo.push(JSON.stringify(state.def));
+  state.def = JSON.parse(history.redo.pop());
+  state.selNode = null; state.selNodes.clear(); persist(); render(); renderInspector();
+  log("已重做", true);
+}
 const $ = (id) => document.getElementById(id);
 const logEl = $("log");
 const menuEl = $("insertMenu");
@@ -205,9 +241,13 @@ function edgeMid(a, b) {
   return { x: a.x + CARD_W / 2 + (b.x - a.x) * 0.18, y: (a.y + CARD_H + b.y) / 2 };
 }
 function edgePath(a, b) {
-  const x1 = a.x + CARD_W / 2, y1 = a.y + CARD_H, x2 = b.x + CARD_W / 2, y2 = b.y;
+  const x1 = a.x + CARD_W / 2, y1 = a.y + CARD_H;
+  const x2 = b.x + CARD_W / 2, y2 = b.y;
+  if (Math.abs(x1 - x2) < 2) return `M ${x1} ${y1} L ${x2} ${y2 - 2}`;
   const midY = (y1 + y2) / 2;
-  return `M ${x1} ${y1} C ${x1} ${midY + 6}, ${x2} ${midY - 6}, ${x2} ${y2 - 2}`;
+  const r = Math.max(4, Math.min(10, Math.abs(x2 - x1) / 2 - 2, Math.abs(y2 - y1) / 2 - 2));
+  const dir = x2 > x1 ? 1 : -1;
+  return `M ${x1} ${y1} L ${x1} ${midY - r} Q ${x1} ${midY} ${x1 + dir * r} ${midY} L ${x2 - dir * r} ${midY} Q ${x2} ${midY} ${x2} ${midY + r} L ${x2} ${y2 - 2}`;
 }
 const SVGNS = "http://www.w3.org/2000/svg";
 function el(tag, attrs = {}) {
@@ -224,7 +264,7 @@ function render() {
     const a = positions[edge.source], b = positions[edge.target];
     if (!a || !b) continue;
     const path = el("path", { d: edgePath(a, b), class: `edge${state.selEdge === edge.id ? " sel" : ""}`, "data-edge": edge.id });
-    path.addEventListener("click", (event) => { event.stopPropagation(); state.selEdge = edge.id; state.selNode = null; hideMenu(); render(); renderInspector(); });
+    path.addEventListener("click", (event) => { event.stopPropagation(); state.selEdge = edge.id; state.selNode = null; state.selNodes.clear(); hideMenu(); render(); renderInspector(); });
     edgesGroup.append(path);
     const label = edge.isDefault ? "default" : edge.condition?.source ?? "";
     const mid = edgeMid(a, b);
@@ -247,7 +287,10 @@ function render() {
   for (const node of state.def.nodes) {
     const p = positions[node.id];
     const group = el("g", { transform: `translate(${p.x},${p.y})`, "data-node": node.id, style: "cursor:pointer" });
-    group.append(el("rect", { width: CARD_W, height: CARD_H, rx: 8, class: `node-card${state.selNode === node.id ? " sel" : ""}` }));
+    const selected = state.selNode === node.id || state.selNodes.has(node.id);
+    const run = state.runState[node.id];
+    const runClass = run === "done" ? " run-done" : run === "active" ? " run-active" : run === "rejected" ? " run-rejected" : "";
+    group.append(el("rect", { width: CARD_W, height: CARD_H, rx: 8, class: `node-card${selected ? " sel" : ""}${runClass}` }));
     group.append(el("rect", { width: CARD_W, height: HEADER_H, rx: 8, class: `node-strip ${node.type}` }));
     group.append(el("rect", { width: CARD_W, height: 6, y: HEADER_H - 6, class: `node-strip ${node.type}` }));
     const tag = el("text", { x: 9, y: 14, class: "node-tag" });
@@ -259,6 +302,13 @@ function render() {
     const sub = el("text", { x: 9, y: 51, class: "node-sub" });
     sub.textContent = String(summarize(node)).slice(0, 22);
     group.append(sub);
+    if (run) {
+      const badgeColor = run === "done" ? "done" : run === "active" ? "active" : "rejected";
+      group.append(el("circle", { cx: CARD_W - 12, cy: 12, r: 7, class: `badge-bg ${badgeColor}` }));
+      const badge = el("text", { x: CARD_W - 12, y: 15.5, class: "badge", "text-anchor": "middle" });
+      badge.textContent = run === "done" ? "✓" : run === "active" ? "•" : "!";
+      group.append(badge);
+    }
     group.addEventListener("pointerdown", (event) => {
       event.stopPropagation();
       const start = posOf(node.id);
@@ -276,15 +326,57 @@ function render() {
       const onUp = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        if (moved) history.undo.push(JSON.stringify(state.def));
         if (!moved) {
-          state.selNode = node.id; state.selEdge = null; hideMenu(); render(); renderInspector();
-        } else persist();
+          const shift = event.shiftKey;
+          if (shift) {
+            if (state.selNodes.has(node.id)) state.selNodes.delete(node.id); else state.selNodes.add(node.id);
+            state.selNode = node.id;
+          } else {
+            state.selNode = node.id;
+            state.selNodes.clear();
+            state.selNodes.add(node.id);
+          }
+          state.selEdge = null;
+          hideMenu(); render(); renderInspector();
+        } else { persist(); }
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
     });
     nodesGroup.append(group);
   }
+  renderMinimap();
+}
+function renderMinimap() {
+  const box = $("miniNodes");
+  box.innerHTML = "";
+  const nodes = state.def.nodes;
+  if (nodes.length === 0) return;
+  let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+  for (const node of nodes) {
+    const p = posOf(node.id);
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x + CARD_W); maxY = Math.max(maxY, p.y + CARD_H);
+  }
+  const pad = 40;
+  const worldW = maxX - minX + pad * 2, worldH = maxY - minY + pad * 2;
+  const scale = Math.min(180 / worldW, 104 / worldH);
+  const ox = (190 - worldW * scale) / 2 - (minX - pad) * scale;
+  const oy = (112 - worldH * scale) / 2 - (minY - pad) * scale;
+  for (const node of nodes) {
+    const p = posOf(node.id);
+    box.append(el("rect", { x: ox + p.x * scale, y: oy + p.y * scale, width: Math.max(3, CARD_W * scale), height: Math.max(2.5, CARD_H * scale), rx: 1.5, fill: state.runState[node.id] === "done" ? "#00a870" : state.runState[node.id] === "active" ? "#3370ff" : "#c9cdd4" }));
+  }
+  const vx = (-state.panX / state.zoom) * scale + ox;
+  const vy = (-state.panY / state.zoom) * scale + oy;
+  const vw = (1400 / state.zoom) * scale;
+  const vh = (800 / state.zoom) * scale;
+  $("miniViewport").setAttribute("x", String(vx));
+  $("miniViewport").setAttribute("y", String(vy));
+  $("miniViewport").setAttribute("width", String(vw));
+  $("miniViewport").setAttribute("height", String(vh));
+  state.minimapMap = { scale, ox, oy };
 }
 function renderInspector() {
   const holder = $("inspector");
@@ -303,7 +395,7 @@ function renderInspector() {
   };
   const nameInput = document.createElement("input");
   nameInput.value = node.name ?? node.id;
-  nameInput.addEventListener("input", () => { node.name = nameInput.value; persist(); render(); });
+  nameInput.addEventListener("input", () => { beginEdit(); node.name = nameInput.value; persist(); render(); });
   addField("名称", nameInput);
   if (node.type === "approval") {
     node.config ??= {};
@@ -321,7 +413,7 @@ function renderInspector() {
       const value = document.createElement("input");
       value.placeholder = "u-alice 或 finance";
       value.value = node.config.assignees[0].value ?? "";
-      value.addEventListener("input", () => { node.config.assignees[0].value = value.value; persist(); render(); });
+      value.addEventListener("input", () => { beginEdit(); node.config.assignees[0].value = value.value; persist(); render(); });
       addField("取值", value);
     }
     const mode = document.createElement("select");
@@ -453,6 +545,7 @@ function hideMenu() { menuEl.style.display = "none"; }
 function applyInsert(edgeId, kind) {
   const edgeIndex = state.def.edges.findIndex((edge) => edge.id === edgeId);
   if (edgeIndex < 0) return;
+  snapshot();
   let result;
   if (kind === "exclusive") result = insertExclusive(state.def, edgeIndex);
   else if (kind === "parallel") result = insertParallel(state.def, edgeIndex);
@@ -500,36 +593,121 @@ $("svg").addEventListener("wheel", (event) => {
   state.zoom = next;
   applyViewport();
 });
+let marquee = null;
+function svgPoint(event) {
+  const rect = $("svg").getBoundingClientRect();
+  const wx = ((event.clientX - rect.left) / rect.width) * 1400;
+  const wy = ((event.clientY - rect.top) / rect.height) * 800;
+  return { x: (wx - state.panX) / state.zoom, y: (wy - state.panY) / state.zoom };
+}
 $("svg").addEventListener("pointerdown", (event) => {
-  if (event.target.closest("[data-node]") || event.target.closest(".edge-plus")) return;
+  if (event.target.closest("[data-node]") || event.target.closest(".edge-plus") || event.target.closest(".edge")) return;
+  if (event.shiftKey) {
+    const start = svgPoint(event);
+    marquee = { start, current: start };
+    const box = $("marquee");
+    box.style.display = "block";
+    box.setAttribute("x", String(start.x)); box.setAttribute("y", String(start.y));
+    box.setAttribute("width", "0"); box.setAttribute("height", "0");
+    return;
+  }
   pan = { x: event.clientX, y: event.clientY, panX: state.panX, panY: state.panY };
   $("svg").classList.add("panning");
 });
 window.addEventListener("pointermove", (event) => {
+  if (marquee) {
+    marquee.current = svgPoint(event);
+    const x = Math.min(marquee.start.x, marquee.current.x);
+    const y = Math.min(marquee.start.y, marquee.current.y);
+    const w = Math.abs(marquee.current.x - marquee.start.x);
+    const h = Math.abs(marquee.current.y - marquee.start.y);
+    const box = $("marquee");
+    box.style.display = "block";
+    box.setAttribute("x", String(x)); box.setAttribute("y", String(y));
+    box.setAttribute("width", String(w)); box.setAttribute("height", String(h));
+    return;
+  }
   if (!pan) return;
   const rect = $("svg").getBoundingClientRect();
   state.panX = pan.panX + (event.clientX - pan.x) * (1400 / rect.width);
   state.panY = pan.panY + (event.clientY - pan.y) * (800 / rect.height);
   applyViewport();
 });
-window.addEventListener("pointerup", () => { pan = null; $("svg").classList.remove("panning"); });
+window.addEventListener("pointerup", () => {
+  pan = null;
+  $("svg").classList.remove("panning");
+  if (marquee) {
+    const x1 = Math.min(marquee.start.x, marquee.current.x);
+    const y1 = Math.min(marquee.start.y, marquee.current.y);
+    const x2 = Math.max(marquee.start.x, marquee.current.x);
+    const y2 = Math.max(marquee.start.y, marquee.current.y);
+    state.selNodes.clear();
+    for (const node of state.def.nodes) {
+      const p = posOf(node.id);
+      if (p.x + CARD_W > x1 && p.x < x2 && p.y + CARD_H > y1 && p.y < y2) state.selNodes.add(node.id);
+    }
+    if (state.selNodes.size > 0) state.selNode = [...state.selNodes][0];
+    marquee = null;
+    $("marquee").style.display = "none";
+    render(); renderInspector();
+  }
+});
 $("svg").addEventListener("click", (event) => {
   if (event.target.closest("[data-node]") || event.target.closest(".edge-plus") || event.target.closest(".edge")) return;
-  state.selNode = null; state.selEdge = null; hideMenu(); render(); renderInspector();
+  state.selNode = null; state.selEdge = null; state.selNodes.clear(); hideMenu(); render(); renderInspector();
 });
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") { state.selNode = null; state.selEdge = null; hideMenu(); render(); renderInspector(); }
-  if ((event.key === "Delete" || event.key === "Backspace") && state.selNode && document.activeElement?.tagName !== "INPUT") {
-    state.def.nodes = state.def.nodes.filter((node) => node.id !== state.selNode);
-    state.def.edges = state.def.edges.filter((edge) => edge.source !== state.selNode && edge.target !== state.selNode);
-    delete state.def.layout.nodes[state.selNode];
-    state.selNode = null; persist(); render(); renderInspector();
+function deleteSelected() {
+  const targets = new Set(state.selNodes.size > 0 ? state.selNodes : state.selNode ? [state.selNode] : []);
+  if (targets.size === 0) return;
+  snapshot();
+  state.def.nodes = state.def.nodes.filter((node) => !targets.has(node.id));
+  state.def.edges = state.def.edges.filter((edge) => !targets.has(edge.source) && !targets.has(edge.target));
+  for (const id of targets) delete state.def.layout.nodes[id];
+  state.selNode = null; state.selNodes.clear(); persist(); render(); renderInspector();
+}
+function copySelection() {
+  const targets = state.selNodes.size > 0 ? state.selNodes : state.selNode ? new Set([state.selNode]) : new Set();
+  if (targets.size === 0) return;
+  clipboard = {
+    nodes: state.def.nodes.filter((node) => targets.has(node.id)).map((node) => JSON.parse(JSON.stringify(node))),
+    edges: state.def.edges.filter((edge) => targets.has(edge.source) && targets.has(edge.target)).map((edge) => JSON.parse(JSON.stringify(edge))),
+  };
+  log(`已复制 ${clipboard.nodes.length} 个节点`, true);
+}
+function pasteClipboard() {
+  if (!clipboard || clipboard.nodes.length === 0) return;
+  snapshot();
+  const idMap = new Map();
+  for (const node of clipboard.nodes) {
+    const clone = JSON.parse(JSON.stringify(node));
+    clone.id = genId(state.def.nodes, String(node.id));
+    idMap.set(node.id, clone.id);
+    state.def.nodes.push(clone);
+    const p = posOf(node.id);
+    state.def.layout.nodes[clone.id] = { x: p.x + 48, y: p.y + 48 };
   }
+  for (const edge of clipboard.edges) {
+    state.def.edges.push({ ...JSON.parse(JSON.stringify(edge)), id: `e-${Date.now().toString(36).slice(-4)}${state.def.edges.length}`, source: idMap.get(edge.source), target: idMap.get(edge.target) });
+  }
+  state.selNodes = new Set(idMap.values());
+  state.selNode = [...idMap.values()][0] ?? null;
+  persist(); render(); renderInspector();
+  log(`已粘贴 ${idMap.size} 个节点`, true);
+}
+window.addEventListener("keydown", (event) => {
+  const typing = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA" || document.activeElement.tagName === "SELECT");
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") { event.preventDefault(); if (typing) return; if (event.shiftKey) redo(); else undo(); return; }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") { event.preventDefault(); if (!typing) redo(); return; }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c" && !typing) { event.preventDefault(); copySelection(); return; }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "v" && !typing) { event.preventDefault(); pasteClipboard(); return; }
+  if (event.key === "Escape") { state.selNode = null; state.selEdge = null; state.selNodes.clear(); hideMenu(); render(); renderInspector(); }
+  if ((event.key === "Delete" || event.key === "Backspace") && !typing) deleteSelected();
 });
 $("zoomIn").onclick = () => { state.zoom = Math.min(2, state.zoom * 1.15); applyViewport(); };
 $("zoomOut").onclick = () => { state.zoom = Math.max(0.4, state.zoom / 1.15); applyViewport(); };
 $("zoomReset").onclick = () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyViewport(); };
 $("autoLayout").onclick = () => {
+  snapshot();
   state.def.layout = { nodes: layeredLayout(state.def) };
   persist(); render(); renderInspector();
   fitView();
@@ -545,6 +723,7 @@ $("fileInput").addEventListener("change", async (event) => {
   try {
     const parsed = JSON.parse(await file.text());
     if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) throw new Error("JSON 必须含 nodes/edges 数组");
+    snapshot();
     state.def = parsed;
     state.def.layout ??= { nodes: {} };
     state.def.decisionTables ??= [];
@@ -604,6 +783,22 @@ async function refreshInstance() {
   if (detail.status !== 200) { log(`读取失败：${JSON.stringify(detail.body)}`, false); return; }
   const instance = detail.body.instance;
   const tasks = detail.body.tasks ?? [];
+  const tasksAll = detail.body.tasksAll ?? [];
+  const events = detail.body.events ?? [];
+  const runState = {};
+  for (const task of tasksAll) {
+    if (task.status === "approved") runState[task.node_id] = "done";
+    else if (task.status === "pending" || task.status === "waiting") runState[task.node_id] = runState[task.node_id] ?? "active";
+    else if (task.status === "rejected") runState[task.node_id] = "rejected";
+  }
+  if (instance.status === "running" && instance.current_node) runState[instance.current_node] = "active";
+  if (instance.status === "completed") for (const key of Object.keys(runState)) if (runState[key] === "active") runState[key] = "done";
+  if (instance.status === "rejected" || instance.status === "cancelled") {
+    const rejected = [...events].reverse().find((event) => event.type === "instance.task.rejected" || event.type === "instance.rejected");
+    if (rejected?.payload?.node) runState[rejected.payload.node] = "rejected";
+  }
+  state.runState = runState;
+  render();
   log(`实例 ${instance.status}，当前节点 ${instance.current_node ?? "-"}${tasks.length ? `；待办 ${tasks.map((task) => `${task.assignee}@${task.node_id}`).join(", ")}` : ""}`, true);
   const box = document.createElement("div");
   box.style.cssText = "display:flex;flex-direction:column;gap:4px;margin-top:6px";
@@ -628,6 +823,18 @@ async function refreshInstance() {
   }
   logEl.prepend(box);
 }
+$("minimap").addEventListener("click", (event) => {
+  const rect = $("minimap").getBoundingClientRect();
+  const mx = (event.clientX - rect.left) / rect.width * 190;
+  const my = (event.clientY - rect.top) / rect.height * 112;
+  const map = state.minimapMap;
+  if (!map) return;
+  const wx = (mx - map.ox) / map.scale;
+  const wy = (my - map.oy) / map.scale;
+  state.panX = 1400 / 2 - wx * state.zoom;
+  state.panY = 800 / 2 - wy * state.zoom;
+  applyViewport(); renderMinimap();
+});
 $("refresh").onclick = refreshInstance;
 loadDef();
 fitView();

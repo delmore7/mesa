@@ -1020,6 +1020,15 @@ export interface TaskRow {
   branch_id?: string | null;
 }
 
+/** 全量任务（含已处理；N9 设计器运行态着色用） */
+export async function listAllTasks(db: SqlDatabase, instanceId: string): Promise<TaskRow[]> {
+  const result = await db.query<TaskRow>(
+    `select id, instance_id, node_id, name, assignee, status, sequence_index, branch_id from modu_rt.wf_tasks where instance_id = $1 order by created_at limit 500`,
+    [instanceId],
+  );
+  return result.rows;
+}
+
 export async function listPendingTasks(db: SqlDatabase, instanceId: string): Promise<TaskRow[]> {
   const result = await db.query<TaskRow>(
     `select id, instance_id, node_id, name, assignee, status, sequence_index from modu_rt.wf_tasks where instance_id = $1 and status = 'pending' order by sequence_index, created_at`,
