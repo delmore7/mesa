@@ -571,6 +571,9 @@ export class CommandService {
   charts: ChartSpec[] = [];
   /** 扩展宿主标识（S11 接缝：builtin / pro / none；基础版 = none） */
   extensionHostId = "builtin";
+  /** 原生工作流集成执行器（N6b；与命令插槽同一 HTTP runner） */
+  private wfIntegrationRunner: ((spec: never, args: Record<string, unknown>, timeoutMs: number) => Promise<{ ok: boolean; status?: string; response?: unknown }>) | null = null;
+
   /** 原生工作流定时器 worker（MODU_WORKFLOW_NATIVE=1 时启动；close 停） */
   private wfTimerWorker: ReturnType<typeof setInterval> | null = null;
   /** 流程引擎面（contribution-face §6）：清单 contributes 声明；未声明 = null（零存在） */
@@ -850,6 +853,7 @@ export class CommandService {
       data: input.data ?? {},
       initiator: actor,
       resolver: createIamAssigneeResolver(this.iam),
+      runtime: this.wfRuntime(),
     });
   }
 
@@ -869,13 +873,51 @@ export class CommandService {
     return listInstances(this.db, options);
   }
 
+  /** 催办（N6b）：记录事件并站内通知当前待办人 */
+  async wfUrge(actor: string, instanceId: string): Promise<{ urged: number }> {
+    const tasks = await listPendingTasks(this.db, instanceId);
+    if (tasks.length === 0) throw new WfNativeError("WF_TASK_MISSING", "实例没有待办，无需催办");
+    for (const task of tasks) {
+      await this.db.query(`insert into modu_rt.wf_events (instance_id, type, payload) values ($1,'instance.urged',$2::jsonb)`, [instanceId, JSON.stringify({ task: task.id, node: task.node_id, assignee: task.assignee, actor })]);
+      await this.notify({ actor: task.assignee, title: "审批催办", body: `请尽快处理：${task.name}`, link: "#/workflow" });
+    }
+    return { urged: tasks.length };
+  }
+
+  /** 批量终止（N6b，≤100）：逐条结果，不因单条失败中断 */
+  async wfTerminateBulk(actor: string, ids: string[], reason?: string): Promise<Array<{ id: string; ok: boolean; status?: string; error?: string }>> {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) throw new WfNativeError("WF_INPUT_INVALID", "ids 必须是 1..100 个实例 id");
+    const results: Array<{ id: string; ok: boolean; status?: string; error?: string }> = [];
+    for (const id of ids) {
+      try {
+        const result = await terminateInstance(this.db, { instanceId: id, actor, reason });
+        results.push({ id, ok: true, status: result.status });
+      } catch (error) {
+        results.push({ id, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return results;
+  }
+
   async wfMessage(actor: string, input: { instanceId: string; message?: string }): Promise<{ resumed: boolean; node?: string }> {
-    return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam) });
+    return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam), runtime: this.wfRuntime() });
   }
 
   /** N5 定时器：扫描到期待办并按 timeoutAction 处理（HTTP / 内部 worker 共用） */
   async wfRunTimers(actor = "system:timer"): Promise<TimerRunResult> {
-    return runTimers(this.db, { resolver: createIamAssigneeResolver(this.iam), actor });
+    return runTimers(this.db, { resolver: createIamAssigneeResolver(this.iam), actor, runtime: this.wfRuntime() });
+  }
+
+  /** 原生工作流的运行时注入（集成执行：按 integrations.json 的 id 取 spec → 同一 HTTP runner） */
+  private wfRuntime(): { runIntegration: (integrationId: string, input: Record<string, unknown>) => Promise<{ ok: boolean; status?: string; response?: unknown }> } {
+    return {
+      runIntegration: async (integrationId, input) => {
+        const spec = (this.bundle.integrations as Array<{ id: string }>).find((item) => item.id === integrationId);
+        if (!spec) return { ok: false, status: "unknown-integration", response: { message: `集成不存在：${integrationId}` } };
+        if (!this.wfIntegrationRunner) return { ok: false, status: "runner-missing", response: { message: "集成执行器未配置" } };
+        return this.wfIntegrationRunner(spec as never, input, 15_000);
+      },
+    };
   }
 
   async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
@@ -911,8 +953,8 @@ export class CommandService {
       await applyDataPatch(this.db, { instanceId: input.instanceId, nodeId, patch: input.dataPatch, actor });
     }
     return action === "approve"
-      ? approveTask(this.db, { ...input, actor, resolver })
-      : rejectTask(this.db, { ...input, actor, resolver });
+      ? approveTask(this.db, { ...input, actor, resolver, runtime: this.wfRuntime() })
+      : rejectTask(this.db, { ...input, actor, resolver, runtime: this.wfRuntime() });
   }
 
   /**
@@ -1316,6 +1358,8 @@ export class CommandService {
       }
       return uow;
     };
+    // N6b：原生工作流的集成执行器（与命令 ctx.call 同一 HTTP runner/凭据后端）
+    const workflowIntegrationRunner = createHttpRunner(appEnv, peers.outbound);
     const executor = createCommandExecutor({
       commands: bundle.commands as CommandSpec[],
       rules: bundle.rules as RuleSpec[],
@@ -1339,7 +1383,8 @@ export class CommandService {
           await store.setIdempotency(key, result as unknown as Record<string, unknown>, result.runId);
         },
       },
-      integrationRunner: createHttpRunner(appEnv, peers.outbound),
+      integrationRunner: workflowIntegrationRunner,
+
       // 打印渲染（print-templates.md A 类）：模板在项目里，PDF 由外部服务出，产物落附件
       ...(options.projectDir ? { print: createPrintRunner({ projectDir: options.projectDir, db }) } : {}),
       /*
@@ -1724,6 +1769,7 @@ export class CommandService {
     service.flowEngine = externalKindTable.flowEngine ?? null;
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
+    service.wfIntegrationRunner = workflowIntegrationRunner as never;
     if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir) {
       service.wfTimerWorker = setInterval(() => {
         void service.wfRunTimers().catch((error: unknown) => {

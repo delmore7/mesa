@@ -35,7 +35,7 @@ export type WfAssignee =
 
 export interface WfNode {
   id: string;
-  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "end";
+  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "end";
   name: string;
   config?: {
     assignees?: WfAssignee[];
@@ -54,6 +54,16 @@ export interface WfNode {
     escalateTo?: string;
     /** 字段级权限（N6）：该节点可写/只读/隐藏的字段 */
     fieldPermissions?: WfFieldPermission[];
+    /** 抄送（N6）：任务创建时记录抄送事件 */
+    cc?: string[];
+    /** 集成节点：integrations.json 里的集成 id（N6b） */
+    integration?: string;
+    /** 集成节点入参（与 `form: instance.data` 合并） */
+    input?: Record<string, unknown>;
+    /** 集成失败策略（缺省 fail） */
+    onError?: "fail" | "skip";
+    /** 集成响应回写（JSON pointer 取值后写入 instance.data[field]） */
+    responseMapping?: { field: string; pointer?: string };
   };
 }
 
@@ -109,6 +119,17 @@ export class WfNativeError extends Error {
 }
 
 /** 受派人解析器：把定义里的受派人声明解析成用户 id 列表（N1 由调用方注入；N2 接 IAM 目录） */
+export interface WfIntegrationResult {
+  ok: boolean;
+  status?: string;
+  response?: unknown;
+}
+
+/** 运行时注入（集成执行器等；由 CommandService 提供，避免 wfNative 依赖具体实现） */
+export interface WfRuntime {
+  runIntegration?: (integrationId: string, input: Record<string, unknown>) => Promise<WfIntegrationResult>;
+}
+
 export type AssigneeResolver = (assignee: WfAssignee, ctx: { form: Record<string, unknown>; initiator: string }) => Promise<string[]>;
 
 /** 定义问题（错误码与 vendored 引擎 inspectDefinition 对齐；N3 起逐条对齐） */
@@ -120,7 +141,7 @@ export interface WfProblem {
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
 export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
 export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
-const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "end"]);
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "end"]);
 
 /** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
  *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
@@ -171,6 +192,14 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     if (node?.type === "join") {
       const inbound = edges.filter((edge) => edge.target === node.id).length;
       if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`);
+    }
+    if (node?.type === "integration") {
+      if (typeof node.config?.integration !== "string" || node.config.integration === "") {
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 必须声明 config.integration`);
+      }
+      if (node.config?.onError !== undefined && !["fail", "skip"].includes(node.config.onError)) {
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`);
+      }
     }
     if (Array.isArray(node?.config?.fieldPermissions)) {
       for (const item of node.config!.fieldPermissions!) {
@@ -483,7 +512,7 @@ async function enterNode(
   nodeId: string,
   resolver: AssigneeResolver,
   branch?: BranchState,
-  opts: { returned?: boolean } = {},
+  opts: { returned?: boolean; runtime?: WfRuntime } = {},
 ): Promise<void> {
   const nodeById = new Map(def.nodes.map((item) => [item.id, item]));
   const node = nodeById.get(nodeId);
@@ -497,7 +526,7 @@ async function enterNode(
     case "condition": {
       await setInstance(db, instance.id, { current_node: node.id });
       const edge = pickEdge(def, node.id, instance);
-      await enterNode(db, instance, def, edge.target, resolver, branch);
+      await enterNode(db, instance, def, edge.target, resolver, branch, { runtime: opts.runtime });
       return;
     }
     case "parallel": {
@@ -518,7 +547,7 @@ async function enterNode(
       for (const edge of eligible) {
         const childBranch: BranchState = { branchId: randomUUID(), parentBranchId: node.id, siblings: eligible.length };
         await insertBranch(db, instance.id, { nodeId: edge.target, branch: childBranch, status: "active" });
-        await enterNode(db, instance, def, edge.target, resolver, childBranch);
+        await enterNode(db, instance, def, edge.target, resolver, childBranch, { runtime: opts.runtime });
       }
       return;
     }
@@ -546,8 +575,39 @@ async function enterNode(
       await recordEvent(db, instance.id, "instance.join.merged", { node: node.id, mode });
       const merged: BranchState = { branchId: branch.branchId, parentBranchId: null, siblings: 1 };
       const edge = pickEdge(def, node.id, instance);
-      await enterNode(db, instance, def, edge.target, resolver, merged);
+      await enterNode(db, instance, def, edge.target, resolver, merged, { runtime: opts.runtime });
       return;
+    }
+    case "integration": {
+      if (!opts.runtime?.runIntegration) {
+        throw new WfNativeError("WF_INTEGRATION_RUNNER_MISSING", "集成节点需要运行时注入 runIntegration（宿主未提供）");
+      }
+      const integrationId = node.config?.integration ?? "";
+      const input = { ...(node.config?.input ?? {}), form: instance.data };
+      const result = await opts.runtime.runIntegration(integrationId, input);
+      if (result.ok) {
+        await recordEvent(db, instance.id, "instance.integration.succeeded", { node: node.id, integration: integrationId, status: result.status });
+        if (node.config?.responseMapping?.field) {
+          const pointer = node.config.responseMapping.pointer;
+          let value: unknown = result.response;
+          if (pointer) {
+            for (const part of pointer.split("/").filter(Boolean)) {
+              value = (value as Record<string, unknown> | undefined)?.[part];
+            }
+          }
+          const nextData = { ...(instance.data ?? {}), [node.config.responseMapping.field]: value };
+          await setInstance(db, instance.id, { data: nextData });
+          await recordEvent(db, instance.id, "instance.data.updated", { node: node.id, fields: [node.config.responseMapping.field], source: "integration" });
+        }
+        await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
+        return;
+      }
+      await recordEvent(db, instance.id, "instance.integration.failed", { node: node.id, integration: integrationId, status: result.status ?? "error" });
+      if (node.config?.onError === "skip") {
+        await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
+        return;
+      }
+      throw new WfNativeError("WF_INTEGRATION_FAILED", `集成节点 ${node.id} 调用 ${integrationId} 失败（${result.status ?? "error"}）`);
     }
     case "message": {
       // 单路径进入消息节点时自建分支上下文（等待可被消息投递唤醒）
@@ -577,6 +637,9 @@ async function enterNode(
         index += 1;
       }
       if (branch) await updateBranch(db, instance.id, branch.branchId, { nodeId: node.id, status: "waiting" });
+      if (Array.isArray(node.config?.cc) && node.config!.cc!.length > 0) {
+        await recordEvent(db, instance.id, "instance.cc.recorded", { node: node.id, users: node.config!.cc });
+      }
       await setInstance(db, instance.id, { current_node: node.id });
       await recordEvent(db, instance.id, "instance.tasks.created", { node: node.id, mode, sequence, assignees: resolved, ...(branch ? { branch: branch.branchId } : {}) });
       return;
@@ -605,9 +668,10 @@ async function moveNext(
   fromNodeId: string,
   resolver: AssigneeResolver,
   branch?: BranchState,
+  runtime?: WfRuntime,
 ): Promise<void> {
   const edge = pickEdge(def, fromNodeId, instance);
-  await enterNode(db, instance, def, edge.target, resolver, branch);
+  await enterNode(db, instance, def, edge.target, resolver, branch, { runtime });
 }
 
 export interface StartedInstance {
@@ -617,7 +681,7 @@ export interface StartedInstance {
 export async function startInstance(
   db: SqlDatabase,
   def: WfDefinition,
-  options: { businessKey: string; data: Record<string, unknown>; initiator: string; resolver: AssigneeResolver },
+  options: { businessKey: string; data: Record<string, unknown>; initiator: string; resolver: AssigneeResolver; runtime?: WfRuntime },
 ): Promise<StartedInstance> {
   const problems = validateDefinition(def);
   if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
@@ -645,7 +709,7 @@ export async function startInstance(
     throw new WfNativeError("WF_FORM_INVALID", formProblems.join("；"));
   }
   try {
-    await enterNode(db, instance, def, start.id, options.resolver);
+    await enterNode(db, instance, def, start.id, options.resolver, undefined, { runtime: options.runtime });
   } catch (error) {
     await setInstance(db, id, { status: "failed" });
     await recordEvent(db, id, "instance.failed", { error: error instanceof Error ? error.message : String(error) });
@@ -717,7 +781,7 @@ async function loadDefinitionFor(db: SqlDatabase, instance: InstanceRow): Promis
 /** 审批通过：any → 第一票推进（取消同节点其余待办）；all → 全部通过才推进 */
 export async function approveTask(
   db: SqlDatabase,
-  options: { instanceId: string; taskId: string; actor: string; comment?: string; resolver: AssigneeResolver },
+  options: { instanceId: string; taskId: string; actor: string; comment?: string; resolver: AssigneeResolver; runtime?: WfRuntime },
 ): Promise<{ status: string }> {
   const instance = await loadInstance(db, options.instanceId);
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
@@ -756,7 +820,7 @@ export async function approveTask(
   const branch: BranchState | undefined = branchRow
     ? { branchId: branchRow.branch_id, parentBranchId: branchRow.parent_branch_id, siblings: branchRow.siblings }
     : undefined;
-  await moveNext(db, instance, def, row.node_id, options.resolver, branch);
+  await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
   const after = await loadInstance(db, instance.id);
   return { status: after.status };
 }
@@ -764,7 +828,7 @@ export async function approveTask(
 /** 审批驳回：实例 rejected，取消全部待办 */
 export async function rejectTask(
   db: SqlDatabase,
-  options: { instanceId: string; taskId: string; actor: string; comment?: string; target?: string; resolver: AssigneeResolver },
+  options: { instanceId: string; taskId: string; actor: string; comment?: string; target?: string; resolver: AssigneeResolver; runtime?: WfRuntime },
 ): Promise<{ status: string; target?: string; round?: number }> {
   const instance = await loadInstance(db, options.instanceId);
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
@@ -788,7 +852,7 @@ export async function rejectTask(
     await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
     await setInstance(db, instance.id, { status: "running", current_node: options.target });
     await db.query(`update modu_rt.wf_instances set round = $2 where id = $1`, [instance.id, nextRound]);
-    await enterNode(db, { ...instance, current_node: options.target, round: nextRound }, def, options.target, options.resolver, undefined, { returned: true });
+    await enterNode(db, { ...instance, current_node: options.target, round: nextRound }, def, options.target, options.resolver, undefined, { returned: true, runtime: options.runtime });
     return { status: "running", target: options.target, round: nextRound };
   }
   await db.query(`update modu_rt.wf_tasks set status = 'rejected', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
@@ -847,7 +911,7 @@ export async function removeSignatory(
 /** 消息节点投递（N4b）：唤醒等待中的消息节点并沿出边推进 */
 export async function resumeMessage(
   db: SqlDatabase,
-  options: { instanceId: string; message?: string; actor: string; resolver: AssigneeResolver },
+  options: { instanceId: string; message?: string; actor: string; resolver: AssigneeResolver; runtime?: WfRuntime },
 ): Promise<{ resumed: boolean; node?: string }> {
   const instance = await loadInstance(db, options.instanceId);
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可投递消息`);
@@ -862,7 +926,7 @@ export async function resumeMessage(
     await updateBranch(db, instance.id, row.branch_id, { status: "active" });
     await recordEvent(db, instance.id, "instance.message.received", { node: row.node_id, ...(options.message ? { message: options.message } : {}), actor: options.actor });
     const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings };
-    await moveNext(db, instance, def, row.node_id, options.resolver, branch);
+    await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
     const after = await loadInstance(db, instance.id);
     void after;
     return { resumed: true, node: row.node_id };
@@ -887,7 +951,7 @@ export interface TimerRunResult {
  */
 export async function runTimers(
   db: SqlDatabase,
-  options: { now?: Date; resolver: AssigneeResolver; actor?: string } = { resolver: (async () => []) as AssigneeResolver },
+  options: { now?: Date; resolver: AssigneeResolver; actor?: string; runtime?: WfRuntime } = { resolver: (async () => []) as AssigneeResolver },
 ): Promise<TimerRunResult> {
   const now = options.now ?? new Date();
   const actor = options.actor ?? "system:timer";
@@ -924,11 +988,11 @@ export async function runTimers(
         for (const taskId of group.taskIds) {
           const current = await db.query<{ status: string }>(`select status from modu_rt.wf_tasks where id = $1`, [taskId]);
           if (current.rows[0]?.status !== "pending") continue;
-          await approveTask(db, { instanceId: instance.id, taskId, actor, comment: "超时自动通过", resolver: options.resolver });
+          await approveTask(db, { instanceId: instance.id, taskId, actor, comment: "超时自动通过", resolver: options.resolver, runtime: options.runtime });
           result.autoApproved += 1;
         }
       } else if (action === "autoReject") {
-        await rejectTask(db, { instanceId: instance.id, taskId: group.taskIds[0]!, actor, comment: "超时自动驳回", resolver: options.resolver });
+        await rejectTask(db, { instanceId: instance.id, taskId: group.taskIds[0]!, actor, comment: "超时自动驳回", resolver: options.resolver, runtime: options.runtime });
         result.autoRejected += 1;
       }
     } catch (error) {

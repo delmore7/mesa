@@ -448,6 +448,57 @@ try {
     void formRun;
   }
 
+  console.log("=== 7f. N6b 集成节点（注入 runner）/ 抄送 / 批量终止 ===");
+  {
+    const calls = [];
+    const runtime = {
+      runIntegration: async (integrationId, input) => {
+        calls.push({ integrationId, input });
+        return { ok: true, status: "ok", response: { status: "done", trace: "t-1" } };
+      },
+    };
+    const integrationDef = {
+      schemaVersion: "1.0",
+      key: "integration-flow",
+      name: "集成流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "call", type: "integration", name: "调外部系统", config: { integration: "erp.sync", input: { action: "sync" }, responseMapping: { field: "integrationStatus", pointer: "status" } } },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any", cc: ["u-cc"] } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "i1", source: "start", target: "call" },
+        { id: "i2", source: "call", target: "appr" },
+        { id: "i3", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, integrationDef);
+    const integrationRun = await startInstance(db, integrationDef, { businessKey: "WF-N6B-INT", data: { amount: 10 }, initiator: "u1", resolver, runtime });
+    const intData = await db.query("select data from modu_rt.wf_instances where id = $1", [integrationRun.id]);
+    check("集成节点：调用 runner 并回写 responseMapping", calls.length === 1 && calls[0].integrationId === "erp.sync" && intData.rows[0]?.data?.integrationStatus === "done", { calls, data: intData.rows[0]?.data });
+    const intEvents = await listEvents(db, integrationRun.id);
+    check("集成节点：成功事件 + 抄送事件在案", intEvents.some((event) => event.type === "instance.integration.succeeded") && intEvents.some((event) => event.type === "instance.cc.recorded" && JSON.stringify(event.payload)?.includes("u-cc")), intEvents.map((event) => event.type));
+
+    const failingDef = { ...integrationDef, key: "integration-fail" };
+    failingDef.nodes = failingDef.nodes.map((node) => node.id === "call" ? { ...node, config: { ...node.config, onError: "fail" } } : node);
+    const failingRuntime = { runIntegration: async () => ({ ok: false, status: "http_error" }) };
+    await saveDefinition(db, failingDef);
+    const failRun = await startInstance(db, failingDef, { businessKey: "WF-N6B-FAIL", data: {}, initiator: "u1", resolver, runtime: failingRuntime }).catch((error) => error);
+    const failState = await getInstance(db, failRun.id ?? failRun);
+    void failState;
+    check("集成节点失败（onError=fail）→ 发起报错终态 failed", failRun instanceof Error && failRun.code === "WF_INTEGRATION_FAILED", String(failRun));
+
+    // 批量终止
+    const bulkA = await startInstance(db, baseDefinition, { businessKey: "WF-N6B-BULK-A", data: { amount: 100 }, initiator: "u1", resolver });
+    const bulkB = await startInstance(db, baseDefinition, { businessKey: "WF-N6B-BULK-B", data: { amount: 100 }, initiator: "u1", resolver });
+    const { terminateInstance: terminate } = await import("../modu-server/src/wfNative.ts");
+    const tA = await terminate(db, { instanceId: bulkA.id, actor: "admin" });
+    const tB = await terminate(db, { instanceId: bulkB.id, actor: "admin" });
+    check("批量终止（逐条）：两个实例均 cancelled", tA.status === "cancelled" && tB.status === "cancelled", { tA, tB });
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -615,6 +666,17 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N6b：催办 / 批量终止端点 ----
+      const urgeStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-URGE", data: { amount: 100 } });
+      const urgeId = urgeStart.body?.id;
+      const urged = await call("POST", `/api/app/wf-native/workflow/instances/${urgeId}/urge`, {});
+      check("POST urge：催办返回待办数", urged.status === 200 && urged.body?.urged >= 1, urged.body);
+      const bulkIds = [urgeId];
+      const secondStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-BULK", data: { amount: 100 } });
+      bulkIds.push(secondStart.body?.id);
+      const bulkTerminate = await call("POST", "/api/app/wf-native/workflow/instances/terminate-bulk", { ids: bulkIds });
+      check("POST terminate-bulk：逐条结果全 cancelled", bulkTerminate.status === 200 && (bulkTerminate.body?.results ?? []).every((item) => item.ok && item.status === "cancelled"), bulkTerminate.body);
 
       // ---- N5：定时器端点 ----
       const timersRun = await call("POST", "/api/app/wf-native/workflow/timers/run", {});

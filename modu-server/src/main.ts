@@ -1860,6 +1860,8 @@ async function main(): Promise<void> {
           { suffix: "workflow/instances/:id/migrate", method: "post" as const, make: (s: CommandService) => H.wfMigrate(s) },
           { suffix: "workflow/instances", method: "get" as const, make: (s: CommandService) => H.wfList(s) },
           { suffix: "workflow/instances/:id/comments", method: "post" as const, make: (s: CommandService) => H.wfComment(s) },
+          { suffix: "workflow/instances/:id/urge", method: "post" as const, make: (s: CommandService) => H.wfUrge(s) },
+          { suffix: "workflow/instances/terminate-bulk", method: "post" as const, make: (s: CommandService) => H.wfTerminateBulk(s) },
           { suffix: "workflow/instances/:id/terminate", method: "post" as const, make: (s: CommandService) => H.wfTerminate(s) },
           { suffix: "workflow/instances/:id/messages", method: "post" as const, make: (s: CommandService) => H.wfMessage(s) },
           { suffix: "workflow/timers/run", method: "post" as const, make: (s: CommandService) => H.wfTimersRun(s) },

@@ -876,6 +876,33 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       instances: await service.wfList({ businessKey: query.businessKey, status: query.status, ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
     });
   });
+  const wfUrge = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfUrge(guard.actor!, request.params.id)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfTerminateBulk = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { ids?: string[]; reason?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      const results = await service.wfTerminateBulk(guard.actor!, request.body?.ids as string[], request.body?.reason);
+      return reply.send({ ok: true, results });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfMessage = (service: CommandService): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { message?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -998,7 +1025,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
-    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList,
+    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk,
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
