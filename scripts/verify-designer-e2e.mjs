@@ -126,6 +126,76 @@ try {
   const activeBadges = await page.locator(".node-card.run-active").count();
   check("运行态着色：已完成审批节点出现绿框/勾（run-done）", doneBadges >= 1 && activeBadges === 0, { doneBadges, activeBadges });
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
+
+  // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----
+  await page.locator("#tables").click();
+  await page.waitForTimeout(200);
+  await page.locator("#tableAdd").click();
+  await page.locator("#tableEditor input[placeholder='表 id']").fill("amount-tier");
+  await page.locator("#tableEditor button", { hasText: "+ 规则" }).click();
+  await page.waitForTimeout(200);
+  const ruleCard = page.locator("#tableEditor > div").filter({ hasText: "规则 rule-1" });
+  await ruleCard.locator("select").first().selectOption("__custom");
+  await ruleCard.locator("input[placeholder='字段名（如 amount）']").fill("amount");
+  await ruleCard.locator("select").nth(1).selectOption(">=");
+  await ruleCard.locator("input[placeholder='比较值']").fill("1000");
+  await ruleCard.locator("select").nth(2).selectOption("number");
+  await ruleCard.locator("button", { hasText: "生成条件" }).click();
+  await ruleCard.locator("textarea").fill("tier=vip\nlimit==form.amount * 2");
+  await page.waitForTimeout(200);
+  await page.locator("#tableSave").click();
+  await page.waitForTimeout(300);
+  // 表格编辑只改本地定义；再点画布「保存」才落到服务端
+  await page.locator("#save").click();
+  await page.waitForTimeout(800);
+  const defWithTables = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval");
+  const table = defWithTables.body?.definition?.decisionTables?.[0];
+  check("决策表编辑：规则条件经构建器生成并保存到定义",
+    table?.id === "amount-tier" && table?.rules?.[0]?.when?.[0]?.source === "form.amount >= 1000" && table?.rules?.[0]?.outputs?.tier === "vip" && table?.rules?.[0]?.outputs?.limit?.source === "form.amount * 2",
+    table);
+
+  // ---- 表单设计器：从定义载入 → 保存 formSpec ----
+  const formPage = await browser.newPage({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 2 });
+  await formPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  await formPage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/form?app=wf-native`, { waitUntil: "networkidle" });
+  await formPage.waitForTimeout(400);
+  await formPage.locator("#defKey").fill("expense-approval");
+  await formPage.locator("#load").click();
+  await formPage.waitForTimeout(600);
+  const loadIssues = await formPage.locator("#issues").innerText();
+  check("表单设计器：从定义载入成功", loadIssues.includes("已载入定义"), loadIssues);
+  await formPage.locator("#save").click();
+  await formPage.waitForTimeout(800);
+  const saveIssues = await formPage.locator("#issues").innerText();
+  check("表单设计器：保存 formSpec 到定义", saveIssues.includes("已保存 formSpec"), saveIssues);
+  const defWithForm = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval");
+  check("formSpec 已随定义持久化（4 个字段）", (defWithForm.body?.definition?.formSpec?.fields ?? []).length === 4, defWithForm.body?.definition?.formSpec);
+  await formPage.screenshot({ path: path.join(root, "design/designer-screenshots/form-designer-v2.png") });
+  await formPage.close();
+
+  // ---- 嵌入宿主桥：iframe 内保存 → 父页面收到 oct-modu-embed:event(saved) ----
+  const embedPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await embedPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  await embedPage.setContent(`<!doctype html><body style="margin:0"><script>
+    window.__embedEvents = [];
+    window.addEventListener("message", (event) => { if (event.data && event.data.type === "oct-modu-embed:event") window.__embedEvents.push(event.data); });
+  <\/script><iframe id="f" src="http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native&def=expense-approval" style="width:100%;height:700px;border:0"></iframe></body>`);
+  await embedPage.waitForTimeout(1500);
+  const frame = embedPage.frameLocator("#f");
+  await frame.locator("#save").click();
+  await embedPage.waitForTimeout(800);
+  const embedEvents = await embedPage.evaluate(() => window.__embedEvents ?? []);
+  check("嵌入桥：设计器保存 → 父页面收到 saved 语义事件", embedEvents.some((event) => event.name === "saved" && event.payload?.action === "save"), embedEvents);
+  await embedPage.close();
+
+  // ---- ?def= 深链：直接载入指定定义 ----
+  const deepPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await deepPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  await deepPage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native&def=expense-approval`, { waitUntil: "networkidle" });
+  await deepPage.waitForTimeout(600);
+  const meta = await deepPage.locator("#defMeta").innerText();
+  check("?def= 深链载入指定定义", meta.includes("expense-approval"), meta);
+  await deepPage.close();
   check("浏览器无 JS 报错", errors.length === 0, errors);
 } catch (error) {
   failed += 1;

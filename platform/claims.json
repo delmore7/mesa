@@ -2609,6 +2609,18 @@
         "verify:docs"
       ],
       "note": "抽出 createConditionBuilder（边检查器与决策表规则共用：字段/算子/值/类型 → MBEL，实时预览）；决策表规则卡片加构建器并回填条件输入；表单设计器字段卡支持 HTML5 拖拽排序与 ↑/↓ 按钮，顺序即 formSpec.fields；门禁 182 断言（表单页面标记含 draggable；决策表 7s 保持）。"
+    },
+    {
+      "id": "L228",
+      "kind": "delivered",
+      "title": "设计器真机 E2E 扩展：决策表/表单设计器/嵌入桥 saved/?def= 深链",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:designer-e2e",
+        "verify:docs"
+      ],
+      "note": "verify-designer-e2e.mjs 扩到 15 断言：流程设计器保存/发起/审批/运行态着色；决策表编辑（构建器生成条件+输出）保存后经 API 校验落库；表单设计器载入并保存 formSpec（API 断言 4 字段）；iframe 嵌入保存后父页面收到 oct-modu-embed:event(saved)；?def= 深链载入。仍为人工/里程碑脚本（不进 verify:all，避免浏览器抖动）。"
     }
   ]
 }

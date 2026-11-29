@@ -138,7 +138,8 @@ modu-server（单进程）
   `FlowDesigner` 物料按契约 `emit`，页面即可用 `events.saved` 编排
   （如 `resource.invalidate` / `state.set`）。契约只声明 `ready/saved/error`，未声明事件在校验期告警。
 - 画布 v5：**边检查器**（选中边编辑 MBEL 条件 / default 标记 / 删边）、**真机 E2E**
-  （`scripts/verify-designer-e2e.mjs`：起 serve → 浏览器保存/发起/审批/刷新 → 断言运行态绿勾与边条件编辑，9 断言，截图
-  `design/designer-screenshots/designer-runstate.png`）；设计器静态模块由
+  （`scripts/verify-designer-e2e.mjs`，**15 断言**：起 serve → 浏览器保存/发起/审批/刷新断言运行态绿勾 →
+  决策表经构建器编辑并保存到定义 → 表单设计器载入/保存 formSpec → iframe 嵌入保存时父页面收到
+  `oct-modu-embed:event(saved)` → `?def=` 深链载入；截图 `design/designer-screenshots/designer-runstate.png`）；设计器静态模块由
   `GET /api/.../workflow/designers/graph-ops.js` 提供（白名单），本地开发 `MODU_AUTH_DISABLED=1` 时外壳页可匿名加载，
   页面 API 可用 `localStorage['modu-actor']` 注入开发态 actor（生产走 cookie/JWT）。
