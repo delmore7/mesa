@@ -78,6 +78,11 @@ export interface DataProxyDeps {
   iam?: IamFileLoader;
   /** 项目表达式函数集（模型 computed 列求值用；缺省只用 MBEL 内置） */
   mbelFunctions?: MbelFunctions | null;
+  /**
+   * 外部 kind 表（contribution-face.md S2）：kind → 端点/能力（来自已启用清单的 contributes）。
+   * 每应用一张表（多应用隔离）。没写 baseUrl 的外部 kind 数据源用清单端点兜底。
+   */
+  externalKinds?: ReadonlyMap<string, { kind: string; title?: string; endpoint: string; capabilities: string[] }>;
   /** 页面写成功后的观察者（P3 record automation）；失败不阻塞写 */
   onWrite?: (events: Array<{ resource: string; rowId: string; action: "created" | "updated" | "deleted"; values: Record<string, unknown>; actor: string }>) => Promise<void>;
 }
@@ -505,7 +510,14 @@ export class DataProxy {
 
   constructor(deps: DataProxyDeps) {
     this.deps = deps;
-    this.sources = new Map(loadDataSources(deps.projectDir).map((item) => [item.id, item]));
+    this.sources = new Map(
+      loadDataSources(deps.projectDir).map((item) => {
+        const endpoint = deps.externalKinds?.get(item.kind)?.endpoint;
+        // 外部 kind：端点来自清单 contributes（数据源条目可覆盖 baseUrl，便于本地联调）
+        const enriched = endpoint && !item.baseUrl ? { ...item, baseUrl: endpoint } : item;
+        return [item.id, enriched] as const;
+      }),
+    );
     // IAM 目录是平台自有只读资源，不是 datasources.json 的接入源：注入了 loader 才挂出来。
     if (deps.iam && !this.sources.has("modu_iam")) {
       this.sources.set("modu_iam", { id: "modu_iam", kind: "iam", label: "IAM 目录", readOnly: true, writable: false });
@@ -629,6 +641,11 @@ export class DataProxy {
     return this.healthSnapshot();
   }
 
+  /** 是否为「外部 kind」数据源（contributes 登记：进程外端点，只读 HTTP 上游） */
+  private isExternalKindSource(source: ProxyDataSource): boolean {
+    return Boolean(this.deps.externalKinds?.has(source.kind));
+  }
+
   private requireSource(dsId: string): ProxyDataSource {
     const source = this.sources.get(dsId);
     if (!source) throw new ProxyError(404, `数据源不存在：${dsId}`);
@@ -640,10 +657,16 @@ export class DataProxy {
      * 带 baseUrl 的 proxy 仍按 HTTP 转发（兼容旧配置）。
      */
     if (source.kind === "pglite" || (source.kind === "proxy" && !source.baseUrl)) return source;
-    if (!source.baseUrl) throw new ProxyError(404, `数据源 ${dsId} 缺少 baseUrl`);
-    if (source.kind !== "postgrest" && source.kind !== "rest" && source.kind !== "proxy") {
-      throw new ProxyError(400, `数据源 ${dsId} 的 kind=${source.kind} 暂不支持代理（仅 postgrest/rest/proxy/pglite）`);
+    // kind 判定先于 baseUrl：停用外部 kind 后要报「kind 不在外部表」，而不是「缺 baseUrl」
+    if (source.kind !== "postgrest" && source.kind !== "rest" && source.kind !== "proxy" && !this.isExternalKindSource(source)) {
+      throw new ProxyError(
+        400,
+        this.deps.externalKinds?.size
+          ? `数据源 ${dsId} 的 kind=${source.kind} 不在已注册的外部 kind 表里（已注册：${[...this.deps.externalKinds.keys()].join(" / ")}）——检查启用清单的 contributes 或 datasources.json 的 kind`
+          : `数据源 ${dsId} 的 kind=${source.kind} 暂不支持代理（仅 postgrest/rest/proxy/pglite，或清单 contributes 登记的外部 kind）`,
+      );
     }
+    if (!source.baseUrl) throw new ProxyError(404, `数据源 ${dsId} 缺少 baseUrl`);
     return source;
   }
 
@@ -663,6 +686,9 @@ export class DataProxy {
    * 仍直接用 isProjectDbSource，不混进这张表。
    */
   private caps(source: ProxyDataSource): Record<ChannelCapability, boolean> {
+    if (this.isExternalKindSource(source)) {
+      return { cursor: false, aggregate: false, countEstimate: false, relationJoin: false, cas: false };
+    }
     const projectDb = this.isProjectDbSource(source);
     return { cursor: projectDb, aggregate: projectDb, countEstimate: projectDb, relationJoin: projectDb, cas: projectDb };
   }

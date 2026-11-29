@@ -82,6 +82,7 @@ const SEQ = [
   "verify:programmability",
   "verify:plugin",
   "verify:plugins-showcase",
+  "verify:kind-plugins",
   "verify:shell",
   "verify:theme",
   "verify:hub",

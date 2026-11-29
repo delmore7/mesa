@@ -1,6 +1,8 @@
 # 贡献面注册：一等公民 kind（贡献面 v1 · S1 契约）
 
-> 状态：🟡 **S1 已落地（2026-11-29，契约 + 贡献块校验器）；S2 注册 / S3 生命周期与门禁 / S4 示例未开工**。
+> 状态：✅ **S1–S4 全部落地（2026-11-29）**：契约+校验器、外部 kind 装载（每应用表+端点兜底）、
+> 数据代理读通、停用显式降级、示例 `examples/modbus-kit`、`verify:kind-plugins` 11 断言。
+> 后续面（flow-engine 等）见 §6。
 > 纲领依据：architecture.md §7.3（目标宿主「贡献面：物料、数据源 kind、流程节点、分析变换、工具、
 > 策略、新 IR kind——需同时注册 schema + 校验器 + 执行器」）· 铁律 9（数据源可扩展，内核零改动）·
 > 铁律 8（外部系统集成优先）· A2（执行器不带底座）。
@@ -95,6 +97,30 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
 | 阶段 | 状态 |
 | --- | --- |
 | S1 契约 + 贡献块校验器 | ✅ 2026-11-29（本文 + `validateExtensionManifestObject`） |
-| S2 注册与解析（外部 kind 表 + provider 转发） | 未开工 |
-| S3 生命周期与 kind-plugins 门禁 | 未开工 |
-| S4 示例（modbus 网关 mock 项目：mock 网关 + 派生脚本） | 未开工 |
+| S2 注册与解析（每应用外部 kind 表 + 数据源端点兜底 + 允许 `kind` 走 HTTP 上游） | ✅ 2026-11-29（`modu-server/src/externalKinds.ts` + `dataProxy` 外部 kind 通道） |
+| S3 生命周期与 kind-plugins 门禁 | ✅ 2026-11-29（停用即消失显式降级；`verify:kind-plugins` 11 断言） |
+| S4 示例（`examples/modbus-kit`：mock 网关 + contributes 清单 + 派生脚本） | ✅ 2026-11-29（`verify:kind-plugins` 真跑：读通 + 派生落库 + 停用降级） |
+
+## 6. 后续面：flow-engine（工作流引擎，贡献面 v2 · 契约草案）
+
+工作流内化的现状（见 [workflow-internalization.md](workflow-internalization.md)）：引擎是 **T2 进程外服务**
+（vendored 树、独立进程、经 hook 端点/outbox 轮询/对账三者交互），存在性由 env + `.modu/` 文件隐式门控。
+把它升格为贡献面**不是把它做成 datasource kind**（数据面是读数据，引擎是出站执行依赖），而是新增
+`face: "flow-engine"`：
+
+```json
+{ "contributes": [{ "face": "flow-engine", "id": "camunda", "title": "Camunda",
+  "endpoint": "http://127.0.0.1:8080", "capabilities": ["start", "complete", "reconcile", "outbox"] }] }
+```
+
+- **适配器契约**（engine adapter，三件套）：`start / submit / queryInstance`（出站调用）+
+  **webhook 信封 v1**（入向，已冻结）+ `outbox`（可选：引擎有 outbox 表则轮询桥可用；没有则走纯 HTTP 回调）
+  + `reconcile`（对账源，视为必选的能力之一，缺了就显式降级为纯 webhook 模式）；
+- **默认实现** = 现有 vendored 引擎（行为不变；未声明 = 现状门控照常）；
+- **边界（写死）**：不做进程内加载引擎代码（融合形态是独立的 M3.2/M3.3 决策，与 kind 化正交——
+  kind 模型天然要求有端点）；不重造 BPMN；引擎不发身份、不进权限系统（A2 一条不变）；
+- **前置**：S2/S3 的注册与生命周期机制已落地（本批完成）；适配器接口抽取 = 把 `wfOutboxBridge` 的
+  表形状依赖收进默认适配器、`reconcile` 变成能力项；
+- **门禁**：mock engine（HTTP 信封 + 对账端点）→ 登记 → 实例推进 → 回调落 modu → 停用 → 引擎能力关闭。
+
+本期**只定契约，不实现**（评估结论：值得做、不阻塞其他批次）。

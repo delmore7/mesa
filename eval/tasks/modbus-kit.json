@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "modbus-kit",
+  "project": "examples/modbus-kit",
+  "checks": [
+    "check"
+  ],
+  "note": "外部 kind（modbus 网关）接入基线"
+}

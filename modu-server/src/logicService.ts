@@ -75,6 +75,7 @@ import { resolveGateParams } from "./gateParams.ts";
 import { createSecretStore } from "./secretStore.ts";
 import { flushLogSink } from "./logger.ts";
 import { parseMetricsFile, parseChartsFile, type MetricSpec, type ChartSpec } from "@modu/core/analytics/metrics.ts";
+import { loadExternalKinds } from "./externalKinds.ts";
 import { AGGREGATES, scopeWhere } from "./pgliteQuery.ts";
 
 /** Node 宿主注入 wasm 读取（同一份 vendor 产物、同一 sha256，§12.3「同一 wasm、两个宿主」） */
@@ -1281,6 +1282,12 @@ export class CommandService {
         `[modu-server] JWT 签发 = RS256（iss=${jwt.jwtIssuer ?? "<未配 MODU_JWT_ISSUER>"}），JWKS 端点 /.well-known/jwks.json 已启用`,
       );
     }
+    // 外部 kind 表（contribution-face.md S2）：已启用清单的 contributes → 本应用的 kind→端点表。
+    // fail-closed：清单结构问题或跨清单重复 kind 直接拒绝启动（与插件装载同一口径）。
+    const externalKindTable = loadExternalKinds(options.projectDir);
+    if (externalKindTable.problems.length > 0) {
+      throw new Error(`外部 kind 装载失败（contributes）：\n- ${externalKindTable.problems.join("\n- ")}`);
+    }
     const credentials = new AuthCredentialStore(db);
     const proxy = new DataProxy({
       projectDir: options.projectDir,
@@ -1294,6 +1301,8 @@ export class CommandService {
       iam: iamLoader,
       // 模型 computed 列与命令规则共用同一份 MBEL 函数集
       mbelFunctions: functions,
+      // 外部 kind 表（contributes 登记）：kind → 端点（数据源 baseUrl 兜底 + 只读上游判定）
+      externalKinds: externalKindTable.kinds,
     });
     const schedules = loadSchedules(options.projectDir);
     if (options.projectDir) {

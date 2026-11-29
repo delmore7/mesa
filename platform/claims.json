@@ -2208,6 +2208,18 @@
         "verify:check"
       ],
       "note": "manifest contributes 块（face=datasource；kind 不得顶内置；endpoint http(s) 无凭据；只读能力词表；清单内/跨清单重复 fail-closed；纯贡献清单允许）；S2 注册 / S3 生命周期门禁 / S4 示例待开工。"
+    },
+    {
+      "id": "L194",
+      "kind": "delivered",
+      "title": "贡献面注册 S2–S4：外部 kind 注册/解析 + 生命周期门禁 + modbus 示例",
+      "status": "delivered",
+      "source": "docs/requirements/contribution-face.md",
+      "gates": [
+        "verify:kind-plugins",
+        "verify:check"
+      ],
+      "note": "modu-server/src/externalKinds.ts（每应用 kind 表，fail-closed 装载）；dataProxy 外部 kind 通道（端点兜底 + 只读上游，kind 判定先于 baseUrl）；停用显式降级；examples/modbus-kit（mock 网关 + contributes + 派生脚本）；verify:kind-plugins 11 断言；flow-engine 面契约（§6，未实现）。"
     }
   ]
 }

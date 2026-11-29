@@ -1,0 +1,13 @@
+[
+  {
+    "id": "modbus-main",
+    "kind": "modbus",
+    "label": "Modbus 网关（mock）",
+    "readOnly": true,
+    "enabled": true,
+    "resources": [
+      "registers"
+    ],
+    "description": "kind 来自 extensions/business/modbus-kit.json 的 contributes；端点由清单声明"
+  }
+]

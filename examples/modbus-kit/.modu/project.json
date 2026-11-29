@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "modbus-kit",
+  "title": "Modbus 网关接入样例",
+  "defaultRoute": "/"
+}
