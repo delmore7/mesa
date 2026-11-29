@@ -2477,6 +2477,18 @@
         "verify:docs"
       ],
       "note": "wf_active_nodes.ancestors（rt v10）记录父分支链；fork 继承父上下文、join 合并后回到上一层并重建分支行；审批/消息/定时/子流程恢复均带 ancestors；门禁 137 断言（内层 fork→join 与外层 join 的嵌套完成链路）。"
+    },
+    {
+      "id": "L217",
+      "kind": "delivered",
+      "title": "原生工作流 N8f：决策表（DMN 类，MBEL 驱动）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "定义 decisionTables（id/hitPolicy first|unique/outputs/rules；结构校验 INVALID_DECISION_TABLE）；node type decision（引用表 + decisionOnMiss fail|skip + decisionOutputField）；evaluateDecisionTable：行条件 when 与输出表达式均 evalMbelSync（同一 MBEL 语义，不引入新解析器），first 首中 / unique 多中 WF_DECISION_NON_UNIQUE，无命中 fail WF_DECISION_NO_MATCH 或 skip；事件 decision.matched/unmatched + data.updated；门禁 146 断言（含 HTTP）。"
     }
   ]
 }

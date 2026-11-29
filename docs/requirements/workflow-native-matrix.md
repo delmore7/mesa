@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | 审批节点超时（remind/escalate/autoApprove/autoReject） | ✅ N5 | — |
 | 业务日历（跳过周末） | ✅ N5 | 假日表（租户覆盖）❌ |
-| 死信记录 | ✅ N8d（`instance.integration.deadletter` + 重试 `maxAttempts`） | 死信重投 API ❌ N8e |
+| 死信记录 | ✅ N8d（`instance.integration.deadletter` + 重试 `maxAttempts`） | 死信重投 API ❌ N8f |
 | 僵死租约回收 | ❌ | N8e（worker 单活/租约） |
 | 定时触发 / 入站 Webhook 触发 | ✅ N8d（声明制 + 窗口/ businessKey 幂等） | 触发条件过滤（表达式）❌ N8e |
 | 消息 / 信号事件（按 businessKey 路由） | ✅ N4b（消息节点 + 投递） | 按 businessKey 全局路由 ❌ N8 |
@@ -59,7 +59,7 @@
 | --- | --- | --- |
 | 表单数据 + 变量 + MBEL 表达式 | ✅（平台 MBEL，与引擎 wasm 对拍 34/34） | — |
 | 集成节点（http/webhook + onError + responseMapping） | ✅ N6b | 重试/熔断（依赖 outbox）❌ N8 |
-| 决策表 / 规则集（DMN 类） | ❌ | 不在本仓计划（条件边可用） |
+| 决策表 / 规则集（DMN 类） | ✅ N8f（**MBEL 驱动**：行条件/输出表达式均走 MBEL；first/unique；未命中 fail/skip） | 复杂 DMN 语义（多输出列/规则优先级表/决策依赖图）未做 |
 
 ## F. 版本与留存
 
@@ -83,5 +83,5 @@
 - **原生已覆盖**：日常审批主路径（串/条件/并行/汇合/回退/会签/加签/子流程/消息/超时/集成/表单/字段权限/版本/迁移/归档/管理）。
 - **部署面**：`MODU_WORKFLOW_NATIVE=1`（kind 声明 `flow-engine/native` 驱动）即可**不部署引擎独立服务**；
   引擎树（`workflow-server/`）保留为对照神谕与回滚形态，不参与运行。
-- **未覆盖项**（上表 ❌）：N8 继续（死信重投、worker 租约、DMN、SLA 边界事件、触发条件过滤）；
+- **未覆盖项**（上表 ❌）：N8 继续（死信重投、worker 租约、SLA 边界事件、触发条件过滤）；决策表已按 MBEL 组合层落地（N8f）。
   在有 ❌ 项之前，若项目需要这些能力，仍可回退到引擎服务部署（vended 树在仓）。

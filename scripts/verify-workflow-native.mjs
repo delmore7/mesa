@@ -27,6 +27,7 @@ import {
   claimTask,
   createDraft,
   deleteDraft,
+  evaluateDecisionTable,
   runScheduleTriggers,
   triggerWebhook,
   submitDraft,
@@ -877,6 +878,71 @@ try {
     check("嵌套并行：外层 C 通过后外层汇合 → completed", nestedDone?.status === "completed", nestedDone);
   }
 
+  console.log("=== 7n. N8f 决策表（MBEL 驱动，DMN 类） ===");
+  {
+    const decisionDef = {
+      schemaVersion: "1.0",
+      key: "decision-flow",
+      name: "决策流程",
+      version: "1.0.0",
+      decisionTables: [{
+        id: "amount-tier",
+        hitPolicy: "first",
+        outputs: ["tier", "limit"],
+        rules: [
+          { id: "vip", when: [{ schemaVersion: "1.0", source: "form.amount >= 1000" }], outputs: { tier: "vip", limit: { source: "form.amount * 2" } } },
+          { id: "normal", when: [{ schemaVersion: "1.0", source: "form.amount < 1000" }], outputs: { tier: "normal", limit: { source: "form.amount" } } },
+        ],
+      }],
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "decide", type: "decision", name: "金额分层", config: { decisionTable: "amount-tier", decisionOutputField: "tierResult" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "dc1", source: "start", target: "decide" },
+        { id: "dc2", source: "decide", target: "end" },
+      ],
+    };
+    await saveDefinition(db, decisionDef);
+    const decisionRun = await startInstance(db, decisionDef, { businessKey: "WF-N8F-DEC", data: { amount: 5000 }, initiator: "u1", resolver });
+    const decisionData = await db.query("select data from modu_rt.wf_instances where id = $1", [decisionRun.id]);
+    const tier = decisionData.rows[0]?.data?.tierResult;
+    check("决策表 first：命中 vip 规则（输出含 MBEL 表达式 limit=amount*2）", tier?.tier === "vip" && Number(tier?.limit) === 10000, tier);
+    const decisionEvents = await listEvents(db, decisionRun.id);
+    check("决策表：instance.decision.matched 事件带规则 id", decisionEvents.some((event) => event.type === "instance.decision.matched" && event.payload?.rule === "vip"), decisionEvents.map((event) => event.type));
+
+    const normalRun = await startInstance(db, decisionDef, { businessKey: "WF-N8F-DEC2", data: { amount: 100 }, initiator: "u1", resolver });
+    const normalData = await db.query("select data from modu_rt.wf_instances where id = $1", [normalRun.id]);
+    check("决策表：小额命中 normal 规则", normalData.rows[0]?.data?.tierResult?.tier === "normal", normalData.rows[0]?.data?.tierResult);
+
+    const uniqueTable = { id: "dup", hitPolicy: "unique", outputs: ["x"], rules: [
+      { id: "r1", when: [{ schemaVersion: "1.0", source: "form.amount > 0" }], outputs: { x: 1 } },
+      { id: "r2", when: [{ schemaVersion: "1.0", source: "form.amount > 10" }], outputs: { x: 2 } },
+    ] };
+    const uniqueOutcome = evaluateDecisionTable(uniqueTable, { form: { amount: 100 }, initiator: "u1" });
+    check("决策表 unique：多规则命中报 ambiguous（不静默取首个）", uniqueOutcome.matched === false && uniqueOutcome.ambiguous?.length === 2, uniqueOutcome);
+    const noMatch = evaluateDecisionTable(uniqueTable, { form: { amount: -1 }, initiator: "u1" });
+    check("决策表：无命中返回 matched=false", noMatch.matched === false);
+
+    const noMatchDef = {
+      ...decisionDef,
+      key: "decision-nomatch",
+      decisionTables: [{ id: "only-big", hitPolicy: "first", outputs: ["t"], rules: [{ id: "big", when: [{ schemaVersion: "1.0", source: "form.amount > 10000" }], outputs: { t: "big" } }] }],
+      nodes: decisionDef.nodes.map((node) => node.id === "decide" ? { ...node, config: { decisionTable: "only-big" } } : node),
+    };
+    await saveDefinition(db, noMatchDef);
+    const missFail = await startInstance(db, noMatchDef, { businessKey: "WF-N8F-MISS", data: { amount: 1 }, initiator: "u1", resolver }).catch((error) => error);
+    check("决策表无命中 + 缺省 fail → WF_DECISION_NO_MATCH", missFail?.code === "WF_DECISION_NO_MATCH", String(missFail));
+    const skipDef = { ...noMatchDef, key: "decision-skip", nodes: decisionDef.nodes.map((node) => node.id === "decide" ? { ...node, config: { decisionTable: "only-big", decisionOnMiss: "skip" } } : node) };
+    await saveDefinition(db, skipDef);
+    const missSkip = await startInstance(db, skipDef, { businessKey: "WF-N8F-SKIP", data: { amount: 1 }, initiator: "u1", resolver });
+    check("决策表无命中 + skip → 继续走完（completed）", (await getInstance(db, missSkip.id))?.status === "completed");
+
+    const badTable = { ...decisionDef, key: "decision-bad", nodes: decisionDef.nodes.map((node) => node.id === "decide" ? { ...node, config: { decisionTable: "ghost" } } : node) };
+    check("决策节点引用不存在的表 → INVALID_DECISION_TABLE", validateDefinition(badTable).map((p) => p.code).includes("INVALID_DECISION_TABLE"), validateDefinition(badTable));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1049,6 +1115,28 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N8f：决策表 ----
+      const decisionHttpDef = {
+        schemaVersion: "1.0", key: "decision-flow", name: "决策流程", version: "1.0.0",
+        decisionTables: [{
+          id: "amount-tier", hitPolicy: "first", outputs: ["tier"],
+          rules: [{ id: "vip", when: [{ schemaVersion: "1.0", source: "form.amount >= 1000" }], outputs: { tier: "vip" } }],
+        }],
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "decide", type: "decision", name: "分层", config: { decisionTable: "amount-tier" } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "hdc1", source: "start", target: "decide" },
+          { id: "hdc2", source: "decide", target: "end" },
+        ],
+      };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: decisionHttpDef });
+      const decisionStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "decision-flow", businessKey: "WF-HTTP-DECISION", data: { amount: 2000 } });
+      const decisionDetailHttp = await call("GET", `/api/app/wf-native/workflow/instances/${decisionStartHttp.body?.id}`);
+      check("决策表 HTTP：命中输出写入实例 data（tier=vip）", decisionDetailHttp.body?.instance?.data?.tier === "vip", decisionDetailHttp.body?.instance?.data);
 
       // ---- N8d：触发 ----
       const triggerHttpDef = {

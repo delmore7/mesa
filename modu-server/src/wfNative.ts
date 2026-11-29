@@ -37,7 +37,7 @@ export type WfAssignee =
 
 export interface WfNode {
   id: string;
-  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "subprocess" | "timer" | "end";
+  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "subprocess" | "timer" | "decision" | "end";
   name: string;
   config?: {
     assignees?: WfAssignee[];
@@ -77,7 +77,29 @@ export interface WfNode {
     outputField?: string;
     /** 中间定时等待（N8c）：小时数（可为小数） */
     hours?: number;
+    /** 决策节点（N8f）：引用的决策表 id */
+    decisionTable?: string;
+    /** 决策未命中策略（缺省 fail） */
+    decisionOnMiss?: "fail" | "skip";
+    /** 决策命中的输出写入 data[outputField]（缺省平铺到 data） */
+    decisionOutputField?: string;
   };
+}
+
+export interface WfDecisionRule {
+  id: string;
+  /** 行条件：全部为真才命中（MBEL 布尔表达式，AND 语义） */
+  when: WfExpression[];
+  /** 输出值：字面量，或 { source } 形式的 MBEL 表达式 */
+  outputs: Record<string, unknown>;
+}
+
+export interface WfDecisionTable {
+  id: string;
+  /** first = 首行命中（缺省）；unique = 必须唯一命中，多中即错 */
+  hitPolicy?: "first" | "unique";
+  outputs: string[];
+  rules: WfDecisionRule[];
 }
 
 export interface WfEdge {
@@ -103,6 +125,8 @@ export interface WfDefinition {
   };
   /** 画布布局（设计器产物，仅 UI 用途；运行时忽略） */
   layout?: { nodes?: Record<string, { x: number; y: number }> };
+  /** 决策表（N8f，DMN 类）：条件与输出都经 MBEL 求值，不引入第二套表达式语义 */
+  decisionTables?: WfDecisionTable[];
   /** 表单 schema（N6：启动时按 required/type 校验；设计器产物） */
   formSpec?: WfFormSpec;
 }
@@ -158,7 +182,7 @@ export interface WfProblem {
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
 export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
 export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
-const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "subprocess", "timer", "end"]);
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "subprocess", "timer", "decision", "end"]);
 
 /** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
  *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
@@ -182,6 +206,25 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
         if (trigger?.type !== "webhook" && trigger?.type !== "schedule") push("INVALID_TRIGGER", `触发 ${trigger?.id} 类型必须是 webhook/schedule`);
         if (trigger?.type === "schedule" && (!Number.isFinite(trigger.everyMinutes) || (trigger.everyMinutes as number) <= 0)) {
           push("INVALID_TRIGGER", `定时触发 ${trigger.id} 必须声明正数 everyMinutes`);
+        }
+      }
+    }
+  }
+  if (def?.decisionTables !== undefined) {
+    if (!Array.isArray(def.decisionTables)) push("INVALID_DECISION_TABLE", "decisionTables 必须是数组");
+    else {
+      const ids = new Set<string>();
+      for (const table of def.decisionTables) {
+        if (!table || typeof table.id !== "string" || table.id === "") push("INVALID_DECISION_TABLE", "决策表缺 id");
+        else if (ids.has(table.id)) push("INVALID_DECISION_TABLE", `决策表 id 重复：${table.id}`);
+        else ids.add(table.id);
+        if (table?.hitPolicy !== undefined && !["first", "unique"].includes(table.hitPolicy)) push("INVALID_DECISION_TABLE", `决策表 ${table.id} 的 hitPolicy 必须是 first/unique`);
+        if (!Array.isArray(table?.outputs) || table.outputs.length === 0) push("INVALID_DECISION_TABLE", `决策表 ${table.id} 必须声明 outputs`);
+        if (!Array.isArray(table?.rules) || table.rules.length === 0) push("INVALID_DECISION_TABLE", `决策表 ${table.id} 至少一条规则`);
+        for (const rule of table?.rules ?? []) {
+          if (!rule || typeof rule.id !== "string" || rule.id === "") push("INVALID_DECISION_TABLE", `决策表 ${table.id} 的规则缺 id`);
+          if (!Array.isArray(rule?.when) || rule.when.length === 0) push("INVALID_DECISION_TABLE", `决策表 ${table.id} 的规则 ${rule?.id} 必须声明 when`);
+          if (!rule?.outputs || typeof rule.outputs !== "object") push("INVALID_DECISION_TABLE", `决策表 ${table.id} 的规则 ${rule?.id} 必须声明 outputs`);
         }
       }
     }
@@ -241,6 +284,13 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     }
     if (node?.type === "timer" && (!Number.isFinite(node.config?.hours) || (node.config?.hours as number) <= 0)) {
       push("INVALID_TIMER", `定时等待节点 ${node.id} 必须声明正数 config.hours`);
+    }
+    if (node?.type === "decision") {
+      if (typeof node.config?.decisionTable !== "string" || node.config.decisionTable === "") {
+        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 必须声明 config.decisionTable`);
+      } else if (!(def?.decisionTables ?? []).some((table) => table.id === node.config!.decisionTable)) {
+        push("INVALID_DECISION_TABLE", `决策节点 ${node.id} 引用了不存在的决策表：${node.config.decisionTable}`);
+      }
     }
     if (node?.type === "subprocess" && (typeof node.config?.definitionKey !== "string" || node.config.definitionKey === "")) {
       push("INVALID_SUBPROCESS", `子流程节点 ${node.id} 必须声明 config.definitionKey`);
@@ -344,6 +394,43 @@ function deadlineFor(node: WfNode, base: Date, businessCalendar: boolean): strin
   if (hours === undefined) return null;
   const at = businessCalendar ? addBusinessHours(base, hours) : new Date(base.getTime() + hours * 3600_000);
   return at.toISOString();
+}
+
+export interface WfDecisionOutcome {
+  matched: boolean;
+  ruleId?: string;
+  values?: Record<string, unknown>;
+  ambiguous?: string[];
+}
+
+/** 决策表求值（N8f）：when/输出均走 MBEL；first 取首中，unique 多中即错 */
+export function evaluateDecisionTable(
+  table: WfDecisionTable,
+  env: { form: Record<string, unknown>; initiator: string },
+): WfDecisionOutcome {
+  const matches: Array<{ rule: WfDecisionRule; values: Record<string, unknown> }> = [];
+  for (const rule of table.rules) {
+    const hit = rule.when.every((condition) => {
+      const value = evalMbelSync(condition.source, { form: env.form, initiator: env.initiator });
+      return value === true;
+    });
+    if (!hit) continue;
+    const values: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(rule.outputs ?? {})) {
+      if (raw && typeof raw === "object" && typeof (raw as { source?: unknown }).source === "string") {
+        values[key] = evalMbelSync((raw as { source: string }).source, { form: env.form, initiator: env.initiator });
+      } else {
+        values[key] = raw;
+      }
+    }
+    matches.push({ rule, values });
+    if ((table.hitPolicy ?? "first") === "first") break;
+  }
+  if (matches.length === 0) return { matched: false };
+  if ((table.hitPolicy ?? "first") === "unique" && matches.length > 1) {
+    return { matched: false, ambiguous: matches.map((item) => item.rule.id) };
+  }
+  return { matched: true, ruleId: matches[0]!.rule.id, values: matches[0]!.values };
 }
 
 function evalCondition(expression: WfExpression | undefined, env: { form: Record<string, unknown>; initiator: string }): boolean {
@@ -721,6 +808,31 @@ async function enterNode(
         await recordEvent(db, childId, "instance.failed", { error: error instanceof Error ? error.message : String(error) });
         throw error;
       }
+      return;
+    }
+    case "decision": {
+      const table = (def.decisionTables ?? []).find((item) => item.id === node.config?.decisionTable);
+      if (!table) throw new WfNativeError("INVALID_DECISION_TABLE", `决策表不存在：${node.config?.decisionTable}`);
+      const outcome = evaluateDecisionTable(table, { form: instance.data ?? {}, initiator: instance.initiator });
+      if (!outcome.matched) {
+        await recordEvent(db, instance.id, "instance.decision.unmatched", { node: node.id, table: table.id, ...(outcome.ambiguous ? { ambiguous: outcome.ambiguous } : {}) });
+        if (outcome.ambiguous) {
+          throw new WfNativeError("WF_DECISION_NON_UNIQUE", `决策表 ${table.id} 多条规则同时命中：${outcome.ambiguous.join(", ")}`);
+        }
+        if (node.config?.decisionOnMiss !== "skip") {
+          throw new WfNativeError("WF_DECISION_NO_MATCH", `决策表 ${table.id} 没有命中任何规则`);
+        }
+        await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
+        return;
+      }
+      const values = outcome.values ?? {};
+      const nextData = node.config?.decisionOutputField
+        ? { ...(instance.data ?? {}), [node.config.decisionOutputField]: values }
+        : { ...(instance.data ?? {}), ...values };
+      await setInstance(db, instance.id, { data: nextData });
+      await recordEvent(db, instance.id, "instance.decision.matched", { node: node.id, table: table.id, rule: outcome.ruleId, values });
+      await recordEvent(db, instance.id, "instance.data.updated", { node: node.id, fields: node.config?.decisionOutputField ? [node.config.decisionOutputField] : Object.keys(values), source: "decision" });
+      await moveNext(db, { ...instance, data: nextData }, def, node.id, resolver, branch, opts.runtime);
       return;
     }
     case "timer": {
