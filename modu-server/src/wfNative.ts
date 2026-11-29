@@ -46,6 +46,12 @@ export interface WfNode {
     rejectTargets?: string[];
     /** join 节点：all = 等待全部分支（缺省）/ any = 任一支到达即合流（取消其余分支） */
     joinMode?: "all" | "any";
+    /** 审批超时（小时，可为小数；到点由定时器按 action 处理） */
+    timeoutHours?: number;
+    /** 超时动作（缺省 remind） */
+    timeoutAction?: "remind" | "escalate" | "autoApprove" | "autoReject";
+    /** escalate 时的目标审批人 userId */
+    escalateTo?: string;
   };
 }
 
@@ -66,6 +72,8 @@ export interface WfDefinition {
   edges: WfEdge[];
   /** 表单 schema（设计器产物；N6 运行时表单的输入，N1/N2 只透传保存） */
   formSpec?: unknown;
+  /** 定义级设置（N5：业务日历） */
+  settings?: { businessCalendar?: boolean };
 }
 
 export class WfNativeError extends Error {
@@ -125,6 +133,15 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
       const inbound = edges.filter((edge) => edge.target === node.id).length;
       if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`);
     }
+    if (node?.config?.timeoutHours !== undefined && (!Number.isFinite(node.config.timeoutHours) || node.config.timeoutHours <= 0)) {
+      push("INVALID_TIMEOUT", `节点 ${node.id} 的 timeoutHours 必须是正数`);
+    }
+    if (node?.config?.timeoutAction !== undefined && !["remind", "escalate", "autoApprove", "autoReject"].includes(node.config.timeoutAction)) {
+      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction 必须是 remind/escalate/autoApprove/autoReject`);
+    }
+    if (node?.config?.timeoutAction === "escalate" && (typeof node.config.escalateTo !== "string" || node.config.escalateTo === "")) {
+      push("INVALID_TIMEOUT_ACTION", `节点 ${node.id} 的 timeoutAction=escalate 时必须给 escalateTo`);
+    }
     if (Array.isArray(node?.config?.rejectTargets)) {
       for (const target of node.config!.rejectTargets!) {
         const targetNode = nodes.find((item) => item.id === target);
@@ -177,6 +194,37 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     }
   }
   return problems;
+}
+
+/**
+ * 业务日历：按工作日累计 hours（周六/周日跳过；当前小时精度）。
+ * `settings.businessCalendar` 开启时用于审批超时 deadline 计算。
+ */
+export function addBusinessHours(start: Date, hours: number): Date {
+  const at = new Date(start.getTime());
+  let remaining = hours;
+  // 若从周末开始，先推到下一个工作日
+  while (at.getDay() === 0 || at.getDay() === 6) {
+    at.setDate(at.getDate() + 1);
+    at.setHours(9, 0, 0, 0);
+  }
+  while (remaining > 0) {
+    const step = Math.min(remaining, 24);
+    at.setHours(at.getHours() + step);
+    remaining -= step;
+    while (at.getDay() === 0 || at.getDay() === 6) {
+      at.setDate(at.getDate() + 1);
+      at.setHours(9, 0, 0, 0);
+    }
+  }
+  return at;
+}
+
+function deadlineFor(node: WfNode, base: Date, businessCalendar: boolean): string | null {
+  const hours = node.config?.timeoutHours;
+  if (hours === undefined) return null;
+  const at = businessCalendar ? addBusinessHours(base, hours) : new Date(base.getTime() + hours * 3600_000);
+  return at.toISOString();
 }
 
 function evalCondition(expression: WfExpression | undefined, env: { form: Record<string, unknown>; initiator: string }): boolean {
@@ -472,12 +520,13 @@ async function enterNode(
       if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${node.id} 没有解析出任何审批人`);
       const mode = node.config?.mode ?? "any";
       const sequence = node.config?.sequence === true;
+      const deadlineAt = deadlineFor(node, new Date(), def.settings?.businessCalendar === true);
       let index = 0;
       for (const assignee of resolved) {
         const status = sequence && index > 0 ? "waiting" : "pending";
         await db.query(
-          `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index, branch_id) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-          [randomUUID(), instance.id, node.id, node.name, assignee, status, index, branch?.branchId ?? null],
+          `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index, branch_id, deadline_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [randomUUID(), instance.id, node.id, node.name, assignee, status, index, branch?.branchId ?? null, status === "pending" ? deadlineAt : null],
         );
         index += 1;
       }
@@ -640,7 +689,8 @@ export async function approveTask(
     );
     const nextTask = nextWaiting.rows[0];
     if (nextTask) {
-      await db.query(`update modu_rt.wf_tasks set status = 'pending' where id = $1`, [nextTask.id]);
+      const deadlineAt = node ? deadlineFor(node, new Date(), def.settings?.businessCalendar === true) : null;
+      await db.query(`update modu_rt.wf_tasks set status = 'pending', deadline_at = coalesce(deadline_at, $2) where id = $1`, [nextTask.id, deadlineAt]);
       await recordEvent(db, instance.id, "instance.signatory.activated", { task: nextTask.id, node: row.node_id });
       return { status: instance.status };
     }
@@ -766,4 +816,72 @@ export async function resumeMessage(
     return { resumed: true, node: row.node_id };
   }
   throw new WfNativeError("WF_MESSAGE_NOT_WAITING", "实例没有等待中的消息节点");
+}
+
+
+export interface TimerRunResult {
+  reminded: number;
+  escalated: number;
+  autoApproved: number;
+  autoRejected: number;
+  errors: string[];
+}
+
+/**
+ * 定时器执行（N5）：扫描到期的待办任务，按节点 timeoutAction 处理。
+ * remind → 事件提醒（清 deadline）；escalate → 改派 escalateTo（清 deadline）；
+ * autoApprove → 以 system:timer 身份逐条通过（任何/会签语义复用 approveTask）；
+ * autoReject → 以 system:timer 身份驳回实例。`now` 可注入（测试确定性）。
+ */
+export async function runTimers(
+  db: SqlDatabase,
+  options: { now?: Date; resolver: AssigneeResolver; actor?: string } = { resolver: (async () => []) as AssigneeResolver },
+): Promise<TimerRunResult> {
+  const now = options.now ?? new Date();
+  const actor = options.actor ?? "system:timer";
+  const result: TimerRunResult = { reminded: 0, escalated: 0, autoApproved: 0, autoRejected: 0, errors: [] };
+  const due = await db.query<{ id: string; instance_id: string; node_id: string; status: string }>(
+    `select id, instance_id, node_id, status from modu_rt.wf_tasks where status = 'pending' and deadline_at is not null and deadline_at <= $1 order by deadline_at`,
+    [now.toISOString()],
+  );
+  const byInstanceNode = new Map<string, { instanceId: string; nodeId: string; taskIds: string[] }>();
+  for (const row of due.rows) {
+    const key = `${row.instance_id}:${row.node_id}`;
+    const entry = byInstanceNode.get(key) ?? { instanceId: row.instance_id, nodeId: row.node_id, taskIds: [] };
+    entry.taskIds.push(row.id);
+    byInstanceNode.set(key, entry);
+  }
+  for (const group of byInstanceNode.values()) {
+    try {
+      const instance = await loadInstance(db, group.instanceId);
+      if (instance.status !== "running") continue;
+      const def = await loadDefinitionFor(db, instance);
+      const node = def.nodes.find((item) => item.id === group.nodeId);
+      const action = node?.config?.timeoutAction ?? "remind";
+      if (action === "remind") {
+        await recordEvent(db, instance.id, "instance.task.reminded", { node: group.nodeId, tasks: group.taskIds });
+        await db.query(`update modu_rt.wf_tasks set deadline_at = null where id = any($1::text[])`, [group.taskIds]);
+        result.reminded += group.taskIds.length;
+      } else if (action === "escalate") {
+        const escalateTo = node?.config?.escalateTo;
+        if (!escalateTo) throw new WfNativeError("INVALID_TIMEOUT_ACTION", `节点 ${group.nodeId} escalate 缺 escalateTo`);
+        await db.query(`update modu_rt.wf_tasks set assignee = $2, deadline_at = null where id = any($1::text[])`, [group.taskIds, escalateTo]);
+        await recordEvent(db, instance.id, "instance.task.escalated", { node: group.nodeId, to: escalateTo, tasks: group.taskIds });
+        result.escalated += group.taskIds.length;
+      } else if (action === "autoApprove") {
+        for (const taskId of group.taskIds) {
+          const current = await db.query<{ status: string }>(`select status from modu_rt.wf_tasks where id = $1`, [taskId]);
+          if (current.rows[0]?.status !== "pending") continue;
+          await approveTask(db, { instanceId: instance.id, taskId, actor, comment: "超时自动通过", resolver: options.resolver });
+          result.autoApproved += 1;
+        }
+      } else if (action === "autoReject") {
+        await rejectTask(db, { instanceId: instance.id, taskId: group.taskIds[0]!, actor, comment: "超时自动驳回", resolver: options.resolver });
+        result.autoRejected += 1;
+      }
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  return result;
 }

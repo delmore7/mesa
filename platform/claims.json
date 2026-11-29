@@ -2345,6 +2345,18 @@
         "verify:docs"
       ],
       "note": "多活跃节点模型：rt v5 wf_active_nodes（branch_id/parent_branch_id/siblings/status）+ wf_tasks.branch_id；并行 fork、join all/any（any 取消兄弟分支）、消息节点等待 + POST instances/:id/messages 唤醒；校验 INVALID_PARALLEL/INVALID_JOIN；门禁 65 断言。子流程/嵌套并行 = N4c。"
+    },
+    {
+      "id": "L206",
+      "kind": "delivered",
+      "title": "原生工作流 N5：审批超时四动作 + 业务日历 + 定时器 worker",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "节点 timeoutHours/timeoutAction/escalateTo（校验 INVALID_TIMEOUT/INVALID_TIMEOUT_ACTION）；rt v6 wf_tasks.deadline_at；runTimers 四动作（remind 事件/清 deadline、escalate 改派、autoApprove 逐条通过、autoReject 驳回）；业务日历 addBusinessHours（周末跳过）；worker（MODU_WORKFLOW_NATIVE=1，30s，可配间隔）+ POST workflow/timers/run；门禁 72 断言。"
     }
   ]
 }

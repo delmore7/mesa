@@ -826,6 +826,15 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfTimersRun = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const result = await service.wfRunTimers("system:timer");
+    return reply.send({ ok: true, ...result });
+  });
   const wfMessage = (service: CommandService): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { message?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -942,7 +951,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
-    wfMessage,
+    wfMessage, wfTimersRun,
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),

@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -571,6 +571,8 @@ export class CommandService {
   charts: ChartSpec[] = [];
   /** 扩展宿主标识（S11 接缝：builtin / pro / none；基础版 = none） */
   extensionHostId = "builtin";
+  /** 原生工作流定时器 worker（MODU_WORKFLOW_NATIVE=1 时启动；close 停） */
+  private wfTimerWorker: ReturnType<typeof setInterval> | null = null;
   /** 流程引擎面（contribution-face §6）：清单 contributes 声明；未声明 = null（零存在） */
   flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null = null;
   /** 设计器面（kind 插件声明；N2）：流程/表单设计器端点，未声明 = 空 */
@@ -857,6 +859,11 @@ export class CommandService {
 
   async wfMessage(actor: string, input: { instanceId: string; message?: string }): Promise<{ resumed: boolean; node?: string }> {
     return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam) });
+  }
+
+  /** N5 定时器：扫描到期待办并按 timeoutAction 处理（HTTP / 内部 worker 共用） */
+  async wfRunTimers(actor = "system:timer"): Promise<TimerRunResult> {
+    return runTimers(this.db, { resolver: createIamAssigneeResolver(this.iam), actor });
   }
 
   async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
@@ -1690,6 +1697,14 @@ export class CommandService {
     service.flowEngine = externalKindTable.flowEngine ?? null;
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
+    if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir) {
+      service.wfTimerWorker = setInterval(() => {
+        void service.wfRunTimers().catch((error: unknown) => {
+          console.log(`[modu-server] 原生工作流定时器轮询失败：${error instanceof Error ? error.message : String(error)}`);
+        });
+      }, Number(process.env.MODU_WORKFLOW_TIMER_INTERVAL_MS) || 30_000);
+      (service.wfTimerWorker as { unref?: () => void }).unref?.();
+    }
     proxy.setWriteObserver((events) => service.runRecordAutomations(events));
     service.delegations = delegations;
     outboxWorker.setLocalHandler(async (event) => {
@@ -2512,6 +2527,10 @@ export class CommandService {
   async close(): Promise<void> {
     // 先停投递器再关库：反过来的话，正在飞的一轮会撞上已关闭的 PGlite
     this.wfOutboxBridge?.stop();
+    if (this.wfTimerWorker) {
+      clearInterval(this.wfTimerWorker);
+      this.wfTimerWorker = null;
+    }
     this.outbox.stop();
     // 调度：**先停再放锁**——反过来的话，下一个实例会立刻接手，而我们还在跑最后几轮
     this.scheduler.stop();

@@ -30,7 +30,9 @@ import {
   rejectTask,
   removeSignatory,
   saveDefinition,
+  addBusinessHours,
   resumeMessage,
+  runTimers,
   startInstance,
   validateDefinition,
 } from "../modu-server/src/wfNative.ts";
@@ -325,6 +327,59 @@ try {
     check("消息投递：唤醒并沿出边推进 → completed", resumed.resumed === true && msgDone?.status === "completed", { resumed, msgDone });
   }
 
+  console.log("=== 7d. N5 定时器（remind/escalate/autoApprove/autoReject + 业务日历） ===");
+  {
+    const mkTimeoutDef = (key, timeoutAction, extra = {}) => ({
+      schemaVersion: "1.0",
+      key,
+      name: "超时流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any", timeoutHours: 0.001, timeoutAction, ...extra } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "t1", source: "start", target: "appr" },
+        { id: "t2", source: "appr", target: "end" },
+      ],
+    });
+    const due = new Date(Date.now() + 60_000);
+    const remindDef = mkTimeoutDef("timeout-remind", "remind");
+    await saveDefinition(db, remindDef);
+    const remindRun = await startInstance(db, remindDef, { businessKey: "WF-N5-REMIND", data: {}, initiator: "u1", resolver });
+    const remindResult = await runTimers(db, { now: due, resolver, actor: "system:timer" });
+    const remindEvents = await listEvents(db, remindRun.id);
+    check("超时 remind：事件在案、任务仍待办", remindResult.reminded >= 1 && remindEvents.some((event) => event.type === "instance.task.reminded") && (await listPendingTasks(db, remindRun.id)).length === 1, { remindResult, types: remindEvents.map((event) => event.type) });
+
+    const escalateDef = mkTimeoutDef("timeout-escalate", "escalate", { escalateTo: "u-boss" });
+    await saveDefinition(db, escalateDef);
+    const escalateRun = await startInstance(db, escalateDef, { businessKey: "WF-N5-ESC", data: {}, initiator: "u1", resolver });
+    await runTimers(db, { now: due, resolver, actor: "system:timer" });
+    const escalated = await listPendingTasks(db, escalateRun.id);
+    check("超时 escalate：任务改派 escalateTo", escalated.length === 1 && escalated[0].assignee === "u-boss", escalated);
+
+    const autoApproveDef = mkTimeoutDef("timeout-approve", "autoApprove");
+    await saveDefinition(db, autoApproveDef);
+    const autoApproveRun = await startInstance(db, autoApproveDef, { businessKey: "WF-N5-AUTOAPPROVE", data: {}, initiator: "u1", resolver });
+    await runTimers(db, { now: due, resolver, actor: "system:timer" });
+    const autoApprovedState = await getInstance(db, autoApproveRun.id);
+    check("超时 autoApprove：实例自动通过 → completed", autoApprovedState?.status === "completed", autoApprovedState);
+
+    const autoRejectDef = mkTimeoutDef("timeout-reject", "autoReject");
+    await saveDefinition(db, autoRejectDef);
+    const autoRejectRun = await startInstance(db, autoRejectDef, { businessKey: "WF-N5-AUTOREJECT", data: {}, initiator: "u1", resolver });
+    await runTimers(db, { now: due, resolver, actor: "system:timer" });
+    const autoRejectedState = await getInstance(db, autoRejectRun.id);
+    check("超时 autoReject：实例自动驳回 → rejected", autoRejectedState?.status === "rejected", autoRejectedState);
+
+    const friday = new Date("2026-11-27T10:00:00+08:00");
+    const monday = addBusinessHours(friday, 24);
+    check("业务日历：周五 + 24 工作小时 → 跳过周末（周一）", monday.getDay() === 1, monday.toISOString());
+    const invalidTimeout = mkTimeoutDef("bad-timeout", "escalate");
+    check("escalate 缺 escalateTo → INVALID_TIMEOUT_ACTION", validateDefinition(invalidTimeout).map((p) => p.code).includes("INVALID_TIMEOUT_ACTION"), validateDefinition(invalidTimeout));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -442,6 +497,10 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+
+      // ---- N5：定时器端点 ----
+      const timersRun = await call("POST", "/api/app/wf-native/workflow/timers/run", {});
+      check("POST timers/run：定时器执行端点可用", timersRun.status === 200 && typeof timersRun.body?.reminded === "number", timersRun.body);
 
       // ---- N4b：消息端点 ----
       await call("POST", "/api/app/wf-native/workflow/definitions", {
