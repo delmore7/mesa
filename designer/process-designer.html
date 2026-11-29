@@ -82,6 +82,7 @@
   <button class="mini" id="zoomOut" title="缩小">−</button><span id="zoomLabel">100%</span><button class="mini" id="zoomIn" title="放大">+</button>
   <button class="mini" id="zoomReset" title="重置缩放">重置</button>
   <button id="autoLayout">自动布局</button>
+  <button id="tables">决策表</button>
   <button id="jsonPreview">JSON 预览</button>
   <button id="loadJson">加载 JSON</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
@@ -132,9 +133,26 @@
   </section>
 </main>
 <div id="modal"><div class="card"><div class="head"><strong>定义 JSON</strong><button class="mini" id="modalClose">关闭</button></div><pre id="modalBody"></pre></div></div>
+<div id="tableModal" style="position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:60">
+  <div style="background:#fff;border-radius:12px;width:min(980px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden">
+    <div class="head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)">
+      <strong style="flex:1">决策表</strong>
+      <button class="mini" id="tableAdd">+ 新增表</button>
+      <button class="mini danger" id="tableDelete">删除当前表</button>
+      <button class="mini primary" id="tableSave">保存到定义</button>
+      <button class="mini" id="tableClose">关闭</button>
+    </div>
+    <div style="display:grid;grid-template-columns:200px 1fr;min-height:0;flex:1">
+      <div id="tableList" style="border-right:1px solid var(--line);padding:8px;overflow:auto;display:flex;flex-direction:column;gap:4px"></div>
+      <div id="tableEditor" style="padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+    <div id="tableIssues" style="padding:8px 14px;border-top:1px solid var(--line);font:11px/1.6 ui-monospace,Menlo,monospace;color:var(--bad)"></div>
+  </div>
+</div>
 <script type="module">
 import { NODE_INSERT_MENU, appendBranch, collapseParallel, genId, insertExclusive, insertInline, insertParallel, layeredLayout } from "./graph-ops.js";
 import { CONDITION_OPS, buildCondition, listFormFields, parseCondition } from "./condition-builder.js";
+import { formatOutputs, makeRule, makeTable, parseOutputs, summarizeTable, syncOutputs, validateTableModel } from "./decision-table-ops.js";
 
 const params = new URLSearchParams(location.search);
 const appId = params.get("app") || "";
@@ -404,6 +422,126 @@ function renderMinimap() {
   $("miniViewport").setAttribute("height", String(vh));
   state.minimapMap = { scale, ox, oy };
 }
+let tableDraft = [];
+let tableIndex = 0;
+function openTables(focusTableId) {
+  tableDraft = JSON.parse(JSON.stringify(state.def.decisionTables ?? []));
+  tableIndex = Math.max(0, tableDraft.findIndex((table) => table.id === focusTableId));
+  renderTables();
+  $("tableModal").style.display = "flex";
+}
+function renderTables() {
+  const list = $("tableList");
+  list.innerHTML = "";
+  tableDraft.forEach((table, index) => {
+    const button = document.createElement("button");
+    button.className = "mini";
+    button.style.textAlign = "left";
+    if (index === tableIndex) button.style.borderColor = "var(--pri)";
+    button.textContent = summarizeTable(table);
+    button.onclick = () => { tableIndex = index; renderTables(); };
+    list.append(button);
+  });
+  if (tableDraft.length === 0) list.innerHTML = '<span class="hint">还没有决策表，点「+ 新增表」。</span>';
+  const editor = $("tableEditor");
+  editor.innerHTML = "";
+  const issues = $("tableIssues");
+  issues.innerHTML = "";
+  const table = tableDraft[tableIndex];
+  if (!table) return;
+  const problems = validateTableModel(table);
+  if (problems.length > 0) {
+    for (const problem of problems) {
+      const line = document.createElement("div");
+      line.textContent = `• ${problem}`;
+      issues.append(line);
+    }
+  }
+  const header = document.createElement("div");
+  header.style.cssText = "display:grid;grid-template-columns:200px 150px;gap:8px";
+  const idInput = document.createElement("input");
+  idInput.value = table.id;
+  idInput.placeholder = "表 id";
+  idInput.oninput = () => { table.id = idInput.value; };
+  const policy = document.createElement("select");
+  for (const [value, label] of [["first", "first（首中）"], ["unique", "unique（多中报错）"]]) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = label;
+    if (table.hitPolicy === value) option.selected = true;
+    policy.append(option);
+  }
+  policy.onchange = () => { table.hitPolicy = policy.value; };
+  header.append(idInput, policy);
+  editor.append(header);
+  const outputsLine = document.createElement("div");
+  outputsLine.className = "hint";
+  outputsLine.textContent = `输出名（由规则自动汇总）：${(table.outputs ?? []).join(" / ") || "—"}`;
+  editor.append(outputsLine);
+  table.rules.forEach((rule, ruleIndex) => {
+    const card = document.createElement("div");
+    card.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px";
+    const whenLabel = document.createElement("label");
+    whenLabel.className = "hint";
+    whenLabel.textContent = `规则 ${rule.id || ruleIndex + 1} · 条件（MBEL，AND）`;
+    const outputsLabel = document.createElement("label");
+    outputsLabel.className = "hint";
+    outputsLabel.textContent = "输出（每行 键=值；=expr 为 MBEL 表达式）";
+    card.append(whenLabel, outputsLabel);
+    const whenInput = document.createElement("input");
+    whenInput.value = rule.when?.[0]?.source ?? "";
+    whenInput.placeholder = "form.amount >= 1000";
+    whenInput.oninput = () => { rule.when = whenInput.value.trim() ? [{ schemaVersion: "1.0", source: whenInput.value }] : []; };
+    const outputsInput = document.createElement("textarea");
+    outputsInput.rows = 2;
+    outputsInput.value = formatOutputs(rule.outputs);
+    outputsInput.placeholder = "tier=vip";
+    outputsInput.oninput = () => { rule.outputs = parseOutputs(outputsInput.value); syncOutputs(table); renderTables(); };
+    card.append(whenInput, outputsInput);
+    const del = document.createElement("button");
+    del.className = "mini danger";
+    del.textContent = "删除规则";
+    del.onclick = () => { table.rules.splice(ruleIndex, 1); syncOutputs(table); renderTables(); };
+    card.append(del);
+    editor.append(card);
+  });
+  const addRule = document.createElement("button");
+  addRule.className = "mini primary";
+  addRule.textContent = "+ 规则";
+  addRule.onclick = () => { makeRule(table); renderTables(); };
+  editor.append(addRule);
+}
+$("tables").onclick = () => openTables();
+$("tableClose").onclick = () => { $("tableModal").style.display = "none"; };
+$("tableAdd").onclick = () => {
+  tableDraft.push(makeTable(`table-${tableDraft.length + 1}`));
+  tableIndex = tableDraft.length - 1;
+  renderTables();
+};
+$("tableDelete").onclick = () => {
+  if (tableDraft.length === 0) return;
+  tableDraft.splice(tableIndex, 1);
+  tableIndex = Math.max(0, tableIndex - 1);
+  renderTables();
+};
+$("tableSave").onclick = () => {
+  const problems = tableDraft.flatMap((table) => validateTableModel(table).map((problem) => `${table.id}: ${problem}`));
+  const issues = $("tableIssues");
+  if (problems.length > 0) {
+    issues.innerHTML = "";
+    for (const problem of problems) {
+      const line = document.createElement("div");
+      line.textContent = `• ${problem}`;
+      issues.append(line);
+    }
+    return;
+  }
+  snapshot();
+  state.def.decisionTables = JSON.parse(JSON.stringify(tableDraft));
+  persist(); render(); renderInspector();
+  log(`决策表已更新（${state.def.decisionTables.length} 张）`, true);
+  $("tableModal").style.display = "none";
+};
+
 function renderEdgeInspector(holder) {
   const edge = state.def.edges.find((item) => item.id === state.selEdge);
   holder.innerHTML = "";
@@ -640,6 +778,11 @@ function renderInspector() {
     }
     table.addEventListener("change", () => { node.config.decisionTable = table.value; persist(); render(); });
     addField("决策表", table);
+    const editTables = document.createElement("button");
+    editTables.className = "mini";
+    editTables.textContent = "编辑决策表";
+    editTables.onclick = () => openTables(node.config.decisionTable);
+    fields.append(editTables);
   }
   if (node.type === "join") {
     node.config ??= {};

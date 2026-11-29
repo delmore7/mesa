@@ -2585,6 +2585,18 @@
         "verify:docs"
       ],
       "note": "designer/condition-builder.js 纯函数（buildCondition/parseCondition/listFormFields/mbelString；字段与算子白名单、字符串转义、数字/布尔字面量、非法返回 null）；边检查器加构建器（字段下拉/自定义字段、算子、值类型文本|数字|布尔、生成条件、已有简单式回填），复杂表达式仍手写 MBEL；资源白名单加 condition-builder.js；门禁 176 断言（7r 六项 + 资源路由）。"
+    },
+    {
+      "id": "L226",
+      "kind": "delivered",
+      "title": "决策表编辑器（表格 UI ↔ definition.decisionTables）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "decision-table-ops.js 纯函数（parseOutputs/formatOutputs 字面量+`=expr` 表达式、makeRule/syncOutputs 输出名汇总、validateTableModel 结构校验）；画布「决策表」按钮与决策节点「编辑决策表」打开编辑器（表 id/hitPolicy/规则条件 MBEL/键=值输出），保存前校验后写入 definition.decisionTables；资源白名单加模块；门禁 182 断言（7s 六项 + 资源路由 + 页面标记）。"
     }
   ]
 }

@@ -1073,6 +1073,23 @@ try {
     check("listFormFields：从 formSpec 取字段（name/label/type）", JSON.stringify(builder.listFormFields({ fields: [{ name: "amount", label: "金额", type: "number" }, { name: "" }] })) === '[{"name":"amount","label":"金额","type":"number"}]');
   }
 
+  console.log("=== 7s. 决策表编辑辅助（表格 UI ↔ decisionTables） ===");
+  {
+    const ops = await import("../designer/decision-table-ops.js");
+    const parsed = ops.parseOutputs("tier=vip\nlimit==form.amount * 2\nenabled=true\nratio=1.5\nname=\"张三\"");
+    check("parseOutputs：字面量/数字/布尔/JSON 字符串 + =expr 表达式", parsed.tier === "vip" && parsed.limit?.source === "form.amount * 2" && parsed.enabled === true && parsed.ratio === 1.5 && parsed.name === "张三", parsed);
+    const roundTrip = ops.parseOutputs(ops.formatOutputs(parsed));
+    check("formatOutputs ↔ parseOutputs 往返一致", JSON.stringify(roundTrip) === JSON.stringify(parsed), { roundTrip, parsed });
+    const table = ops.makeTable("tier-table");
+    ops.makeRule(table, "form.amount >= 1000", "tier=vip");
+    ops.makeRule(table, "form.amount < 1000", "tier=normal");
+    check("makeRule：规则累加且 outputs 自动汇总", table.rules.length === 2 && JSON.stringify(table.outputs) === '["tier"]', table);
+    const invalid = ops.validateTableModel({ id: "", hitPolicy: "first", outputs: [], rules: [{ id: "r1", when: [], outputs: {} }] });
+    check("validateTableModel：空 id / 缺条件 / 缺输出全部报出", invalid.length === 3, invalid);
+    check("决策表模型经运行时 validateDefinition 通过（编辑产物可保存）", validateDefinition({ ...baseDefinition, key: "decision-table-edit", decisionTables: [table] }).length === 0, validateDefinition({ ...baseDefinition, key: "decision-table-edit", decisionTables: [table] }));
+
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1179,12 +1196,14 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
       const designerCondition = await call("GET", "/api/app/wf-native/workflow/designers/condition-builder.js");
       check("GET designers/condition-builder.js：条件构建器模块可加载（白名单）", designerCondition.status === 200 && String(designerCondition.body).includes("buildCondition"), designerCondition.status);
+      const designerTables = await call("GET", "/api/app/wf-native/workflow/designers/decision-table-ops.js");
+      check("GET designers/decision-table-ops.js：决策表编辑模块可加载（白名单）", designerTables.status === 200 && String(designerTables.body).includes("validateTableModel"), designerTables.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
         designerForm.status === 200
