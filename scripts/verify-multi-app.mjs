@@ -174,7 +174,7 @@ try {
   );
   child = spawn(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "serve"], {
     cwd: root,
-    env: { ...process.env, MODU_APPS_FILE: path.join(sandbox, "apps.json"), VITE_PORT_SERVER: String(PORT), MODU_AUTH_DISABLED: "1" },
+    env: { ...process.env, MODU_APPS_FILE: path.join(sandbox, "apps.json"), VITE_PORT_SERVER: String(PORT), MODU_AUTH_DISABLED: "1", MODU_ENTITLEMENT_TIER: "pro" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";
@@ -277,6 +277,7 @@ try {
   const denied = spawnSync(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "check", "--project", poisoned], {
     encoding: "utf8",
     timeout: 120_000,
+    env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" },
   });
   check("跨应用插件引用被 check 拒绝（非零退出）", denied.status !== 0, `${denied.stdout}${denied.stderr}`.slice(-300));
   check("拒绝信息点名缺失的插件", `${denied.stdout}${denied.stderr}`.includes("ghost-of-appb"), `${denied.stdout}${denied.stderr}`.slice(-300));
@@ -294,6 +295,7 @@ try {
   const depDenied = spawnSync(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "check", "--project", depPoisoned], {
     encoding: "utf8",
     timeout: 120_000,
+    env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" },
   });
   check("跨应用清单依赖被 check 拒绝（非零退出）", depDenied.status !== 0, `${depDenied.stdout}${depDenied.stderr}`.slice(-300));
   check(

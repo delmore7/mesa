@@ -203,7 +203,8 @@ export class PluginLoadError extends Error {
     | "PLUGIN_TRUST_UNVERIFIED"
     | "PLUGIN_TRUST_INVALID"
     | "PLUGIN_CONTRIBUTION_INVALID"
-    | "PLUGIN_ENTITLEMENT_REQUIRED";
+    | "PLUGIN_ENTITLEMENT_REQUIRED"
+    | "PLUGIN_UNSUPPORTED_IN_EDITION";
   readonly file: string;
   constructor(code: PluginLoadError["code"], file: string, message: string) {
     super(message);
@@ -599,6 +600,17 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
   const problems: PluginProblem[] = extensions.problems.map((message) => ({ code: "PLUGIN_MANIFEST_INVALID" as const, message }));
 
   if (extensions.mode === "legacy") {
+    // S10：基础版不含插件机制——legacy 模式自动装载全部 server 脚本同样要授权
+    const legacyServer = scripts.filter((script) => script.surface === "server");
+    if (legacyServer.length > 0) {
+      const entitlements = resolveEntitlements();
+      if (!entitlements.claims.has("extension.scripts")) {
+        problems.push({
+          code: "PLUGIN_ENTITLEMENT_REQUIRED",
+          message: `检测到 ${legacyServer.length} 个 server 脚本（.modu/scripts/），装载插件需要授权 extension.scripts（当前档位 ${entitlements.tier}；基础版不含插件机制）`,
+        });
+      }
+    }
     return {
       mode: "legacy",
       plugins: new Set(scripts.filter((script) => script.surface === "server").map((script) => script.name)),
@@ -752,6 +764,12 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
   // 单一判定源：check / serve / precheck 都调本函数，授权错误与坏清单同一口径 fail-closed。
   {
     const entitlements = resolveEntitlements();
+    if (plugins.size > 0 && !entitlements.claims.has("extension.scripts")) {
+      problems.push({
+        code: "PLUGIN_ENTITLEMENT_REQUIRED",
+        message: `启用清单装载了 ${plugins.size} 个项目脚本，需要授权 extension.scripts（当前档位 ${entitlements.tier}；基础版不含插件机制）`,
+      });
+    }
     for (const manifest of extensions.manifests) {
       if (!manifest.enabled) continue;
       if (manifest.trust === "signed" && !entitlements.claims.has("extension.signed")) {

@@ -49,7 +49,8 @@ import { dbIamStorage, fileIamStorage, prepareIamDbState, type IamStorage } from
 import { readIamSourceConfig } from "./projectConfig.ts";
 // 四键的物理布局判定只有一份（单文件 / 目录），serve、`modu check`、MCP 写通道共用
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
-import { analyzeProjectPlugins, loadProjectPlugins, type LoadedPlugin } from "./pluginFiles.ts";
+import type { LoadedPlugin } from "./pluginFiles.ts";
+import { resolveExtensionHost } from "./extensionHost.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -75,7 +76,6 @@ import { resolveGateParams } from "./gateParams.ts";
 import { createSecretStore } from "./secretStore.ts";
 import { flushLogSink } from "./logger.ts";
 import { parseMetricsFile, parseChartsFile, type MetricSpec, type ChartSpec } from "@modu/core/analytics/metrics.ts";
-import { loadExternalKinds } from "./externalKinds.ts";
 import { AGGREGATES, scopeWhere } from "./pgliteQuery.ts";
 
 /** Node 宿主注入 wasm 读取（同一份 vendor 产物、同一 sha256，§12.3「同一 wasm、两个宿主」） */
@@ -369,8 +369,9 @@ export async function precheckLogicBundle(projectDir: string | undefined): Promi
     const { bundle, functions } = await loadLogicBundle(projectDir);
     const models = loadProjectModels(projectDir);
     // 与 check/serve 同一份静态插件判定：热重载时引用到未声明/被关/缺文件的插件也要拒收
-    const pluginsStatic = projectDir
-      ? analyzeProjectPlugins(projectDir)
+    const extensionHost = projectDir ? await resolveExtensionHost(projectDir) : undefined;
+    const pluginsStatic = projectDir && extensionHost
+      ? extensionHost.analyzeProject(projectDir)
       : { plugins: new Set<string>(), pluginFiles: new Set<string>(), disabled: new Set<string>() };
     const report = await validateLogic(bundle, {
       models: new Set(models.map((model) => model.id)),
@@ -567,6 +568,8 @@ export class CommandService {
   metrics: MetricSpec[] = [];
   /** 分析执行器（B3）：.modu/charts.json 装载的图表引用（create 后赋值） */
   charts: ChartSpec[] = [];
+  /** 扩展宿主标识（S11 接缝：builtin / pro / none；基础版 = none） */
+  extensionHostId = "builtin";
   /** 流程引擎面（contribution-face §6）：清单 contributes 声明；未声明 = null（零存在） */
   flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null = null;
   /** 站内通知模板（P3）：.modu/notification-templates.json；create 后赋值 */
@@ -957,8 +960,9 @@ export class CommandService {
     let plugins = options.plugins;
     let loadedPlugins: LoadedPlugin[] = [];
     let pluginMode: "manifest" | "legacy" = "legacy";
+    const extensionHost = await resolveExtensionHost(options.projectDir);
     if (!plugins && options.projectDir) {
-      const loaded = await loadProjectPlugins(options.projectDir);
+      const loaded = await extensionHost.loadProject(options.projectDir);
       plugins = loaded.handlers;
       loadedPlugins = loaded.plugins;
       pluginMode = loaded.mode;
@@ -1289,7 +1293,7 @@ export class CommandService {
     }
     // 外部 kind 表（contribution-face.md S2）：已启用清单的 contributes → 本应用的 kind→端点表。
     // fail-closed：清单结构问题或跨清单重复 kind 直接拒绝启动（与插件装载同一口径）。
-    const externalKindTable = loadExternalKinds(options.projectDir);
+    const externalKindTable = extensionHost.contributions(options.projectDir ?? "");
     if (externalKindTable.problems.length > 0) {
       throw new Error(`外部 kind 装载失败（contributes）：\n- ${externalKindTable.problems.join("\n- ")}`);
     }
@@ -1612,6 +1616,7 @@ export class CommandService {
     service.metrics = loadedMetrics;
     service.charts = loadedCharts;
     service.flowEngine = externalKindTable.flowEngine ?? null;
+    service.extensionHostId = extensionHost.id;
     proxy.setWriteObserver((events) => service.runRecordAutomations(events));
     service.delegations = delegations;
     outboxWorker.setLocalHandler(async (event) => {

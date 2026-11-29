@@ -34,6 +34,7 @@ import {
   type ExtensionManifest,
 } from "./pluginFiles.ts";
 import { flag, projectDir, writeAtomic } from "./projectConfigCli.ts";
+import { resolveEntitlements } from "./entitlements.ts";
 import { appendAdminAudit } from "./iamWrite.ts";
 
 const SCOPE_RE = /^[a-z][a-z0-9_-]*$/;
@@ -448,6 +449,17 @@ function runList(argv: string[]): Promise<number> {
 
 /** `modu extension <子命令>` 入口；返回值即退出码（0 成功 / 1 失败 / 2 用法错误）。 */
 export async function runExtension(argv: string[]): Promise<number> {
+  // S10：基础版不含插件机制——扩展生命周期动词整体需要授权（与装载判定同一 claim）
+  {
+    const entitlements = resolveEntitlements();
+    if (!entitlements.claims.has("extension.scripts")) {
+      const json = argv.includes("--json");
+      const message = `需要授权 extension.scripts：modu extension 是插件管理面（当前档位 ${entitlements.tier}；基础版不含插件机制，Pro 授权后设置 MODU_ENTITLEMENT_TIER=pro）`;
+      if (json) console.log(JSON.stringify({ ok: false, error: { code: "ENTITLEMENT_REQUIRED", message } }, null, 2));
+      else console.error(`✗ ${message}`);
+      return 3;
+    }
+  }
   const sub = argv[0];
   if (sub === "list") return runList(argv.slice(1));
   if (sub === "enable") return runEnableDisable(argv.slice(1), true);

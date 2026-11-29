@@ -134,12 +134,17 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
 可插拔的**机制**（manifest/校验/装载/签名验证/门禁）在 base——单一判定源、可审计、开源可用；
 **授权**决定"谁能用、能用到什么程度"，由 pro 注入（license → claims）。
 
-| 能力名（claim） | 社区档（缺省） | Pro / Enterprise | 说明 |
+| 能力名（claim） | 基础版（community，缺省） | Pro / Enterprise | 说明 |
 | --- | --- | --- | --- |
-| （T1 项目脚本） | ✅ 可用 | ✅ | 未签名脚本不受限（开放内核价值） |
+| `extension.scripts` | ❌ | ✅ | T1 项目脚本装载（`.modu/scripts/` server 插件）+ `modu extension` 管理动词 |
 | `extension.signed` | ❌ | ✅ | signed 信任档进程内插件 |
 | `contribution.datasource` | ❌ | ✅ | 外部数据源 kind 贡献面 |
 | `contribution.flow-engine` | ❌ | ✅ | 流程引擎面 |
+
+**版本阶梯**：基础版（community）= 内核 + 内置能力，**不含插件机制**（脚本/贡献面/签名全部 fail-closed，
+`modu extension` 返回 `ENTITLEMENT_REQUIRED`）；Pro = 基础版 + 完整插件机制与生态（T1 脚本 + 签名 +
+两个贡献面 + pack 安装/连接器/MCP/cockpit）。这正是「pro 是 base 的更大集合」的落地方式：
+**同一代码库、两套发行授权**——机制代码单一实现（可审计），发行档位决定插件面开不开。
 
 - **seam**：`modu-server/src/entitlements.ts`（`ENTITLEMENT_CLAIMS` 词表 + `resolveEntitlements`）；
   pro 的 license 校验器把结果注入 `MODU_ENTITLEMENT_TIER` / `MODU_ENTITLEMENT_CLAIMS`

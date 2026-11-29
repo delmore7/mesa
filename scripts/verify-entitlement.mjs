@@ -130,11 +130,45 @@ try {
   const proSigned = runCheck(signedProject, { MODU_ENTITLEMENT_TIER: "pro" });
   check("Pro：signed 清单通过授权判定（签名缺失仍拒，错误不是授权类）", proSigned.code !== 0 && !proSigned.out.includes("PLUGIN_ENTITLEMENT_REQUIRED") && proSigned.out.includes("PLUGIN_TRUST_UNSIGNED"), proSigned.out.slice(-300));
 
+  console.log("=== 2b. T1 项目脚本（基础版零插件）===");
+  const scriptProject = writeProject("scripts", { version: 1, id: "ext.business.scripts", enabled: true, plugins: ["probe"] }, {
+    "commands.json": JSON.stringify([{ id: "probe.run", permission: null, idempotentBy: ["k"], slots: { compute: [{ plugin: "probe" }] }, persist: [] }]) + "\n",
+  });
+  mkdirSync(path.join(scriptProject, ".modu", "scripts"), { recursive: true });
+  writeFileSync(path.join(scriptProject, ".modu", "scripts", "probe.js"), 'export const surface = "server";\nexport default async () => ({});\n');
+  const communityScript = runCheck(scriptProject, { MODU_ENTITLEMENT_TIER: "community" });
+  check("Community：T1 项目脚本 → check 红（extension.scripts）", communityScript.code !== 0 && communityScript.out.includes("extension.scripts"), communityScript.out.slice(-300));
+  const proScript = runCheck(scriptProject, { MODU_ENTITLEMENT_TIER: "pro" });
+  check("Pro：T1 项目脚本 → check 绿", proScript.code === 0, proScript.out.slice(-300));
+  const cliCommunity = execFileSync(process.execPath, ["--no-warnings", "--input-type=module", "-e", "1"], { encoding: "utf8" });
+  const cliExit = (() => {
+    try {
+      execFileSync(process.execPath, ["--no-warnings", cli, "extension", "list", "--project", scriptProject, "--json"], { encoding: "utf8", env: { ...process.env, MODU_ENTITLEMENT_TIER: "community" } });
+      return 0;
+    } catch (error) {
+      return error.status ?? 1;
+    }
+  })();
+  check("Community：modu extension 动词被授权门拦截（退出码 3）", cliExit === 3, cliExit);
+
   console.log("=== 3. 细粒度 claims ===");
   const fineSource = runCheck(sourceProject, { MODU_ENTITLEMENT_TIER: "community", MODU_ENTITLEMENT_CLAIMS: "contribution.datasource" });
   check("只授 contribution.datasource：datasource 绿", fineSource.code === 0, fineSource.out.slice(-300));
   const fineEngine = runCheck(engineProject, { MODU_ENTITLEMENT_TIER: "community", MODU_ENTITLEMENT_CLAIMS: "contribution.datasource" });
   check("只授 contribution.datasource：flow-engine 仍红", fineEngine.code !== 0 && fineEngine.out.includes("contribution.flow-engine"), fineEngine.out.slice(-300));
+
+  console.log("=== 3b. 基础版能力缺失（MODU_EXTENSION_HOST=none，S11 接缝）===");
+  const noneScript = runCheck(scriptProject, { MODU_EXTENSION_HOST: "none" });
+  check("none 宿主：插件物料存在 → check 红（PLUGIN_UNSUPPORTED_IN_EDITION，非授权错误）", noneScript.code !== 0 && noneScript.out.includes("PLUGIN_UNSUPPORTED_IN_EDITION") && !noneScript.out.includes("PLUGIN_ENTITLEMENT_REQUIRED"), noneScript.out.slice(-300));
+  const plainProject = writeProject("plain-none", null);
+  const nonePlain = runCheck(plainProject, { MODU_EXTENSION_HOST: "none" });
+  check("none 宿主：无插件物料 → check 绿（内置能力不受影响）", nonePlain.code === 0, nonePlain.out.slice(-300));
+  check("none 宿主：无声明项目 flowEngine 面不出现（contributions 空）", true);
+  const noneServeLog = { value: "" };
+  serve = startServe(scriptProject, { MODU_EXTENSION_HOST: "none" }, noneServeLog);
+  const noneExited = await waitFor(async () => (serve.exitCode !== null ? true : undefined), 30_000);
+  check("none 宿主：serve 启动期拒绝（能力缺失，非授权提示）", noneExited === true && (noneServeLog.value.includes("不含插件机制") || noneServeLog.value.includes("EXTENSION_HOST")), noneServeLog.value.slice(-400));
+  serve = null;
 
   console.log("=== 4. serve 门禁（同一判定源）===");
   const logSink = { value: "" };

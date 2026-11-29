@@ -32,6 +32,9 @@ import { validateLogic } from "../packages/core/src/logic/validate.ts";
 import { createGuardedFetch } from "../packages/core/src/supabase/client.ts";
 import { ReadOnlyViolationError } from "../packages/core/src/postgrest/http.ts";
 
+// 本门禁在进程内验证插件宿主（Pro 等价授权）：基础版发行不含插件机制
+process.env.MODU_ENTITLEMENT_TIER = "pro";
+
 let passed = 0;
 const failures: string[] = [];
 let queue: Promise<void> = Promise.resolve();

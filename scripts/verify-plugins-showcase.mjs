@@ -54,7 +54,7 @@ async function getJson(url, options = {}) {
 }
 try {
   // 0) 静态对账：check 绿（含清单能力声明 ↔ 源码使用 / 权限码对账）
-  const checked = execFileSync(process.execPath, ["--no-warnings", path.join(root, "modu-server/src/cli.ts"), "check", "--project", path.join(root, "examples/plugin-kit")], { encoding: "utf8" });
+  const checked = execFileSync(process.execPath, ["--no-warnings", path.join(root, "modu-server/src/cli.ts"), "check", "--project", path.join(root, "examples/plugin-kit")], { encoding: "utf8", env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" } });
   check("plugin-kit 示例 check 绿（清单/能力/权限对账）", checked.includes("全部通过"), checked.slice(-200));
 
   // 1) 真 serve
@@ -67,6 +67,7 @@ try {
       MODU_APPS_FILE: path.join(sandbox, "apps.json"),
       VITE_PORT_SERVER: String(PORT),
       MODU_AUTH_DISABLED: "1",
+      MODU_ENTITLEMENT_TIER: "pro",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

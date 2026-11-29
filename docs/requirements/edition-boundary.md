@@ -166,3 +166,23 @@ Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不
 - 本清单是**计划态**：任何一行在 Pro 替代（含测试 / 双仓 e2e）未绿前不得动手（触发器见「运行时归属决定」）；
 - 每行动手时：本表改状态 → 上方归属表改行 → Pro `src/plugins/interfaces.mjs` 账本同步 → 双仓 e2e 绿；
 - 「删」的对象删除后不得留悬空引用（verify:docs 退役引用检查 + check:boundaries 兜底）。
+
+## 版本阶梯（2026-11-29 S10 定案）
+
+**pro 是 base 的更大集合**：基础版 = 内核 + 内置能力，**不含插件机制**；Pro = 完整插件机制 + 生态件 +
+商业面。实现方式：同一代码库、两套发行授权（entitlement claims），机制代码单一实现（唯一判定源、
+开源可审计），**不复制两份宿主**。
+
+| 能力 | 基础版（community） | Pro（license claims） |
+|---|---|---|
+| 页面 / 模型 / 命令 / 规则 / 流程投影 / 分析 / 记忆 / 备份迁移 / 网关 / 多应用 | ✅ | ✅ |
+| 插件机制（T1 脚本装载 + `modu extension` 管理） | ❌ `extension.scripts` | ✅ |
+| 签名信任档（signed 进程内插件） | ❌ `extension.signed` | ✅ |
+| 贡献面（外部 datasource kind / 流程引擎面） | ❌ `contribution.datasource` / `contribution.flow-engine` | ✅ |
+| pack 安装/分发、连接器、MCP、cockpit | ❌（PACK_PRO_ONLY 等既有边界） | ✅ |
+
+- seam：`modu-server/src/entitlements.ts`（词表 + `resolveEntitlements`）；pro 的 license 校验器注入
+  `MODU_ENTITLEMENT_TIER` / `MODU_ENTITLEMENT_CLAIMS`（base 不读 license 文件格式，单向依赖不变）；
+- 判定单一源：插件的授权判定只在 `analyzeProjectPlugins`（check / serve / 热重载同口径）+
+  `modu extension` 入口；fail-closed 且消息直说升级路径；
+- 门禁：`verify:entitlement`（Community 拒绝 / Pro 放行 / 细粒度 claims / serve 同一判定 / CLI 门）。

@@ -15,6 +15,8 @@ export type EntitlementTier = "community" | "pro" | "enterprise";
 
 /** 能力词表（唯一事实）：新增商业面在这里加一行，pro 侧 license 映射同步。 */
 export const ENTITLEMENT_CLAIMS = [
+  /** 项目脚本装载（T1：.modu/scripts/ 的 server 插件）——基础版不含插件机制 */
+  "extension.scripts",
   /** 签名信任档（trust:"signed" 的进程内插件） */
   "extension.signed",
   /** 外部数据源 kind 贡献面（contributes face=datasource） */

@@ -2244,6 +2244,18 @@
         "verify:check"
       ],
       "note": "ENTITLEMENT_CLAIMS 词表（extension.signed / contribution.datasource / contribution.flow-engine）+ resolveEntitlements（community 缺省）；授权判定只在 analyzeProjectPlugins（check/serve/热重载同口径，PLUGIN_ENTITLEMENT_REQUIRED fail-closed）；社区档 = T1 脚本；pro license 注入 claims；verify:entitlement 11 断言。"
+    },
+    {
+      "id": "L197",
+      "kind": "delivered",
+      "title": "版本分层 S11-S1：base 扩展宿主接缝 + 基础版能力缺失（零插件）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-split.md",
+      "gates": [
+        "verify:entitlement",
+        "verify:check"
+      ],
+      "note": "ExtensionHost 接缝（analyze/load/contributions/listManifests）+ MODU_EXTENSION_HOST=builtin|none|模块注入（base 零 pro 引用）；none 宿主：有插件物料即 PLUGIN_UNSUPPORTED_IN_EDITION（能力缺失语义）；extension.scripts claim 使 T1 也进授权门（过渡期）；verify:entitlement 18 断言；S11-S2 搬迁实现/S11-S3 门禁分家待做。"
     }
   ]
 }

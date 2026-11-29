@@ -24,7 +24,7 @@ import { validateApiSpec } from "@modu/core/api/spec.ts";
 import { loadProjectModels } from "./logicService.ts";
 import { SHELL_LOCALES } from "@modu/core/apps/types.ts";
 import { listFeatures } from "@modu/core/features/registry.ts";
-import { analyzeProjectPlugins } from "./pluginFiles.ts";
+import { resolveExtensionHost } from "./extensionHost.ts";
 
 import { envsSection } from "./checkSystem.ts";
 import { enterpriseCheckSection } from "./enterpriseSurface.ts";
@@ -238,7 +238,7 @@ async function logicSection(projectDir: string): Promise<Section> {
      * 项目脚本插件（静态，不执行代码）：启用清单 / 缺文件 / 未声明 / api 期望不一致都走
      * 与 serve 启动同一个 `analyzeProjectPlugins`——「check 绿的包 serve 起不来」是同一类事故。
      */
-    const pluginsStatic = analyzeProjectPlugins(projectDir);
+    const pluginsStatic = (await resolveExtensionHost(projectDir)).analyzeProject(projectDir);
     for (const problem of pluginsStatic.problems) errors.push(`[${problem.code}] ${problem.message}`);
     const verdict = await validateBundle(bundle, {
       models: modelIds,

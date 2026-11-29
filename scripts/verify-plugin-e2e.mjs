@@ -170,7 +170,7 @@ function writeProject() {
 
 function spawnServe(port) {
   const child = spawn(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "serve", "--project", projectDir], {
-    env: { ...process.env, VITE_PORT_SERVER: String(port) },
+    env: { ...process.env, VITE_PORT_SERVER: String(port), MODU_ENTITLEMENT_TIER: "pro" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";
@@ -256,6 +256,7 @@ try {
 
   // ---- E4：modu test 走同一个加载器 ----
   const testRun = spawn(process.execPath, ["--no-warnings", path.join(root, "scripts", "modu.mjs"), "test", projectDir, "--json"], {
+    env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" },
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
   });

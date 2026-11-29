@@ -20,6 +20,9 @@ import path from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const { createEnv, listEnvs, readEnvRegistry } = await import(`${root}modu-server/src/envs.ts`);
 
+// 本门禁在进程内验证插件宿主（Pro 等价授权）：基础版发行不含插件机制
+process.env.MODU_ENTITLEMENT_TIER = "pro";
+
 let passed = 0;
 let failed = 0;
 const failures: string[] = [];
