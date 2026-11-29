@@ -1,6 +1,6 @@
 # 版本分层：插件机制全量在 Pro（S11 迁移方案）
 
-> 状态：✅ **S11-S1/S2/S3 已落地（2026-11-29）**：接缝 + 实现物理搬迁 mesa-pro（宿主/CLI/签名/贡献面全部在 pro；base 缺省 `none`）+ 门禁分家（base 删 6 个插件语义门禁，pro 新增宿主契约测试 9 断言）；S11-S4 文档收口进行中。
+> 状态：✅ **S11 全部落地（2026-11-29）**：接缝 + 实现物理搬迁 mesa-pro（宿主/CLI/签名/贡献面全部在 pro；base 缺省 `none`）+ 门禁分家（base 删 6 个插件语义门禁，pro 新增宿主契约 9 断言）+ **Pro 发行版启动器 `mesa-pro`**（license→claims + `MODU_EXTENSION_HOST` 注入；fail-closed；pro 启动器契约 9 断言含端到端 serve）。
 > 决策依据（用户拍板）：**pro 单向依赖 base，base 不依赖 pro；基础版不是"授权后可用"，而是"没有这个能力"——插件机制全量在 mesa-pro。**
 > 与 [edition-boundary.md](edition-boundary.md) 的「版本阶梯」一致；与 [contribution-face.md](contribution-face.md) §7 的过渡期授权门一致（过渡期 base 仍带实现，发行构建置 `none`）。
 

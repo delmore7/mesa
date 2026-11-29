@@ -2262,6 +2262,17 @@
         "verify:docs"
       ],
       "note": "base 删除 pluginFiles/extensionCli/extensionDeps/extensionSignature/externalKinds/entitlements；接缝缺省 none；modu extension 指路 Pro；删 6 个插件语义门禁（96 条）；多应用/可编程门禁去除插件段；示例/eval 语料迁 mesa-pro；mesa-pro 宿主测试 9 断言（含 base CLI 注入端到端）。"
+    },
+    {
+      "id": "L199",
+      "kind": "delivered",
+      "title": "版本分层 S11-S4：Pro 发行版启动器（license→claims + 宿主注入）与文档收口",
+      "status": "delivered",
+      "source": "docs/requirements/edition-split.md",
+      "gates": [
+        "verify:docs"
+      ],
+      "note": "mesa-pro 启动器：base CLI 定位（MESA_MODU_CLI/安装包/兄弟目录/PATH）+ license 校验委托 base + features/limits.plugins→claims 映射 + MODU_EXTENSION_HOST 注入；fail-closed；pro 启动器契约 9 断言（无 license/公钥/授权拒绝；有效 license 端到端 serve + 插件装载）；pro 全量测试 132 绿。"
     }
   ]
 }
