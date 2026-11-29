@@ -95,6 +95,8 @@
   <select class="mini" id="definitionVersion" title="切换版本（历史版本只读）" style="max-width:170px;display:none"></select>
   <span id="status"></span>
   <span class="spacer"></span>
+  <button class="mini" id="undoBtn" title="撤销（Ctrl+Z）">↶</button>
+  <button class="mini" id="redoBtn" title="重做（Ctrl+Y）">↷</button>
   <button class="mini" id="zoomOut" title="缩小">−</button><span id="zoomLabel">100%</span><button class="mini" id="zoomIn" title="放大">+</button>
   <button class="mini" id="zoomReset" title="重置缩放">重置</button>
   <button id="autoLayout">自动布局</button>
@@ -1132,6 +1134,8 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") { state.selNode = null; state.selEdge = null; state.selNodes.clear(); hideMenu(); render(); renderInspector(); }
   if ((event.key === "Delete" || event.key === "Backspace") && !typing) deleteSelected();
 });
+$("undoBtn").onclick = () => undo();
+$("redoBtn").onclick = () => redo();
 $("zoomIn").onclick = () => { state.zoom = Math.min(2, state.zoom * 1.15); applyViewport(); };
 $("zoomOut").onclick = () => { state.zoom = Math.max(0.4, state.zoom / 1.15); applyViewport(); };
 $("zoomReset").onclick = () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyViewport(); };
@@ -1209,7 +1213,26 @@ $("forkVersion").onclick = async () => {
   log(`已从历史版本复制为 ${state.def.version}，点「保存」落库`, true);
   persist(); render();
 };
-$("validate").onclick = validateAndSave;
+$("validate").onclick = async () => {
+  const result = await api("/workflow/definitions/validate", { method: "POST", body: JSON.stringify({ definition: state.def }) });
+  const issuesEl = $("issues");
+  const problems = result.body?.problems ?? [];
+  if (result.status === 200) {
+    issuesEl.innerHTML = '<span class="none">✓ 校验通过（未保存）</span>';
+    $("issueCount").textContent = "0";
+    log("校验通过（未保存）", true);
+    return;
+  }
+  issuesEl.innerHTML = "";
+  const list = problems.length > 0 ? problems.map((item) => `[${item.code}] ${item.message}`) : [String(result.body?.error?.message ?? "校验失败")];
+  for (const item of list) {
+    const line = document.createElement("div");
+    line.textContent = `• ${item}`;
+    issuesEl.append(line);
+  }
+  $("issueCount").textContent = String(list.length);
+  log(`校验失败（${list.length} 处，未保存）`, false);
+};
 $("save").onclick = validateAndSave;
 for (const [id, action] of [["publish", "publish"], ["deprecate", "deprecate"], ["archive", "archive"]]) {
   $(id).onclick = async () => {

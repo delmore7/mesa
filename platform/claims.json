@@ -2729,6 +2729,18 @@
         "verify:docs"
       ],
       "note": "listDefinitions 支持 q（key/name ilike）、status、limit(≤200)/offset；GET workflow/definitions 透传；设计器头部加搜索框（300ms 防抖）与状态筛选，清单即时刷新；门禁 194 断言（搜索/状态/分页）；E2E 27 断言（搜索+状态筛选后清单全部匹配）。"
+    },
+    {
+      "id": "L238",
+      "kind": "delivered",
+      "title": "定义纯校验端点 + 设计器验证/撤销重做按钮",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "POST workflow/definitions/validate（wfValidateDefinition 仅 validateDefinition，不落库；422 返回结构化 problems）；设计器「验证」改调纯校验（不隐式保存），头部加 ↶/↷ 撤销重做按钮；门禁 196 断言（合法 200/非法 MISSING_START 422）；E2E 29 断言（按钮撤销重做、验证显示未保存）。"
     }
   ]
 }

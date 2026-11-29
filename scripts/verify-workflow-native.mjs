@@ -1206,7 +1206,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1233,6 +1233,10 @@ try {
       const layoutFetched = await call("GET", "/api/app/wf-native/workflow/definitions/layout-flow");
       check("设计器 layout 随定义往返保存（画布坐标不丢）", layoutImported.status === 200 && layoutFetched.body?.definition?.layout?.nodes?.end?.x === 300, layoutFetched.body?.definition?.layout);
       const imported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: baseDefinition });
+      const validateOk = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: baseDefinition });
+      check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
+      const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });
+      check("POST definitions/validate：非法定义返回结构化 problems（含错误码）", validateBad.status === 422 && (validateBad.body?.problems ?? []).some((problem) => problem.code === "MISSING_START"), validateBad.body);
       const definitionsHttp = await call("GET", "/api/app/wf-native/workflow/definitions");
       const definedKeys = (definitionsHttp.body?.definitions ?? []).map((item) => item.key);
       check("GET definitions：定义清单（key/version/status/name）供设计器打开", definitionsHttp.status === 200 && definedKeys.includes("expense-approval") && (definitionsHttp.body?.definitions ?? []).every((item) => typeof item.version === "string" && typeof item.status === "string"), definitionsHttp.body?.definitions);

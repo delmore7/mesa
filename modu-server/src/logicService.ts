@@ -824,6 +824,12 @@ export class CommandService {
    * 原生工作流（N2，workflow-native.md）：定义导入/发起/待办/审批——状态落 `modu_rt.wf_*`（rt 段），
    * 受派人解析与平台 IAM 同源（createIamAssigneeResolver）。零外部依赖。
    */
+  /** 纯校验（N9：POST definitions/validate，不落库；CI/工具链/设计器「验证」共用） */
+  async wfValidateDefinition(definition: unknown): Promise<{ ok: boolean; problems: Array<{ code: string; message: string }> }> {
+    const problems = validateDefinition(definition as WfDefinition);
+    return { ok: problems.length === 0, problems };
+  }
+
   async wfImportDefinition(definition: unknown, status?: WfDefinitionStatus): Promise<{ key: string; version: string; status: WfDefinitionStatus }> {
     const problems = validateDefinition(definition as WfDefinition);
     if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));

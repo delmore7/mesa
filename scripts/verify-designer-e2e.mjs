@@ -86,6 +86,25 @@ try {
   await page.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
   await page.waitForTimeout(500);
   check("设计器页面加载（默认费用审批图）", (await page.locator("[data-node]").count()) >= 5);
+  // 头部撤销/重做按钮 + 纯校验（不保存）
+  const nodeCountBefore = await page.locator("[data-node]").count();
+  await page.locator(".edge-plus").first().click();
+  await page.locator("#insertMenu button", { hasText: "审批节点" }).click();
+  await page.waitForTimeout(300);
+  const nodeCountAfterInsert = await page.locator("[data-node]").count();
+  await page.locator("#undoBtn").click();
+  await page.waitForTimeout(300);
+  const nodeCountAfterUndo = await page.locator("[data-node]").count();
+  await page.locator("#redoBtn").click();
+  await page.waitForTimeout(300);
+  const nodeCountAfterRedo = await page.locator("[data-node]").count();
+  await page.locator("#undoBtn").click();
+  await page.waitForTimeout(300);
+  check("头部撤销/重做按钮：插入 → 撤销 → 重做", nodeCountAfterInsert > nodeCountBefore && nodeCountAfterUndo === nodeCountBefore && nodeCountAfterRedo === nodeCountAfterInsert, { nodeCountBefore, nodeCountAfterInsert, nodeCountAfterUndo, nodeCountAfterRedo });
+  await page.locator("#validate").click();
+  await page.waitForTimeout(500);
+  const validateOnlyIssues = await page.locator("#issues").innerText();
+  check("验证按钮：纯校验不保存（校验通过（未保存））", validateOnlyIssues.includes("校验通过（未保存）"), validateOnlyIssues);
 
   // 边检查器：点条件边 → 出现 MBEL 编辑（直接派发 click，避免 SVG 背景矩形拦截坐标）
   await page.evaluate(() => {
