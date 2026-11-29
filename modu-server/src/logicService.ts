@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -862,7 +862,15 @@ export class CommandService {
     return { instance, tasks, events };
   }
 
-  async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string }): Promise<{ status: string }> {
+  async wfAddSignatory(actor: string, input: { instanceId: string; userId: string }): Promise<{ taskId: string }> {
+    return addSignatory(this.db, { ...input, actor });
+  }
+
+  async wfRemoveSignatory(actor: string, input: { instanceId: string; taskId: string }): Promise<{ cancelled: boolean }> {
+    return removeSignatory(this.db, { ...input, actor });
+  }
+
+  async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string; target?: string }): Promise<{ status: string; target?: string; round?: number }> {
     const resolver = createIamAssigneeResolver(this.iam);
     return action === "approve"
       ? approveTask(this.db, { ...input, actor, resolver })

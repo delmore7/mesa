@@ -40,6 +40,10 @@ export interface WfNode {
   config?: {
     assignees?: WfAssignee[];
     mode?: "any" | "all";
+    /** 会签顺序：true = 逐人顺序审批（前一位通过后下一位才出现） */
+    sequence?: boolean;
+    /** 回退目标（驳回时允许退回的审批节点 id；缺省 = 终止实例） */
+    rejectTargets?: string[];
   };
 }
 
@@ -110,6 +114,14 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     }
     if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0)) {
       push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees`);
+    }
+    if (Array.isArray(node?.config?.rejectTargets)) {
+      for (const target of node.config!.rejectTargets!) {
+        const targetNode = nodes.find((item) => item.id === target);
+        if (!targetNode || targetNode.type !== "approval") {
+          push("INVALID_REJECT_TARGET", `节点 ${node.id} 的回退目标 ${target} 不存在或不是审批节点`);
+        }
+      }
     }
   }
   const starts = nodes.filter((node) => node.type === "start");
@@ -274,6 +286,7 @@ interface InstanceRow {
   definition_key: string;
   definition_version: string;
   initiator: string;
+  round?: number;
 }
 
 /** 从某节点推进：start/condition 选边，approval 建任务，end 完成。返回「已进入」的节点。 */
@@ -284,6 +297,7 @@ async function advanceFrom(
   fromNodeId: string,
   resolver: AssigneeResolver,
   mode: "forward" | "reject",
+  options: { skipEnter?: boolean } = {},
 ): Promise<void> {
   const nodeById = new Map(def.nodes.map((node) => [node.id, node]));
   const outgoing = def.edges.filter((edge) => edge.source === fromNodeId);
@@ -291,6 +305,28 @@ async function advanceFrom(
     await recordEvent(db, instance.id, "instance.completed", { node: fromNodeId });
     await setInstance(db, instance.id, { status: "completed", current_node: null });
     return;
+  }
+  if (options.skipEnter) {
+    const self = nodeById.get(fromNodeId)!;
+    await recordEvent(db, instance.id, "instance.node.entered", { node: self.id, type: self.type, returned: true });
+    if (self.type === "approval") {
+      const resolved: string[] = [];
+      for (const assignee of self.config?.assignees ?? []) resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
+      if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${self.id} 没有解析出任何审批人`);
+      const sequence = self.config?.sequence === true;
+      let index = 0;
+      for (const assignee of resolved) {
+        const status = sequence && index > 0 ? "waiting" : "pending";
+        await db.query(
+          `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index) values ($1,$2,$3,$4,$5,$6,$7)`,
+          [randomUUID(), instance.id, self.id, self.name, assignee, status, index],
+        );
+        index += 1;
+      }
+      await recordEvent(db, instance.id, "instance.tasks.created", { node: self.id, returned: true, assignees: resolved });
+      await setInstance(db, instance.id, { current_node: self.id });
+      return;
+    }
   }
   let nextEdge: WfEdge | undefined;
   for (const edge of outgoing) {
@@ -312,13 +348,17 @@ async function advanceFrom(
     for (const assignee of assignees) resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
     if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${next.id} 没有解析出任何审批人`);
     const mode = next.config?.mode ?? "any";
+    const sequence = next.config?.sequence === true;
+    let index = 0;
     for (const assignee of resolved) {
+      const status = sequence && index > 0 ? "waiting" : "pending";
       await db.query(
-        `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status) values ($1,$2,$3,$4,$5,'pending')`,
-        [randomUUID(), instance.id, next.id, next.name, assignee],
+        `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index) values ($1,$2,$3,$4,$5,$6,$7)`,
+        [randomUUID(), instance.id, next.id, next.name, assignee, status, index],
       );
+      index += 1;
     }
-    await recordEvent(db, instance.id, "instance.tasks.created", { node: next.id, mode, assignees: resolved });
+    await recordEvent(db, instance.id, "instance.tasks.created", { node: next.id, mode, sequence, assignees: resolved });
     await setInstance(db, instance.id, { current_node: next.id });
     return;
   }
@@ -377,11 +417,12 @@ export interface TaskRow {
   name: string;
   assignee: string;
   status: string;
+  sequence_index?: number;
 }
 
 export async function listPendingTasks(db: SqlDatabase, instanceId: string): Promise<TaskRow[]> {
   const result = await db.query<TaskRow>(
-    `select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where instance_id = $1 and status = 'pending' order by created_at`,
+    `select id, instance_id, node_id, name, assignee, status, sequence_index from modu_rt.wf_tasks where instance_id = $1 and status = 'pending' order by sequence_index, created_at`,
     [instanceId],
   );
   return result.rows;
@@ -393,11 +434,12 @@ export interface InstanceView {
   current_node: string | null;
   data: Record<string, unknown>;
   business_key: string;
+  round?: number;
 }
 
 export async function getInstance(db: SqlDatabase, instanceId: string): Promise<InstanceView | undefined> {
   const result = await db.query<InstanceView>(
-    `select id, status, current_node, data, business_key from modu_rt.wf_instances where id = $1`,
+    `select id, status, current_node, data, business_key, round from modu_rt.wf_instances where id = $1`,
     [instanceId],
   );
   return result.rows[0];
@@ -413,7 +455,7 @@ export async function listEvents(db: SqlDatabase, instanceId: string): Promise<A
 
 async function loadInstance(db: SqlDatabase, instanceId: string): Promise<InstanceRow> {
   const result = await db.query<InstanceRow>(
-    `select id, status, current_node, data, definition_key, definition_version, initiator from modu_rt.wf_instances where id = $1`,
+    `select id, status, current_node, data, definition_key, definition_version, initiator, round from modu_rt.wf_instances where id = $1`,
     [instanceId],
   );
   const row = result.rows[0];
@@ -445,7 +487,20 @@ export async function approveTask(
   await db.query(`update modu_rt.wf_tasks set status = 'approved', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
   await recordEvent(db, instance.id, "instance.task.approved", { task: row.id, node: row.node_id, actor: options.actor });
 
-  if (mode === "all") {
+  const sequence = node?.config?.sequence === true;
+  if (sequence) {
+    // 顺序会签：把同节点下一位 waiting 提升为待办；没有了才推进
+    const nextWaiting = await db.query<TaskRow>(
+      `select id from modu_rt.wf_tasks where instance_id = $1 and node_id = $2 and status = 'waiting' order by sequence_index limit 1`,
+      [instance.id, row.node_id],
+    );
+    const nextTask = nextWaiting.rows[0];
+    if (nextTask) {
+      await db.query(`update modu_rt.wf_tasks set status = 'pending' where id = $1`, [nextTask.id]);
+      await recordEvent(db, instance.id, "instance.signatory.activated", { task: nextTask.id, node: row.node_id });
+      return { status: instance.status };
+    }
+  } else if (mode === "all") {
     const remaining = await listPendingTasks(db, instance.id);
     if (remaining.length > 0) return { status: instance.status };
   } else {
@@ -459,19 +514,80 @@ export async function approveTask(
 /** 审批驳回：实例 rejected，取消全部待办 */
 export async function rejectTask(
   db: SqlDatabase,
-  options: { instanceId: string; taskId: string; actor: string; comment?: string; resolver: AssigneeResolver },
-): Promise<{ status: string }> {
+  options: { instanceId: string; taskId: string; actor: string; comment?: string; target?: string; resolver: AssigneeResolver },
+): Promise<{ status: string; target?: string; round?: number }> {
   const instance = await loadInstance(db, options.instanceId);
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
   const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
   const row = task.rows[0];
   if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
   if (row.status !== "pending") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
+  const def = await loadDefinitionFor(db, instance);
+  const node = def.nodes.find((item) => item.id === row.node_id);
+  const targets = node?.config?.rejectTargets ?? [];
+  if (options.target !== undefined) {
+    if (!targets.includes(options.target)) {
+      throw new WfNativeError("WF_REJECT_TARGET_INVALID", `节点 ${row.node_id} 不允许回退到 ${options.target}（允许：${targets.length ? targets.join(" / ") : "无，只能终止"}）`);
+    }
+    // 回退到目标审批节点：取消全部待办，轮次 +1，在目标节点重新建任务
+    await db.query(`update modu_rt.wf_tasks set status = 'rejected', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
+    await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [instance.id]);
+    const nextRound = (instance.round ?? 1) + 1;
+    await recordEvent(db, instance.id, "instance.task.rejected", { task: row.id, node: row.node_id, actor: options.actor });
+    await recordEvent(db, instance.id, "instance.returned", { from: row.node_id, to: options.target, round: nextRound, actor: options.actor });
+    await setInstance(db, instance.id, { status: "running", current_node: options.target });
+    await db.query(`update modu_rt.wf_instances set round = $2 where id = $1`, [instance.id, nextRound]);
+    const targetNode = def.nodes.find((item) => item.id === options.target)!;
+    await advanceFrom(db, { ...instance, current_node: options.target, round: nextRound }, { ...def }, targetNode.id, options.resolver, "forward", { skipEnter: true });
+    return { status: "running", target: options.target, round: nextRound };
+  }
   await db.query(`update modu_rt.wf_tasks set status = 'rejected', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
-  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status = 'pending'`, [instance.id]);
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [instance.id]);
   await recordEvent(db, instance.id, "instance.task.rejected", { task: row.id, node: row.node_id, actor: options.actor });
   await recordEvent(db, instance.id, "instance.rejected", { node: row.node_id, actor: options.actor });
   await setInstance(db, instance.id, { status: "rejected", current_node: null });
-  void options.resolver;
   return { status: "rejected" };
+}
+
+
+/** 加签：在实例当前审批节点追加一位审批人（N4） */
+export async function addSignatory(
+  db: SqlDatabase,
+  options: { instanceId: string; userId: string; actor: string },
+): Promise<{ taskId: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可加签`);
+  const nodeId = instance.current_node;
+  if (!nodeId) throw new WfNativeError("WF_NO_CURRENT_NODE", "实例没有当前节点，不可加签");
+  const def = await loadDefinitionFor(db, instance);
+  const node = def.nodes.find((item) => item.id === nodeId);
+  if (!node || node.type !== "approval") throw new WfNativeError("WF_NOT_APPROVAL_NODE", `当前节点 ${nodeId} 不是审批节点，不可加签`);
+  if (options.userId.trim() === "") throw new WfNativeError("WF_INPUT_INVALID", "userId 必填");
+  const maxIndex = await db.query<{ max: number }>(
+    `select coalesce(max(sequence_index), -1)::int as max from modu_rt.wf_tasks where instance_id = $1 and node_id = $2`,
+    [instance.id, nodeId],
+  );
+  const taskId = randomUUID();
+  await db.query(
+    `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index) values ($1,$2,$3,$4,$5,'pending',$6)`,
+    [taskId, instance.id, nodeId, node.name, options.userId, (maxIndex.rows[0]?.max ?? -1) + 1],
+  );
+  await recordEvent(db, instance.id, "instance.signatory.added", { node: nodeId, assignee: options.userId, actor: options.actor });
+  return { taskId };
+}
+
+/** 减签：取消一位尚未处理的审批人（N4） */
+export async function removeSignatory(
+  db: SqlDatabase,
+  options: { instanceId: string; taskId: string; actor: string },
+): Promise<{ cancelled: boolean }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可减签`);
+  const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status, sequence_index from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
+  const row = task.rows[0];
+  if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
+  if (row.status !== "pending" && row.status !== "waiting") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled', decided_by = $2, decided_at = now() where id = $1`, [row.id, options.actor]);
+  await recordEvent(db, instance.id, "instance.signatory.removed", { node: row.node_id, assignee: row.assignee, actor: options.actor });
+  return { cancelled: true };
 }

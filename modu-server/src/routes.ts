@@ -808,6 +808,24 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfSignatory = (service: CommandService, action: "add" | "remove"): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { userId?: string; taskId?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      if (action === "add") {
+        if (!request.body?.userId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "userId 必填" } });
+        return reply.send({ ok: true, ...(await service.wfAddSignatory(guard.actor!, { instanceId: request.params.id, userId: request.body.userId })) });
+      }
+      if (!request.body?.taskId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "taskId 必填" } });
+      return reply.send({ ok: true, ...(await service.wfRemoveSignatory(guard.actor!, { instanceId: request.params.id, taskId: request.body.taskId })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfStart = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -840,7 +858,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     }
   });
   const wfDecide = (service: CommandService, action: "approve" | "reject"): any => (async (
-    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string; comment?: string } },
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string; comment?: string; target?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const guard = await wfGuard(request, service, "modu.workflow.decide");
@@ -848,7 +866,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const taskId = request.body?.taskId;
     if (!taskId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "taskId 必填" } });
     try {
-      const result = await service.wfDecide(guard.actor!, action, { instanceId: request.params.id, taskId, comment: request.body?.comment });
+      const result = await service.wfDecide(guard.actor!, action, { instanceId: request.params.id, taskId, comment: request.body?.comment, ...(request.body?.target ? { target: request.body.target } : {}) });
       return reply.send({ ok: true, ...result });
     } catch (error) {
       if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
@@ -911,6 +929,8 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
+    wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
+    wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

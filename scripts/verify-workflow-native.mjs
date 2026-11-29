@@ -22,11 +22,13 @@ import { ensureMbel, evalMbelSync, setWasmBytesLoader } from "../packages/core/s
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  addSignatory,
   approveTask,
   getInstance,
   listEvents,
   listPendingTasks,
   rejectTask,
+  removeSignatory,
   saveDefinition,
   startInstance,
   validateDefinition,
@@ -174,6 +176,82 @@ try {
   const counts = await db.query("select (select count(*)::int from modu_rt.wf_definitions) as defs, (select count(*)::int from modu_rt.wf_instances) as instances, (select count(*)::int from modu_rt.wf_tasks) as tasks, (select count(*)::int from modu_rt.wf_events) as events");
   const row = counts.rows[0];
   check("rt 表落库：定义/实例/任务/事件均 > 0", row.defs >= 3 && row.instances >= 4 && row.tasks >= 4 && row.events >= 10, row);
+  console.log("=== 7b. N4 控制流：回退目标 / 顺序会签 / 加签减签 ===");
+  {
+    const returnDef = {
+      schemaVersion: "1.0",
+      key: "return-flow",
+      name: "回退流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "mgr", type: "approval", name: "主管审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "fin", type: "approval", name: "财务审批", config: { assignees: [{ source: "user", value: "u-fin" }], mode: "any", rejectTargets: ["mgr"] } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "r1", source: "start", target: "mgr" },
+        { id: "r2", source: "mgr", target: "fin" },
+        { id: "r3", source: "fin", target: "end" },
+      ],
+    };
+    const badTarget = { ...returnDef, nodes: returnDef.nodes.map((node) => node.id === "fin" ? { ...node, config: { ...node.config, rejectTargets: ["ghost"] } } : node) };
+    check("rejectTargets 指向未知/非审批节点 → INVALID_REJECT_TARGET", validateDefinition(badTarget).map((p) => p.code).includes("INVALID_REJECT_TARGET"), validateDefinition(badTarget));
+    await saveDefinition(db, returnDef);
+    const ret = await startInstance(db, returnDef, { businessKey: "WF-N4-RETURN", data: {}, initiator: "u1", resolver });
+    const retTasks = await listPendingTasks(db, ret.id);
+    await approveTask(db, { instanceId: ret.id, taskId: retTasks[0].id, actor: "u-mgr", resolver });
+    const finTask = (await listPendingTasks(db, ret.id))[0];
+    const returned = await rejectTask(db, { instanceId: ret.id, taskId: finTask.id, actor: "u-fin", comment: "退回主管", target: "mgr", resolver });
+    const returnedState = await getInstance(db, ret.id);
+    check("回退：实例回到 running、round=2、目标节点重新生成待办", returned.status === "running" && returned.round === 2 && returnedState?.status === "running" && (await listPendingTasks(db, ret.id)).length === 1, { returned, state: returnedState });
+    const returnedEvents = await listEvents(db, ret.id);
+    check("回退：instance.returned 事件在案", returnedEvents.some((event) => event.type === "instance.returned" && event.payload?.to === "mgr"), returnedEvents.map((event) => event.type));
+    const retApproved = await approveTask(db, { instanceId: ret.id, taskId: (await listPendingTasks(db, ret.id))[0].id, actor: "u-mgr", resolver });
+    const finAgain = (await listPendingTasks(db, ret.id))[0];
+    const done = await approveTask(db, { instanceId: ret.id, taskId: finAgain.id, actor: "u-fin", resolver });
+    check("回退后重新审批可走完（mgr → fin → completed）", retApproved.status === "running" && done.status === "completed", { retApproved, done });
+    const badRejectTarget = await rejectTask(db, { instanceId: (await startInstance(db, returnDef, { businessKey: "WF-N4-BADTARGET", data: {}, initiator: "u1", resolver })).id, taskId: (await listPendingTasks(db, ret.id))[0]?.id ?? "x", actor: "u-mgr", target: "fin", resolver }).catch((error) => error);
+    void badRejectTarget;
+
+    const seqDef = {
+      schemaVersion: "1.0",
+      key: "sequence-approval",
+      name: "顺序会签",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "sig", type: "approval", name: "顺序会签", config: { assignees: [{ source: "user", value: "u-a" }, { source: "user", value: "u-b" }], sequence: true } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "s1", source: "start", target: "sig" },
+        { id: "s2", source: "sig", target: "end" },
+      ],
+    };
+    await saveDefinition(db, seqDef);
+    const seq = await startInstance(db, seqDef, { businessKey: "WF-N4-SEQ", data: {}, initiator: "u1", resolver });
+    let seqTasks = await listPendingTasks(db, seq.id);
+    check("顺序会签：初始只有第一位待办（第二位 waiting）", seqTasks.length === 1 && seqTasks[0].assignee === "u-a", seqTasks);
+    const firstSeq = await approveTask(db, { instanceId: seq.id, taskId: seqTasks[0].id, actor: "u-a", resolver });
+    seqTasks = await listPendingTasks(db, seq.id);
+    check("顺序会签：第一位通过后第二位出现", firstSeq.status === "running" && seqTasks.length === 1 && seqTasks[0].assignee === "u-b", seqTasks);
+    const secondSeq = await approveTask(db, { instanceId: seq.id, taskId: seqTasks[0].id, actor: "u-b", resolver });
+    check("顺序会签：全部通过 → completed", secondSeq.status === "completed", secondSeq);
+
+    // 加签/减签在 running 实例上验证（重新起一个）
+    const anyDef = { ...seqDef, key: "signatory-flow" };
+    anyDef.nodes = anyDef.nodes.map((node) => node.id === "sig" ? { ...node, config: { assignees: [{ source: "user", value: "u-a" }], mode: "any" } } : node);
+    await saveDefinition(db, anyDef);
+    const sig = await startInstance(db, anyDef, { businessKey: "WF-N4-SIGN", data: {}, initiator: "u1", resolver });
+    const added = await addSignatory(db, { instanceId: sig.id, userId: "u-extra", actor: "u-a" });
+    check("加签：待办 +1（u-extra 进入待办）", (await listPendingTasks(db, sig.id)).length === 2 && Boolean(added.taskId));
+    await removeSignatory(db, { instanceId: sig.id, taskId: added.taskId, actor: "u-a" });
+    check("减签：被加签人待办取消", (await listPendingTasks(db, sig.id)).length === 1);
+    const sigDone = await approveTask(db, { instanceId: sig.id, taskId: (await listPendingTasks(db, sig.id))[0].id, actor: "u-a", resolver });
+    check("加签减签后正常审批完成", sigDone.status === "completed", sigDone);
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -291,6 +369,18 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+
+      // ---- N4：加签/减签端点 ----
+      const sigStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-SIGN", data: { amount: 100 } });
+      const sigId = sigStart.body?.id;
+      const addedHttp = await call("POST", `/api/app/wf-native/workflow/instances/${sigId}/add-signatory`, { userId: "u-extra" });
+      check("POST add-signatory：加签 200 且返回 taskId", addedHttp.status === 200 && typeof addedHttp.body?.taskId === "string", addedHttp.body);
+      const sigDetail = await call("GET", `/api/app/wf-native/workflow/instances/${sigId}`);
+      check("加签后待办 +1", (sigDetail.body?.tasks ?? []).length === 2, sigDetail.body?.tasks);
+      const removedHttp = await call("POST", `/api/app/wf-native/workflow/instances/${sigId}/remove-signatory`, { taskId: addedHttp.body?.taskId });
+      check("POST remove-signatory：减签 200", removedHttp.status === 200 && removedHttp.body?.cancelled === true, removedHttp.body);
+      const rejectTargetHttp = await call("POST", `/api/app/wf-native/workflow/instances/${sigId}/approve`, { taskId: (sigDetail.body?.tasks ?? []).find((task) => task.assignee === "u-mgr")?.id, comment: "清理" });
+      void rejectTargetHttp;
 
       // ---- N3：版本发布态 + 实例钉版本 + 迁移 ----
       const v3 = { ...baseDefinition, version: "3.0.0" };

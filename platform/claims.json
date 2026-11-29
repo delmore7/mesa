@@ -2321,6 +2321,18 @@
         "verify:docs"
       ],
       "note": "校验错误码与引擎 inspectDefinition 对齐（MISSING_START/MULTIPLE_START/MISSING_END/DUPLICATE_*/UNKNOWN_EDGE_NODE/DEAD_END/UNREACHABLE_NODE/FORWARD_CYCLE + NODE_TYPE_NOT_SUPPORTED）；定义状态机 draft→published→deprecated→archived（非法流转拒）；发起只允许 published、实例钉版本、迁移 API 校验待办节点兼容；设计器加发布/弃用/归档按钮；门禁 42 断言。"
+    },
+    {
+      "id": "L204",
+      "kind": "delivered",
+      "title": "原生工作流 N4a：回退目标/轮次、顺序会签、加签减签",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "rejectTargets（校验 INVALID_REJECT_TARGET + 回退轮次 round + instance.returned 事件 + 目标节点重建待办）；sequence 顺序会签（waiting→pending 逐位激活）；addSignatory/removeSignatory（服务方法 + HTTP 端点）；rt v4（round/sequence_index）；门禁 55 断言。N4b（并行/子流程/消息）待开工。"
     }
   ]
 }

@@ -1858,6 +1858,8 @@ async function main(): Promise<void> {
           { suffix: "workflow/instances/:id", method: "get" as const, make: (s: CommandService) => H.wfInstanceGet(s) },
           { suffix: "workflow/definitions/:key/:version/:action", method: "post" as const, make: (s: CommandService) => H.wfDefinitionLifecycle(s) },
           { suffix: "workflow/instances/:id/migrate", method: "post" as const, make: (s: CommandService) => H.wfMigrate(s) },
+          { suffix: "workflow/instances/:id/add-signatory", method: "post" as const, make: (s: CommandService) => H.wfAddSignatory(s) },
+          { suffix: "workflow/instances/:id/remove-signatory", method: "post" as const, make: (s: CommandService) => H.wfRemoveSignatory(s) },
           { suffix: "workflow/instances/:id/approve", method: "post" as const, make: (s: CommandService) => H.wfApprove(s) },
           { suffix: "workflow/instances/:id/reject", method: "post" as const, make: (s: CommandService) => H.wfReject(s) },
         ]
