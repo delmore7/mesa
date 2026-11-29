@@ -33,6 +33,9 @@ import {
   addBusinessHours,
   addComment,
   archiveInstances,
+  resumeInstance,
+  suspendInstance,
+  withdrawInstance,
   applyDataPatch,
   listInstances,
   resumeMessage,
@@ -592,6 +595,73 @@ try {
     check("归档：终态实例迁入归档表（主表删除、任务随迁）", archived.archived >= 1 && afterArchive === undefined && archivedRow.rows.length === 1 && archivedTasks.rows.length >= 1, { archived, afterArchive });
   }
 
+  console.log("=== 7i. N8 挂起/恢复/撤回/businessKey 唯一/负责人链 ===");
+  {
+    const n8Def = {
+      schemaVersion: "1.0",
+      key: "lifecycle-flow",
+      name: "生命周期",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "lc1", source: "start", target: "appr" },
+        { id: "lc2", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, n8Def);
+    const lifeRun = await startInstance(db, n8Def, { businessKey: "WF-N8-LIFE", data: {}, initiator: "u-init", resolver });
+    const suspended = await suspendInstance(db, { instanceId: lifeRun.id, actor: "u-admin", reason: "冻结" });
+    const taskWhenSuspended = (await listPendingTasks(db, lifeRun.id))[0];
+    const approveBlocked = await approveTask(db, { instanceId: lifeRun.id, taskId: taskWhenSuspended.id, actor: "u-mgr", resolver }).catch((error) => error);
+    check("挂起：状态 suspended 且审批被拒（WF_NOT_RUNNING）", suspended.status === "suspended" && approveBlocked?.code === "WF_NOT_RUNNING", String(approveBlocked));
+    const resumed = await resumeInstance(db, { instanceId: lifeRun.id, actor: "u-admin" });
+    const approveAfterResume = await approveTask(db, { instanceId: lifeRun.id, taskId: taskWhenSuspended.id, actor: "u-mgr", resolver });
+    check("恢复：running 后可继续审批 → completed", resumed.status === "running" && approveAfterResume.status === "completed", approveAfterResume);
+
+    await startInstance(db, n8Def, { businessKey: "WF-N8-DUP", data: {}, initiator: "u-init", resolver });
+    const dupError = await startInstance(db, n8Def, { businessKey: "WF-N8-DUP", data: {}, initiator: "u-init", resolver }).catch((error) => error);
+    check("businessKey 在途唯一：同定义 + 同 businessKey 在途 → WF_BUSINESS_KEY_DUPLICATE", dupError?.code === "WF_BUSINESS_KEY_DUPLICATE", String(dupError));
+
+    const withdrawRun = await startInstance(db, n8Def, { businessKey: "WF-N8-WITHDRAW", data: {}, initiator: "u-init", resolver });
+    const withdrawForbidden = await withdrawInstance(db, { instanceId: withdrawRun.id, actor: "u-intruder" }).catch((error) => error);
+    check("撤回：非发起人被拒（WF_WITHDRAW_FORBIDDEN）", withdrawForbidden?.code === "WF_WITHDRAW_FORBIDDEN", String(withdrawForbidden));
+    const withdrawn = await withdrawInstance(db, { instanceId: withdrawRun.id, actor: "u-init", reason: "不办了" });
+    check("撤回：发起人撤回 → cancelled、待办清空", withdrawn.status === "cancelled" && (await listPendingTasks(db, withdrawRun.id)).length === 0, withdrawn);
+
+    // 负责人链解析：orgUnitLeader / initiatorLeader（独立 IAM 夹具，含 org.leader）
+    const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
+    const leaderState = {
+      version: 1,
+      users: [
+        { id: "u-mgr", username: "mgr", status: "active", orgId: "o-a" },
+        { id: "u-boss", username: "boss", status: "active", orgId: "o-root" },
+        { id: "u-b", username: "b", status: "active", orgId: "o-b" },
+      ],
+      roles: [],
+      userRoles: [],
+      orgs: [
+        { id: "o-root", parentId: null, code: "root", name: "集团", orgType: "company", path: "/root/", status: "active", sort: 1, leader: "u-boss" },
+        { id: "o-a", parentId: "o-root", code: "a", name: "A", orgType: "site", path: "/root/a/", status: "active", sort: 2 },
+      ],
+    };
+    const leaderResolver = createIamAssigneeResolver({ current: () => ({ exists: true, fingerprint: "x", extended: null, state: leaderState, stale: false }) });
+    const leaderRun = await startInstance(db, {
+      ...baseDefinition,
+      key: "leader-flow",
+      nodes: baseDefinition.nodes.map((node) => node.id === "mgr" ? { ...node, config: { assignees: [{ source: "initiatorLeader" }], mode: "any" } } : node),
+    }, { businessKey: "WF-N8-LEADER", data: { amount: 100 }, initiator: "u-mgr", resolver: leaderResolver });
+    const leaderTasks = await listPendingTasks(db, leaderRun.id);
+    check("initiatorLeader：解析到发起人上级组织负责人（u-boss）", leaderTasks.length === 1 && leaderTasks[0].assignee === "u-boss", leaderTasks);
+    const orgLeader = await leaderResolver({ source: "orgUnitLeader", value: "o-root" }, { form: {}, initiator: "u-mgr" });
+    check("orgUnitLeader：组织负责人 → u-boss", JSON.stringify(orgLeader) === JSON.stringify(["u-boss"]), orgLeader);
+
+    void lifeRun;
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -759,6 +829,14 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N8：挂起/恢复/撤回 ----
+      const lifeStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-LIFE", data: { amount: 100 } });
+      const lifeIdHttp = lifeStartHttp.body?.id;
+      const suspendHttp = await call("POST", `/api/app/wf-native/workflow/instances/${lifeIdHttp}/suspend`, { reason: "HTTP 挂起" });
+      const resumeHttp = await call("POST", `/api/app/wf-native/workflow/instances/${lifeIdHttp}/resume`, {});
+      const withdrawHttp = await call("POST", `/api/app/wf-native/workflow/instances/${lifeIdHttp}/withdraw`, { reason: "HTTP 撤回" });
+      check("挂起/恢复/撤回 HTTP：suspended → running → cancelled", suspendHttp.body?.status === "suspended" && resumeHttp.body?.status === "running" && withdrawHttp.body?.status === "cancelled", { suspendHttp: suspendHttp.body, resumeHttp: resumeHttp.body, withdrawHttp: withdrawHttp.body });
 
       // ---- N7：归档端点 ----
       const archiveHttp = await call("POST", "/api/app/wf-native/workflow/admin/archive", { before: new Date(Date.now() + 86_400_000).toISOString(), limit: 50 });

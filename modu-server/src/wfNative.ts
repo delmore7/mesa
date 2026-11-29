@@ -31,6 +31,8 @@ export type WfAssignee =
   | { source: "orgUnit"; value: string }
   | { source: "formField"; field: string }
   | { source: "initiator" }
+  | { source: "orgUnitLeader"; value: string }
+  | { source: "initiatorLeader" }
   | { source: "expression"; expression: WfExpression };
 
 export interface WfNode {
@@ -777,6 +779,13 @@ export async function startInstance(
   if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
   const id = randomUUID();
   const start = def.nodes.find((node) => node.type === "start")!;
+  const duplicate = await db.query<{ id: string }>(
+    `select id from modu_rt.wf_instances where definition_key = $1 and business_key = $2 and status in ('running','suspended') limit 1`,
+    [def.key, options.businessKey],
+  );
+  if (duplicate.rows[0]) {
+    throw new WfNativeError("WF_BUSINESS_KEY_DUPLICATE", `业务键已在途：${def.key} / ${options.businessKey}（实例 ${duplicate.rows[0].id}）`);
+  }
   await db.query(
     `insert into modu_rt.wf_instances (id, definition_key, definition_version, business_key, status, data, current_node, initiator)
      values ($1,$2,$3,$4,'running',$5::jsonb,$6,$7)`,
@@ -1236,4 +1245,49 @@ export async function getArchivedInstance(
   if (instance.rows.length === 0) return { tasks: [] };
   const tasks = await db.query<Record<string, unknown>>(`select * from modu_rt.wf_tasks_archive where instance_id = $1`, [instanceId]);
   return { instance: instance.rows[0], tasks: tasks.rows };
+}
+
+
+/** 挂起（N8）：running → suspended；待办保留但不可处理 */
+export async function suspendInstance(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string; reason?: string },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可挂起`);
+  await recordEvent(db, instance.id, "instance.suspended", { actor: options.actor, ...(options.reason ? { reason: options.reason } : {}) });
+  await setInstance(db, instance.id, { status: "suspended" });
+  return { status: "suspended" };
+}
+
+/** 恢复（N8）：suspended → running */
+export async function resumeInstance(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "suspended") throw new WfNativeError("WF_NOT_SUSPENDED", `实例状态 ${instance.status}，不可恢复`);
+  await recordEvent(db, instance.id, "instance.resumed", { actor: options.actor });
+  await setInstance(db, instance.id, { status: "running" });
+  return { status: "running" };
+}
+
+/** 撤回（N8）：仅发起人；running/suspended → cancelled，清待办与分支 */
+export async function withdrawInstance(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string; reason?: string },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.initiator !== options.actor) {
+    throw new WfNativeError("WF_WITHDRAW_FORBIDDEN", "只有发起人可以撤回实例");
+  }
+  if (instance.status !== "running" && instance.status !== "suspended") {
+    throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可撤回`);
+  }
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [instance.id]);
+  await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
+  await recordEvent(db, instance.id, "instance.withdrawn", { actor: options.actor, ...(options.reason ? { reason: options.reason } : {}) });
+  await setInstance(db, instance.id, { status: "cancelled", current_node: null });
+  if (instance.parent_instance_id) await failParent(db, instance, "cancelled");
+  return { status: "cancelled" };
 }

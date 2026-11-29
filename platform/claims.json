@@ -2417,6 +2417,18 @@
         "verify:docs"
       ],
       "note": "归档：rt v8 镜像表（instances/tasks/events）+ archiveInstances 原子迁移 + POST workflow/admin/archive；能力对照：workflow-native-matrix.md 按引擎 capabilities A–G 逐项标注 ✅/❌（❌ 归入 N8：嵌套并行/负责人链/代理委托/认领池/挂起/草稿/租约/触发/DMN/businessKey 唯一性）；下线判定：原生覆盖审批主路径，引擎服务可不部署、vended 树留神谕；门禁 102 断言。"
+    },
+    {
+      "id": "L212",
+      "kind": "delivered",
+      "title": "原生工作流 N8a：挂起/恢复/撤回/businessKey 在途唯一/组织负责人链",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "suspendInstance/resumeInstance（running↔suspended，挂起期间审批 WF_NOT_RUNNING）；withdrawInstance（仅发起人 WF_WITHDRAW_FORBIDDEN，清待办/分支，子实例传导）；startInstance businessKey 在途唯一（WF_BUSINESS_KEY_DUPLICATE）；IAM 解析新增 orgUnitLeader/initiatorLeader（向上找负责人）；HTTP suspend/resume/withdraw；门禁 110 断言；矩阵同步 ✅。"
     }
   ]
 }

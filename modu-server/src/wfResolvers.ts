@@ -1,7 +1,8 @@
 /**
  * 原生工作流受派人解析（N2）：定义里的受派人声明 → 具体用户 id。
  *
- * 与 vendored 引擎六类 source 对齐（N2 首批：user / role / orgUnit / formField / initiator / expression）：
+ * 与 vendored 引擎 source 对齐（N2：user / role / orgUnit / formField / initiator / expression；
+ * N8：orgUnitLeader / initiatorLeader）：
  *  - user       直接用户 id
  *  - role       角色 code（或 id）→ 拥有该角色的用户
  *  - orgUnit    组织 id → 该组织及其下级（subtreeIds）的用户
@@ -47,6 +48,22 @@ export function createIamAssigneeResolver(iam: IamFileLoader | undefined): Assig
         const orgIds = subtreeIds(state.orgs, assignee.value);
         if (orgIds.length === 0) throw new WfAssigneeError(`组织不存在：${assignee.value}`);
         return state.users.filter((user) => user.orgId && orgIds.includes(user.orgId)).map((user) => user.id);
+      }
+      case "orgUnitLeader": {
+        const org = state.orgs.find((item) => item.id === assignee.value || item.code === assignee.value);
+        if (!org) throw new WfAssigneeError(`组织不存在：${assignee.value}`);
+        return org.leader ? [org.leader] : [];
+      }
+      case "initiatorLeader": {
+        const user = state.users.find((item) => item.id === ctx.initiator);
+        let org = user?.orgId ? state.orgs.find((item) => item.id === user.orgId) : undefined;
+        const seen = new Set<string>();
+        while (org && !seen.has(org.id)) {
+          if (org.leader) return [org.leader];
+          seen.add(org.id);
+          org = org.parentId ? state.orgs.find((item) => item.id === org!.parentId) : undefined;
+        }
+        throw new WfAssigneeError(`发起人 ${ctx.initiator} 找不到上级负责人`);
       }
       case "expression": {
         const value = evalMbelSync(assignee.expression.source, { form: ctx.form, initiator: ctx.initiator });

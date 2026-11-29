@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, terminateInstance, validateDefinition, visibleData, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, suspendInstance, terminateInstance, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -871,6 +871,18 @@ export class CommandService {
 
   async wfList(options: { businessKey?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listInstances(this.db, options);
+  }
+
+  async wfSuspend(actor: string, input: { instanceId: string; reason?: string }): Promise<{ status: string }> {
+    return suspendInstance(this.db, { ...input, actor });
+  }
+
+  async wfResume(actor: string, input: { instanceId: string }): Promise<{ status: string }> {
+    return resumeInstance(this.db, { ...input, actor });
+  }
+
+  async wfWithdraw(actor: string, input: { instanceId: string; reason?: string }): Promise<{ status: string }> {
+    return withdrawInstance(this.db, { ...input, actor });
   }
 
   /** 归档（N7）：终态实例连同任务/事件迁入归档表 */
