@@ -3018,6 +3018,18 @@
         "verify:docs"
       ],
       "note": "importEngineForm：number/textarea/select(widget/enum/checkbox) 类型映射、required/min/max/maxLength/placeholder、uiSchema sections；select 缺选项降级 text 并告警；import-engine body.form 与 definition.form 引用的区分；门禁 214 断言（assignee.json formSpec reason textarea/required/maxLength + 申请信息分区；HTTP body.form）；同时把定时触发断言对齐 15 分钟窗口起点（消除时间边界假失败）。"
+    },
+    {
+      "id": "L262",
+      "kind": "delivered",
+      "title": "引擎 settings 导入（businessCalendar/triggers 映射 + 未知项逐条告警）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "importEngineDefinition 映射 settings.businessCalendar 与 settings.triggers（webhook/schedule，非法类型丢弃），对其余键逐条 warning（initiatorRoles/allowWithdraw/withdrawPolicy）；门禁 216 断言（expense 三条未知键告警、合成 settings 映射）。"
     }
   ]
 }

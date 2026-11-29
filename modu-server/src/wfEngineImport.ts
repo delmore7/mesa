@@ -207,7 +207,21 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
   const source = raw as { key?: string; name?: string; version?: string; nodes?: EngineNode[]; edges?: EngineEdge[]; form?: unknown; settings?: unknown };
   const mappedForm = importEngineForm(form ?? source.form, warnings);
   if (source.form !== undefined && form === undefined) warnings.push("引擎 definition.form 是引用；如需表单请同时传 form 定义（import-engine body.form）");
-  if (source.settings !== undefined) warnings.push("引擎 settings 未逐项映射（业务日历/触发请在设计器里重新声明）");
+  const engineSettings = (source.settings ?? undefined) as Record<string, unknown> | undefined;
+  const settingsOut: NonNullable<WfDefinition["settings"]> = {};
+  if (engineSettings) {
+    if (engineSettings.businessCalendar === true) settingsOut.businessCalendar = true;
+    if (Array.isArray(engineSettings.triggers)) {
+      const mapped = (engineSettings.triggers as Array<{ id?: string; type?: string; everyMinutes?: number }>)
+        .filter((trigger) => trigger.type === "webhook" || trigger.type === "schedule")
+        .map((trigger) => ({ id: String(trigger.id ?? ""), type: trigger.type as "webhook" | "schedule", ...(trigger.everyMinutes ? { everyMinutes: trigger.everyMinutes } : {}) }));
+      if (mapped.length > 0) settingsOut.triggers = mapped;
+    }
+    for (const key of Object.keys(engineSettings)) {
+      if (key === "businessCalendar" || key === "triggers") continue;
+      warnings.push(`settings.${key} 未映射（原生无对应语义，需要时请在设计器/项目配置里声明）`);
+    }
+  }
   const engineNodes = Array.isArray(source.nodes) ? source.nodes : [];
   const engineEdges = Array.isArray(source.edges) ? source.edges : [];
   const approvalIds = new Set(engineNodes.filter((node) => node.type === "approval").map((node) => String(node.id ?? "")));
@@ -263,6 +277,7 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
     nodes,
     edges,
     ...(mappedForm ? { formSpec: mappedForm } : {}),
+    ...(Object.keys(settingsOut).length > 0 ? { settings: settingsOut } : {}),
   } as WfDefinition;
   const problems = validateDefinition(definition);
   return { definition, warnings, problems };

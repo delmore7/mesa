@@ -1127,6 +1127,14 @@ try {
     const assigneeDef = definitionsByFile["assignee.json#0"];
     const assigneeForm = assigneeDef?.formSpec;
     const reasonField = assigneeForm?.fields?.find((field) => field.name === "reason");
+    const expenseWarnings = warningsByFile["expense.json#0"];
+    check("导入引擎 settings：已知项映射、未知项逐条告警（initiatorRoles/allowWithdraw/withdrawPolicy）",
+      ["initiatorRoles", "allowWithdraw", "withdrawPolicy"].every((key) => expenseWarnings.some((message) => message.includes(`settings.${key}`))),
+      expenseWarnings);
+    const settingsDef = importEngineDefinition({ ...JSON.parse(fs.readFileSync(path.join(dir, "expense.json"), "utf8")).definition, settings: { businessCalendar: true, triggers: [{ id: "wh", type: "webhook" }, { id: "nightly", type: "schedule", everyMinutes: 60 }, { id: "bad", type: "cron" }] } }).definition;
+    check("导入引擎 settings：businessCalendar/triggers 映射（非法触发类型丢弃）",
+      settingsDef?.settings?.businessCalendar === true && settingsDef?.settings?.triggers?.length === 2 && settingsDef?.settings?.triggers?.[1]?.everyMinutes === 60,
+      settingsDef?.settings);
     check("导入引擎 form：jsonSchema → formSpec（widget/required/maxLength）与 uiSchema 分区",
       reasonField?.type === "textarea" && reasonField?.required === true && reasonField?.maxLength === 500 && (assigneeForm?.sections ?? []).some((section) => section.title === "申请信息" && section.fields.includes("reason")),
       { reasonField, sections: assigneeForm?.sections });
