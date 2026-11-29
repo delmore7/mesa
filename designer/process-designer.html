@@ -493,10 +493,16 @@ function renderTables() {
     whenInput.oninput = () => { rule.when = whenInput.value.trim() ? [{ schemaVersion: "1.0", source: whenInput.value }] : []; };
     const outputsInput = document.createElement("textarea");
     outputsInput.rows = 2;
+    outputsInput.style.gridColumn = "1 / -1";
     outputsInput.value = formatOutputs(rule.outputs);
     outputsInput.placeholder = "tier=vip";
     outputsInput.oninput = () => { rule.outputs = parseOutputs(outputsInput.value); syncOutputs(table); renderTables(); };
-    card.append(whenInput, outputsInput);
+    const ruleBuilder = createConditionBuilder(rule.when?.[0]?.source, (source) => {
+      rule.when = [{ schemaVersion: "1.0", source }];
+      whenInput.value = source;
+    });
+    ruleBuilder.element.style.gridColumn = "1 / -1";
+    card.append(whenInput, ruleBuilder.element, outputsInput);
     const del = document.createElement("button");
     del.className = "mini danger";
     del.textContent = "删除规则";
@@ -542,21 +548,11 @@ $("tableSave").onclick = () => {
   $("tableModal").style.display = "none";
 };
 
-function renderEdgeInspector(holder) {
-  const edge = state.def.edges.find((item) => item.id === state.selEdge);
-  holder.innerHTML = "";
-  if (!edge) return;
-  const wrap = document.createElement("div");
-  wrap.style.cssText = "display:flex;flex-direction:column;gap:6px";
-  const info = document.createElement("div");
-  info.className = "hint";
-  info.textContent = `${edge.source} → ${edge.target}`;
-  wrap.append(info);
-  // 条件构建器（字段/算子/值 → MBEL）；复杂组合仍可在下方 textarea 手写
+function createConditionBuilder(initialSource, onApply) {
   const fields = listFormFields(state.def.formSpec);
-  const parsed = parseCondition(edge.condition?.source);
-  const builder = document.createElement("div");
-  builder.style.cssText = "display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe";
+  const parsed = parseCondition(initialSource);
+  const element = document.createElement("div");
+  element.style.cssText = "display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe";
   const fieldSelect = document.createElement("select");
   const custom = document.createElement("option");
   custom.value = "__custom"; custom.textContent = fields.length ? "（自定义字段）" : "（无 formSpec 字段，手动输入）";
@@ -574,9 +570,6 @@ function renderEdgeInspector(holder) {
     if ((parsed?.op ?? ">=") === item.op) option.selected = true;
     opSelect.append(option);
   }
-  const valueInput = document.createElement("input");
-  valueInput.placeholder = "比较值";
-  valueInput.value = parsed?.value ?? "";
   const customFieldInput = document.createElement("input");
   customFieldInput.placeholder = "字段名（如 amount）";
   customFieldInput.style.display = "none";
@@ -585,9 +578,10 @@ function renderEdgeInspector(holder) {
   const syncCustomField = () => { customFieldInput.style.display = fieldSelect.value === "__custom" ? "block" : "none"; };
   fieldSelect.addEventListener("change", syncCustomField);
   syncCustomField();
-  builder.append(fieldSelect, opSelect, customFieldInput);
-  const valueRow = document.createElement("div");
-  valueRow.style.cssText = "display:flex;gap:6px;grid-column:1 / -1";
+  element.append(fieldSelect, opSelect, customFieldInput);
+  const valueInput = document.createElement("input");
+  valueInput.placeholder = "比较值";
+  valueInput.value = parsed?.value ?? "";
   valueInput.style.flex = "1";
   const valueType = document.createElement("select");
   valueType.style.width = "84px";
@@ -612,29 +606,46 @@ function renderEdgeInspector(holder) {
   previewLine.className = "hint";
   previewLine.style.gridColumn = "1 / -1";
   const fieldName = () => (fieldSelect.value === "__custom" ? customFieldInput.value.trim() : fieldSelect.value);
-  const fieldType = () => valueType.value;
   const refreshPreview = () => {
-    const generated = buildCondition(fieldName(), opSelect.value, valueInput.value, fieldType());
-    previewLine.textContent = generated ? `→ ${generated}` : "（选择字段并输入合法值后生成；数字字段只能是数字）";
+    const generated = buildCondition(fieldName(), opSelect.value, valueInput.value, valueType.value);
+    previewLine.textContent = generated ? `→ ${generated}` : "（选择字段并输入合法值后生成；数字类型只接受数字）";
     return generated;
   };
   applyButton.onclick = () => {
     const generated = refreshPreview();
     if (!generated) return;
-    beginEdit();
-    edge.condition = { schemaVersion: "1.0", dialect: "standard", source: generated };
-    edge.isDefault = false;
-    persist(); render(); renderInspector();
+    onApply(generated);
   };
   fieldSelect.addEventListener("change", refreshPreview);
   customFieldInput.addEventListener("input", refreshPreview);
   opSelect.addEventListener("change", refreshPreview);
   valueType.addEventListener("change", refreshPreview);
   valueInput.addEventListener("input", refreshPreview);
+  const valueRow = document.createElement("div");
+  valueRow.style.cssText = "display:flex;gap:6px;grid-column:1 / -1";
   valueRow.append(valueInput, valueType, applyButton);
-  builder.append(valueRow, previewLine);
+  element.append(valueRow, previewLine);
   refreshPreview();
-  wrap.append(builder);
+  return { element };
+}
+
+function renderEdgeInspector(holder) {
+  const edge = state.def.edges.find((item) => item.id === state.selEdge);
+  holder.innerHTML = "";
+  if (!edge) return;
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-direction:column;gap:6px";
+  const info = document.createElement("div");
+  info.className = "hint";
+  info.textContent = `${edge.source} → ${edge.target}`;
+  wrap.append(info);
+  const builder = createConditionBuilder(edge.condition?.source, (source) => {
+    beginEdit();
+    edge.condition = { schemaVersion: "1.0", dialect: "standard", source };
+    edge.isDefault = false;
+    persist(); render(); renderInspector();
+  });
+  wrap.append(builder.element);
 
   const condition = document.createElement("textarea");
   condition.rows = 3;

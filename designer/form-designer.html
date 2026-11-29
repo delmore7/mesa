@@ -12,6 +12,8 @@
   #fields{padding:10px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
   .field{border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .field .wide{grid-column:1 / -1;display:flex;gap:6px;align-items:center}
+  .field[draggable="true"]{cursor:grab}
+  .field.dragging{opacity:.5}
   .field label{color:var(--muted);font-size:11px;display:flex;flex-direction:column;gap:2px}
   input,select,textarea{padding:4px 7px;border:1px solid #c9cdd4;border-radius:6px;font:inherit;width:100%;background:#fff}
   textarea{resize:vertical}
@@ -98,6 +100,23 @@ function render() {
     field.type ??= "text";
     const row = document.createElement("div");
     row.className = "field";
+    row.draggable = true;
+    row.dataset.index = String(index);
+    row.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("text/plain", String(index));
+      event.dataTransfer.effectAllowed = "move";
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", () => row.classList.remove("dragging"));
+    row.addEventListener("dragover", (event) => event.preventDefault());
+    row.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const from = Number(event.dataTransfer.getData("text/plain"));
+      if (!Number.isInteger(from) || from === index) return;
+      const [moved] = spec.fields.splice(from, 1);
+      spec.fields.splice(index, 0, moved);
+      persist(); render();
+    });
     row.innerHTML = `
       <label>name<input data-i="${index}" data-k="name" value="${escapeHtml(field.name)}"></label>
       <label>显示名<input data-i="${index}" data-k="label" value="${escapeHtml(field.label ?? "")}"></label>
@@ -116,7 +135,11 @@ function render() {
         <label class="wide">maxLength<input data-i="${index}" data-k="maxLength" type="number" min="1" value="${field.maxLength ?? ""}" placeholder="可选"></label>` : ""}
       ${field.type === "select" ? `
         <label class="wide">options（每行 value=显示名）<textarea data-i="${index}" data-k="options" rows="3">${escapeHtml(optionsText(field.options))}</textarea></label>` : ""}
-      <div class="wide"><button data-del="${index}" class="mini danger">删除字段</button></div>`;
+      <div class="wide">
+        <button data-up="${index}" class="mini" ${index === 0 ? "disabled" : ""}>↑</button>
+        <button data-down="${index}" class="mini" ${index === spec.fields.length - 1 ? "disabled" : ""}>↓</button>
+        <button data-del="${index}" class="mini danger">删除字段</button>
+      </div>`;
     fieldsEl.append(row);
   });
   fieldsEl.querySelectorAll("[data-k]").forEach((input) => {
@@ -138,6 +161,18 @@ function render() {
   });
   fieldsEl.querySelectorAll("[data-del]").forEach((button) => {
     button.addEventListener("click", () => { spec.fields.splice(Number(button.dataset.del), 1); persist(); render(); });
+  });
+  const moveField = (from, to) => {
+    if (to < 0 || to >= spec.fields.length) return;
+    const [moved] = spec.fields.splice(from, 1);
+    spec.fields.splice(to, 0, moved);
+    persist(); render();
+  };
+  fieldsEl.querySelectorAll("[data-up]").forEach((button) => {
+    button.addEventListener("click", () => moveField(Number(button.dataset.up), Number(button.dataset.up) - 1));
+  });
+  fieldsEl.querySelectorAll("[data-down]").forEach((button) => {
+    button.addEventListener("click", () => moveField(Number(button.dataset.down), Number(button.dataset.down) + 1));
   });
   document.getElementById("count").textContent = `${spec.fields.length} 个字段`;
   renderPreview();

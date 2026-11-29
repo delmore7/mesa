@@ -2597,6 +2597,18 @@
         "verify:docs"
       ],
       "note": "decision-table-ops.js 纯函数（parseOutputs/formatOutputs 字面量+`=expr` 表达式、makeRule/syncOutputs 输出名汇总、validateTableModel 结构校验）；画布「决策表」按钮与决策节点「编辑决策表」打开编辑器（表 id/hitPolicy/规则条件 MBEL/键=值输出），保存前校验后写入 definition.decisionTables；资源白名单加模块；门禁 182 断言（7s 六项 + 资源路由 + 页面标记）。"
+    },
+    {
+      "id": "L227",
+      "kind": "delivered",
+      "title": "决策表规则接入条件构建器 + 表单字段拖拽/上下移排序",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "抽出 createConditionBuilder（边检查器与决策表规则共用：字段/算子/值/类型 → MBEL，实时预览）；决策表规则卡片加构建器并回填条件输入；表单设计器字段卡支持 HTML5 拖拽排序与 ↑/↓ 按钮，顺序即 formSpec.fields；门禁 182 断言（表单页面标记含 draggable；决策表 7s 保持）。"
     }
   ]
 }

@@ -1207,7 +1207,7 @@ try {
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
         designerForm.status === 200
-        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event"].every((marker) => String(designerForm.body).includes(marker)),
+        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event", 'draggable = true'].every((marker) => String(designerForm.body).includes(marker)),
         designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验
       const layoutDef = {
