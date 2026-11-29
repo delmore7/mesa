@@ -243,6 +243,28 @@ try {
   const commentLog = await page.locator("#log").innerText();
   const commentDetail = await call("GET", "/api/app/wf-native/workflow/instances/" + (await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-E2E-COMMENT")).body.instances[0].id);
   const commentEvents = (commentDetail.body?.events ?? []).filter((event) => event.type === "instance.comment" || String(event.type).includes("comment"));
+  const addSignAnswers = ["u-op"];
+  const onAddSignDialog = async (dialog) => { await dialog.accept(addSignAnswers.shift() ?? ""); };
+  page.on("dialog", onAddSignDialog);
+  await page.locator("#addSignatory").click();
+  await page.waitForTimeout(800);
+  page.off("dialog", onAddSignDialog);
+  const addSignLog = await page.locator("#log").innerText();
+  const signInstanceId = (await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-E2E-COMMENT")).body.instances[0].id;
+  const signedDetail = await call("GET", `/api/app/wf-native/workflow/instances/${signInstanceId}`);
+  const signedTask = (signedDetail.body?.tasksAll ?? []).find((task) => task.assignee === "u-op" && task.status === "pending");
+  check("加签：新任务出现在实例待办", addSignLog.includes("已加签") && signedTask !== undefined, { log: addSignLog.slice(0, 160), signedTask });
+  if (signedTask) {
+    const removeAnswers = [String(signedTask.id)];
+    const onRemoveSignDialog = async (dialog) => { await dialog.accept(removeAnswers.shift() ?? ""); };
+    page.on("dialog", onRemoveSignDialog);
+    await page.locator("#removeSignatory").click();
+    await page.waitForTimeout(800);
+    page.off("dialog", onRemoveSignDialog);
+    const afterRemove = await call("GET", `/api/app/wf-native/workflow/instances/${signInstanceId}`);
+    const removedTask = (afterRemove.body?.tasksAll ?? []).find((task) => task.id === signedTask.id);
+    check("减签：加签任务被取消", removedTask?.status === "cancelled", removedTask);
+  }
   check("实例评论：添加后事件可见", commentLog.includes("评论已添加") && commentEvents.some((event) => JSON.stringify(event).includes("金额由主管确认")), commentEvents);
 
   // ---- 撤回实例：发起 → 撤回 → 状态 cancelled ----

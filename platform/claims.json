@@ -3102,6 +3102,18 @@
         "verify:docs"
       ],
       "note": "实例面板「加评论」：需已打开实例，prompt 内容 → POST instances/:id/comments（decide 权限）→ 成功日志 + refreshInstance；评论进事件流（回放/详情）；门禁页面标记 addComment；E2E 53 断言（WF-E2E-COMMENT 评论事件含内容）。"
+    },
+    {
+      "id": "L269",
+      "kind": "delivered",
+      "title": "设计器加签/减签（add/remove-signatory，待办列表提示）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实例面板「加签」prompt 用户 id → POST add-signatory；「减签」从 state.instanceTasks pending 列表提示并 POST remove-signatory；成功日志 + refreshInstance；门禁页面标记 addSignatory/removeSignatory；E2E 55 断言（加签 u-op 任务出现、减签后 cancelled）。"
     }
   ]
 }

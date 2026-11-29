@@ -169,6 +169,8 @@
           <button class="mini" id="listInstances">实例列表</button>
           <button class="mini" id="withdrawInstance" title="发起人撤回当前实例">撤回实例</button>
           <button class="mini" id="addComment" title="给当前实例加评论">加评论</button>
+          <button class="mini" id="addSignatory" title="给当前待办加签">加签</button>
+          <button class="mini" id="removeSignatory" title="撤回加签任务">减签</button>
           <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
           <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
           <select class="mini" id="tasksStatus" title="待办状态" style="width:110px">
@@ -1733,6 +1735,7 @@ async function refreshInstance() {
   const instance = detail.body.instance;
   applyWithdrawable(instance.withdrawable);
   const tasks = detail.body.tasks ?? [];
+  state.instanceTasks = tasks;
   const tasksAll = detail.body.tasksAll ?? [];
   const events = detail.body.events ?? [];
   const runState = {};
@@ -1852,6 +1855,32 @@ function applyWithdrawable(withdrawable) {
   button.title = allowed ? "发起人撤回当前实例" : (withdrawable?.reason ?? "撤回不可用");
   button.style.opacity = allowed ? "" : "0.5";
 }
+$("addSignatory").onclick = async () => {
+  if (!state.running) { log("先发起或打开一个实例再加签", false); return; }
+  const userId = prompt("加签给用户 id（如 u-mgr）", "u-op");
+  if (!userId || userId.trim() === "") return;
+  const result = await api(`/workflow/instances/${state.running}/add-signatory`, { method: "POST", body: JSON.stringify({ userId: userId.trim() }) });
+  if (result.status !== 200) {
+    log(`加签失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  log(`已加签：${userId.trim()}（任务 ${String(result.body?.taskId).slice(0, 8)}…）`, true);
+  await refreshInstance();
+};
+$("removeSignatory").onclick = async () => {
+  if (!state.running) { log("先打开一个实例再减签", false); return; }
+  const tasks = (state.instanceTasks ?? []).filter((task) => task.status === "pending");
+  if (tasks.length === 0) { log("当前没有可减签的待办任务", false); return; }
+  const taskId = prompt(`减签任务 id（当前待办：${tasks.map((task) => `${String(task.id).slice(0, 8)}…/${task.assignee ?? "?"}`).join("，")}）`, String(tasks[0].id));
+  if (!taskId || taskId.trim() === "") return;
+  const result = await api(`/workflow/instances/${state.running}/remove-signatory`, { method: "POST", body: JSON.stringify({ taskId: taskId.trim() }) });
+  if (result.status !== 200) {
+    log(`减签失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  log(`已减签（任务 ${String(taskId).slice(0, 8)}…）`, true);
+  await refreshInstance();
+};
 $("addComment").onclick = async () => {
   if (!state.running) { log("先发起或打开一个实例再加评论", false); return; }
   const text = prompt("评论内容", "");
