@@ -2501,6 +2501,18 @@
         "verify:docs"
       ],
       "note": "rt v11 wf_dead_letters（集成耗尽写行）；requeueDeadLetter 重投失败节点（成功继续/失败再入死信），HTTP admin/dead-letters/:id/requeue；触发条件 condition（MBEL）不满足 WF_TRIGGER_CONDITION_FALSE；定时器/触发 worker 跟随平台调度 leader 单活；门禁 150 断言；矩阵同步 ✅（剩余仅 SLA 边界事件，按需）。"
+    },
+    {
+      "id": "L219",
+      "kind": "delivered",
+      "title": "流程设计器画布 v3：边插入/检查器/自动布局（交互借鉴 oct-edge-functions graphOps）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "新增 designer/graph-ops.js 纯函数图操作（insertInline/insertExclusive/insertParallel/appendBranch/collapseParallel/layeredLayout）并可单测；页面加边中点+插入菜单、节点配置检查器、自动布局+适配、缩放/平移、JSON 预览/加载、校验问题面板；门禁 159 断言（7p 直接验证图操作并用运行时校验产物；设计器页面标记断言）。"
     }
   ]
 }

@@ -77,7 +77,7 @@ modu-server（单进程）
 
 | 设计器 | 入口 | 能力 |
 | --- | --- | --- |
-| 流程设计器（画布） | `GET /api/.../workflow/designers/process` | SVG 画布：节点拖拽、加节点（审批/条件/并行/汇合/消息/结束）、连线模式、删节点/边、校验并保存、发布/弃用/归档、发起实例 + 待办审批——全部调原生工作流 API |
+| 流程设计器（画布 v3） | `GET /api/.../workflow/designers/process` | SVG 画布（零依赖）：**边中点"+"插入**（审批/条件分支/并行分支/消息/定时/集成/决策/结束）、节点拖拽、右侧**节点配置检查器**（受派人/模式/顺序会签/超时/抄送/合流/子流程/决策表）、**自动布局**、缩放/平移/适配画布、JSON 预览/加载、**校验问题面板**、发布/弃用/归档、发起与待办审批——全部调原生工作流 API |
 | 表单设计器 | `GET /api/.../workflow/designers/form` | 字段编辑（name/label/type/required）+ 实时预览 + **从定义载入 / 保存 formSpec 到定义**（运行时按 required/type 校验） |
 
 设计器产物落定义：`layout`（画布坐标，仅 UI 用途）与 `formSpec`（运行时表单 schema）随定义一起
@@ -95,3 +95,18 @@ modu-server（单进程）
 同一份清单、同一套校验/装载/生命周期，同时承载数据源 kind、流程引擎面、设计器面——kind 插件的通用性；
 声明里只写"端点/能力"，无专用接线代码——简洁性。Pro 启动器据 `flow-engine/native` 声明注入
 `MODU_WORKFLOW_NATIVE=1`；不声明 → 路由 404（零存在）。
+
+
+### 6.1 画布交互借鉴（oct-edge-functions）
+
+原生画布第二版借鉴了 `oct-edge-functions/web/src/designer/graphOps.ts` 的**图操作 + 边插入**交互
+（不在依赖上收编 AntV X6，只借语义与交互，保持零依赖）：
+
+- `designer/graph-ops.js`（纯函数、可单测）：`insertInline`（边上插节点）、`insertExclusive`
+  （条件边 + default 边的隐式 XOR）、`insertParallel`（parallel + 克隆分支 + join）、
+  `appendBranch` / `collapseParallel`（加分支 / 折叠分支并旁路孤立 join）、`layeredLayout`
+  （Kahn 拓扑分层布局，替代 dagre）。
+- 页面对应：边中点"+"插入菜单、右侧节点配置检查器、自动布局 + 适配画布、滚轮缩放/空白平移、
+  JSON 预览/加载、校验问题面板（错误按 `；` 分行）。
+- 门禁：`verify:workflow-native` 7p 段直接 import `graph-ops.js` 验证六个操作与布局产物，
+  并用运行时 `validateDefinition` 校验产物（插入/并行的图必须可直接保存）。

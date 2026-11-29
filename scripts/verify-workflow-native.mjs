@@ -991,6 +991,36 @@ try {
     check("定时触发：同窗口重扫幂等（fired=0）", again.fired === 0, again);
   }
 
+  console.log("=== 7p. 设计器图操作（零依赖；交互借鉴 oct-edge-functions graphOps） ===");
+  {
+    const ops = await import("../designer/graph-ops.js");
+    const seed = {
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [{ id: "e1", source: "start", target: "end" }],
+    };
+    const inline = ops.insertInline(seed, 0, "approval");
+    check("插入节点：A→X→B，节点 +1、边净 +1", inline.nodes.length === 3 && inline.edges.length === 2 && inline.edges.some((edge) => edge.source === "start" && edge.target === inline.focus), { nodes: inline.nodes.map((n) => n.id), edges: inline.edges });
+    const inlineValid = validateDefinition({ ...baseDefinition, nodes: inline.nodes, edges: inline.edges });
+    check("插入节点后的图通过运行时校验（无环/可达/单起点）", inlineValid.length === 0, inlineValid);
+    const exclusive = ops.insertExclusive(seed, 0, "form.amount >= 100");
+    check("条件分支：拆成条件边 + default 边（隐式 XOR）", exclusive.edges.length === 2 && exclusive.edges.some((edge) => edge.condition?.source === "form.amount >= 100") && exclusive.edges.some((edge) => edge.isDefault === true), exclusive.edges);
+    const parallel = ops.insertParallel(seed, 0);
+    check("并行分支：插入 parallel + 克隆分支 + join（终点共享则无 join）", parallel.nodes.some((n) => n.type === "parallel") && parallel.edges.filter((edge) => edge.source === "parallel").length === 2, { nodes: parallel.nodes.map((n) => n.type), edges: parallel.edges.length });
+    const parallelValid = validateDefinition({ ...baseDefinition, nodes: parallel.nodes, edges: parallel.edges });
+    check("并行分支后的图通过运行时校验", parallelValid.length === 0, parallelValid);
+    const collapsed = ops.collapseParallel(parallel, "parallel");
+    check("折叠并行：去掉 parallel/join 并直连前驱", !collapsed.nodes.some((n) => n.id === "parallel") && collapsed.edges.some((edge) => edge.source === "start"), { nodes: collapsed.nodes.map((n) => n.id), edges: collapsed.edges });
+    const appended = ops.appendBranch(parallel, "parallel");
+    check("加分支：克隆一条分支并接回 join", appended.nodes.length === parallel.nodes.length + 1, { before: parallel.nodes.length, after: appended.nodes.length });
+    const layout = ops.layeredLayout({ nodes: inline.nodes, edges: inline.edges });
+    const startY = layout.start?.y ?? 0, midY = layout[inline.focus]?.y ?? 0, endY = layout.end?.y ?? 0;
+    check("分层布局：按拓扑层级纵向排布（start < 插入节点 < end）", startY < midY && midY < endY, layout);
+    check("插入菜单声明了条件/并行/审批等入口", ops.NODE_INSERT_MENU.some((item) => item.kind === "exclusive") && ops.NODE_INSERT_MENU.some((item) => item.kind === "parallel"), ops.NODE_INSERT_MENU.map((item) => item.kind));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1095,7 +1125,10 @@ try {
     try {
       check("serve 就绪（MODU_WORKFLOW_NATIVE=1）", healthy, log.slice(-400));
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
-      check("GET designers/process：原生流程设计器页面（画布 · 零依赖）", designerProcess.status === 200 && String(designerProcess.body).includes('id="canvas"') && String(designerProcess.body).includes("连线模式"), designerProcess.status);
+      check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
+        designerProcess.status === 200
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js"].every((marker) => String(designerProcess.body).includes(marker)),
+        designerProcess.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：原生表单设计器页面（可落定义 formSpec）", designerForm.status === 200 && String(designerForm.body).includes("保存到定义") && String(designerForm.body).includes("formSpec"), designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验
