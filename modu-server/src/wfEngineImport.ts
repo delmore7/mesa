@@ -211,6 +211,11 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
   const settingsOut: NonNullable<WfDefinition["settings"]> = {};
   if (engineSettings) {
     if (engineSettings.businessCalendar === true) settingsOut.businessCalendar = true;
+    if (typeof engineSettings.allowWithdraw === "boolean") settingsOut.allowWithdraw = engineSettings.allowWithdraw;
+    if (engineSettings.withdrawPolicy === "always") settingsOut.withdrawPolicy = "always";
+    else if (engineSettings.withdrawPolicy !== undefined) {
+      warnings.push(`settings.withdrawPolicy=${String(engineSettings.withdrawPolicy)} 不支持（仅 always），已丢弃`);
+    }
     if (Array.isArray(engineSettings.initiatorRoles)) {
       const roles = engineSettings.initiatorRoles.filter((role): role is string => typeof role === "string" && role.trim() !== "");
       if (roles.length > 0) settingsOut.initiatorRoles = roles;
@@ -222,7 +227,7 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
       if (mapped.length > 0) settingsOut.triggers = mapped;
     }
     for (const key of Object.keys(engineSettings)) {
-      if (key === "businessCalendar" || key === "triggers" || key === "initiatorRoles") continue;
+      if (key === "businessCalendar" || key === "triggers" || key === "initiatorRoles" || key === "allowWithdraw" || key === "withdrawPolicy") continue;
       warnings.push(`settings.${key} 未映射（原生无对应语义，需要时请在设计器/项目配置里声明）`);
     }
   }

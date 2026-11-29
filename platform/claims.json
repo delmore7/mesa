@@ -3042,6 +3042,18 @@
         "verify:docs"
       ],
       "note": "WfDefinition.settings.initiatorRoles 校验（非空字符串数组）；wfStart 用 roleCodesFor（create 注入 IAM 快照：user→userRoles→roles code，disabled 过滤）校验，system:* 豁免，失败 WF_INITIATOR_FORBIDDEN；引擎导入映射 initiatorRoles 不再告警；门禁 217 断言（u-mgr op 被拒/u-fin fin 放行；expense settings.initiatorRoles 映射）；HTTP fixture r-fin 增加 start 权限。"
+    },
+    {
+      "id": "L264",
+      "kind": "delivered",
+      "title": "settings.allowWithdraw/withdrawPolicy 落地 + 引擎导入映射",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "settings.allowWithdraw 布尔校验、withdrawPolicy 仅 always；withdrawInstance 读定义记录，allowWithdraw=false → WF_WITHDRAW_DISABLED；引擎导入映射两者（未知 policy 告警丢弃），expense 不再产生 settings.* 告警；门禁 218 断言（撤回被拒 + 非法 policy 校验拒绝 + expense 映射）。"
     }
   ]
 }

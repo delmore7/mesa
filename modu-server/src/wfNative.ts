@@ -122,6 +122,10 @@ export interface WfDefinition {
     businessCalendar?: boolean;
     /** 发起人角色限制（N9：引擎 initiatorRoles 映射；空=不限制；system:* 不受限） */
     initiatorRoles?: string[];
+    /** 撤回开关（N9：引擎 allowWithdraw 映射；缺省允许） */
+    allowWithdraw?: boolean;
+    /** 撤回策略（N9：引擎 withdrawPolicy 映射；当前仅支持 always=运行期随时可撤回） */
+    withdrawPolicy?: "always";
     /** 触发声明（N8d）：webhook 需声明才可被外部触发；schedule 由定时器 worker 按 everyMinutes 发起 */
     triggers?: Array<{ id: string; type: "webhook" | "schedule"; everyMinutes?: number; condition?: WfExpression }>;
   };
@@ -219,6 +223,12 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
   if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  if (def?.settings?.allowWithdraw !== undefined && typeof def.settings.allowWithdraw !== "boolean") {
+    push("INVALID_SETTINGS", "settings.allowWithdraw 必须是布尔值");
+  }
+  if (def?.settings?.withdrawPolicy !== undefined && def.settings.withdrawPolicy !== "always") {
+    push("INVALID_SETTINGS", `settings.withdrawPolicy 不支持：${String(def.settings.withdrawPolicy)}（当前仅 always）`);
+  }
   if (def?.settings?.initiatorRoles !== undefined) {
     if (!Array.isArray(def.settings.initiatorRoles) || def.settings.initiatorRoles.some((role) => typeof role !== "string" || role.trim() === "")) {
       push("INVALID_SETTINGS", "settings.initiatorRoles 必须是非空字符串数组");
@@ -1643,6 +1653,10 @@ export async function withdrawInstance(
   const instance = await loadInstance(db, options.instanceId);
   if (instance.initiator !== options.actor) {
     throw new WfNativeError("WF_WITHDRAW_FORBIDDEN", "只有发起人可以撤回实例");
+  }
+  const definitionRecord = await getDefinitionRecord(db, instance.definition_key, instance.definition_version);
+  if (definitionRecord?.definition.settings?.allowWithdraw === false) {
+    throw new WfNativeError("WF_WITHDRAW_DISABLED", `定义 ${instance.definition_key} 禁止撤回（settings.allowWithdraw=false）`);
   }
   if (instance.status !== "running" && instance.status !== "suspended") {
     throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可撤回`);

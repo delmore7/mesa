@@ -1128,10 +1128,11 @@ try {
     const assigneeForm = assigneeDef?.formSpec;
     const reasonField = assigneeForm?.fields?.find((field) => field.name === "reason");
     const expenseWarnings = warningsByFile["expense.json#0"];
-    check("导入引擎 settings：initiatorRoles 映射、未知项逐条告警（allowWithdraw/withdrawPolicy）",
+    check("导入引擎 settings：initiatorRoles/allowWithdraw/withdrawPolicy 全部映射（无未知项告警）",
       JSON.stringify(definitionsByFile["expense.json#0"]?.settings?.initiatorRoles) === '["member","employee"]'
-        && ["allowWithdraw", "withdrawPolicy"].every((key) => expenseWarnings.some((message) => message.includes(`settings.${key}`)))
-        && !expenseWarnings.some((message) => message.includes("settings.initiatorRoles")),
+        && definitionsByFile["expense.json#0"]?.settings?.allowWithdraw === true
+        && definitionsByFile["expense.json#0"]?.settings?.withdrawPolicy === "always"
+        && !expenseWarnings.some((message) => message.includes("settings.")),
       { settings: definitionsByFile["expense.json#0"]?.settings, expenseWarnings });
     const settingsDef = importEngineDefinition({ ...JSON.parse(fs.readFileSync(path.join(dir, "expense.json"), "utf8")).definition, settings: { businessCalendar: true, triggers: [{ id: "wh", type: "webhook" }, { id: "nightly", type: "schedule", everyMinutes: 60 }, { id: "bad", type: "cron" }] } }).definition;
     check("导入引擎 settings：businessCalendar/triggers 映射（非法触发类型丢弃）",
@@ -1332,6 +1333,15 @@ try {
         && engineImportHttp.body?.definition?.formSpec?.fields?.[0]?.name === "amount"
         && engineImportHttp.body?.definition?.formSpec?.sections?.[0]?.title === "金额信息",
         engineImportHttp.body);
+      const withdrawGuardDef = { ...baseDefinition, key: "withdraw-guard-flow", version: "1.0.0", settings: { allowWithdraw: false } };
+      const withdrawGuardImport = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: withdrawGuardDef });
+      const withdrawGuardStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "withdraw-guard-flow", businessKey: "WF-WD-GUARD" });
+      const withdrawGuardInstance = await call("GET", `/api/app/wf-native/workflow/instances/${withdrawGuardStart.body?.id}`);
+      const withdrawGuardDeny = await call("POST", `/api/app/wf-native/workflow/instances/${withdrawGuardStart.body?.id}/withdraw`, { reason: "测试" });
+      const withdrawPolicyBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "withdraw-policy-bad", settings: { withdrawPolicy: "sometimes" } } });
+      check("settings.allowWithdraw=false：撤回被拒（WF_WITHDRAW_DISABLED）；未知 withdrawPolicy 校验拒绝",
+        withdrawGuardImport.status === 200 && withdrawGuardInstance.status === 200 && withdrawGuardDeny.status === 422 && withdrawGuardDeny.body?.error?.code === "WF_WITHDRAW_DISABLED" && withdrawPolicyBad.status === 422,
+        { deny: withdrawGuardDeny.body?.error, policy: withdrawPolicyBad.body?.problems });
       const roleGuardDef = { ...baseDefinition, key: "role-guard-flow", version: "1.0.0", settings: { initiatorRoles: ["fin"] } };
       const roleGuardImport = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: roleGuardDef });
       const roleGuardDeny = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "role-guard-flow", businessKey: "WF-ROLE-DENY" }, "u-mgr");
