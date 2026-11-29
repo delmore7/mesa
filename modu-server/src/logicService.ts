@@ -30,7 +30,7 @@ import { ensureMbel, evalMbelSync, parseFunctionsFile } from "@modu/core/mbel/br
 import { parseAutomationFile, type AutomationSpec } from "@modu/core/logic/automations.ts";
 import { parseApprovalFile, type ApprovalDef, type ApprovalStepState } from "@modu/core/logic/approvals.ts";
 import { expandRecurrenceInput, parseRecurrenceFile } from "@modu/core/logic/recurrences.ts";
-import { parseDelegationFile, type DelegationSpec } from "@modu/core/logic/delegations.ts";
+import { activeDelegationFor, parseDelegationFile, type DelegationSpec } from "@modu/core/logic/delegations.ts";
 import { validateBindingDeclarations } from "@modu/core/bindings/registry.ts";
 import type { MbelFunctions } from "@modu/core/mbel/functions.ts";
 import type {
@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, suspendInstance, terminateInstance, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -871,6 +871,18 @@ export class CommandService {
 
   async wfList(options: { businessKey?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listInstances(this.db, options);
+  }
+
+  async wfCreateDraft(actor: string, input: { definitionKey: string; version?: string; businessKey: string; data?: Record<string, unknown> }): Promise<{ id: string }> {
+    return createDraft(this.db, { ...input, initiator: actor });
+  }
+
+  async wfSubmitDraft(actor: string, instanceId: string): Promise<{ status: string }> {
+    return submitDraft(this.db, { instanceId, actor, resolver: this.wfResolver(), runtime: this.wfRuntime() });
+  }
+
+  async wfDeleteDraft(actor: string, instanceId: string): Promise<{ deleted: boolean }> {
+    return deleteDraft(this.db, { instanceId, actor });
   }
 
   async wfClaim(actor: string, input: { instanceId: string; taskId: string }): Promise<{ assignee: string; taskId: string }> {
