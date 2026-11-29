@@ -2801,6 +2801,18 @@
         "verify:docs"
       ],
       "note": "WfProblem 增加 edgeId；DUPLICATE_EDGE/UNKNOWN_EDGE_NODE 带 edgeId；设计器 focusEdge 定位连线并选中，问题行提示'点击定位连线'，边检查器内联显示该边问题；门禁 199 断言（UNKNOWN_EDGE_NODE edgeId=bad-edge）；E2E 34 断言（独立坏边页面定位与内联提示）。"
+    },
+    {
+      "id": "L244",
+      "kind": "delivered",
+      "title": "画布问题标记（节点角标 + 问题连线红色虚线）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "state.problems 驱动画布：问题节点红色虚线边框 + 右下角计数角标，问题连线红色虚线；实时/手动校验与保存失败均更新并重绘；E2E 35 断言（appr 角标=1、坏边 has-problem ≥1）；页面标记含 has-problem。"
     }
   ]
 }

@@ -377,6 +377,8 @@ try {
   await focusPage.waitForTimeout(900);
   const inspectorWarning = await focusPage.locator("#inspector").innerText();
   check("检查器内联问题：当前节点 MISSING_ASSIGNEES 提示", inspectorWarning.includes("MISSING_ASSIGNEES") && inspectorWarning.includes("审批节点 appr"), inspectorWarning.slice(0, 160));
+  const problemBadge = await focusPage.locator('[data-node="appr"] .problem-badge').count();
+  check("画布问题标记：问题节点红色角标", problemBadge === 1, problemBadge);
   // 边级问题：悬空边 → 点击问题行定位连线（独立页面，避免 addInitScript 覆盖 localStorage）
   const edgePage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await edgePage.addInitScript(() => {

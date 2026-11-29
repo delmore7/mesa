@@ -41,6 +41,10 @@
   .edge-plus{fill:#fff;stroke:var(--pri);stroke-width:1.4;cursor:pointer}
   .edge-plus-text{font:700 11px -apple-system,system-ui;fill:var(--pri);pointer-events:none}
   .edge-plus:hover{fill:#e8f0ff}
+  .node-card.has-problem{stroke:#f54a45;stroke-width:2.4;stroke-dasharray:5 3}
+  .problem-badge{fill:#f54a45}
+  .problem-badge-text{font:700 10px -apple-system,system-ui;fill:#fff;pointer-events:none}
+  .edge.has-problem{stroke:#f54a45;stroke-dasharray:4 3}
   .node-card.run-replay{stroke:#f6a700;stroke-width:3;stroke-dasharray:6 3}
   #replayBar{display:none;grid-template-columns:auto 1fr auto auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fffbef}
   #replayBar label{font-size:11px;color:var(--muted);white-space:nowrap}
@@ -430,6 +434,7 @@ async function runLiveValidate() {
   const issuesEl = $("issues");
   const problems = result.body?.problems ?? [];
   state.problems = result.status === 200 ? [] : problems;
+  render();
   if (result.status === 200) {
     issuesEl.innerHTML = '<span class="none">✓ 实时校验通过</span>';
     $("issueCount").textContent = "0";
@@ -489,7 +494,8 @@ function render() {
   for (const edge of state.def.edges) {
     const a = positions[edge.source], b = positions[edge.target];
     if (!a || !b) continue;
-    const path = el("path", { d: edgePath(a, b), class: `edge${state.selEdge === edge.id ? " sel" : ""}`, "data-edge": edge.id });
+    const edgeHasProblem = (state.problems ?? []).some((problem) => problem.edgeId === edge.id);
+    const path = el("path", { d: edgePath(a, b), class: `edge${state.selEdge === edge.id ? " sel" : ""}${edgeHasProblem ? " has-problem" : ""}`, "data-edge": edge.id });
     path.addEventListener("click", (event) => { event.stopPropagation(); state.selEdge = edge.id; state.selNode = null; state.selNodes.clear(); hideMenu(); render(); renderInspector(); });
     edgesGroup.append(path);
     const label = edge.isDefault ? "default" : edge.condition?.source ?? "";
@@ -516,7 +522,8 @@ function render() {
     const selected = state.selNode === node.id || state.selNodes.has(node.id);
     const run = state.runState[node.id];
     const runClass = run === "replay" ? " run-replay" : run === "done" ? " run-done" : run === "active" ? " run-active" : run === "rejected" ? " run-rejected" : "";
-    group.append(el("rect", { width: CARD_W, height: CARD_H, rx: 8, class: `node-card${selected ? " sel" : ""}${runClass}` }));
+    const nodeProblemCount = (state.problems ?? []).filter((problem) => problem.nodeId === node.id).length;
+    group.append(el("rect", { width: CARD_W, height: CARD_H, rx: 8, class: `node-card${selected ? " sel" : ""}${runClass}${nodeProblemCount > 0 ? " has-problem" : ""}` }));
     group.append(el("rect", { width: CARD_W, height: HEADER_H, rx: 8, class: `node-strip ${node.type}` }));
     group.append(el("rect", { width: CARD_W, height: 6, y: HEADER_H - 6, class: `node-strip ${node.type}` }));
     const tag = el("text", { x: 9, y: 14, class: "node-tag" });
@@ -528,6 +535,12 @@ function render() {
     const sub = el("text", { x: 9, y: 51, class: "node-sub" });
     sub.textContent = String(summarize(node)).slice(0, 22);
     group.append(sub);
+    if (nodeProblemCount > 0) {
+      group.append(el("circle", { cx: CARD_W - 12, cy: CARD_H - 12, r: 8, class: "problem-badge" }));
+      const problemText = el("text", { x: CARD_W - 12, y: CARD_H - 8.5, class: "problem-badge-text", "text-anchor": "middle" });
+      problemText.textContent = String(Math.min(nodeProblemCount, 9));
+      group.append(problemText);
+    }
     if (run) {
       const badgeColor = run === "done" ? "done" : run === "active" ? "active" : "rejected";
       group.append(el("circle", { cx: CARD_W - 12, cy: 12, r: 7, class: `badge-bg ${badgeColor}` }));
@@ -1282,8 +1295,10 @@ async function validateAndSave() {
 void loadVersionOptions(); void loadVersionOptions();
   } else {
     const structured = Array.isArray(result.body?.problems) ? result.body.problems : [];
+    state.problems = structured;
     if (structured.length > 0) {
       renderProblemList(issuesEl, structured, "校验失败");
+      render();
     } else {
       const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
       const parts = message.split(/[；;\n]/).filter(Boolean);
@@ -1323,6 +1338,7 @@ $("validate").onclick = async () => {
   const issuesEl = $("issues");
   const problems = result.body?.problems ?? [];
   state.problems = result.status === 200 ? [] : problems;
+  render();
   if (state.selNode) renderInspector();
   if (result.status === 200) {
     issuesEl.innerHTML = '<span class="none">✓ 校验通过（未保存）</span>';
