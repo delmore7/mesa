@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, isHistoricalVersion, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -828,6 +828,12 @@ export class CommandService {
     const problems = validateDefinition(definition as WfDefinition);
     if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
     const def = definition as WfDefinition;
+    if ((status ?? "published") !== "draft" && await isHistoricalVersion(this.db, def.key, def.version)) {
+      const existing = await getDefinitionRecord(this.db, def.key, def.version);
+      if (existing && existing.status !== "draft") {
+        throw new WfNativeError("WF_DEFINITION_IMMUTABLE", `历史版本不可覆盖：${def.key}@${def.version}（请以新版本号另存）`);
+      }
+    }
     const targetStatus: WfDefinitionStatus = status ?? "published";
     if (!WF_DEFINITION_STATUSES.includes(targetStatus)) throw new WfNativeError("WF_STATUS_INVALID", `未知定义状态：${String(status)}`);
     await saveDefinition(this.db, def, targetStatus);

@@ -529,6 +529,16 @@ export async function getDefinition(db: SqlDatabase, key: string, version?: stri
   return (await getDefinitionRecord(db, key, version))?.definition;
 }
 
+/** 历史版本不可覆盖（N9）：存在比该版本更新的定义 → 该版本只读 */
+export async function isHistoricalVersion(db: SqlDatabase, key: string, version: string): Promise<boolean> {
+  const result = await db.query<{ newer: boolean }>(
+    `select exists(select 1 from modu_rt.wf_definitions newer
+       where newer.key = $1 and newer.version <> $2 and newer.created_at > (select created_at from modu_rt.wf_definitions where key = $1 and version = $2)) as newer`,
+    [key, version],
+  );
+  return result.rows[0]?.newer === true;
+}
+
 /** 发布状态机（与引擎一致：draft → published → deprecated → archived；不允许回退/复活） */
 const WF_TRANSITIONS: Record<WfDefinitionStatus, WfDefinitionStatus[]> = {
   draft: ["published", "archived"],

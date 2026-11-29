@@ -2705,6 +2705,18 @@
         "verify:docs"
       ],
       "note": "头部版本下拉由 GET definitions?key= 填充；切换非最新 published 版本时禁用 save/publish/deprecate/archive/run 并标注历史版本只读（防止静默改写已发布版本体），切回最新恢复；save 入口加 versionLocked 守卫；E2E 25 断言（导入 1.0.1 后切 1.0.0 只读、切回可编辑）；页面标记 loadVersionOptions。"
+    },
+    {
+      "id": "L236",
+      "kind": "delivered",
+      "title": "历史版本服务端不可覆盖 + 设计器另存新版本",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "isHistoricalVersion（存在更新 created_at 的同 key 版本）+ wfImportDefinition 守卫（历史非 draft 版本覆盖 → WF_DEFINITION_IMMUTABLE；draft 豁免）；设计器历史只读时显示「另存新版本」（建议 patch+1，解锁并保存为新版本）；门禁 191 断言（篡改拒绝 + 新版本导入成功）；E2E 26 断言（另存 1.0.2 落库 published）。"
     }
   ]
 }

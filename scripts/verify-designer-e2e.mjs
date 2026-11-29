@@ -278,10 +278,18 @@ try {
   await versionPage.waitForTimeout(900);
   const historicalMeta = await versionPage.locator("#defMeta").innerText();
   const saveDisabled = await versionPage.locator("#save").isDisabled();
-  await versionPage.locator("#definitionVersion").selectOption("1.0.1");
+  const forkVisible = await versionPage.locator("#forkVersion").isVisible();
+  check("版本切换：历史版本只读且提供另存新版本", versionOptionCount >= 2 && historicalMeta.includes("历史版本只读") && saveDisabled && forkVisible, { versionOptionCount, historicalMeta, saveDisabled, forkVisible });
+  // 另存新版本：1.0.0 → 1.0.2，保存后成为新版本
+  versionPage.once("dialog", (dialog) => dialog.accept("1.0.2"));
+  await versionPage.locator("#forkVersion").click();
+  await versionPage.waitForTimeout(300);
+  const forkMeta = await versionPage.locator("#defMeta").innerText();
+  await versionPage.locator("#save").click();
   await versionPage.waitForTimeout(900);
-  const latestSaveEnabled = await versionPage.locator("#save").isEnabled();
-  check("版本切换：历史版本只读、最新版本可编辑", versionOptionCount >= 2 && historicalMeta.includes("历史版本只读") && saveDisabled && latestSaveEnabled, { versionOptionCount, historicalMeta, saveDisabled, latestSaveEnabled });
+  const defsAfterFork = await call("GET", "/api/app/wf-native/workflow/definitions?key=expense-approval");
+  const forkedVersion = (defsAfterFork.body?.definitions ?? []).find((item) => item.version === "1.0.2");
+  check("另存新版本：历史版本复制为 1.0.2 并落库", forkMeta.includes("1.0.2") && forkedVersion?.status === "published", { forkMeta, forkedVersion });
   await versionPage.close();
 
   // ---- ?def= 深链：直接载入指定定义 ----

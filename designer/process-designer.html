@@ -96,6 +96,7 @@
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
   <button id="validate">验证</button>
   <button class="primary" id="save">保存</button>
+  <button id="forkVersion" title="从当前（历史）版本另存为新版本" style="display:none">另存新版本</button>
   <button id="publish">发布</button>
   <button id="deprecate">弃用</button>
   <button id="archive">归档</button>
@@ -288,6 +289,7 @@ async function loadVersionOptions() {
       const button = $(id);
       if (button) button.disabled = state.versionLocked;
     }
+    $("forkVersion").style.display = state.versionLocked ? "inline-block" : "none";
     state.selNode = null; state.selEdge = null; state.selNodes.clear();
     state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
     $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}${state.versionLocked ? "（历史版本只读）" : ""}`;
@@ -1173,6 +1175,24 @@ void loadVersionOptions(); void loadVersionOptions();
     log(`保存失败：${message}`, false);
   }
 }
+$("forkVersion").onclick = async () => {
+  const suggested = (() => {
+    const parts = String(state.def.version).split(".");
+    if (parts.length === 3 && /^\d+$/.test(parts[2])) parts[2] = String(Number(parts[2]) + 1);
+    else parts.push("1");
+    return parts.join(".");
+  })();
+  const next = prompt("新版本号（从当前版本复制）", suggested);
+  if (!next || next.trim() === "") return;
+  if (next.trim() === state.def.version) { log("新版本号不能与当前版本相同", false); return; }
+  state.def.version = next.trim();
+  state.versionLocked = false;
+  for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
+  $("forkVersion").style.display = "none";
+  $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}（新版本）`;
+  log(`已从历史版本复制为 ${state.def.version}，点「保存」落库`, true);
+  persist(); render();
+};
 $("validate").onclick = validateAndSave;
 $("save").onclick = validateAndSave;
 for (const [id, action] of [["publish", "publish"], ["deprecate", "deprecate"], ["archive", "archive"]]) {

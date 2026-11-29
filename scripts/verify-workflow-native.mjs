@@ -1206,7 +1206,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1518,6 +1518,10 @@ try {
         ],
       };
       await call("POST", "/api/app/wf-native/workflow/definitions", { definition: v4, status: "published" });
+      const immutable = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: { ...baseDefinition, name: "被篡改的历史版本" } });
+      check("历史版本不可覆盖（有更新版本后）→ WF_DEFINITION_IMMUTABLE", immutable.status === 422 && immutable.body?.error?.code === "WF_DEFINITION_IMMUTABLE", immutable.body);
+      const forkOk = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: { ...baseDefinition, version: "9.0.0" } });
+      check("另存新版本：新版本号可正常导入", forkOk.status === 200 && forkOk.body?.version === "9.0.0", forkOk.body);
       const instanceV2 = v3Start.body?.id;
       void instanceV2;
       const incompatibleInstance = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", version: "2.0.0", businessKey: "WF-MIGRATE-BAD", data: { amount: 100 } });
