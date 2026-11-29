@@ -1948,7 +1948,10 @@ $("myTasks").onclick = async () => {
   if ($("tasksScope").value === "current" && state.def?.key) params.set("definitionKey", state.def.key);
   const status = $("tasksStatus").value;
   if (status) params.set("status", status);
+  params.set("limit", "20");
   const query = params.toString();
+  state.tasksQuery = query;
+  state.tasksOffset = 0;
   const result = await api(`/workflow/tasks${query ? `?${query}` : ""}`);
   const holder = $("instanceList");
   holder.innerHTML = "";
@@ -1970,6 +1973,44 @@ $("myTasks").onclick = async () => {
       log(`已打开待办实例 ${row.instance_id}`, true);
     };
     holder.append(button);
+  }
+  if (rows.length >= 20) {
+    const more = document.createElement("button");
+    more.className = "mini";
+    more.id = "loadMoreTasks";
+    more.style.cssText = "width:100%;margin-top:4px";
+    more.textContent = "加载更多";
+    more.onclick = async () => {
+      state.tasksOffset = (state.tasksOffset ?? 0) + 20;
+      const page = await api(`/workflow/tasks?${state.tasksQuery}&offset=${state.tasksOffset}`);
+      if (page.status !== 200) { log(`加载更多失败：${JSON.stringify(page.body?.error ?? page.body)}`, false); return; }
+      const moreRows = page.body?.tasks ?? [];
+      more.remove();
+      for (const row of moreRows) {
+        const button = document.createElement("button");
+        button.className = "mini";
+        button.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:4px";
+        button.innerHTML = `<span>${row.name}</span><span class="hint">${row.business_key} · ${row.node_id}</span>`;
+        button.onclick = async () => {
+          state.running = row.instance_id;
+          $("bizKey").value = row.business_key;
+          await refreshInstance();
+          log(`已打开待办实例 ${row.instance_id}`, true);
+        };
+        holder.append(button);
+      }
+      log(`加载更多：+${moreRows.length} 条`, true);
+      if (moreRows.length >= 20) {
+        const again = document.createElement("button");
+        again.className = "mini";
+        again.id = "loadMoreTasks";
+        again.style.cssText = "width:100%;margin-top:4px";
+        again.textContent = "加载更多";
+        again.onclick = more.onclick;
+        holder.append(again);
+      }
+    };
+    holder.append(more);
   }
   log(`我的待办：${rows.length} 条`, true);
 };

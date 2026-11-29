@@ -1276,7 +1276,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks", "tasksScope", "tasksStatus", "importEngine", "settingsModal", "withdrawInstance", "addComment", "addSignatory", "removeSignatory", "showEvents", "eventsFilter"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks", "tasksScope", "tasksStatus", "importEngine", "settingsModal", "withdrawInstance", "addComment", "addSignatory", "removeSignatory", "showEvents", "eventsFilter", "loadMoreTasks"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1416,8 +1416,11 @@ try {
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
       const tasksAllStatusHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all");
       const tasksApprovedHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=approved");
-      const tasksPageHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all&limit=1&offset=1");
-      check("GET tasks：limit/offset 分页", tasksPageHttp.status === 200 && (tasksPageHttp.body?.tasks ?? []).length <= 1, tasksPageHttp.body?.tasks?.length);
+      const tasksPage1 = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all&limit=1&offset=0");
+      const tasksPage2 = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all&limit=1&offset=1");
+      check("GET tasks：limit/offset 分页（第二页与第一页不同）",
+        tasksPage1.status === 200 && (tasksPage1.body?.tasks ?? []).length === 1 && (tasksPage2.body?.tasks ?? []).length === 1 && tasksPage1.body.tasks[0].id !== tasksPage2.body.tasks[0].id,
+        { page1: tasksPage1.body?.tasks?.[0]?.id, page2: tasksPage2.body?.tasks?.[0]?.id });
       check("GET tasks?status=：approved/all 过滤（历史任务可见）",
         tasksAllStatusHttp.status === 200 && (tasksAllStatusHttp.body?.tasks ?? []).some((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).every((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).length >= 1,
         { all: (tasksAllStatusHttp.body?.tasks ?? []).map((task) => task.status), approved: (tasksApprovedHttp.body?.tasks ?? []).length });

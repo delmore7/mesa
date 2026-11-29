@@ -3138,6 +3138,18 @@
         "verify:docs"
       ],
       "note": "eventsFilter 下拉：instance.* 归实例、包含 task 归任务、其余归其它；切换即重渲染，空结果提示；门禁页面标记 eventsFilter；E2E 57 断言（任务类仅 tasks.created、实例类含 started/comment）。"
+    },
+    {
+      "id": "L272",
+      "kind": "delivered",
+      "title": "设计器待办分页（每页 20 + 加载更多）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "我的待办请求 limit=20 并记录 query/offset；满页显示「加载更多」按钮（offset+20 追加、失败报错、仍满页则继续显示）；门禁页面标记 loadMoreTasks 且分页断言升级为「两页 id 不同」；E2E 任务数不足一页，分页仅门禁覆盖。"
     }
   ]
 }
