@@ -58,6 +58,8 @@ export interface WfNode {
     fieldPermissions?: WfFieldPermission[];
     /** 抄送（N6）：任务创建时记录抄送事件 */
     cc?: string[];
+    /** 认领池（N8b）：不预派受派人，候选人（角色/组织）自行认领 */
+    claimGroup?: { source: "role" | "orgUnit"; value: string };
     /** 集成节点：integrations.json 里的集成 id（N6b） */
     integration?: string;
     /** 集成节点入参（与 `form: instance.data` 合并） */
@@ -189,8 +191,11 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     if (!node?.type || !WF_SUPPORTED_NODE_TYPES.has(node.type)) {
       push("NODE_TYPE_NOT_SUPPORTED", `节点 ${node?.id} 类型 ${node?.type} 在 N1/N2 未实现（支持 start/approval/condition/end；并行/汇合/消息/子流程见 N4）`);
     }
-    if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0)) {
-      push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees`);
+    if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0) && !node.config?.claimGroup) {
+      push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees（或用 claimGroup 认领池）`);
+    }
+    if (node?.type === "approval" && node.config?.claimGroup && !["role", "orgUnit"].includes(node.config.claimGroup.source as string)) {
+      push("INVALID_CLAIM_GROUP", `节点 ${node.id} 的 claimGroup.source 必须是 role/orgUnit`);
     }
     if (node?.type === "parallel") {
       const out = edges.filter((edge) => edge.source === node.id).length;
@@ -711,9 +716,14 @@ async function enterNode(
       return;
     }
     case "approval": {
+      const claimGroup = node.config?.claimGroup;
       const resolved: string[] = [];
-      for (const assignee of node.config?.assignees ?? []) {
-        resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
+      if (!claimGroup) {
+        for (const assignee of node.config?.assignees ?? []) {
+          resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
+        }
+      } else {
+        resolved.push(""); // 认领池：未指派，等待候选人认领
       }
       if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${node.id} 没有解析出任何审批人`);
       const mode = node.config?.mode ?? "any";
@@ -1290,4 +1300,38 @@ export async function withdrawInstance(
   await setInstance(db, instance.id, { status: "cancelled", current_node: null });
   if (instance.parent_instance_id) await failParent(db, instance, "cancelled");
   return { status: "cancelled" };
+}
+
+
+/** 认领池认领（N8b）：候选人（role/orgUnit）认领未指派待办 */
+export async function claimTask(
+  db: SqlDatabase,
+  options: { instanceId: string; taskId: string; actor: string; resolver: AssigneeResolver },
+): Promise<{ assignee: string; taskId: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可认领`);
+  const task = await db.query<TaskRow>(
+    `select id, instance_id, node_id, name, assignee, status, sequence_index, branch_id from modu_rt.wf_tasks where id = $1 and instance_id = $2`,
+    [options.taskId, options.instanceId],
+  );
+  const row = task.rows[0];
+  if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
+  if (row.status !== "pending") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
+  if (row.assignee !== "") throw new WfNativeError("WF_TASK_ALREADY_ASSIGNED", `任务已指派给 ${row.assignee}，不可认领`);
+  const def = await loadDefinitionFor(db, instance);
+  const node = def.nodes.find((item) => item.id === row.node_id);
+  const claimGroup = node?.config?.claimGroup;
+  if (!claimGroup) throw new WfNativeError("WF_NOT_CLAIMABLE", `节点 ${row.node_id} 不是认领池任务`);
+  const candidates = await options.resolver(
+    claimGroup.source === "role"
+      ? { source: "role", value: claimGroup.value }
+      : { source: "orgUnit", value: claimGroup.value },
+    { form: instance.data, initiator: instance.initiator },
+  );
+  if (!candidates.includes(options.actor)) {
+    throw new WfNativeError("WF_CLAIM_FORBIDDEN", `${options.actor} 不在认领候选人（${claimGroup.source}:${claimGroup.value}）内`);
+  }
+  await db.query(`update modu_rt.wf_tasks set assignee = $2 where id = $1`, [row.id, options.actor]);
+  await recordEvent(db, instance.id, "instance.task.claimed", { task: row.id, node: row.node_id, actor: options.actor });
+  return { assignee: options.actor, taskId: row.id };
 }

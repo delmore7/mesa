@@ -30,7 +30,7 @@ import { ensureMbel, evalMbelSync, parseFunctionsFile } from "@modu/core/mbel/br
 import { parseAutomationFile, type AutomationSpec } from "@modu/core/logic/automations.ts";
 import { parseApprovalFile, type ApprovalDef, type ApprovalStepState } from "@modu/core/logic/approvals.ts";
 import { expandRecurrenceInput, parseRecurrenceFile } from "@modu/core/logic/recurrences.ts";
-import { activeDelegationFor, parseDelegationFile, type DelegationSpec } from "@modu/core/logic/delegations.ts";
+import { parseDelegationFile, type DelegationSpec } from "@modu/core/logic/delegations.ts";
 import { validateBindingDeclarations } from "@modu/core/bindings/registry.ts";
 import type { MbelFunctions } from "@modu/core/mbel/functions.ts";
 import type {
@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, suspendInstance, terminateInstance, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, suspendInstance, terminateInstance, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -852,7 +852,7 @@ export class CommandService {
       businessKey: input.businessKey,
       data: input.data ?? {},
       initiator: actor,
-      resolver: createIamAssigneeResolver(this.iam),
+      resolver: this.wfResolver(),
       runtime: this.wfRuntime(),
     });
   }
@@ -871,6 +871,10 @@ export class CommandService {
 
   async wfList(options: { businessKey?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listInstances(this.db, options);
+  }
+
+  async wfClaim(actor: string, input: { instanceId: string; taskId: string }): Promise<{ assignee: string; taskId: string }> {
+    return claimTask(this.db, { ...input, actor, resolver: this.wfResolver() });
   }
 
   async wfSuspend(actor: string, input: { instanceId: string; reason?: string }): Promise<{ status: string }> {
@@ -919,12 +923,31 @@ export class CommandService {
   }
 
   async wfMessage(actor: string, input: { instanceId: string; message?: string }): Promise<{ resumed: boolean; node?: string }> {
-    return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam), runtime: this.wfRuntime() });
+    return resumeMessage(this.db, { ...input, actor, resolver: this.wfResolver(), runtime: this.wfRuntime() });
   }
 
   /** N5 定时器：扫描到期待办并按 timeoutAction 处理（HTTP / 内部 worker 共用） */
   async wfRunTimers(actor = "system:timer"): Promise<TimerRunResult> {
-    return runTimers(this.db, { resolver: createIamAssigneeResolver(this.iam), actor, runtime: this.wfRuntime() });
+    return runTimers(this.db, { resolver: this.wfResolver(), actor, runtime: this.wfRuntime() });
+  }
+
+  /** 原生工作流受派人解析（N8b：叠加代理委托——委托窗口内由代理人接单） */
+  private wfResolver(): AssigneeResolver {
+    const base = createIamAssigneeResolver(this.iam);
+    return async (assignee, ctx) => {
+      const users = await base(assignee, ctx);
+      const now = Date.now();
+      return users.map((userId) => {
+        // 代理委托：from 在窗口内的任务改派给 to（activeDelegationFor 用于「我是谁的代表」，这里按 from 查）
+        const delegation = this.delegations.find((item) => {
+          if (item.from !== userId) return false;
+          const starts = item.startsAt ? Date.parse(item.startsAt) : Number.NEGATIVE_INFINITY;
+          const ends = item.endsAt ? Date.parse(item.endsAt) : Number.POSITIVE_INFINITY;
+          return starts <= now && now <= ends;
+        });
+        return delegation ? delegation.to : userId;
+      });
+    };
   }
 
   /** 原生工作流的运行时注入（集成执行：按 integrations.json 的 id 取 spec → 同一 HTTP runner） */
@@ -964,7 +987,7 @@ export class CommandService {
   }
 
   async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string; target?: string; dataPatch?: Record<string, unknown> }): Promise<{ status: string; target?: string; round?: number }> {
-    const resolver = createIamAssigneeResolver(this.iam);
+    const resolver = this.wfResolver();
     if (input.dataPatch && Object.keys(input.dataPatch).length > 0) {
       const task = await this.db.query<{ node_id: string }>(`select node_id from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [input.taskId, input.instanceId]);
       const nodeId = task.rows[0]?.node_id;

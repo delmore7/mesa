@@ -24,6 +24,7 @@ import path from "node:path";
 import {
   addSignatory,
   approveTask,
+  claimTask,
   getInstance,
   listEvents,
   listPendingTasks,
@@ -662,6 +663,37 @@ try {
     void lifeRun;
   }
 
+  console.log("=== 7j. N8b 认领池 ===");
+  {
+    const claimResolver = async (assignee) => (assignee.source === "role" ? ["u-c1", "u-c2"] : []);
+    const claimDef = {
+      schemaVersion: "1.0",
+      key: "claim-flow",
+      name: "认领流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "pool", type: "approval", name: "认领审批", config: { claimGroup: { source: "role", value: "finance" } } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "cl1", source: "start", target: "pool" },
+        { id: "cl2", source: "pool", target: "end" },
+      ],
+    };
+    await saveDefinition(db, claimDef);
+    const claimRun = await startInstance(db, claimDef, { businessKey: "WF-N8B-CLAIM", data: {}, initiator: "u-init", resolver: claimResolver });
+    const poolTask = (await listPendingTasks(db, claimRun.id))[0];
+    check("认领池：进入节点生成未指派待办（assignee 空）", poolTask?.assignee === "", poolTask);
+    const outsider = await claimTask(db, { instanceId: claimRun.id, taskId: poolTask.id, actor: "u-x", resolver: claimResolver }).catch((error) => error);
+    check("认领池：非候选人认领被拒（WF_CLAIM_FORBIDDEN）", outsider?.code === "WF_CLAIM_FORBIDDEN", String(outsider));
+    const claimed = await claimTask(db, { instanceId: claimRun.id, taskId: poolTask.id, actor: "u-c1", resolver: claimResolver });
+    const claimedAgain = await claimTask(db, { instanceId: claimRun.id, taskId: poolTask.id, actor: "u-c2", resolver: claimResolver }).catch((error) => error);
+    check("认领池：候选人认领成功、重复认领被拒", claimed.assignee === "u-c1" && claimedAgain?.code === "WF_TASK_ALREADY_ASSIGNED", { claimed, claimedAgain: String(claimedAgain) });
+    const claimDone = await approveTask(db, { instanceId: claimRun.id, taskId: poolTask.id, actor: "u-c1", resolver: claimResolver });
+    check("认领后审批 → completed", claimDone.status === "completed", claimDone);
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -714,17 +746,22 @@ try {
       users: [
         { id: "u-mgr", username: "mgr", status: "active", orgId: "o-a" },
         { id: "u-fin", username: "fin", status: "active", orgId: "o-a" },
+        { id: "u-deleg", username: "deleg", status: "active", orgId: "o-a" },
+        { id: "u-extra", username: "extra", status: "active", orgId: "o-a" },
+        { id: "u-op", username: "op", status: "active", orgId: "o-a" },
       ],
-      roles: [{ id: "r-op", code: "op", name: "操作" }],
-      userRoles: [{ userId: "u-mgr", roleId: "r-op" }],
+      roles: [{ id: "r-op", code: "op", name: "操作" }, { id: "r-fin", code: "fin", name: "财务" }],
+      userRoles: [{ userId: "u-mgr", roleId: "r-op" }, { userId: "u-op", roleId: "r-op" }, { userId: "u-fin", roleId: "r-fin" }],
       orgs: [{ id: "o-a", parentId: null, code: "a", name: "A", orgType: "site", path: "/a/", status: "active", sort: 1 }],
       rolePermissions: [
         { roleId: "r-op", permissionCode: "modu.workflow.define", dataScope: "tenant" },
         { roleId: "r-op", permissionCode: "modu.workflow.read", dataScope: "tenant" },
         { roleId: "r-op", permissionCode: "modu.workflow.start", dataScope: "tenant" },
         { roleId: "r-op", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
+        { roleId: "r-fin", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
       ],
     }));
+    writeFileSync(path.join(modu, "delegations.json"), JSON.stringify({ delegations: [{ version: 1, id: "d-deleg", from: "u-deleg", to: "u-extra" }] }, null, 2));
     writeFileSync(path.join(tmp, "apps.json"), JSON.stringify({ apps: [{ app: "wf-native", dir: project }] }, null, 2));
     const port = 38300 + (process.pid % 120);
     const child = spawn(process.execPath, ["--no-warnings", path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "modu-server", "src", "cli.ts"), "serve"], {
@@ -829,6 +866,46 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N8b：代理委托 + 认领池 ----
+      const delegDef = {
+        schemaVersion: "1.0", key: "deleg-flow", name: "委托流程", version: "1.0.0",
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "appr", type: "approval", name: "委托审批", config: { assignees: [{ source: "user", value: "u-deleg" }], mode: "any" } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "dg1", source: "start", target: "appr" },
+          { id: "dg2", source: "appr", target: "end" },
+        ],
+      };
+      const claimGroupDef = {
+        schemaVersion: "1.0", key: "claim-group-flow", name: "认领组流程", version: "1.0.0",
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "pool", type: "approval", name: "认领池", config: { claimGroup: { source: "role", value: "op" } } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "cg1", source: "start", target: "pool" },
+          { id: "cg2", source: "pool", target: "end" },
+        ],
+      };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: delegDef });
+      const delegStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "deleg-flow", businessKey: "WF-HTTP-DELEG", data: {} });
+      const delegDetail = await call("GET", `/api/app/wf-native/workflow/instances/${delegStart.body?.id}`);
+      const delegTask = (delegDetail.body?.tasks ?? [])[0];
+      check("代理委托：委托窗口内任务落到代理人（u-extra）", delegTask?.assignee === "u-extra", delegTask);
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: claimGroupDef });
+      const claimStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "claim-group-flow", businessKey: "WF-HTTP-CLAIM", data: {} });
+      const claimDetail = await call("GET", `/api/app/wf-native/workflow/instances/${claimStart.body?.id}`);
+      const claimTaskRow = (claimDetail.body?.tasks ?? [])[0];
+      const uFinClaim = await fetch(`http://127.0.0.1:${port}/api/app/wf-native/workflow/instances/${claimStart.body?.id}/claim`, { method: "POST", headers: { "content-type": "application/json", "x-modu-actor": "u-fin" }, body: JSON.stringify({ taskId: claimTaskRow?.id }) });
+      const uFinClaimBody = await uFinClaim.json();
+      check("认领池：候选人外（u-fin 无 op 角色）认领被拒", uFinClaim.status === 422 && uFinClaimBody?.error?.code === "WF_CLAIM_FORBIDDEN", uFinClaimBody);
+      const allowedClaim = await call("POST", `/api/app/wf-native/workflow/instances/${claimStart.body?.id}/claim`, { taskId: claimTaskRow?.id });
+      check("认领池：候选人（u-mgr 有 op 角色）认领成功", allowedClaim.status === 200 && allowedClaim.body?.assignee === "u-mgr", allowedClaim.body);
 
       // ---- N8：挂起/恢复/撤回 ----
       const lifeStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-LIFE", data: { amount: 100 } });

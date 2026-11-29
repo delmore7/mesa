@@ -2429,6 +2429,18 @@
         "verify:docs"
       ],
       "note": "suspendInstance/resumeInstance（running↔suspended，挂起期间审批 WF_NOT_RUNNING）；withdrawInstance（仅发起人 WF_WITHDRAW_FORBIDDEN，清待办/分支，子实例传导）；startInstance businessKey 在途唯一（WF_BUSINESS_KEY_DUPLICATE）；IAM 解析新增 orgUnitLeader/initiatorLeader（向上找负责人）；HTTP suspend/resume/withdraw；门禁 110 断言；矩阵同步 ✅。"
+    },
+    {
+      "id": "L213",
+      "kind": "delivered",
+      "title": "原生工作流 N8b：代理委托 + 认领池",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "代理委托：wfResolver 按 .modu/delegations.json 的 from + 时间窗把任务改派给代理人（所有原生工作流入口共用）；认领池：节点 claimGroup{role|orgUnit} 生成未指派待办，claimTask 校验候选人成员（WF_CLAIM_FORBIDDEN）与重复认领（WF_TASK_ALREADY_ASSIGNED），HTTP POST instances/:id/claim；门禁 117 断言；矩阵同步 ✅。"
     }
   ]
 }

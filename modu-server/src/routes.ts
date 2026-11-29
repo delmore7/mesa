@@ -903,6 +903,20 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfClaim = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    if (!request.body?.taskId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "taskId 必填" } });
+    try {
+      return reply.send({ ok: true, ...(await service.wfClaim(guard.actor!, { instanceId: request.params.id, taskId: request.body.taskId })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfLifecycle = (service: CommandService, action: "suspend" | "resume" | "withdraw"): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { reason?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1058,6 +1072,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
     wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
+    wfClaim,
     wfSuspend: (s: CommandService) => wfLifecycle(s, "suspend"),
     wfResume: (s: CommandService) => wfLifecycle(s, "resume"),
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
