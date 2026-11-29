@@ -108,6 +108,7 @@
   <button id="jsonPreview">JSON 预览</button>
   <button id="exportJson">导出 JSON</button>
   <button id="saveAsNew">另存为新定义</button>
+  <button class="primary" id="newFromTemplate">新建流程</button>
   <button id="loadJson">加载 JSON</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
   <button id="validate">验证</button>
@@ -187,6 +188,15 @@
   </section>
 </main>
 <div id="modal"><div class="card"><div class="head"><strong>定义 JSON</strong><button class="mini" id="modalClose">关闭</button></div><pre id="modalBody"></pre></div></div>
+<div id="templateModal" style="position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:70">
+  <div style="background:#fff;border-radius:12px;width:min(720px,92vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)">
+      <strong style="flex:1">从模板新建流程</strong>
+      <button class="mini" id="templateClose">关闭</button>
+    </div>
+    <div id="templateList" style="padding:12px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+  </div>
+</div>
 <div id="tableModal" style="position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:60">
   <div style="background:#fff;border-radius:12px;width:min(980px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden">
     <div class="head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)">
@@ -381,6 +391,95 @@ async function loadVersionOptions() {
 }
 
 let definitionSearchTimer = null;
+const WF_TEMPLATES = [
+  {
+    id: "expense", title: "费用审批", description: "主管审批 → 金额条件 → 财务审批（含条件边示例）",
+    build: () => JSON.parse(JSON.stringify(DEFAULT_DEF)),
+  },
+  {
+    id: "leave", title: "请假审批", description: "主管审批 → HR 备案审批 → 结束（顺序会签模型）",
+    build: () => ({
+      schemaVersion: "1.0", key: "leave-approval", name: "请假审批", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "mgr", type: "approval", name: "主管审批", config: { assignees: [{ source: "initiatorLeader" }], mode: "any" } },
+        { id: "hr", type: "approval", name: "HR 备案", config: { assignees: [{ source: "role", value: "hr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "l1", source: "start", target: "mgr" },
+        { id: "l2", source: "mgr", target: "hr" },
+        { id: "l3", source: "hr", target: "end" },
+      ],
+    }),
+  },
+  {
+    id: "contract", title: "合同会签", description: "法务 + 财务并行会签 → 汇合 → 负责人审批（并行/汇合示例）",
+    build: () => ({
+      schemaVersion: "1.0", key: "contract-approval", name: "合同审批", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "fork", type: "parallel", name: "并行会签" },
+        { id: "legal", type: "approval", name: "法务审批", config: { assignees: [{ source: "role", value: "legal" }], mode: "any" } },
+        { id: "finance", type: "approval", name: "财务审批", config: { assignees: [{ source: "role", value: "finance" }], mode: "any" } },
+        { id: "join", type: "join", name: "汇合", config: { joinMode: "all" } },
+        { id: "boss", type: "approval", name: "负责人审批", config: { assignees: [{ source: "initiatorLeader" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "c1", source: "start", target: "fork" },
+        { id: "c2", source: "fork", target: "legal" },
+        { id: "c3", source: "fork", target: "finance" },
+        { id: "c4", source: "legal", target: "join" },
+        { id: "c5", source: "finance", target: "join" },
+        { id: "c6", source: "join", target: "boss" },
+        { id: "c7", source: "boss", target: "end" },
+      ],
+    }),
+  },
+];
+function renderTemplates() {
+  const list = $("templateList");
+  list.innerHTML = "";
+  for (const template of WF_TEMPLATES) {
+    const card = document.createElement("button");
+    card.className = "mini";
+    card.style.cssText = "text-align:left;padding:12px;border-color:var(--line)";
+    const title = document.createElement("div");
+    title.style.cssText = "font-weight:600;margin-bottom:4px";
+    title.textContent = template.title;
+    const desc = document.createElement("div");
+    desc.className = "hint";
+    desc.textContent = template.description;
+    card.append(title, desc);
+    card.onclick = async () => {
+      const def = template.build();
+      const key = prompt("新流程 key", def.key);
+      if (!key || key.trim() === "") return;
+      def.key = key.trim();
+      def.layout = { nodes: layeredLayout(def) };
+      $("templateModal").style.display = "none";
+      const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: def }) });
+      if (result.status !== 200) {
+        log(`从模板新建失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+        return;
+      }
+      state.def = def;
+      state.versionLocked = false;
+      for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
+      $("defMeta").textContent = `${def.name} · ${def.key}@${def.version}`;
+      state.selNode = null; state.selEdge = null; state.selNodes.clear();
+      state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
+      persist(); render(); renderInspector(); fitView();
+      void loadDefinitionOptions(); void loadVersionOptions();
+      log(`已从模板「${template.title}」创建 ${def.key}@${def.version}`, true);
+    };
+    list.append(card);
+  }
+}
+$("newFromTemplate").onclick = () => { renderTemplates(); $("templateModal").style.display = "flex"; };
+$("templateClose").onclick = () => { $("templateModal").style.display = "none"; };
+
 async function loadDefinitionOptions() {
   const q = ($("definitionSearch").value || "").trim();
   const status = $("definitionStatus").value;

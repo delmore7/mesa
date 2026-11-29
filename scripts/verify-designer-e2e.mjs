@@ -253,13 +253,27 @@ try {
   await formPage.screenshot({ path: path.join(root, "design/designer-screenshots/form-designer-v2.png") });
   await formPage.close();
 
+  // ---- 从模板新建流程（合同会签：并行 + 汇合） ----
+  await page.locator("#newFromTemplate").click();
+  await page.waitForTimeout(200);
+  const templateCards = await page.locator("#templateList button").count();
+  const templateAnswers = ["contract-e2e"];
+  const onTemplateDialog = async (dialog) => { await dialog.accept(templateAnswers.shift() ?? ""); };
+  page.on("dialog", onTemplateDialog);
+  await page.locator("#templateList button").filter({ hasText: "合同会签" }).click();
+  await page.waitForTimeout(1000);
+  page.off("dialog", onTemplateDialog);
+  const templateDef = await call("GET", "/api/app/wf-native/workflow/definitions/contract-e2e");
+  const templateNodes = (templateDef.body?.definition?.nodes ?? []).map((node) => node.type);
+  check("从模板新建：合同会签模板含并行/汇合节点并落库", templateCards === 3 && templateNodes.includes("parallel") && templateNodes.includes("join") && templateDef.status === 200, { templateCards, templateNodes });
+
   // ---- 导出 JSON / 另存为新定义 ----
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.locator("#exportJson").click(),
   ]);
   const downloadName = download.suggestedFilename();
-  check("导出 JSON：下载文件名含 key@version", downloadName.includes("expense-approval@") && downloadName.endsWith(".json"), downloadName);
+  check("导出 JSON：下载文件名为 <key>@<version>.json", /^[^@/]+@[^@/]+\.json$/.test(downloadName), downloadName);
 
   const copyAnswers = ["expense-approval-copy", "1.0.0"];
   const onCopyDialog = async (dialog) => { await dialog.accept(copyAnswers.shift() ?? ""); };

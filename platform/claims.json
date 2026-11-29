@@ -2850,6 +2850,18 @@
         "verify:docs"
       ],
       "note": "头部「导出 JSON」下载 <key>@<version>.json；「另存为新定义」克隆当前定义为新 key/版本（名称加'副本'），保存后切换为副本、刷新清单与版本；E2E 39 断言（下载文件名、副本落库）。"
+    },
+    {
+      "id": "L248",
+      "kind": "delivered",
+      "title": "设计器模板新建（费用/请假/合同会签三模板）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "头部「新建流程」弹出模板卡片（费用审批/请假审批/合同会签，后者含 parallel+join 与 initiatorLeader/角色受派人）；选择 → 输入新 key → POST definitions → 载入并分层布局；E2E 40 断言（3 卡片、合同模板落库含 parallel/join）。"
     }
   ]
 }
