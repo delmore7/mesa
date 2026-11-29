@@ -1206,7 +1206,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1217,7 +1217,7 @@ try {
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
         designerForm.status === 200
-        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event", 'draggable = true', "addSection", "renderSections"].every((marker) => String(designerForm.body).includes(marker)),
+        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event", 'draggable = true', "addSection", "renderSections", "defParam"].every((marker) => String(designerForm.body).includes(marker)),
         designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验
       const layoutDef = {

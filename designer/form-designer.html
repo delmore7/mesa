@@ -74,6 +74,8 @@
 <script type="module">
 const params = new URLSearchParams(location.search);
 const appId = params.get("app") || "";
+const defParam = params.get("def") || "";
+const versionParam = params.get("version") || "";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const DEFAULT = {
   version: 1,
@@ -370,6 +372,12 @@ document.getElementById("save").addEventListener("click", async () => {
   }
 });
 render();
+if (defParam) {
+  const keyInput = document.getElementById("defKey");
+  keyInput.value = defParam;
+  if (versionParam) document.getElementById("defVersion").value = versionParam;
+  document.getElementById("load").click();
+}
 </script>
 </body>
 </html>

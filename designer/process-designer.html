@@ -109,6 +109,7 @@
   <button id="exportJson">导出 JSON</button>
   <button id="saveAsNew">另存为新定义</button>
   <button class="primary" id="newFromTemplate">新建流程</button>
+  <button id="openFormDesigner" title="打开该定义的表单设计器">表单设计</button>
   <button id="loadJson">加载 JSON</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
   <button id="validate">验证</button>
@@ -478,6 +479,13 @@ function renderTemplates() {
   }
 }
 $("newFromTemplate").onclick = () => { renderTemplates(); $("templateModal").style.display = "flex"; };
+$("openFormDesigner").onclick = () => {
+  const url = new URL(location.href);
+  url.pathname = url.pathname.replace(/process$/, "form");
+  url.searchParams.set("def", state.def?.key ?? "");
+  if (state.def?.version) url.searchParams.set("version", state.def.version);
+  window.open(url.toString(), "_blank");
+};
 $("templateClose").onclick = () => { $("templateModal").style.display = "none"; };
 
 async function loadDefinitionOptions() {

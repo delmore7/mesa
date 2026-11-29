@@ -267,6 +267,20 @@ try {
   const templateNodes = (templateDef.body?.definition?.nodes ?? []).map((node) => node.type);
   check("从模板新建：合同会签模板含并行/汇合节点并落库", templateCards === 3 && templateNodes.includes("parallel") && templateNodes.includes("join") && templateDef.status === 200, { templateCards, templateNodes });
 
+  // ---- 表单设计器跳转（携带 def 上下文并自动载入） ----
+  const [formPopup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.locator("#openFormDesigner").click(),
+  ]);
+  await formPopup.waitForLoadState("networkidle");
+  const popupUrl = formPopup.url();
+  await formPopup.evaluate(() => localStorage.setItem("modu-actor", "u-fin"));
+  await formPopup.reload({ waitUntil: "networkidle" });
+  await formPopup.waitForTimeout(900);
+  const popupIssues = await formPopup.locator("#issues").innerText();
+  check("表单设计器跳转：URL 携带 def 并自动载入", popupUrl.includes("def=contract-e2e") && popupUrl.includes("/designers/form") && popupIssues.includes("已载入定义"), { popupUrl, popupIssues: popupIssues.slice(0, 120) });
+  await formPopup.close();
+
   // ---- 导出 JSON / 另存为新定义 ----
   const [download] = await Promise.all([
     page.waitForEvent("download"),

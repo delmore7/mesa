@@ -2862,6 +2862,18 @@
         "verify:docs"
       ],
       "note": "头部「新建流程」弹出模板卡片（费用审批/请假审批/合同会签，后者含 parallel+join 与 initiatorLeader/角色受派人）；选择 → 输入新 key → POST definitions → 载入并分层布局；E2E 40 断言（3 卡片、合同模板落库含 parallel/join）。"
+    },
+    {
+      "id": "L249",
+      "kind": "delivered",
+      "title": "流程设计器 ⇄ 表单设计器互跳（携 def/version 自动载入）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "流程设计器「表单设计」新窗口打开 form 设计器（pathname process→form + ?def=&version=）；表单页读取 defParam 自动填 key/版本并触发载入；门禁页面标记（process: openFormDesigner；form: defParam）；E2E 41 断言（popup URL 携带 def=contract-e2e 且自动载入成功）。"
     }
   ]
 }
