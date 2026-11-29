@@ -5,7 +5,7 @@
  * 接 IAM 后换成 casbin enforce）。铁律 2：写库只发生在 modu 自有库（PGlite）。
  * 集成调用：唯一的真实外部 I/O 通道（§3.4.10），凭据只存引用名、由本进程 env 解析。
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { appDataDirOf } from "./backup.ts";
@@ -843,6 +843,28 @@ export class CommandService {
       }
     }
     return out;
+  }
+
+  /** 保存项目模板（N9：把当前定义快照写入 .modu/workflow-templates/<key>.json；已存在需 overwrite） */
+  async wfSaveTemplate(definition: unknown, options: { overwrite?: boolean } = {}): Promise<{ file: string }> {
+    if (!this.projectDir) throw new WfNativeError("WF_PROJECT_MISSING", "当前服务没有项目目录，无法保存模板");
+    const problems = validateDefinition(definition as WfDefinition);
+    if (problems.length > 0) {
+      throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"), problems);
+    }
+    const def = definition as WfDefinition;
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(def.key)) throw new WfNativeError("WF_INPUT_INVALID", `定义 key 不能用作模板文件名：${def.key}`);
+    const dir = path.join(this.projectDir, ".modu", "workflow-templates");
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${def.key}.json`);
+    if (existsSync(file) && !options.overwrite) {
+      throw new WfNativeError("WF_TEMPLATE_EXISTS", `模板已存在：${def.key}.json（覆盖请传 overwrite=true）`);
+    }
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(def, null, 2)}
+`);
+    renameSync(tmp, file);
+    return { file: `.modu/workflow-templates/${def.key}.json` };
   }
 
   /** 纯校验（N9：POST definitions/validate，不落库；CI/工具链/设计器「验证」共用） */

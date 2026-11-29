@@ -2898,6 +2898,18 @@
         "verify:docs"
       ],
       "note": "service.wfListTemplates 读取项目 .modu/workflow-templates/*.json（≤50，坏文件带 error）；GET workflow/templates（read 权限）；设计器「新建流程」在 3 个内置模板后追加'项目模板'分组卡片；门禁 200 断言（demo-template 读取）；E2E 43 断言（4 卡、分组标题、E2E 项目模板）。"
+    },
+    {
+      "id": "L252",
+      "kind": "delivered",
+      "title": "项目模板写通道（存为模板 / POST workflow/templates）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "wfSaveTemplate：定义先过 validateDefinition（失败带 problems）、key 作文件名白名单、目录 mkdir、存在需 overwrite（WF_TEMPLATE_EXISTS）、原子写（tmp+rename）；POST workflow/templates（define 权限）；设计器「存为模板」按钮；门禁 201 断言（保存+重复 422+读回）；E2E 44 断言（contract-e2e 落为项目模板）。"
     }
   ]
 }

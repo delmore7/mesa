@@ -809,6 +809,28 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     return reply.send({ ok: true, templates: await service.wfListTemplates() });
   });
+  const wfTemplateSave = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { definition?: unknown; overwrite?: boolean } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    if (!request.body || request.body.definition === undefined) {
+      return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "definition 必填" } });
+    }
+    try {
+      return reply.send({ ok: true, ...(await service.wfSaveTemplate(request.body.definition, { overwrite: request.body.overwrite === true })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) {
+        return reply.code(422).send({
+          ok: false,
+          error: { code: error.code, message: error.message },
+          ...(error.problems ? { problems: error.problems } : {}),
+        });
+      }
+      throw error;
+    }
+  });
   const wfDefinitionValidate = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1211,7 +1233,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
-    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfTemplatesList,
+    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfTemplatesList, wfTemplateSave,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

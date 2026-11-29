@@ -281,6 +281,12 @@ try {
   const templateDef = await call("GET", "/api/app/wf-native/workflow/definitions/contract-e2e");
   const templateNodes = (templateDef.body?.definition?.nodes ?? []).map((node) => node.type);
   check("从模板新建：合同会签模板含并行/汇合节点并落库", templateCards >= 3 && templateNodes.includes("parallel") && templateNodes.includes("join") && templateDef.status === 200, { templateCards, templateNodes });
+  // 存为项目模板：当前定义（contract-e2e）写入项目模板目录并被 /templates 读回
+  await page.locator("#saveTemplate").click();
+  await page.waitForTimeout(700);
+  const projectTemplates = await call("GET", "/api/app/wf-native/workflow/templates");
+  const savedTemplate = (projectTemplates.body?.templates ?? []).find((item) => item.key === "contract-e2e");
+  check("存为模板：当前定义写入 .modu/workflow-templates 并读回", savedTemplate?.definition?.nodes?.some((node) => node.type === "parallel"), savedTemplate?.file);
 
   // ---- 表单设计器跳转（携带 def 上下文并自动载入） ----
   const [formPopup] = await Promise.all([

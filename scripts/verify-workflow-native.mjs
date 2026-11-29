@@ -1215,7 +1215,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1264,9 +1264,12 @@ try {
       check("POST definitions/validate：节点级问题带 nodeId（设计器可定位）",
         validateNodeIssue.status === 422 && (validateNodeIssue.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
         validateNodeIssue.body);
+      const templateSave = await call("POST", "/api/app/wf-native/workflow/templates", { definition: { ...baseDefinition, key: "saved-template", name: "存储的模板" } });
+      const templateSaveDup = await call("POST", "/api/app/wf-native/workflow/templates", { definition: { ...baseDefinition, key: "saved-template" } });
+      check("POST templates：定义存入项目模板；重复需 overwrite", templateSave.status === 200 && templateSave.body?.file === ".modu/workflow-templates/saved-template.json" && templateSaveDup.status === 422 && templateSaveDup.body?.error?.code === "WF_TEMPLATE_EXISTS", { templateSave: templateSave.body, templateSaveDup: templateSaveDup.body });
       const templatesHttp = await call("GET", "/api/app/wf-native/workflow/templates");
       check("GET templates：读取项目模板目录（.modu/workflow-templates）",
-        templatesHttp.status === 200 && (templatesHttp.body?.templates ?? []).some((item) => item.key === "demo-template" && item.definition?.nodes?.length === 2),
+        templatesHttp.status === 200 && (templatesHttp.body?.templates ?? []).some((item) => item.key === "demo-template" && item.definition?.nodes?.length === 2) && (templatesHttp.body?.templates ?? []).some((item) => item.key === "saved-template"),
         templatesHttp.body?.templates);
       const definitionsHttp = await call("GET", "/api/app/wf-native/workflow/definitions");
       const definedKeys = (definitionsHttp.body?.definitions ?? []).map((item) => item.key);

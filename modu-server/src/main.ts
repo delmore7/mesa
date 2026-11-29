@@ -1854,6 +1854,7 @@ async function main(): Promise<void> {
           { suffix: "workflow/designers/form", method: "get" as const, make: (s: CommandService) => H.wfDesignerForm(s) },
           { suffix: "workflow/designers/:asset", method: "get" as const, make: (s: CommandService) => H.wfDesignerAsset(s) },
           { suffix: "workflow/templates", method: "get" as const, make: (s: CommandService) => H.wfTemplatesList(s) },
+          { suffix: "workflow/templates", method: "post" as const, make: (s: CommandService) => H.wfTemplateSave(s) },
           { suffix: "workflow/definitions/validate", method: "post" as const, make: (s: CommandService) => H.wfDefinitionValidate(s) },
           { suffix: "workflow/definitions", method: "get" as const, make: (s: CommandService) => H.wfDefinitionsList(s) },
           { suffix: "workflow/definitions", method: "post" as const, make: (s: CommandService) => H.wfDefinitionImport(s) },

@@ -108,6 +108,7 @@
   <button id="jsonPreview">JSON 预览</button>
   <button id="exportJson">导出 JSON</button>
   <button id="saveAsNew">另存为新定义</button>
+  <button id="saveTemplate" title="把当前定义存为项目模板（.modu/workflow-templates）">存为模板</button>
   <button class="primary" id="newFromTemplate">新建流程</button>
   <button id="openFormDesigner" title="打开该定义的表单设计器">表单设计</button>
   <button id="loadJson">加载 JSON</button>
@@ -1444,6 +1445,19 @@ $("exportJson").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`已导出 ${link.download}`, true);
+};
+$("saveTemplate").onclick = async () => {
+  if (!state.def) return;
+  let result = await api("/workflow/templates", { method: "POST", body: JSON.stringify({ definition: state.def }) });
+  if (result.status !== 200 && result.body?.error?.code === "WF_TEMPLATE_EXISTS") {
+    if (!confirm(`模板 ${state.def.key}.json 已存在，覆盖？`)) return;
+    result = await api("/workflow/templates", { method: "POST", body: JSON.stringify({ definition: state.def, overwrite: true }) });
+  }
+  if (result.status !== 200) {
+    log(`存为模板失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  log(`已存为项目模板：${result.body.file}`, true);
 };
 $("saveAsNew").onclick = async () => {
   const key = prompt("新定义 key（复制当前定义为新流程）", `${state.def.key}-copy`);
