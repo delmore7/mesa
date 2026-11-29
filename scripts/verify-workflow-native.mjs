@@ -1238,6 +1238,12 @@ try {
       check("GET definitions：定义清单（key/version/status/name）供设计器打开", definitionsHttp.status === 200 && definedKeys.includes("expense-approval") && (definitionsHttp.body?.definitions ?? []).every((item) => typeof item.version === "string" && typeof item.status === "string"), definitionsHttp.body?.definitions);
       const versionedGet = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval?version=1.0.0");
       check("GET definitions/:key?version=：按指定版本读取", versionedGet.status === 200 && versionedGet.body?.definition?.version === "1.0.0", versionedGet.body?.definition?.version);
+      const searchHttp = await call("GET", "/api/app/wf-native/workflow/definitions?q=expense");
+      check("GET definitions?q=：按 key/名称搜索", searchHttp.status === 200 && (searchHttp.body?.definitions ?? []).every((item) => `${item.key} ${item.name ?? ""}`.toLowerCase().includes("expense")) && (searchHttp.body?.definitions ?? []).length >= 1, searchHttp.body?.definitions);
+      const statusHttp = await call("GET", "/api/app/wf-native/workflow/definitions?status=published");
+      check("GET definitions?status=：状态筛选", statusHttp.status === 200 && (statusHttp.body?.definitions ?? []).every((item) => item.status === "published"), statusHttp.body?.definitions);
+      const pageHttp = await call("GET", "/api/app/wf-native/workflow/definitions?limit=1&offset=0");
+      check("GET definitions：limit/offset 分页", pageHttp.status === 200 && (pageHttp.body?.definitions ?? []).length === 1, pageHttp.body?.definitions);
       check("POST definitions：导入成功", imported.status === 200 && imported.body?.key === "expense-approval", imported.body);
       const started = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-1", data: { amount: 5000 } });
       check("POST instances：发起（mgr 任务）", started.status === 200 && typeof started.body?.id === "string", started.body);

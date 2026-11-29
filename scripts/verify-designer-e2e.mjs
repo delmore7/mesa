@@ -261,6 +261,15 @@ try {
   await pickPage.waitForTimeout(800);
   const pickedMeta = await pickPage.locator("#defMeta").innerText();
   check("打开定义：清单可选并载入（定义清单 API）", optionCount >= 2 && pickedMeta.includes("expense-approval"), { optionCount, pickedMeta });
+  await pickPage.locator("#definitionSearch").fill("expense");
+  await pickPage.waitForTimeout(600);
+  const searchOptions = await pickPage.locator("#openDefinition option").allInnerTexts();
+  const searchFiltered = searchOptions.slice(1).every((text) => text.toLowerCase().includes("expense"));
+  await pickPage.locator("#definitionStatus").selectOption("published");
+  await pickPage.waitForTimeout(600);
+  const statusOptions = await pickPage.locator("#openDefinition option").allInnerTexts();
+  const statusFiltered = statusOptions.slice(1).every((text) => text.includes("published"));
+  check("定义清单：搜索 + 状态筛选生效", searchFiltered && searchOptions.length >= 2 && statusFiltered && statusOptions.length >= 2, { searchOptions, statusOptions });
   await pickPage.close();
 
   // ---- 版本切换：历史版本只读 ----

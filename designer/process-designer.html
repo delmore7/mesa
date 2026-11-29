@@ -81,6 +81,14 @@
 <header>
   <b>流程设计器</b>
   <span class="muted" id="defMeta">未加载定义</span>
+  <input class="mini" id="definitionSearch" placeholder="搜索定义…" style="width:130px">
+  <select class="mini" id="definitionStatus" title="按状态筛选" style="max-width:110px">
+    <option value="">全部状态</option>
+    <option value="published">published</option>
+    <option value="draft">draft</option>
+    <option value="deprecated">deprecated</option>
+    <option value="archived">archived</option>
+  </select>
   <select class="mini" id="openDefinition" title="打开已有定义" style="max-width:220px">
     <option value="">打开定义…</option>
   </select>
@@ -298,8 +306,11 @@ async function loadVersionOptions() {
   };
 }
 
+let definitionSearchTimer = null;
 async function loadDefinitionOptions() {
-  const result = await api("/workflow/definitions");
+  const q = ($("definitionSearch").value || "").trim();
+  const status = $("definitionStatus").value;
+  const result = await api(`/workflow/definitions?limit=200${q ? `&q=${encodeURIComponent(q)}` : ""}${status ? `&status=${status}` : ""}`);
   const select = $("openDefinition");
   select.innerHTML = '<option value="">打开定义…</option>';
   if (result.status !== 200) return;
@@ -310,6 +321,11 @@ async function loadDefinitionOptions() {
     select.append(option);
   }
 }
+$("definitionSearch").addEventListener("input", () => {
+  clearTimeout(definitionSearchTimer);
+  definitionSearchTimer = setTimeout(() => { void loadDefinitionOptions(); }, 300);
+});
+$("definitionStatus").addEventListener("change", () => { void loadDefinitionOptions(); });
 $("openDefinition").addEventListener("change", async (event) => {
   const value = event.target.value;
   if (!value) return;

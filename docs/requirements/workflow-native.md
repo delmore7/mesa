@@ -126,6 +126,8 @@ modu-server（单进程）
   设计器在只读历史版本上提供「另存新版本」（建议 patch+1，保存后成为新版本）。
 - **版本切换（历史只读）**：头部版本下拉由 `GET definitions?key=` 填充；切到非最新 published 版本时禁用
   保存/发布/弃用/归档/发起并标注"历史版本只读"（防止静默改写已发布版本体），切回最新版本恢复编辑。
+- **定义清单搜索/筛选/分页**：`GET definitions?q=&status=&limit=&offset=`（key/名称 ilike、状态过滤、分页 ≤200）；
+  设计器头部搜索框（300ms 防抖）与状态下拉，选择后载入定义。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
 - **实例面板（按定义反查 + 批量终止）**：`GET workflow/instances?definitionKey=...&status=...` 列表（状态 + businessKey），

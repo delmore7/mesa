@@ -844,7 +844,7 @@ export class CommandService {
     return getDefinition(this.db, key, version);
   }
 
-  async wfListDefinitions(options: { key?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
+  async wfListDefinitions(options: { key?: string; q?: string; status?: string; limit?: number; offset?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listDefinitions(this.db, options);
   }
 

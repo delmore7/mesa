@@ -2717,6 +2717,18 @@
         "verify:docs"
       ],
       "note": "isHistoricalVersion（存在更新 created_at 的同 key 版本）+ wfImportDefinition 守卫（历史非 draft 版本覆盖 → WF_DEFINITION_IMMUTABLE；draft 豁免）；设计器历史只读时显示「另存新版本」（建议 patch+1，解锁并保存为新版本）；门禁 191 断言（篡改拒绝 + 新版本导入成功）；E2E 26 断言（另存 1.0.2 落库 published）。"
+    },
+    {
+      "id": "L237",
+      "kind": "delivered",
+      "title": "定义清单搜索/状态筛选/分页 + 设计器搜索框",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listDefinitions 支持 q（key/name ilike）、status、limit(≤200)/offset；GET workflow/definitions 透传；设计器头部加搜索框（300ms 防抖）与状态筛选，清单即时刷新；门禁 194 断言（搜索/状态/分页）；E2E 27 断言（搜索+状态筛选后清单全部匹配）。"
     }
   ]
 }

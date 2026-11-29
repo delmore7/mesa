@@ -803,9 +803,16 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     const query = request.query ?? {};
     const limit = query.limit ? Number(query.limit) : undefined;
+    const offset = query.offset ? Number(query.offset) : undefined;
     return reply.send({
       ok: true,
-      definitions: await service.wfListDefinitions({ ...(query.key ? { key: query.key } : {}), ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
+      definitions: await service.wfListDefinitions({
+        ...(query.key ? { key: query.key } : {}),
+        ...(query.q ? { q: query.q } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(limit && Number.isFinite(limit) ? { limit } : {}),
+        ...(offset && Number.isFinite(offset) ? { offset } : {}),
+      }),
     });
   });
   const wfDefinitionLifecycle = (service: CommandService): any => (async (

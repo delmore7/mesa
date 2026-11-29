@@ -487,7 +487,7 @@ export async function saveDefinition(db: SqlDatabase, def: WfDefinition, status:
 /** 定义清单（N9：设计器「打开定义」用） */
 export async function listDefinitions(
   db: SqlDatabase,
-  options: { key?: string; limit?: number } = {},
+  options: { key?: string; q?: string; status?: string; limit?: number; offset?: number } = {},
 ): Promise<Array<{ key: string; version: string; status: WfDefinitionStatus; name: string }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
@@ -495,10 +495,21 @@ export async function listDefinitions(
     params.push(options.key);
     conditions.push(`key = $${params.length}`);
   }
+  if (options.q) {
+    params.push(`%${options.q}%`);
+    conditions.push(`(key ilike $${params.length} or coalesce(definition->>'name','') ilike $${params.length})`);
+  }
+  if (options.status) {
+    params.push(options.status);
+    conditions.push(`status = $${params.length}`);
+  }
   params.push(Math.min(Math.max(options.limit ?? 100, 1), 200));
+  const limitParam = params.length;
+  params.push(Math.max(options.offset ?? 0, 0));
+  const offsetParam = params.length;
   const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
   const result = await db.query<{ key: string; version: string; status: WfDefinitionStatus; name: string }>(
-    `select key, version, status, definition->>'name' as name from modu_rt.wf_definitions ${where} order by created_at desc limit $${params.length}`,
+    `select key, version, status, definition->>'name' as name from modu_rt.wf_definitions ${where} order by created_at desc limit $${limitParam} offset $${offsetParam}`,
     params,
   );
   return result.rows;
