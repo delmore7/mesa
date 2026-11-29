@@ -3030,6 +3030,18 @@
         "verify:docs"
       ],
       "note": "importEngineDefinition 映射 settings.businessCalendar 与 settings.triggers（webhook/schedule，非法类型丢弃），对其余键逐条 warning（initiatorRoles/allowWithdraw/withdrawPolicy）；门禁 216 断言（expense 三条未知键告警、合成 settings 映射）。"
+    },
+    {
+      "id": "L263",
+      "kind": "delivered",
+      "title": "settings.initiatorRoles 原生落地（发起人角色校验）+ 引擎导入映射",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfDefinition.settings.initiatorRoles 校验（非空字符串数组）；wfStart 用 roleCodesFor（create 注入 IAM 快照：user→userRoles→roles code，disabled 过滤）校验，system:* 豁免，失败 WF_INITIATOR_FORBIDDEN；引擎导入映射 initiatorRoles 不再告警；门禁 217 断言（u-mgr op 被拒/u-fin fin 放行；expense settings.initiatorRoles 映射）；HTTP fixture r-fin 增加 start 权限。"
     }
   ]
 }

@@ -120,6 +120,8 @@ export interface WfDefinition {
   /** 定义级设置（N5：业务日历；N8d：触发） */
   settings?: {
     businessCalendar?: boolean;
+    /** 发起人角色限制（N9：引擎 initiatorRoles 映射；空=不限制；system:* 不受限） */
+    initiatorRoles?: string[];
     /** 触发声明（N8d）：webhook 需声明才可被外部触发；schedule 由定时器 worker 按 everyMinutes 发起 */
     triggers?: Array<{ id: string; type: "webhook" | "schedule"; everyMinutes?: number; condition?: WfExpression }>;
   };
@@ -217,6 +219,11 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
   if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  if (def?.settings?.initiatorRoles !== undefined) {
+    if (!Array.isArray(def.settings.initiatorRoles) || def.settings.initiatorRoles.some((role) => typeof role !== "string" || role.trim() === "")) {
+      push("INVALID_SETTINGS", "settings.initiatorRoles 必须是非空字符串数组");
+    }
+  }
   if (def?.settings?.triggers !== undefined) {
     if (!Array.isArray(def.settings.triggers)) push("INVALID_TRIGGER", "settings.triggers 必须是数组");
     else {

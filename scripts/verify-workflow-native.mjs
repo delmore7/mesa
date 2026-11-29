@@ -1128,9 +1128,11 @@ try {
     const assigneeForm = assigneeDef?.formSpec;
     const reasonField = assigneeForm?.fields?.find((field) => field.name === "reason");
     const expenseWarnings = warningsByFile["expense.json#0"];
-    check("导入引擎 settings：已知项映射、未知项逐条告警（initiatorRoles/allowWithdraw/withdrawPolicy）",
-      ["initiatorRoles", "allowWithdraw", "withdrawPolicy"].every((key) => expenseWarnings.some((message) => message.includes(`settings.${key}`))),
-      expenseWarnings);
+    check("导入引擎 settings：initiatorRoles 映射、未知项逐条告警（allowWithdraw/withdrawPolicy）",
+      JSON.stringify(definitionsByFile["expense.json#0"]?.settings?.initiatorRoles) === '["member","employee"]'
+        && ["allowWithdraw", "withdrawPolicy"].every((key) => expenseWarnings.some((message) => message.includes(`settings.${key}`)))
+        && !expenseWarnings.some((message) => message.includes("settings.initiatorRoles")),
+      { settings: definitionsByFile["expense.json#0"]?.settings, expenseWarnings });
     const settingsDef = importEngineDefinition({ ...JSON.parse(fs.readFileSync(path.join(dir, "expense.json"), "utf8")).definition, settings: { businessCalendar: true, triggers: [{ id: "wh", type: "webhook" }, { id: "nightly", type: "schedule", everyMinutes: 60 }, { id: "bad", type: "cron" }] } }).definition;
     check("导入引擎 settings：businessCalendar/triggers 映射（非法触发类型丢弃）",
       settingsDef?.settings?.businessCalendar === true && settingsDef?.settings?.triggers?.length === 2 && settingsDef?.settings?.triggers?.[1]?.everyMinutes === 60,
@@ -1222,6 +1224,7 @@ try {
         { roleId: "r-op", permissionCode: "modu.workflow.start", dataScope: "tenant" },
         { roleId: "r-op", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
         { roleId: "r-fin", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
+        { roleId: "r-fin", permissionCode: "modu.workflow.start", dataScope: "tenant" },
       ],
     }));
     writeFileSync(path.join(modu, "delegations.json"), JSON.stringify({ delegations: [{ version: 1, id: "d-deleg", from: "u-deleg", to: "u-extra" }] }, null, 2));
@@ -1245,11 +1248,11 @@ try {
     child.stdout.on("data", (chunk) => (log += String(chunk)));
     child.stderr.on("data", (chunk) => (log += String(chunk)));
     const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const call = async (method, route, body) => {
+    const call = async (method, route, body, actor = "u-mgr") => {
       try {
         const response = await fetch(`http://127.0.0.1:${port}${route}`, {
           method,
-          headers: { "content-type": "application/json", "x-modu-actor": "u-mgr" },
+          headers: { "content-type": "application/json", "x-modu-actor": actor },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
         const text = await response.text();
@@ -1329,6 +1332,13 @@ try {
         && engineImportHttp.body?.definition?.formSpec?.fields?.[0]?.name === "amount"
         && engineImportHttp.body?.definition?.formSpec?.sections?.[0]?.title === "金额信息",
         engineImportHttp.body);
+      const roleGuardDef = { ...baseDefinition, key: "role-guard-flow", version: "1.0.0", settings: { initiatorRoles: ["fin"] } };
+      const roleGuardImport = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: roleGuardDef });
+      const roleGuardDeny = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "role-guard-flow", businessKey: "WF-ROLE-DENY" }, "u-mgr");
+      const roleGuardAllow = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "role-guard-flow", businessKey: "WF-ROLE-ALLOW" }, "u-fin");
+      check("settings.initiatorRoles：角色不匹配拒绝发起（WF_INITIATOR_FORBIDDEN），匹配放行",
+        roleGuardImport.status === 200 && roleGuardDeny.status === 422 && roleGuardDeny.body?.error?.code === "WF_INITIATOR_FORBIDDEN" && roleGuardAllow.status === 200,
+        { deny: roleGuardDeny.body?.error, allow: roleGuardAllow.status, allowError: roleGuardAllow.body?.error });
       const validateOk = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: baseDefinition });
       check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
       const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });

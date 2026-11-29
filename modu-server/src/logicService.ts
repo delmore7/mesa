@@ -575,6 +575,9 @@ export class CommandService {
   /** 项目目录（工作流模板等工程文件读取用；无项目库时 undefined） */
   projectDir: string | undefined = undefined;
 
+  /** 角色码查询（N9：settings.initiatorRoles 校验；由 create() 注入 IAM 快照） */
+  roleCodesFor: (actor: string) => string[] = () => [];
+
   /** 原生工作流集成执行器（N6b；与命令插槽同一 HTTP runner） */
   private wfIntegrationRunner: ((spec: never, args: Record<string, unknown>, timeoutMs: number) => Promise<{ ok: boolean; status?: string; response?: unknown }>) | null = null;
 
@@ -925,6 +928,16 @@ export class CommandService {
     if (!record) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${input.definitionKey}${input.version ? `@${input.version}` : ""}`);
     if (record.status !== "published") {
       throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `定义 ${input.definitionKey}@${record.version} 状态为 ${record.status}，只有 published 版本可发起`);
+    }
+    const allowedRoles = record.definition.settings?.initiatorRoles ?? [];
+    if (allowedRoles.length > 0 && !actor.startsWith("system:")) {
+      const roles = this.roleCodesFor(actor);
+      if (!roles.some((role) => allowedRoles.includes(role))) {
+        throw new WfNativeError(
+          "WF_INITIATOR_FORBIDDEN",
+          `发起人 ${actor} 的角色不在允许集合内（需要 ${allowedRoles.join("/")}；当前 ${roles.join("/") || "无角色"}）`,
+        );
+      }
     }
     return startInstance(this.db, record.definition, {
       businessKey: input.businessKey,
@@ -1918,6 +1931,15 @@ export class CommandService {
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
     service.projectDir = options.projectDir;
+    service.roleCodesFor = (actor: string) => {
+      const state = iamLoader.current().state;
+      if (!state) return [];
+      const user = state.users.find((item) => item.id === actor || item.username === actor);
+      if (!user) return [];
+      const roleIds = new Set(state.userRoles.filter((item) => item.userId === user.id).map((item) => item.roleId));
+      const disabled = new Set(state.roles.filter((role) => (role as { status?: string }).status === "disabled").map((role) => role.id));
+      return state.roles.filter((role) => roleIds.has(role.id) && !disabled.has(role.id)).map((role) => role.code);
+    };
     service.wfIntegrationRunner = workflowIntegrationRunner as never;
     // 单活：定时器/触发 worker 跟随平台调度 leader（与 outbox/对账同门，多实例部署不重复处理）
     if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir && schedulerLeaderHandle?.leader) {

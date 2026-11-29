@@ -161,9 +161,12 @@ modu-server（单进程）
   `schemaVersion 1.0` 定义映射为原生定义（单 assignee→assignees、claimPool→claimGroup、cc 节点合并到前驱审批
   config.cc 并重连边、rejectTargets 过滤非审批目标），可同时传引擎 `form`（jsonSchema + uiSchema）映射为
   `formSpec`（widget/required/min/max/maxLength/enum→options、uiSchema sections→sections；缺选项的 select 降级 text 并告警）；
-  settings 已知项（businessCalendar、triggers webhook/schedule，非法触发类型丢弃）映射，未知项逐条告警；产物再走 `validateDefinition`；
+  settings 已知项（**initiatorRoles**、businessCalendar、triggers webhook/schedule，非法触发类型丢弃）映射，未知项逐条告警；
+  产物再走 `validateDefinition`；
   `verify:workflow-native` 7u 段直接导入全部引擎 conformance 定义（12 份，0 结构性问题）。设计器头部
   「导入引擎定义」选 JSON 文件 → 调该端点 → 映射结果载入画布（标注"未保存"，提示逐条进日志，保存后落库）。
+- **发起人角色限制**：`settings.initiatorRoles`（引擎 initiatorRoles 映射）——非空时发起需发起人角色码命中
+  （IAM 快照查询；`system:*` 不受限），否则 `WF_INITIATOR_FORBIDDEN`。
 - **待办分页**：`GET workflow/tasks` 支持 `limit`（≤200）/`offset`，供待办中心分页拉取。
 - **待办聚合 API**：`GET workflow/tasks?assignee=&status=&limit=`（跨实例 join，返回 businessKey/definitionKey；
   缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费；设计器实例面板「我的待办」

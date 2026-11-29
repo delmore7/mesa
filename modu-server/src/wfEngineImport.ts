@@ -211,6 +211,10 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
   const settingsOut: NonNullable<WfDefinition["settings"]> = {};
   if (engineSettings) {
     if (engineSettings.businessCalendar === true) settingsOut.businessCalendar = true;
+    if (Array.isArray(engineSettings.initiatorRoles)) {
+      const roles = engineSettings.initiatorRoles.filter((role): role is string => typeof role === "string" && role.trim() !== "");
+      if (roles.length > 0) settingsOut.initiatorRoles = roles;
+    }
     if (Array.isArray(engineSettings.triggers)) {
       const mapped = (engineSettings.triggers as Array<{ id?: string; type?: string; everyMinutes?: number }>)
         .filter((trigger) => trigger.type === "webhook" || trigger.type === "schedule")
@@ -218,7 +222,7 @@ export function importEngineDefinition(raw: unknown, form?: unknown): EngineImpo
       if (mapped.length > 0) settingsOut.triggers = mapped;
     }
     for (const key of Object.keys(engineSettings)) {
-      if (key === "businessCalendar" || key === "triggers") continue;
+      if (key === "businessCalendar" || key === "triggers" || key === "initiatorRoles") continue;
       warnings.push(`settings.${key} 未映射（原生无对应语义，需要时请在设计器/项目配置里声明）`);
     }
   }
