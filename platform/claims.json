@@ -538,11 +538,11 @@
       "kind": "lag-registry",
       "title": "verify:dsl 的接线点断言指向已改名的 MCP 文件：门禁自己漂移，红在与本次改动无关的地方",
       "status": "delivered",
-      "source": "scripts/verify-dsl.ts#modu-mcp-service.mjs",
+      "source": "scripts/verify-dsl.ts#MCP 服务已迁 mesa-pro",
       "gates": [
         "verify:dsl"
       ],
-      "note": "2026-11-12 修（提交在途批次时实测发现）。MCP 在 2b906da 拆成「启动壳 modu-mcp.mjs + 服务实现 modu-mcp-service.mjs」，但 verify-dsl.ts 第 5 节的 mustContain 仍去 modu-mcp.mjs 里找 args.tests 与 validateProposalTests（实测 0 命中），于是「F5 + 断言 13 的全部接线点就位」恒红。两个串都在 modu-mcp-service.mjs（args.tests 在 submitSpec 入参、validateProposalTestsFromProject 是同一道闸门），改指实现文件后 44 项全绿。教训：门禁里的**文件路径也是契约**，重构改名必须同批改断言，否则门禁红会被当成「别人改坏了」。"
+      "note": "2026-11-12 修（提交在途批次时实测发现）。MCP 在 2b906da 拆成「启动壳 modu-mcp.mjs + 服务实现 modu-mcp-service.mjs」，但 verify-dsl.ts 第 5 节的 mustContain 仍去 modu-mcp.mjs 里找 args.tests 与 validateProposalTests（实测 0 命中），于是「F5 + 断言 13 的全部接线点就位」恒红。两个串都在 modu-mcp-service.mjs（args.tests 在 submitSpec 入参、validateProposalTestsFromProject 是同一道闸门），改指实现文件后 44 项全绿。教训：门禁里的**文件路径也是契约**，重构改名必须同批改断言，否则门禁红会被当成「别人改坏了」。 2026-11-29（L222）：MCP 服务已随分层迁出 mesa-pro；base 侧删掉两条 MCP 接线断言（submit_spec/validateProposalTests 由 pro 门禁覆盖），并把本主张的锚点改到该处注释，verify:dsl 56/56 恢复绿。"
     },
     {
       "id": "L45",
