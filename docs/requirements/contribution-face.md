@@ -123,4 +123,8 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
   表形状依赖收进默认适配器、`reconcile` 变成能力项；
 - **门禁**：mock engine（HTTP 信封 + 对账端点）→ 登记 → 实例推进 → 回调落 modu → 停用 → 引擎能力关闭。
 
-本期**只定契约，不实现**（评估结论：值得做、不阻塞其他批次）。
+**v1 已落地（2026-11-29）**：`face:"flow-engine"` 进入清单校验词表（能力词表按面：start/complete/reconcile/outbox），
+每应用至多一个启用声明（重复 fail-closed），装载进 `/api/apps` 的 `flowEngine`（kind/title/endpoint/capabilities/manifestId），
+停用即消失（null = 零存在）；门禁 `verify:flow-engine-face` 8 断言。
+**本批不改动**出站/回调/对账接线（webhook 信封、`wfOutboxBridge`、`reconcile` 维持现状）——适配器抽取是后续批次：
+把 outbox 表形状依赖收进默认适配器、reconcile 变能力项。

@@ -567,7 +567,7 @@
     {
       "id": "E.gates",
       "area": "工程与自省",
-      "claim": "100 条 verify:* 门禁（74 条进 verify:all，26 条按需重跑；2026-11-28 增 verify:workflow，2026-11-29 增 verify:extension-cli / verify:storage-single / verify:analytics / verify:harness / verify:plugins-showcase / verify:kind-plugins）+ 纯二进制 npm 分发",
+      "claim": "101 条 verify:* 门禁（75 条进 verify:all，26 条按需重跑；2026-11-28 增 verify:workflow，2026-11-29 增 verify:extension-cli / verify:storage-single / verify:analytics / verify:harness / verify:plugins-showcase / verify:kind-plugins / verify:flow-engine-face）+ 纯二进制 npm 分发",
       "status": "implemented",
       "phase": "done",
       "evidence": {

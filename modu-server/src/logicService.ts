@@ -567,6 +567,8 @@ export class CommandService {
   metrics: MetricSpec[] = [];
   /** 分析执行器（B3）：.modu/charts.json 装载的图表引用（create 后赋值） */
   charts: ChartSpec[] = [];
+  /** 流程引擎面（contribution-face §6）：清单 contributes 声明；未声明 = null（零存在） */
+  flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null = null;
   /** 站内通知模板（P3）：.modu/notification-templates.json；create 后赋值 */
   notificationTemplates: Array<{ id: string; title: string; body?: string; link?: string }> = [];
   /** 审批 SLA 扫描定时器（仅 leader；无 timeoutHours 时不启动） */
@@ -788,6 +790,8 @@ export class CommandService {
     pluginMode: string;
     outboxDelivering: boolean;
     wfOutbox: { started: boolean; lastTickAt: string | null; lastClaimed: number; lastDelivered: number; lastError: string | null } | null;
+    /** 流程引擎面（contributes 声明）：未声明 = null（按需加载的存在性面） */
+    flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null;
   } {
     return {
       commands: this.executor.commands(),
@@ -798,6 +802,7 @@ export class CommandService {
       pluginMode: this.pluginMode,
       outboxDelivering: this.outbox.started,
       wfOutbox: this.wfOutboxBridge ? this.wfOutboxBridge.stats() : null,
+      flowEngine: this.flowEngine,
     };
   }
 
@@ -1606,6 +1611,7 @@ export class CommandService {
     service.approvals = approvals;
     service.metrics = loadedMetrics;
     service.charts = loadedCharts;
+    service.flowEngine = externalKindTable.flowEngine ?? null;
     proxy.setWriteObserver((events) => service.runRecordAutomations(events));
     service.delegations = delegations;
     outboxWorker.setLocalHandler(async (event) => {

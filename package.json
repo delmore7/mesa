@@ -60,6 +60,7 @@
     "verify:plugin": "node --no-warnings scripts/verify-plugin-e2e.mjs",
     "verify:plugins-showcase": "node scripts/verify-plugins-showcase.mjs",
     "verify:kind-plugins": "node scripts/verify-kind-plugins.mjs",
+    "verify:flow-engine-face": "node scripts/verify-flow-engine-face.mjs",
     "verify:shell": "node --no-warnings scripts/verify-shell.ts",
     "verify:theme": "node --no-warnings scripts/verify-theme.ts",
     "verify:system:browser": "npm run build:workbench && node --no-warnings scripts/verify-system-browser.ts",

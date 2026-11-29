@@ -2220,6 +2220,18 @@
         "verify:check"
       ],
       "note": "modu-server/src/externalKinds.ts（每应用 kind 表，fail-closed 装载）；dataProxy 外部 kind 通道（端点兜底 + 只读上游，kind 判定先于 baseUrl）；停用显式降级；examples/modbus-kit（mock 网关 + contributes + 派生脚本）；verify:kind-plugins 11 断言；flow-engine 面契约（§6，未实现）。"
+    },
+    {
+      "id": "L195",
+      "kind": "delivered",
+      "title": "贡献面 flow-engine v1：存在性声明 + 按需加载 + /api/apps 可观测",
+      "status": "delivered",
+      "source": "docs/requirements/contribution-face.md#6",
+      "gates": [
+        "verify:flow-engine-face",
+        "verify:check"
+      ],
+      "note": "face:flow-engine 进入清单词表（逐面能力词表 start/complete/reconcile/outbox）；每应用至多一个启用声明（check+loader 双判 fail-closed）；/api/apps.flowEngine 暴露 kind/title/endpoint/capabilities/manifestId；停用即 null（零存在）；出站/回调/对账接线未改（适配器抽取后续）。"
     }
   ]
 }

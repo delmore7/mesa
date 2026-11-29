@@ -23,14 +23,25 @@ export interface ExternalKind {
   manifestId: string;
 }
 
+export interface ExternalFlowEngine {
+  kind: string;
+  title?: string;
+  endpoint: string;
+  capabilities: string[];
+  manifestId: string;
+}
+
 export interface LoadedExternalKinds {
   kinds: Map<string, ExternalKind>;
+  /** 流程引擎面（contribution-face §6）：每应用至多一个启用声明；未声明 = 零存在 */
+  flowEngine?: ExternalFlowEngine;
   problems: string[];
 }
 
 /** 从项目清单装载外部 kind 表（只读；不执行任何代码） */
 export function loadExternalKinds(projectDir: string | undefined): LoadedExternalKinds {
   const kinds = new Map<string, ExternalKind>();
+  let flowEngine: ExternalFlowEngine | undefined;
   if (!projectDir) return { kinds, problems: [] };
   const listed = listProjectExtensionManifests(projectDir);
   const problems = [...listed.problems];
@@ -38,6 +49,14 @@ export function loadExternalKinds(projectDir: string | undefined): LoadedExterna
     if (!manifest.enabled) continue;
     for (const item of manifest.contributes ?? []) {
       if (!MANIFEST_CONTRIBUTION_FACES.includes(item.face)) continue;
+      if (item.face === "flow-engine") {
+        if (flowEngine) {
+          problems.push(`flow-engine 面每应用至多一个启用声明（已由 ${flowEngine.manifestId} 登记 ${flowEngine.kind}，${manifest.id} 又登记 ${item.kind}）`);
+          continue;
+        }
+        flowEngine = { kind: item.kind, ...(item.title ? { title: item.title } : {}), endpoint: item.endpoint, capabilities: item.capabilities, manifestId: manifest.id };
+        continue;
+      }
       if (kinds.has(item.kind)) {
         problems.push(`kind "${item.kind}" 同时被清单 ${kinds.get(item.kind)!.manifestId} 与 ${manifest.id} 登记——一个 kind 只允许一个启用清单`);
         continue;
@@ -51,7 +70,7 @@ export function loadExternalKinds(projectDir: string | undefined): LoadedExterna
       });
     }
   }
-  return { kinds, problems };
+  return { kinds, ...(flowEngine ? { flowEngine } : {}), problems };
 }
 
 /** 外部 kind 的端点（数据源条目没写 baseUrl 时兜底） */

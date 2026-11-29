@@ -72,12 +72,15 @@ export type ManifestTrustTier = (typeof MANIFEST_TRUST_TIERS)[number];
  * 后续面（material / flow-engine / analysis / tool / policy / ir-kind）各自独立立项，
  * 每面三件套 = schema + 校验器 + 执行器；词表是唯一事实。
  */
-export const MANIFEST_CONTRIBUTION_FACES = ["datasource"] as const;
+export const MANIFEST_CONTRIBUTION_FACES = ["datasource", "flow-engine"] as const;
 export type ManifestContributionFace = (typeof MANIFEST_CONTRIBUTION_FACES)[number];
 
-/** 外部 kind 的能力词表（v1 只读：write 不收——铁律 2 的写通道走独立判据） */
-export const MANIFEST_CONTRIBUTION_CAPABILITIES = ["read", "introspect", "test"] as const;
-export type ManifestContributionCapability = (typeof MANIFEST_CONTRIBUTION_CAPABILITIES)[number];
+/** 逐面的能力词表（唯一事实）：数据面只读；流程引擎面按 A2 的网关/回调交互能力 */
+export const MANIFEST_CONTRIBUTION_CAPABILITIES_BY_FACE: Record<ManifestContributionFace, readonly string[]> = {
+  datasource: ["read", "introspect", "test"],
+  "flow-engine": ["start", "complete", "reconcile", "outbox"],
+};
+export type ManifestContributionCapability = string;
 
 export interface ManifestContribution {
   face: ManifestContributionFace;
@@ -414,7 +417,7 @@ export function validateExtensionManifestObject(
           if (!itemKnown.has(key)) problems.push(`${where} 未知键 ${key}（允许 face/kind/title/endpoint/capabilities）`);
         }
         if (typeof entry.face !== "string" || !MANIFEST_CONTRIBUTION_FACES.includes(entry.face as ManifestContributionFace)) {
-          problems.push(`${where}.face 必须是 ${MANIFEST_CONTRIBUTION_FACES.join(" / ")} 之一（v1 只收 datasource）`);
+          problems.push(`${where}.face 必须是 ${MANIFEST_CONTRIBUTION_FACES.join(" / ")} 之一`);
         }
         const kind = typeof entry.kind === "string" ? entry.kind.trim() : "";
         const KIND_RE = /^[a-z][a-z0-9-]{0,39}$/;
@@ -444,16 +447,20 @@ export function validateExtensionManifestObject(
           }
         }
         let contributionCapabilities: ManifestContributionCapability[] | undefined;
+        const face = MANIFEST_CONTRIBUTION_FACES.includes(entry.face as ManifestContributionFace)
+          ? (entry.face as ManifestContributionFace)
+          : undefined;
+        const capabilityWords = face ? MANIFEST_CONTRIBUTION_CAPABILITIES_BY_FACE[face] : [];
         if (!Array.isArray(entry.capabilities) || entry.capabilities.length === 0) {
-          problems.push(`${where}.capabilities 必须是非空数组（词表：${MANIFEST_CONTRIBUTION_CAPABILITIES.join(" / ")}）`);
+          problems.push(`${where}.capabilities 必须是非空数组（${face ?? "按 face"} 的词表：${capabilityWords.join(" / ")}）`);
         } else {
-          const caps: ManifestContributionCapability[] = [];
+          const caps: string[] = [];
           for (const capability of entry.capabilities) {
-            if (typeof capability !== "string" || !MANIFEST_CONTRIBUTION_CAPABILITIES.includes(capability as ManifestContributionCapability)) {
-              problems.push(`${where}.capabilities 里的 "${String(capability)}" 不在词表里（只读面：${MANIFEST_CONTRIBUTION_CAPABILITIES.join(" / ")}；write 需独立判据）`);
+            if (typeof capability !== "string" || !capabilityWords.includes(capability)) {
+              problems.push(`${where}.capabilities 里的 "${String(capability)}" 不在 ${face ?? "该面"} 的词表里（允许：${capabilityWords.join(" / ")}）`);
               continue;
             }
-            if (!caps.includes(capability as ManifestContributionCapability)) caps.push(capability as ManifestContributionCapability);
+            if (!caps.includes(capability)) caps.push(capability);
           }
           if (caps.length > 0) contributionCapabilities = caps;
         }
@@ -666,9 +673,14 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
   // （清单内重复在结构校验里报；内置 kind 冲突也在结构校验里报——这里只判跨清单）
   {
     const contributed = new Map<string, string>();
+    const flowEngines: Array<{ kind: string; manifestId: string }> = [];
     for (const manifest of extensions.manifests) {
       if (!manifest.enabled) continue;
       for (const item of manifest.contributes ?? []) {
+        if (item.face === "flow-engine") {
+          flowEngines.push({ kind: item.kind, manifestId: manifest.id });
+          continue;
+        }
         const owner = contributed.get(item.kind);
         if (owner) {
           problems.push({
@@ -679,6 +691,13 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
         }
         contributed.set(item.kind, manifest.id);
       }
+    }
+    // flow-engine 面：每应用至多一个启用声明（未声明 = 零存在；多个 = 所有权不明，fail-closed）
+    if (flowEngines.length > 1) {
+      problems.push({
+        code: "PLUGIN_CONTRIBUTION_INVALID",
+        message: `flow-engine 面每应用至多一个启用声明——${flowEngines.map((item) => `${item.manifestId}(${item.kind})`).join(" 与 ")} 同时登记`,
+      });
     }
   }
   // S1：能力声明 ↔ 源码使用 对账（文本级，词表见 MANIFEST_CAPABILITIES）。
