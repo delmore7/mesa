@@ -150,6 +150,7 @@
           <input id="replayRange" type="range" min="0" max="0" value="0" step="1">
           <button class="mini" id="replayPrev">←</button>
           <button class="mini" id="replayNext">→</button>
+          <div id="replayDetail" class="hint" style="grid-column:1 / -1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
         </div>
         <div id="log">就绪。保存后可在右列发起实例并处理待办。</div>
       </div>
@@ -1130,7 +1131,13 @@ function applyReplay(step) {
   runState[state.replay[index].node] = "replay";
   state.runState = runState;
   $("replayRange").value = String(index);
-  $("replayLabel").textContent = `回放 ${index + 1}/${state.replay.length} · ${state.replay[index].node}`;
+  const current = state.replay[index];
+  $("replayLabel").textContent = `回放 ${index + 1}/${state.replay.length} · ${current.node}`;
+  const parts = [current.name ?? current.node, current.type];
+  if (current.assignee) parts.push(`审批人 ${current.assignee}`);
+  if (current.status) parts.push(`任务 ${current.status}`);
+  if (current.actor) parts.push(`操作人 ${current.actor}`);
+  $("replayDetail").textContent = parts.filter(Boolean).join(" · ");
   render();
 }
 $("replayRange").addEventListener("input", (event) => applyReplay(Number(event.target.value)));
@@ -1161,7 +1168,21 @@ async function refreshInstance() {
   state.runState = runState;
   state.replay = events
     .filter((event) => event.type === "instance.node.entered" && event.payload?.node)
-    .map((event) => ({ node: event.payload.node, label: `${event.payload.node} · ${event.payload.type ?? ""}`.trim() }));
+    .map((event) => {
+      const nodeId = event.payload.node;
+      const node = state.def?.nodes?.find((item) => item.id === nodeId);
+      const task = [...tasksAll].reverse().find((item) => item.node_id === nodeId);
+      const decision = [...events].reverse().find((item) => item.type === "instance.task.approved" && item.payload?.node === nodeId)
+        ?? [...events].reverse().find((item) => item.type === "instance.task.rejected" && item.payload?.node === nodeId);
+      return {
+        node: nodeId,
+        name: node?.name ?? nodeId,
+        type: event.payload.type ?? node?.type ?? "",
+        assignee: task?.assignee ?? "",
+        status: task?.status ?? "",
+        actor: decision?.payload?.actor ?? "",
+      };
+    });
   if (state.replay.length > 0) {
     $("replayBar").style.display = "grid";
     const range = $("replayRange");

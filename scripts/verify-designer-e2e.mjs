@@ -137,7 +137,14 @@ try {
   await page.locator("#replayNext").click();
   await page.waitForTimeout(200);
   const replayStep1 = await page.locator(".node-card.run-replay").count();
+  const replayDetail = await page.locator("#replayDetail").innerText();
   check("运行态回放：时间轴可逐步高亮节点", replayVisible && replayMax >= 1 && replayStep0 === 1 && replayStep1 === 1 && replayLabel.includes("回放 1/"), { replayVisible, replayMax, replayStep0, replayStep1, replayLabel });
+  check("运行态回放：步骤详情含节点/审批人/任务状态", replayDetail.includes("主管审批") && replayDetail.includes("u-mgr"), replayDetail);
+  await page.locator("#replayRange").fill("0");
+  await page.locator("#replayRange").dispatchEvent("input");
+  await page.waitForTimeout(200);
+  const replayDetail0 = await page.locator("#replayDetail").innerText();
+  check("运行态回放：首步详情（发起节点）", replayDetail0.length > 0 && replayDetail0 !== replayDetail, replayDetail0);
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-replay.png") });
 
   // ---- 实例列表：按 definitionKey 反查并切换 ----

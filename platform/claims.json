@@ -2669,6 +2669,18 @@
         "verify:docs"
       ],
       "note": "WfFormSpec 增加 sections（id/title/fields），validateDefinition 拒绝重复分区 id、引用不存在字段、字段跨多个分区；表单设计器分区编辑（标题/字段列表/增删）与预览分组（未分组落'其他'）；门禁 187 断言（7t 四项 + 页面标记）；E2E 21 断言（分区保存后 API 校验）。"
+    },
+    {
+      "id": "L233",
+      "kind": "delivered",
+      "title": "运行态回放步骤详情（节点/审批人/任务状态/操作人）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "回放时间轴每步聚合 node.entered + tasksAll + task.approved/rejected：详情显示节点名/类型/审批人/任务状态/操作人；applyReplay 同步更新 #replayDetail；E2E 23 断言（详情含主管审批/u-mgr、首步详情不同）；页面标记含 replayDetail。"
     }
   ]
 }
