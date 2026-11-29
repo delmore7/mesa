@@ -131,7 +131,8 @@ document.getElementById("add").addEventListener("click", () => {
 });
 document.getElementById("reset").addEventListener("click", () => { spec = JSON.parse(JSON.stringify(DEFAULT)); persist(); render(); });
 async function api(path, options) {
-  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
+  const devActor = localStorage.getItem("modu-actor") || "";
+  const response = await fetch(base + path, { headers: { "content-type": "application/json", ...(devActor ? { "x-modu-actor": devActor } : {}) }, ...options });
   const text = await response.text();
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };

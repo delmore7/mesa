@@ -1,0 +1,141 @@
+/**
+ * 设计器真机 E2E（手动/里程碑用；不进 verify:all，避免 CI 浏览器依赖抖动）：
+ * 起一个带原生工作流的 modu serve → Playwright 打开流程设计器 →
+ * 保存 → 发起实例 → API 审批 → 刷新实例 → 断言运行态着色（已完成节点绿勾）→ 截图。
+ */
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let passed = 0, failed = 0;
+const check = (name, ok, detail) => { if (ok) { passed += 1; console.log(`  ✓ ${name}`); } else { failed += 1; console.log(`  ✗ ${name}${detail === undefined ? "" : ` -> ${JSON.stringify(detail)?.slice(0, 240)}`}`); } };
+
+const tmp = mkdtempSync(path.join(os.tmpdir(), "wf-designer-e2e-"));
+const project = path.join(tmp, "proj");
+const modu = path.join(project, ".modu");
+mkdirSync(modu, { recursive: true });
+writeFileSync(path.join(modu, "project.json"), JSON.stringify({ version: 1, id: "wf-native", title: "设计器 E2E", defaultRoute: "/" }));
+writeFileSync(path.join(modu, "commands.json"), "[]\n");
+for (const file of ["rules.json", "integrations.json", "machines.json", "schedules.json", "menus.json"]) writeFileSync(path.join(modu, file), "[]\n");
+writeFileSync(path.join(modu, "iam.json"), JSON.stringify({
+  version: 1,
+  users: [
+    { id: "u-mgr", username: "mgr", status: "active", orgId: "o-a" },
+    { id: "u-fin", username: "fin", status: "active", orgId: "o-a" },
+  ],
+  roles: [{ id: "r-fin", code: "finance", name: "财务" }],
+  userRoles: [{ userId: "u-mgr", roleId: "r-mgr" }, { userId: "u-fin", roleId: "r-fin" }],
+  rolesExtra: [],
+  orgs: [{ id: "o-a", parentId: null, code: "a", name: "A", orgType: "site", path: "/a/", status: "active", sort: 1 }],
+  rolePermissions: [
+    { roleId: "r-fin", permissionCode: "modu.workflow.define", dataScope: "tenant" },
+    { roleId: "r-fin", permissionCode: "modu.workflow.read", dataScope: "tenant" },
+    { roleId: "r-fin", permissionCode: "modu.workflow.start", dataScope: "tenant" },
+    { roleId: "r-fin", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
+    { roleId: "r-mgr", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
+    { roleId: "r-mgr", permissionCode: "modu.workflow.read", dataScope: "tenant" },
+  ],
+}));
+writeFileSync(path.join(tmp, "apps.json"), JSON.stringify({ apps: [{ app: "wf-native", dir: project }] }, null, 2));
+
+const port = 38600 + (process.pid % 120);
+const child = spawn(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "serve"], {
+  cwd: root,
+  env: { ...process.env, MODU_APPS_FILE: path.join(tmp, "apps.json"), VITE_PORT_SERVER: String(port), MODU_AUTH_DISABLED: "1", MODU_WORKFLOW_NATIVE: "1" },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let log = "";
+child.stdout.on("data", (chunk) => (log += String(chunk)));
+child.stderr.on("data", (chunk) => (log += String(chunk)));
+
+const call = async (method, route, body, actor = "u-fin") => {
+  const response = await fetch(`http://127.0.0.1:${port}${route}`, {
+    method,
+    headers: { "content-type": "application/json", "x-modu-actor": actor },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
+  return { status: response.status, body: parsed };
+};
+
+let browser;
+try {
+  console.log("=== 设计器真机 E2E ===");
+  let ready = false;
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    const probe = await call("GET", "/api/apps").catch(() => ({ status: 0 }));
+    if (probe.status === 200) { ready = true; break; }
+    await sleep(400);
+  }
+  check("modu serve 就绪", ready, log.slice(-400));
+  if (!ready) throw new Error("serve 未就绪");
+
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 2 });
+  await page.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(500);
+  check("设计器页面加载（默认费用审批图）", (await page.locator("[data-node]").count()) >= 5);
+
+  // 边检查器：点条件边 → 出现 MBEL 编辑（直接派发 click，避免 SVG 背景矩形拦截坐标）
+  await page.evaluate(() => {
+    const edge = document.querySelectorAll("path.edge")[2];
+    edge?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  const edgePanel = await page.locator("#inspector textarea").count();
+  check("边检查器：选中边出现条件编辑", edgePanel === 1);
+
+  // 保存 → 校验通过
+  await page.locator("#save").click();
+  await page.waitForTimeout(1200);
+  const issues = await page.locator("#issues").innerText();
+  check("保存校验通过", issues.includes("校验通过"), issues);
+
+  // 发起实例
+  await page.locator("#run").click();
+  await page.waitForTimeout(1200);
+  const logText = await page.locator("#log").innerText();
+  check("发起实例成功", logText.includes("已发起"), logText.slice(0, 200));
+
+  // 从页面日志/实例接口拿实例 id，直接 API 走完两级审批
+  const instances = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-DESIGNER-1");
+  const instanceId = instances.body?.instances?.[0]?.id;
+  check("实例可反查", typeof instanceId === "string");
+  const firstDetail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+  const firstTask = (firstDetail.body?.tasks ?? [])[0];
+  await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: firstTask?.id, comment: "E2E 主管通过" }, "u-mgr");
+  // 金额默认 100 → 条件为假 → 直达结束（不再产生财务待办）
+  const afterFirst = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+  check("审批后实例 completed（小额走 default 直达结束）", afterFirst.body?.instance?.status === "completed", afterFirst.body?.instance?.status);
+
+  // 刷新 → 运行态着色（已完成节点绿勾）
+  await page.locator("#refresh").click();
+  await page.waitForTimeout(800);
+  const doneBadges = await page.locator(".node-card.run-done").count();
+  const activeBadges = await page.locator(".node-card.run-active").count();
+  check("运行态着色：已完成审批节点出现绿框/勾（run-done）", doneBadges >= 1 && activeBadges === 0, { doneBadges, activeBadges });
+  await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
+  check("浏览器无 JS 报错", errors.length === 0, errors);
+} catch (error) {
+  failed += 1;
+  console.log(`  ✗ 未捕获异常：${error instanceof Error ? error.message : String(error)}`);
+} finally {
+  if (browser) await browser.close();
+  child.kill("SIGTERM");
+  await sleep(800);
+  if (child.exitCode === null) child.kill("SIGKILL");
+  rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`\n${failed === 0 ? "✓" : "✗"} 设计器 E2E：${passed} 通过 / ${failed} 失败`);
+process.exit(failed === 0 ? 0 : 1);

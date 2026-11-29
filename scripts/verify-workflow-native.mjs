@@ -1129,6 +1129,8 @@ try {
         designerProcess.status === 200
         && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
+      const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
+      check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：原生表单设计器页面（可落定义 formSpec）", designerForm.status === 200 && String(designerForm.body).includes("保存到定义") && String(designerForm.body).includes("formSpec"), designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验

@@ -745,12 +745,30 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     request: { headers: Record<string, unknown>; query?: Record<string, string> },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; type: (value: string) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => unknown },
   ) => {
-    const actor = await resolveActorOrAnonymous(request, service);
-    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "设计器需要认证" } });
+    // 设计器外壳不含数据，本地开发（MODU_AUTH_DISABLED=1）允许匿名加载；生产仍要求认证
+    if (process.env.MODU_AUTH_DISABLED !== "1") {
+      const actor = await resolveActorOrAnonymous(request, service);
+      if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "设计器需要认证" } });
+    }
     const file = path.join(DESIGNER_DIR, `${name}.html`);
     if (!existsSync(file)) return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_MISSING", message: `设计器资源缺失：${name}` } });
     reply.header("content-type", "text/html; charset=utf-8");
     return reply.type("text/html").send(readFileSync(file, "utf8"));
+  });
+
+  const wfDesignerAsset = (service: CommandService): any => (async (
+    request: { params: { asset: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; type: (value: string) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => unknown },
+  ) => {
+    void service;
+    const allowlist = new Set(["graph-ops.js"]);
+    if (!allowlist.has(request.params.asset)) {
+      return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_ASSET_MISSING", message: `未知设计器资源：${request.params.asset}` } });
+    }
+    const file = path.join(DESIGNER_DIR, request.params.asset);
+    if (!existsSync(file)) return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_ASSET_MISSING", message: request.params.asset } });
+    reply.header("cache-control", "public, max-age=60");
+    return reply.type("application/javascript").send(readFileSync(file, "utf8"));
   });
 
   const wfDefinitionImport = (service: CommandService): any => (async (
@@ -1147,6 +1165,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
+    wfDesignerAsset,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

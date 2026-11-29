@@ -113,3 +113,8 @@ modu-server（单进程）
 - 画布 v4（X6 类交互的零依赖等价）：正交折线 + 小地图视口、Shift 框选/多选、Ctrl+C/V 复制粘贴、
   Ctrl+Z/Y 撤销重做（快照栈）、运行态节点着色（`GET instance` 的 `tasksAll` + `current_node` + 驳回事件）；
   门禁断言 `tasksAll` 返回已处理任务，设计器页面标记覆盖 minimap/撤销/粘贴。
+- 画布 v5：**边检查器**（选中边编辑 MBEL 条件 / default 标记 / 删边）、**真机 E2E**
+  （`scripts/verify-designer-e2e.mjs`：起 serve → 浏览器保存/发起/审批/刷新 → 断言运行态绿勾与边条件编辑，9 断言，截图
+  `design/designer-screenshots/designer-runstate.png`）；设计器静态模块由
+  `GET /api/.../workflow/designers/graph-ops.js` 提供（白名单），本地开发 `MODU_AUTH_DISABLED=1` 时外壳页可匿名加载，
+  页面 API 可用 `localStorage['modu-actor']` 注入开发态 actor（生产走 cookie/JWT）。

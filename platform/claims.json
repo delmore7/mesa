@@ -2525,6 +2525,18 @@
         "verify:docs"
       ],
       "note": "运行时新增 listAllTasks 并随 GET instance 返回 tasksAll；画布：正交折线路由、小地图（视口矩形 + 点击跳转）、Shift 框选/多选、Ctrl+C/V 复制粘贴、Ctrl+Z/Y 撤销重做（快照栈 80）、运行态节点着色（tasksAll approved/pending + current_node + 驳回事件）；门禁 160 断言（tasksAll + 页面标记）。"
+    },
+    {
+      "id": "L221",
+      "kind": "delivered",
+      "title": "设计器边条件检查器 + 真机 E2E + 设计器静态模块路由",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "边检查器（MBEL 条件/default/删边）；graph-ops.js 静态模块路由（workflow/designers/:asset 白名单）；设计器外壳本地开发可匿名加载 + localStorage 开发态 actor；scripts/verify-designer-e2e.mjs 真机 9 断言（保存/发起/审批/运行态绿勾/边条件/无 JS 报错）；门禁 160+ 保持。"
     }
   ]
 }

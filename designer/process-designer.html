@@ -199,7 +199,8 @@ function log(message, ok) {
 }
 function setStatus(text) { $("status").textContent = text; }
 async function api(path, options) {
-  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
+  const devActor = localStorage.getItem("modu-actor") || "";
+  const response = await fetch(base + path, { headers: { "content-type": "application/json", ...(devActor ? { "x-modu-actor": devActor } : {}) }, ...options });
   const text = await response.text();
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };
@@ -378,10 +379,62 @@ function renderMinimap() {
   $("miniViewport").setAttribute("height", String(vh));
   state.minimapMap = { scale, ox, oy };
 }
+function renderEdgeInspector(holder) {
+  const edge = state.def.edges.find((item) => item.id === state.selEdge);
+  holder.innerHTML = "";
+  if (!edge) return;
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-direction:column;gap:6px";
+  const info = document.createElement("div");
+  info.className = "hint";
+  info.textContent = `${edge.source} → ${edge.target}`;
+  wrap.append(info);
+  const condition = document.createElement("textarea");
+  condition.rows = 3;
+  condition.style.cssText = "width:100%;font:12px/1.5 ui-monospace,Menlo,monospace";
+  condition.placeholder = "MBEL 条件，如 form.amount >= 1000（留空 = 无条件）";
+  condition.value = edge.condition?.source ?? "";
+  condition.addEventListener("input", () => {
+    beginEdit();
+    edge.condition = condition.value.trim() === "" ? undefined : { schemaVersion: "1.0", dialect: "standard", source: condition.value };
+    if (edge.condition) edge.isDefault = false;
+    persist(); render();
+  });
+  wrap.append(condition);
+  const fallback = document.createElement("label");
+  fallback.style.cssText = "display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = edge.isDefault === true;
+  checkbox.addEventListener("change", () => {
+    beginEdit();
+    edge.isDefault = checkbox.checked || undefined;
+    if (checkbox.checked) edge.condition = undefined;
+    persist(); render();
+  });
+  fallback.append(checkbox, document.createTextNode("default 边（条件都不满足时走这条）"));
+  wrap.append(fallback);
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:6px;margin-top:4px";
+  const del = document.createElement("button");
+  del.className = "mini danger";
+  del.textContent = "删除边";
+  del.onclick = () => {
+    snapshot();
+    state.def.edges = state.def.edges.filter((item) => item.id !== edge.id);
+    state.selEdge = null;
+    persist(); render(); renderInspector();
+  };
+  actions.append(del);
+  wrap.append(actions);
+  holder.append(wrap);
+}
+
 function renderInspector() {
   const holder = $("inspector");
+  if (!state.selNode && state.selEdge) { renderEdgeInspector(holder); return; }
   const node = state.selNode ? nodeById(state.selNode) : null;
-  if (!node) { holder.innerHTML = '<span class="hint">未选中节点。点画布节点编辑属性。</span>'; return; }
+  if (!node) { holder.innerHTML = '<span class="hint">未选中节点。点画布节点编辑属性；点边编辑条件。</span>'; return; }
   holder.innerHTML = "";
   const fields = document.createElement("div");
   fields.style.cssText = "display:flex;flex-direction:column;gap:6px";
