@@ -962,6 +962,23 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfTasksList = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; query?: Record<string, string> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.read");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const query = request.query ?? {};
+    const limit = query.limit ? Number(query.limit) : undefined;
+    return reply.send({
+      ok: true,
+      tasks: await service.wfTasks({
+        assignee: query.assignee ?? guard.actor!,
+        ...(query.status ? { status: query.status } : {}),
+        ...(limit && Number.isFinite(limit) ? { limit } : {}),
+      }),
+    });
+  });
   const wfList = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; query?: Record<string, string> },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1235,7 +1252,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
-    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
+    wfTasksList, wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfClaim,
     wfTrigger, wfScheduleRun, wfRequeueDeadLetter,
     wfDraftCreate: (s: CommandService) => wfDraft(s, "create"),

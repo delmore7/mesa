@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, isHistoricalVersion, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, isHistoricalVersion, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, listTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -938,6 +938,10 @@ export class CommandService {
 
   async wfTerminate(actor: string, input: { instanceId: string; reason?: string }): Promise<{ status: string }> {
     return terminateInstance(this.db, { ...input, actor });
+  }
+
+  async wfTasks(options: { assignee?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
+    return listTasks(this.db, options);
   }
 
   async wfList(options: { businessKey?: string; status?: string; definitionKey?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {

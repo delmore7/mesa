@@ -1289,6 +1289,12 @@ try {
       const started = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-1", data: { amount: 5000 } });
       check("POST instances：发起（mgr 任务）", started.status === 200 && typeof started.body?.id === "string", started.body);
       const instanceId = started.body?.id;
+      const tasksHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr");
+      check("GET tasks：跨实例待办聚合（默认按 actor 待办，含 businessKey）",
+        tasksHttp.status === 200 && (tasksHttp.body?.tasks ?? []).some((task) => task.assignee === "u-mgr" && task.status === "pending" && task.business_key === "WF-HTTP-1" && task.definition_key === "expense-approval"),
+        tasksHttp.body?.tasks);
+      const tasksDefaultHttp = await call("GET", "/api/app/wf-native/workflow/tasks");
+      check("GET tasks：缺省返回当前 actor 的待办", tasksDefaultHttp.status === 200 && (tasksDefaultHttp.body?.tasks ?? []).every((task) => task.assignee === "u-mgr"), tasksDefaultHttp.body?.tasks);
       const detail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
       const task = detail.body?.tasks?.[0];
       check("GET instance：待办可见（u-mgr）", detail.status === 200 && task?.assignee === "u-mgr", detail.body);

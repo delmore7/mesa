@@ -2922,6 +2922,18 @@
         "verify:docs"
       ],
       "note": "wfDeleteTemplate：key 白名单、仅项目模板目录、缺失 WF_TEMPLATE_MISSING；DELETE workflow/templates/:key（define 权限）；设计器项目模板卡片右上'删除'（confirm 后重渲染）；门禁 202 断言（删除成功+再删缺失+目录不含）；E2E 45 断言（卡片删除后目录不含 e2e-template）。"
+    },
+    {
+      "id": "L254",
+      "kind": "delivered",
+      "title": "待办聚合 API（跨实例「我的待办」）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listTasks join wf_tasks+wf_instances（assignee/status/limit，默认 pending），返回 task+businessKey+definitionKey；GET workflow/tasks（read 权限；缺省 assignee=actor）；供应用侧待办中心；矩阵补行；门禁 204 断言（指定 assignee 与缺省 actor 两路）。"
     }
   ]
 }

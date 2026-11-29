@@ -1860,6 +1860,7 @@ async function main(): Promise<void> {
           { suffix: "workflow/definitions", method: "get" as const, make: (s: CommandService) => H.wfDefinitionsList(s) },
           { suffix: "workflow/definitions", method: "post" as const, make: (s: CommandService) => H.wfDefinitionImport(s) },
           { suffix: "workflow/definitions/:key", method: "get" as const, make: (s: CommandService) => H.wfDefinitionGet(s) },
+          { suffix: "workflow/tasks", method: "get" as const, make: (s: CommandService) => H.wfTasksList(s) },
           { suffix: "workflow/instances", method: "post" as const, make: (s: CommandService) => H.wfStart(s) },
           { suffix: "workflow/instances/:id", method: "get" as const, make: (s: CommandService) => H.wfInstanceGet(s) },
           { suffix: "workflow/definitions/:key/:version/:action", method: "post" as const, make: (s: CommandService) => H.wfDefinitionLifecycle(s) },
