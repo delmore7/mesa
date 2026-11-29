@@ -2681,6 +2681,18 @@
         "verify:docs"
       ],
       "note": "回放时间轴每步聚合 node.entered + tasksAll + task.approved/rejected：详情显示节点名/类型/审批人/任务状态/操作人；applyReplay 同步更新 #replayDetail；E2E 23 断言（详情含主管审批/u-mgr、首步详情不同）；页面标记含 replayDetail。"
+    },
+    {
+      "id": "L234",
+      "kind": "delivered",
+      "title": "定义清单 API + 设计器「打开定义」",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listDefinitions（key/version/status/name，支持 key 过滤）与 GET workflow/definitions；GET definitions/:key 支持 ?version=；设计器头部「打开定义」下拉载入并重置选中/运行态/回放 + fitView，保存后刷新清单；门禁 189 断言（清单/版本读取）；E2E 24 断言（选择载入）。"
     }
   ]
 }

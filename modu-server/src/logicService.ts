@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listAllTasks, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -836,6 +836,10 @@ export class CommandService {
 
   async wfGetDefinition(key: string, version?: string): Promise<WfDefinition | undefined> {
     return getDefinition(this.db, key, version);
+  }
+
+  async wfListDefinitions(options: { key?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
+    return listDefinitions(this.db, options);
   }
 
   async wfSetDefinitionStatus(key: string, version: string, next: WfDefinitionStatus): Promise<{ status: WfDefinitionStatus }> {

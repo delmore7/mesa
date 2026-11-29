@@ -1233,6 +1233,11 @@ try {
       const layoutFetched = await call("GET", "/api/app/wf-native/workflow/definitions/layout-flow");
       check("设计器 layout 随定义往返保存（画布坐标不丢）", layoutImported.status === 200 && layoutFetched.body?.definition?.layout?.nodes?.end?.x === 300, layoutFetched.body?.definition?.layout);
       const imported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: baseDefinition });
+      const definitionsHttp = await call("GET", "/api/app/wf-native/workflow/definitions");
+      const definedKeys = (definitionsHttp.body?.definitions ?? []).map((item) => item.key);
+      check("GET definitions：定义清单（key/version/status/name）供设计器打开", definitionsHttp.status === 200 && definedKeys.includes("expense-approval") && (definitionsHttp.body?.definitions ?? []).every((item) => typeof item.version === "string" && typeof item.status === "string"), definitionsHttp.body?.definitions);
+      const versionedGet = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval?version=1.0.0");
+      check("GET definitions/:key?version=：按指定版本读取", versionedGet.status === 200 && versionedGet.body?.definition?.version === "1.0.0", versionedGet.body?.definition?.version);
       check("POST definitions：导入成功", imported.status === 200 && imported.body?.key === "expense-approval", imported.body);
       const started = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-1", data: { amount: 5000 } });
       check("POST instances：发起（mgr 任务）", started.status === 200 && typeof started.body?.id === "string", started.body);

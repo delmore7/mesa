@@ -249,6 +249,20 @@ try {
   check("嵌入桥：设计器保存 → 父页面收到 saved 语义事件", embedEvents.some((event) => event.name === "saved" && event.payload?.action === "save"), embedEvents);
   await embedPage.close();
 
+  // ---- 打开定义：从定义清单选择并载入 ----
+  const pickPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await pickPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  await pickPage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
+  await pickPage.waitForTimeout(800);
+  const optionCount = await pickPage.locator("#openDefinition option").count();
+  const target = pickPage.locator("#openDefinition option").filter({ hasText: "expense-approval@1.0.0" }).first();
+  const targetValue = await target.getAttribute("value");
+  await pickPage.locator("#openDefinition").selectOption(targetValue ?? "");
+  await pickPage.waitForTimeout(800);
+  const pickedMeta = await pickPage.locator("#defMeta").innerText();
+  check("打开定义：清单可选并载入（定义清单 API）", optionCount >= 2 && pickedMeta.includes("expense-approval"), { optionCount, pickedMeta });
+  await pickPage.close();
+
   // ---- ?def= 深链：直接载入指定定义 ----
   const deepPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await deepPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));

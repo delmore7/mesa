@@ -786,14 +786,27 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     }
   });
   const wfDefinitionGet = (service: CommandService): any => (async (
-    request: { params: { key: string }; headers: Record<string, unknown> },
+    request: { params: { key: string }; headers: Record<string, unknown>; query?: Record<string, string> },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const guard = await wfGuard(request, service, "modu.workflow.read");
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
-    const definition = await service.wfGetDefinition(request.params.key);
+    const definition = await service.wfGetDefinition(request.params.key, request.query?.version);
     if (!definition) return reply.code(404).send({ ok: false, error: { code: "WF_DEFINITION_MISSING", message: `定义不存在：${request.params.key}` } });
     return reply.send({ ok: true, definition });
+  });
+  const wfDefinitionsList = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; query?: Record<string, string> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.read");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const query = request.query ?? {};
+    const limit = query.limit ? Number(query.limit) : undefined;
+    return reply.send({
+      ok: true,
+      definitions: await service.wfListDefinitions({ ...(query.key ? { key: query.key } : {}), ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
+    });
   });
   const wfDefinitionLifecycle = (service: CommandService): any => (async (
     request: { params: { key: string; version: string; action: string }; headers: Record<string, unknown> },
@@ -1165,7 +1178,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
-    wfDesignerAsset,
+    wfDesignerAsset, wfDefinitionsList,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

@@ -81,6 +81,9 @@
 <header>
   <b>流程设计器</b>
   <span class="muted" id="defMeta">未加载定义</span>
+  <select class="mini" id="openDefinition" title="打开已有定义" style="max-width:220px">
+    <option value="">打开定义…</option>
+  </select>
   <span id="status"></span>
   <span class="spacer"></span>
   <button class="mini" id="zoomOut" title="缩小">−</button><span id="zoomLabel">100%</span><button class="mini" id="zoomIn" title="放大">+</button>
@@ -257,6 +260,36 @@ async function api(path, options) {
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };
 }
+async function loadDefinitionOptions() {
+  const result = await api("/workflow/definitions");
+  const select = $("openDefinition");
+  select.innerHTML = '<option value="">打开定义…</option>';
+  if (result.status !== 200) return;
+  for (const item of result.body?.definitions ?? []) {
+    const option = document.createElement("option");
+    option.value = `${item.key}@${item.version}`;
+    option.textContent = `${item.name || item.key} · ${item.key}@${item.version}（${item.status}）`;
+    select.append(option);
+  }
+}
+$("openDefinition").addEventListener("change", async (event) => {
+  const value = event.target.value;
+  if (!value) return;
+  const [key, version] = value.split("@");
+  const loaded = await api(`/workflow/definitions/${encodeURIComponent(key)}${version ? `?version=${encodeURIComponent(version)}` : ""}`);
+  if (loaded.status !== 200 || !loaded.body?.definition) { log(`打开失败：${JSON.stringify(loaded.body?.error ?? loaded.body)}`, false); return; }
+  state.def = loaded.body.definition;
+  state.def.layout ??= { nodes: {} };
+  state.def.decisionTables ??= [];
+  state.selNode = null; state.selEdge = null; state.selNodes.clear();
+  state.runState = {}; state.replay = [];
+  $("replayBar").style.display = "none";
+  $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}`;
+  persist(); render(); renderInspector(); fitView();
+  log(`已打开 ${state.def.key}@${state.def.version}`, true);
+  setTimeout(() => { event.target.value = ""; }, 0);
+});
+
 async function loadDef() {
   try {
     state.def = JSON.parse(localStorage.getItem("wf-designer-def") || JSON.stringify(DEFAULT_DEF));
@@ -1083,7 +1116,7 @@ async function validateAndSave() {
     setStatus(`已保存 ${result.body.key}@${result.body.version}`);
     log(`保存成功：${result.body.key}@${result.body.version}`, true);
     reportEvent("saved", { key: result.body.key, version: result.body.version, action: "save" });
-    persist();
+    persist(); void loadDefinitionOptions();
   } else {
     const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
     const parts = message.split(/[；;\n]/).filter(Boolean);
@@ -1276,6 +1309,7 @@ $("bulkTerminate").onclick = async () => {
 $("refresh").onclick = refreshInstance;
 await loadDef();
 fitView();
+void loadDefinitionOptions();
 // 作为 PageSpec 物料（FlowDesigner/Embed）嵌入时：上报 ready 与高度（与 embedHost 协议一致，无凭据）
 if (window.parent !== window) {
   window.parent.postMessage({ type: "oct-modu-embed:ready" }, "*");

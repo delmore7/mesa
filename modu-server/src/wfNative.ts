@@ -484,6 +484,26 @@ export async function saveDefinition(db: SqlDatabase, def: WfDefinition, status:
   );
 }
 
+/** 定义清单（N9：设计器「打开定义」用） */
+export async function listDefinitions(
+  db: SqlDatabase,
+  options: { key?: string; limit?: number } = {},
+): Promise<Array<{ key: string; version: string; status: WfDefinitionStatus; name: string }>> {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  if (options.key) {
+    params.push(options.key);
+    conditions.push(`key = $${params.length}`);
+  }
+  params.push(Math.min(Math.max(options.limit ?? 100, 1), 200));
+  const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
+  const result = await db.query<{ key: string; version: string; status: WfDefinitionStatus; name: string }>(
+    `select key, version, status, definition->>'name' as name from modu_rt.wf_definitions ${where} order by created_at desc limit $${params.length}`,
+    params,
+  );
+  return result.rows;
+}
+
 export interface WfDefinitionRecord {
   key: string;
   version: string;
