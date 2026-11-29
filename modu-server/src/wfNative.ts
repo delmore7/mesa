@@ -35,7 +35,7 @@ export type WfAssignee =
 
 export interface WfNode {
   id: string;
-  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "end";
+  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "subprocess" | "end";
   name: string;
   config?: {
     assignees?: WfAssignee[];
@@ -64,6 +64,11 @@ export interface WfNode {
     onError?: "fail" | "skip";
     /** 集成响应回写（JSON pointer 取值后写入 instance.data[field]） */
     responseMapping?: { field: string; pointer?: string };
+    /** 子流程：被调定义 key（版本缺省取最新 published） */
+    definitionKey?: string;
+    version?: string;
+    /** 子流程完成时把子实例 data 写入父实例 data[outputField]（缺省 subprocessOutput） */
+    outputField?: string;
   };
 }
 
@@ -141,7 +146,7 @@ export interface WfProblem {
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
 export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
 export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
-const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "end"]);
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "subprocess", "end"]);
 
 /** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
  *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
@@ -200,6 +205,9 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
       if (node.config?.onError !== undefined && !["fail", "skip"].includes(node.config.onError)) {
         push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`);
       }
+    }
+    if (node?.type === "subprocess" && (typeof node.config?.definitionKey !== "string" || node.config.definitionKey === "")) {
+      push("INVALID_SUBPROCESS", `子流程节点 ${node.id} 必须声明 config.definitionKey`);
     }
     if (Array.isArray(node?.config?.fieldPermissions)) {
       for (const item of node.config!.fieldPermissions!) {
@@ -420,6 +428,10 @@ interface InstanceRow {
   definition_version: string;
   initiator: string;
   round?: number;
+  parent_instance_id?: string | null;
+  parent_node_id?: string | null;
+  parent_branch_id?: string | null;
+  business_key?: string;
 }
 
 /** 从某节点推进：start/condition 选边，approval 建任务，end 完成。返回「已进入」的节点。 */
@@ -499,9 +511,41 @@ function pickEdge(def: WfDefinition, fromNodeId: string, instance: InstanceRow):
   return fallback;
 }
 
-async function completeInstance(db: SqlDatabase, instance: InstanceRow, nodeId: string): Promise<void> {
+async function completeInstance(db: SqlDatabase, instance: InstanceRow, nodeId: string, resolver?: AssigneeResolver, runtime?: WfRuntime): Promise<void> {
   await recordEvent(db, instance.id, "instance.completed", { node: nodeId });
   await setInstance(db, instance.id, { status: "completed", current_node: null });
+  if (instance.parent_instance_id && resolver) {
+    await resumeParent(db, instance, resolver, runtime);
+  }
+}
+
+/** 子流程驳回/终止 → 父实例同终态（引擎语义：子驳回父 cancelled；这里父记为同终态并记事件） */
+async function failParent(db: SqlDatabase, child: InstanceRow, parentStatus: "rejected" | "cancelled"): Promise<void> {
+  const parent = await loadInstance(db, child.parent_instance_id!);
+  if (parent.status !== "running") return;
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [parent.id]);
+  await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [parent.id]);
+  await recordEvent(db, parent.id, "instance.subprocess.failed", { child: child.id, node: child.parent_node_id ?? "", parentStatus });
+  await setInstance(db, parent.id, { status: parentStatus, current_node: null });
+}
+
+/** 子流程完成：把子实例 data 回写父实例并按父节点继续 */
+async function resumeParent(db: SqlDatabase, child: InstanceRow, resolver: AssigneeResolver, runtime?: WfRuntime): Promise<void> {
+  const parent = await loadInstance(db, child.parent_instance_id!);
+  if (parent.status !== "running") return;
+  const def = await loadDefinitionFor(db, parent);
+  const nodeId = child.parent_node_id ?? "";
+  const parentNode = def.nodes.find((item) => item.id === nodeId);
+  const outputField = parentNode?.config?.outputField ?? "subprocessOutput";
+  const nextData = { ...(parent.data ?? {}), [outputField]: child.data ?? {} };
+  await setInstance(db, parent.id, { data: nextData });
+  const row = child.parent_branch_id ? await findBranch(db, parent.id, child.parent_branch_id) : undefined;
+  if (row) await updateBranch(db, parent.id, row.branch_id, { status: "active" });
+  await recordEvent(db, parent.id, "instance.subprocess.completed", { node: nodeId, child: child.id, outputField });
+  const branch: BranchState | undefined = row
+    ? { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings }
+    : undefined;
+  await moveNext(db, { ...parent, data: nextData }, def, nodeId, resolver, branch, runtime);
 }
 
 /** 进入节点（N4b：start/condition/approval/parallel/join/message/end 的分支感知执行） */
@@ -578,6 +622,52 @@ async function enterNode(
       await enterNode(db, instance, def, edge.target, resolver, merged, { runtime: opts.runtime });
       return;
     }
+    case "subprocess": {
+      const definitionKey = node.config?.definitionKey ?? "";
+      const childRecord = await getDefinitionRecord(db, definitionKey, node.config?.version);
+      if (!childRecord) throw new WfNativeError("WF_DEFINITION_MISSING", `子流程定义不存在：${definitionKey}${node.config?.version ? `@${node.config.version}` : ""}`);
+      if (childRecord.status !== "published") throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `子流程定义未发布：${definitionKey}@${childRecord.version}`);
+      // 深度护栏（与引擎一致：最多 8 层父子链）
+      let depth = 0;
+      let cursor: InstanceRow | undefined = instance;
+      while (cursor?.parent_instance_id) {
+        depth += 1;
+        if (depth >= 8) throw new WfNativeError("WF_SUBPROCESS_DEPTH", "子流程层级超过 8 层（深度护栏）");
+        cursor = (await loadInstance(db, cursor.parent_instance_id).catch(() => undefined)) as InstanceRow | undefined;
+      }
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
+      else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
+      const childId = randomUUID();
+      const childKey = `${instance.business_key ?? "wf"}/sub-${childId.slice(0, 8)}`;
+      await db.query(
+        `insert into modu_rt.wf_instances (id, definition_key, definition_version, business_key, status, data, current_node, initiator, parent_instance_id, parent_node_id, parent_branch_id)
+         values ($1,$2,$3,$4,'running',$5::jsonb,null,$6,$7,$8,$9)`,
+        [childId, childRecord.key, childRecord.version, childKey, JSON.stringify(instance.data ?? {}), instance.initiator, instance.id, node.id, owner.branchId],
+      );
+      await recordEvent(db, instance.id, "instance.subprocess.started", { node: node.id, child: childId, definition: childRecord.key, version: childRecord.version });
+      await recordEvent(db, childId, "instance.started", { definition: childRecord.key, version: childRecord.version, businessKey: childKey, parent: instance.id });
+      const childInstance: InstanceRow = {
+        id: childId,
+        status: "running",
+        current_node: null,
+        data: instance.data ?? {},
+        definition_key: childRecord.key,
+        definition_version: childRecord.version,
+        initiator: instance.initiator,
+        parent_instance_id: instance.id,
+        parent_node_id: node.id,
+        parent_branch_id: owner.branchId,
+      };
+      try {
+        await enterNode(db, childInstance, childRecord.definition, childRecord.definition.nodes.find((item) => item.type === "start")!.id, resolver, undefined, { runtime: opts.runtime });
+      } catch (error) {
+        await db.query(`update modu_rt.wf_instances set status = 'failed' where id = $1`, [childId]);
+        await recordEvent(db, childId, "instance.failed", { error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
+      return;
+    }
     case "integration": {
       if (!opts.runtime?.runIntegration) {
         throw new WfNativeError("WF_INTEGRATION_RUNNER_MISSING", "集成节点需要运行时注入 runIntegration（宿主未提供）");
@@ -648,11 +738,11 @@ async function enterNode(
       if (branch) {
         await updateBranch(db, instance.id, branch.branchId, { nodeId: node.id, status: "completed" });
         const live = await liveBranchCount(db, instance.id);
-        if (live === 0) await completeInstance(db, instance, node.id);
+        if (live === 0) await completeInstance(db, instance, node.id, resolver, opts.runtime);
         else await recordEvent(db, instance.id, "instance.branch.completed", { node: node.id, branch: branch.branchId });
         return;
       }
-      await completeInstance(db, instance, node.id);
+      await completeInstance(db, instance, node.id, resolver, opts.runtime);
       return;
     }
     default:
@@ -764,7 +854,7 @@ export async function listEvents(db: SqlDatabase, instanceId: string): Promise<A
 
 async function loadInstance(db: SqlDatabase, instanceId: string): Promise<InstanceRow> {
   const result = await db.query<InstanceRow>(
-    `select id, status, current_node, data, definition_key, definition_version, initiator, round from modu_rt.wf_instances where id = $1`,
+    `select id, status, current_node, data, definition_key, definition_version, initiator, round, business_key, parent_instance_id, parent_node_id, parent_branch_id from modu_rt.wf_instances where id = $1`,
     [instanceId],
   );
   const row = result.rows[0];
@@ -861,6 +951,7 @@ export async function rejectTask(
   await recordEvent(db, instance.id, "instance.rejected", { node: row.node_id, actor: options.actor });
   await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
   await setInstance(db, instance.id, { status: "rejected", current_node: null });
+  if (instance.parent_instance_id) await failParent(db, instance, "rejected");
   return { status: "rejected" };
 }
 
@@ -1082,6 +1173,7 @@ export async function terminateInstance(
   await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
   await recordEvent(db, instance.id, "instance.terminated", { actor: options.actor, ...(options.reason ? { reason: options.reason } : {}) });
   await setInstance(db, instance.id, { status: "cancelled", current_node: null });
+  if (instance.parent_instance_id) await failParent(db, instance, "cancelled");
   return { status: "cancelled" };
 }
 

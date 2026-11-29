@@ -111,8 +111,8 @@ try {
   check("边指向不存在节点 → UNKNOWN_EDGE_NODE", codes(validateDefinition(dangling)).includes("UNKNOWN_EDGE_NODE"), validateDefinition(dangling));
   const deadEnd = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "extra", type: "condition", name: "死端" }] };
   check("非 end 无出边 → DEAD_END", codes(validateDefinition(deadEnd)).includes("DEAD_END"), validateDefinition(deadEnd));
-  const subprocess = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "sub", type: "subprocess", name: "子流程" }] };
-  check("未实现节点类型 → NODE_TYPE_NOT_SUPPORTED（不静默）", codes(validateDefinition(subprocess)).includes("NODE_TYPE_NOT_SUPPORTED"), validateDefinition(subprocess));
+  const unknownNode = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "gadget", type: "gadget", name: "未知节点" }] };
+  check("未知节点类型 → NODE_TYPE_NOT_SUPPORTED（不静默）", codes(validateDefinition(unknownNode)).includes("NODE_TYPE_NOT_SUPPORTED"), validateDefinition(unknownNode));
   await saveDefinition(db, baseDefinition);
 
   console.log("=== 2. 条件边（金额小额直达 end） ===");
@@ -499,6 +499,69 @@ try {
     check("批量终止（逐条）：两个实例均 cancelled", tA.status === "cancelled" && tB.status === "cancelled", { tA, tB });
   }
 
+  console.log("=== 7g. N4c 子流程（父/子实例 + 回写 + 传导） ===");
+  {
+    const childDef = {
+      schemaVersion: "1.0",
+      key: "sub-child",
+      name: "子流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "child-appr", type: "approval", name: "子审批", config: { assignees: [{ source: "user", value: "u-child" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "sc1", source: "start", target: "child-appr" },
+        { id: "sc2", source: "child-appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, childDef);
+    const parentDef = {
+      schemaVersion: "1.0",
+      key: "sub-parent",
+      name: "父流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "sub", type: "subprocess", name: "子流程", config: { definitionKey: "sub-child", outputField: "childData" } },
+        { id: "parent-appr", type: "approval", name: "父审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "sp1", source: "start", target: "sub" },
+        { id: "sp2", source: "sub", target: "parent-appr" },
+        { id: "sp3", source: "parent-appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, parentDef);
+    const badSub = { ...parentDef, key: "bad-sub", nodes: parentDef.nodes.map((node) => node.id === "sub" ? { ...node, config: {} } : node) };
+    check("子流程缺 definitionKey → INVALID_SUBPROCESS", validateDefinition(badSub).map((p) => p.code).includes("INVALID_SUBPROCESS"), validateDefinition(badSub));
+
+    const parentRun = await startInstance(db, parentDef, { businessKey: "WF-N4C-PARENT", data: { amount: 999 }, initiator: "u1", resolver });
+    const children = await db.query("select id, status from modu_rt.wf_instances where parent_instance_id = $1", [parentRun.id]);
+    check("子流程：父实例创建子实例（parent_instance_id 落库）", children.rows.length === 1, children.rows);
+    const childId = children.rows[0]?.id;
+    const childTasks = await listPendingTasks(db, childId);
+    check("子流程：子实例生成自己的待办（u-child）", childTasks.length === 1 && childTasks[0].assignee === "u-child", childTasks);
+    await approveTask(db, { instanceId: childId, taskId: childTasks[0].id, actor: "u-child", resolver });
+    const childState = await getInstance(db, childId);
+    check("子流程：子实例 completed", childState?.status === "completed", childState);
+    const parentAfterChild = await getInstance(db, parentRun.id);
+    const parentPending = await listPendingTasks(db, parentRun.id);
+    check("父实例：子完成回写 outputField 并继续（父审批待办出现）", parentAfterChild?.data?.childData?.amount === 999 && parentPending.length === 1 && parentPending[0].assignee === "u-mgr", { parent: parentAfterChild, tasks: parentPending });
+    const parentDone = await approveTask(db, { instanceId: parentRun.id, taskId: parentPending[0].id, actor: "u-mgr", resolver });
+    check("父实例：父审批通过 → completed", parentDone.status === "completed", parentDone);
+
+    // 子驳回 → 父 rejected
+    const parentRun2 = await startInstance(db, parentDef, { businessKey: "WF-N4C-REJECT", data: {}, initiator: "u1", resolver });
+    const child2 = (await db.query("select id from modu_rt.wf_instances where parent_instance_id = $1", [parentRun2.id])).rows[0].id;
+    const childTask2 = (await listPendingTasks(db, child2))[0];
+    await rejectTask(db, { instanceId: child2, taskId: childTask2.id, actor: "u-child", comment: "子驳回", resolver });
+    const parent2State = await getInstance(db, parentRun2.id);
+    check("子驳回 → 父实例 rejected（传导）", parent2State?.status === "rejected", parent2State);
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -666,6 +729,38 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N4c：子流程 HTTP 发起 ----
+      const childHttpDef = {
+        schemaVersion: "1.0", key: "sub-child", name: "子流程", version: "1.0.0",
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "child-appr", type: "approval", name: "子审批", config: { assignees: [{ source: "user", value: "u-child" }], mode: "any" } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "hsc1", source: "start", target: "child-appr" },
+          { id: "hsc2", source: "child-appr", target: "end" },
+        ],
+      };
+      const parentHttpDef = {
+        schemaVersion: "1.0", key: "sub-parent", name: "父流程", version: "1.0.0",
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "sub", type: "subprocess", name: "子流程", config: { definitionKey: "sub-child", outputField: "childData" } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "hsp1", source: "start", target: "sub" },
+          { id: "hsp2", source: "sub", target: "end" },
+        ],
+      };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: childHttpDef });
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: parentHttpDef });
+      const parentStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "sub-parent", businessKey: "WF-HTTP-SUB", data: { amount: 7 } });
+      const parentDetailHttp = await call("GET", `/api/app/wf-native/workflow/instances/${parentStartHttp.body?.id}`);
+      const subEvent = (parentDetailHttp.body?.events ?? []).find((event) => event.type === "instance.subprocess.started");
+      check("子流程 HTTP：父实例创建子实例（事件含 child id）", parentStartHttp.status === 200 && typeof subEvent?.payload?.child === "string", subEvent);
 
       // ---- N6b：催办 / 批量终止端点 ----
       const urgeStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-URGE", data: { amount: 100 } });

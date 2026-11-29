@@ -2393,6 +2393,18 @@
         "verify:docs"
       ],
       "note": "node type integration（config.integration/input/onError/responseMapping；WfRuntime.runIntegration 由 CommandService 注入，复用 createHttpRunner 与凭据后端）；cc 事件 instance.cc.recorded；催办（instance.urged + 站内通知）；批量终止（≤100 逐条结果，HTTP terminate-bulk）；门禁 91 断言。剩余 N4c 子流程/嵌套并行 + N7 收尾对照。"
+    },
+    {
+      "id": "L210",
+      "kind": "delivered",
+      "title": "原生工作流 N4c：子流程（父子实例/回写/传导/深度护栏）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "node type subprocess（config.definitionKey/version/outputField，校验 INVALID_SUBPROCESS）；rt v7 父子字段；子实例创建+深度护栏 8 层；子完成回写 outputField 并唤醒父分支继续；子驳回/终止传导父终态（instance.subprocess.failed）；门禁 99 断言。嵌套并行暂列已知边界。"
     }
   ]
 }
