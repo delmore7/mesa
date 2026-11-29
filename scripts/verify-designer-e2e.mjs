@@ -367,6 +367,16 @@ try {
   const restoredIssues = await focusPage.locator("#issues").innerText();
   const liveDetected = ["UNREACHABLE_NODE", "MISSING_START", "DEAD_END"].some((code) => liveIssues.includes(code));
   check("实时校验：编辑后自动校验并可用撤销恢复", liveDetected && restoredIssues.includes("MISSING_ASSIGNEES"), { liveIssues: liveIssues.slice(0, 120), restoredIssues: restoredIssues.slice(0, 120) });
+  // 检查器内联提示：选中 appr 后显示该节点问题
+  await focusPage.evaluate(() => {
+    const group = document.querySelector('[data-node="appr"]');
+    const rect = group.getBoundingClientRect();
+    group.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: rect.x + 20, clientY: rect.y + 20 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  await focusPage.waitForTimeout(900);
+  const inspectorWarning = await focusPage.locator("#inspector").innerText();
+  check("检查器内联问题：当前节点 MISSING_ASSIGNEES 提示", inspectorWarning.includes("MISSING_ASSIGNEES") && inspectorWarning.includes("审批节点 appr"), inspectorWarning.slice(0, 160));
   await focusPage.close();
 
   // ---- ?def= 深链：直接载入指定定义 ----

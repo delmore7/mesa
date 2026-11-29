@@ -201,7 +201,7 @@ const readonly = params.get("readonly") === "1";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const CARD_W = 150, CARD_H = 60, HEADER_H = 20;
 const NODE_LABEL = { start: "开始", end: "结束", approval: "审批", condition: "条件", parallel: "并行", join: "汇合", message: "消息", timer: "定时", integration: "集成", subprocess: "子流程", decision: "决策" };
-const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {}, replay: [], versionLocked: false };
+const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {}, replay: [], versionLocked: false, problems: [] };
 const history = { undo: [], redo: [] };
 let clipboard = null;
 let pendingSnapshot = null;
@@ -418,13 +418,16 @@ async function runLiveValidate() {
   if (seq !== liveValidateSeq) return; // 只采纳最后一次
   const issuesEl = $("issues");
   const problems = result.body?.problems ?? [];
+  state.problems = result.status === 200 ? [] : problems;
   if (result.status === 200) {
     issuesEl.innerHTML = '<span class="none">✓ 实时校验通过</span>';
     $("issueCount").textContent = "0";
+    if (state.selNode) renderInspector();
     return;
   }
   renderProblemList(issuesEl, problems, String(result.body?.error?.message ?? "实时校验失败"));
   $("issueCount").textContent = String(problems.length || 1);
+  if (state.selNode) renderInspector();
 }
 function persist() { localStorage.setItem("wf-designer-def", JSON.stringify(state.def)); scheduleValidate(); }
 function posOf(id) {
@@ -862,6 +865,13 @@ function renderInspector() {
   const node = state.selNode ? nodeById(state.selNode) : null;
   if (!node) { holder.innerHTML = '<span class="hint">未选中节点。点画布节点编辑属性；点边编辑条件（构建器或 MBEL）。</span>'; return; }
   holder.innerHTML = "";
+  const nodeProblems = (state.problems ?? []).filter((problem) => problem.nodeId === node.id);
+  if (nodeProblems.length > 0) {
+    const warning = document.createElement("div");
+    warning.style.cssText = "padding:8px;border:1px solid #f7b7b4;background:#fff5f5;border-radius:8px;font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--bad);white-space:pre-wrap";
+    warning.textContent = nodeProblems.map((problem) => `⚠ [${problem.code}] ${problem.message}`).join("\n");
+    holder.append(warning);
+  }
   const fields = document.createElement("div");
   fields.style.cssText = "display:flex;flex-direction:column;gap:6px";
   const addField = (labelText, input) => {
@@ -1294,6 +1304,8 @@ $("validate").onclick = async () => {
   const result = await api("/workflow/definitions/validate", { method: "POST", body: JSON.stringify({ definition: state.def }) });
   const issuesEl = $("issues");
   const problems = result.body?.problems ?? [];
+  state.problems = result.status === 200 ? [] : problems;
+  if (state.selNode) renderInspector();
   if (result.status === 200) {
     issuesEl.innerHTML = '<span class="none">✓ 校验通过（未保存）</span>';
     $("issueCount").textContent = "0";

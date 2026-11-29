@@ -2777,6 +2777,18 @@
         "verify:docs"
       ],
       "note": "persist() 触发 scheduleValidate（650ms 防抖）→ POST definitions/validate；结果以序号丢弃过期响应；通过显示'实时校验通过'，失败渲染可点击问题列表；版本只读时跳过；E2E 32 断言（删节点实时出现错误、撤销后回到真实问题列表）。"
+    },
+    {
+      "id": "L242",
+      "kind": "delivered",
+      "title": "检查器内联节点问题提示",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实时/手动校验结果存 state.problems；检查器顶部按 nodeId 聚合显示当前节点问题（⚠ [CODE] message），校验结果变化时刷新检查器；E2E 33 断言（选中 appr 显示 MISSING_ASSIGNEES 提示）。"
     }
   ]
 }
