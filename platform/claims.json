@@ -3150,6 +3150,18 @@
         "verify:docs"
       ],
       "note": "我的待办请求 limit=20 并记录 query/offset；满页显示「加载更多」按钮（offset+20 追加、失败报错、仍满页则继续显示）；门禁页面标记 loadMoreTasks 且分页断言升级为「两页 id 不同」；E2E 任务数不足一页，分页仅门禁覆盖。"
+    },
+    {
+      "id": "L273",
+      "kind": "delivered",
+      "title": "FlowDesigner × PageSpec 真实运行时渲染验证（里程碑，5 断言）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "重建 modu-workbench dist 后新脚本 scripts/verify-flowdesigner-pagespec.mjs：同源 harness 扮演驾驶舱（modu:preview-ready/模 preview-spec 握手），preview.html 渲染 FlowDesigner → 嵌套设计器 iframe 加载、[data-node]≥5、path.edge≥4、无父页面报错；截图 design/designer-screenshots/flowdesigner-pagespec.png；手动里程碑（workbench 构建依赖），不进 verify:all。"
     }
   ]
 }

@@ -148,6 +148,10 @@ modu-server（单进程）
   设计器头部搜索框（300ms 防抖）与状态下拉，选择后载入定义。
 - **流程 ⇄ 表单互跳（双向）**：流程设计器「表单设计」新窗口打开表单设计器并携带 `?def=&version=`，表单页自动填入
   key/版本并载入定义；表单设计器「流程设计」反向跳回流程设计器（同样携带 `def/version`）。
+- **PageSpec 内真实渲染（里程碑）**：`scripts/verify-flowdesigner-pagespec.mjs` 用真实 PageSpec 预览运行时
+  （workbench `preview.html` + 驾驶舱 `modu:preview-ready`/`modu:preview-spec` 握手）渲染 FlowDesigner 物料，
+  断言设计器 iframe 加载且画布节点/连线可见；截图 `design/designer-screenshots/flowdesigner-pagespec.png`。
+  依赖 workbench 构建产物（`npm run build -w modu-workbench`），手动运行、不进 verify:all。
 - **模板新建**：头部「新建流程」提供 3 个内置模板（费用审批/请假审批/合同会签——后者演示并行+汇合），
   另加载**项目模板** `.modu/workflow-templates/*.json`（团队共享；坏文件就地报错不入卡）；选择后填新 key 即保存并载入，
   画布自动分层布局。设计器「存为模板」把当前定义快照写入该目录（`POST workflow/templates`，已存在需 overwrite；
