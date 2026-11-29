@@ -1,0 +1,14 @@
+[
+  {
+    "id": "wf-approvals",
+    "integration": "wf.instance.read",
+    "model": "modu_app.wf_approvals",
+    "stateField": "status",
+    "instanceField": "instance_id",
+    "pendingStates": [
+      "running"
+    ],
+    "remoteStatusPath": "summary.status",
+    "note": "回调为主路径（hook），reconcile 为兜底巡检；端口与 scripts/run-workflow-approval-example.mjs 的引擎端口一致"
+  }
+]

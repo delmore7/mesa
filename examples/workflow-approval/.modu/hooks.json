@@ -1,0 +1,15 @@
+[
+  {
+    "id": "wf-callback",
+    "into": "modu_app.wf_events",
+    "fields": {
+      "eventType": "event_type",
+      "aggregateId": "aggregate_id",
+      "occurredAt": "occurred_at"
+    },
+    "signature": {
+      "secretRef": "WORKFLOW_HOOK_SECRET"
+    },
+    "note": "引擎 outbox 的 HMAC 回调（webhook-envelope v1）；篡改签名 401，绝不落库"
+  }
+]

@@ -264,6 +264,7 @@ content-type: application/json
 | P5 | 引擎 | `AUTH_JWKS_URL=https://<modu-host:port>/.well-known/jwks.json` + `AUTH_ISSUER=https://modu-accept.local`（与 P4 逐字相等）；`AUTH_SECRET` **不配**（JWKS 模式与 HS256 互斥，引擎 config 强制） | 引擎启动日志 |
 | P6 | 双端 | 回传密钥同值分发：`OUTBOX_WEBHOOK_SECRET`（引擎）= `MODU_HOOK_WF_TOKEN` 所在 hook 的 `signature.secretRef` 解析值（modu env）——**值不进任何配置文件/清单/文档**，双方各自 env 注入，本手册只记引用名 | 双侧各自 `env | grep -c` 不落值 |
 | P7 | modu | 演示项目四键就位：`hooks.json`（wf-callback：`signature.secretRef` + `fields` + `dedupeBy`）、`reconcile.json`（wf-requests 条目）、`integrations.json`（发起用 afterCommit 写集成 + 对账用 read 集成，endpoint 都指向引擎）、`models.json`（审批投影表：`status`/`instance_id` 列） | `node scripts/modu.mjs check --project <目录>` 绿 |
+| P7+ | modu | **可跑示例**：`examples/workflow-approval`（项目四键 + README 手动步骤 + 一键脚本 `node scripts/run-workflow-approval-example.mjs`：dev-pg → 引擎 → modu serve → 两级审批 completed → HMAC 回调落真表）；本地审批对照见 `examples/approval` | ✅ 2026-11-29（脚本实测回路走通） |
 
 #### 10.4.1 验收链（J1–J5；每链一张记录表：步骤 / 期望 / 实际 / 证据 / 判定）
 

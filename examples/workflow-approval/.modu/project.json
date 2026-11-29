@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "workflow-approval",
+  "title": "工作流审批（引擎版）",
+  "defaultRoute": "/"
+}

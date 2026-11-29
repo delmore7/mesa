@@ -2273,6 +2273,18 @@
         "verify:docs"
       ],
       "note": "mesa-pro 启动器：base CLI 定位（MESA_MODU_CLI/安装包/兄弟目录/PATH）+ license 校验委托 base + features/limits.plugins→claims 映射 + MODU_EXTENSION_HOST 注入；fail-closed；pro 启动器契约 9 断言（无 license/公钥/授权拒绝；有效 license 端到端 serve + 插件装载）；pro 全量测试 132 绿。"
+    },
+    {
+      "id": "L200",
+      "kind": "delivered",
+      "title": "工作流审批（引擎版）可跑示例：examples/workflow-approval + 一键回路脚本",
+      "status": "delivered",
+      "source": "examples/workflow-approval/README.md",
+      "gates": [
+        "verify:workflow",
+        "verify:check"
+      ],
+      "note": "项目四键（hooks/HMAC + reconcile 兜底 + integrations + wf_events/wf_approvals 模型）+ README（手动步骤/环境/curl/Pro 启动器跑法）+ scripts/run-workflow-approval-example.mjs（dev-pg → 引擎 → modu serve → 两级审批 completed → HMAC 回调落真表；实测 4 事件）。本地审批对照 examples/approval。"
     }
   ]
 }

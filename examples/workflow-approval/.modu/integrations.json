@@ -1,0 +1,26 @@
+[
+  {
+    "id": "wf.instance.read",
+    "kind": "http",
+    "method": "GET",
+    "effect": "read",
+    "endpoint": "http://127.0.0.1:37666/v1/instances/{instanceId}",
+    "auth": {
+      "type": "bearer",
+      "tokenRef": "WORKFLOW_API_TOKEN"
+    },
+    "note": "对账兜底：ReconcileWorker 按 instance_id 轮询引擎权威状态（endpoint 必须含 {instanceId}）"
+  },
+  {
+    "id": "wf.instance.start",
+    "kind": "http",
+    "method": "POST",
+    "effect": "write",
+    "endpoint": "http://127.0.0.1:37666/v1/instances",
+    "auth": {
+      "type": "bearer",
+      "tokenRef": "WORKFLOW_API_TOKEN"
+    },
+    "note": "可选：由 modu 命令（afterCommit）发起引擎实例；本示例用引擎 API 发起，保留此条目作模板"
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "version": 1,
+    "id": "wf_events",
+    "table": "wf_events",
+    "title": "引擎回调事件",
+    "columns": [
+      {
+        "name": "event_type",
+        "type": "string"
+      },
+      {
+        "name": "aggregate_id",
+        "type": "string"
+      },
+      {
+        "name": "occurred_at",
+        "type": "string"
+      },
+      {
+        "name": "received_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "id": "wf_approvals",
+    "table": "wf_approvals",
+    "title": "审批投影（对账兜底）",
+    "columns": [
+      {
+        "name": "business_key",
+        "type": "string"
+      },
+      {
+        "name": "instance_id",
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "note": "引擎六值枚举：running/completed/rejected/withdrawn/cancelled/failed"
+      },
+      {
+        "name": "amount",
+        "type": "number"
+      }
+    ]
+  }
+]
