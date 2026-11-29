@@ -167,6 +167,7 @@
         <div class="field"><label>businessKey</label><input id="bizKey" value="WF-DESIGNER-1"></div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="mini" id="listInstances">实例列表</button>
+          <button class="mini" id="withdrawInstance" title="发起人撤回当前实例">撤回实例</button>
           <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
           <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
           <select class="mini" id="tasksStatus" title="待办状态" style="width:110px">
@@ -1841,6 +1842,17 @@ $("listInstances").onclick = async () => {
     holder.append(item);
   }
   log(`实例列表：${rows.length} 条（${key}）`, true);
+};
+$("withdrawInstance").onclick = async () => {
+  if (!state.running) { log("先在配置区发起或打开一个实例再撤回", false); return; }
+  const reason = prompt("撤回原因（可空）", "") ?? "";
+  const result = await api(`/workflow/instances/${state.running}/withdraw`, { method: "POST", body: JSON.stringify(reason ? { reason } : {}) });
+  if (result.status !== 200) {
+    log(`撤回失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  log(`实例已撤回（${result.body?.status}）`, true);
+  await refreshInstance();
 };
 $("myTasks").onclick = async () => {
   const assignee = $("tasksAssignee").value.trim();

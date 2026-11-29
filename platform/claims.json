@@ -3066,6 +3066,18 @@
         "verify:docs"
       ],
       "note": "头部「流程设置」弹窗：initiatorRoles 逗号文本、allowWithdraw 复选框（勾选=缺省删除字段）、businessCalendar；应用后写 state.def.settings、persist + 实时校验，保存落库；门禁页面标记 settingsModal；E2E 50 断言（engine-imported 保存后 API settings 断言）。"
+    },
+    {
+      "id": "L266",
+      "kind": "delivered",
+      "title": "设计器「撤回实例」（发起人撤回 + 运行态刷新）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实例面板「撤回实例」：缺省需已打开实例，prompt 原因 → POST instances/:id/withdraw（wfGuard decide/start 权限）→ 成功日志 + refreshInstance；失败显示 structured error；门禁页面标记 withdrawInstance；E2E 51 断言（WF-E2E-WITHDRAW 撤回后 cancelled）。"
     }
   ]
 }

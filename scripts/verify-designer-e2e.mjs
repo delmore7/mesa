@@ -230,6 +230,20 @@ try {
   check("批量终止：列表刷新后该实例为 cancelled", bulkRowText.includes("cancelled"), bulkRowText);
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
 
+  // ---- 撤回实例：发起 → 撤回 → 状态 cancelled ----
+  await page.locator("#bizKey").fill("WF-E2E-WITHDRAW");
+  await page.locator("#run").click();
+  await page.waitForTimeout(900);
+  const withdrawAnswers = [""];
+  const onWithdrawDialog = async (dialog) => { await dialog.accept(withdrawAnswers.shift() ?? ""); };
+  page.on("dialog", onWithdrawDialog);
+  await page.locator("#withdrawInstance").click();
+  await page.waitForTimeout(900);
+  page.off("dialog", onWithdrawDialog);
+  const withdrawLog = await page.locator("#log").innerText();
+  const withdrawInstances = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-E2E-WITHDRAW");
+  check("撤回实例：发起人撤回后状态 cancelled", withdrawLog.includes("实例已撤回") && (withdrawInstances.body?.instances ?? []).some((item) => item.business_key === "WF-E2E-WITHDRAW" && item.status === "cancelled"), { withdrawLog: withdrawLog.slice(0, 160), instances: withdrawInstances.body?.instances });
+
   // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----
   await page.locator("#tables").click();
   await page.waitForTimeout(200);
