@@ -2369,6 +2369,18 @@
         "verify:docs"
       ],
       "note": "formSpec 定义校验 + 启动时 required/type 校验（WF_FORM_INVALID）；节点 fieldPermissions（write 白名单补丁校验 WF_FIELD_FORBIDDEN、hidden 字段 GET 裁剪 visibleData）；评论落事件流；管理终止（running→cancelled 清待办/分支）；实例列表（businessKey/status）；HTTP 端点 comments/terminate/instances(GET)；门禁 83 断言。"
+    },
+    {
+      "id": "L208",
+      "kind": "delivered",
+      "title": "设计器迁移升级：流程画布 + 表单编辑器（产物落定义 layout/formSpec）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "流程设计器重写为 SVG 画布（拖拽/加节点/连线/删除/校验保存/发布弃用归档/发起与审批）；表单设计器支持字段编辑+预览+从定义载入/保存 formSpec；定义 layout 随定义往返；formSpec 运行时校验（HTTP 断言）；仍以 designer kind 面声明交付（kind 通用性验证保持）。门禁 85 断言。"
     }
   ]
 }

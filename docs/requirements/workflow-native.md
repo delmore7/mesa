@@ -70,12 +70,18 @@ modu-server（单进程）
 原引擎服务在 N 系列完成前保持可部署，随时切回。
 
 
-## 6. 设计器迁移（N2 附带）
+## 6. 设计器迁移（N2 起，N6 升级为画布）
 
-专有 studio（workflow-studio，all rights reserved）**不进仓**；设计器改为**原生零依赖实现**：
-`designer/process-designer.html`（定义 JSON 编辑 → 校验/保存 → 发起/审批操作台）与
-`designer/form-designer.html`（表单 schema 编辑 + 预览），随原生引擎按需挂出：
-`GET /api/workflow/designers/process|form`（`MODU_WORKFLOW_NATIVE=1` 时）。
+专有 studio（workflow-studio，all rights reserved）**不进仓**；设计器改为**原生零依赖实现**，
+随原生引擎按需挂出（`MODU_WORKFLOW_NATIVE=1`）：
+
+| 设计器 | 入口 | 能力 |
+| --- | --- | --- |
+| 流程设计器（画布） | `GET /api/.../workflow/designers/process` | SVG 画布：节点拖拽、加节点（审批/条件/并行/汇合/消息/结束）、连线模式、删节点/边、校验并保存、发布/弃用/归档、发起实例 + 待办审批——全部调原生工作流 API |
+| 表单设计器 | `GET /api/.../workflow/designers/form` | 字段编辑（name/label/type/required）+ 实时预览 + **从定义载入 / 保存 formSpec 到定义**（运行时按 required/type 校验） |
+
+设计器产物落定义：`layout`（画布坐标，仅 UI 用途）与 `formSpec`（运行时表单 schema）随定义一起
+保存/版本化；N6 起 formSpec 在发起时被运行时校验。
 
 **以 kind 插件形式交付**（验证 kind 通用性/简洁性）：
 ```json
@@ -86,6 +92,6 @@ modu-server（单进程）
   { "face": "designer", "kind": "form", "endpoint": "http://<modu>/api/app/<id>/workflow/designers/form", "capabilities": ["form"] }
 ] }
 ```
-同一份清单、同一套校验/装载/生命周期，同时承载数据源 kind、流程引擎面、设计器面——这就是
-kind 插件的通用性；声明里只写"端点/能力"，无专用接线代码——这就是简洁性。Pro 启动器据
-`flow-engine/native` 声明注入 `MODU_WORKFLOW_NATIVE=1`；不声明 → 路由 404（零存在）。
+同一份清单、同一套校验/装载/生命周期，同时承载数据源 kind、流程引擎面、设计器面——kind 插件的通用性；
+声明里只写"端点/能力"，无专用接线代码——简洁性。Pro 启动器据 `flow-engine/native` 声明注入
+`MODU_WORKFLOW_NATIVE=1`；不声明 → 路由 404（零存在）。

@@ -547,9 +547,22 @@ try {
     try {
       check("serve 就绪（MODU_WORKFLOW_NATIVE=1）", healthy, log.slice(-400));
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
-      check("GET designers/process：原生流程设计器页面（零依赖 HTML）", designerProcess.status === 200 && String(designerProcess.body).includes("流程设计器"), designerProcess.status);
+      check("GET designers/process：原生流程设计器页面（画布 · 零依赖）", designerProcess.status === 200 && String(designerProcess.body).includes('id="canvas"') && String(designerProcess.body).includes("连线模式"), designerProcess.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
-      check("GET designers/form：原生表单设计器页面（零依赖 HTML）", designerForm.status === 200 && String(designerForm.body).includes("表单设计器"), designerForm.status);
+      check("GET designers/form：原生表单设计器页面（可落定义 formSpec）", designerForm.status === 200 && String(designerForm.body).includes("保存到定义") && String(designerForm.body).includes("formSpec"), designerForm.status);
+      // 设计器产物落定义：layout 往返 + formSpec 运行时校验
+      const layoutDef = {
+        schemaVersion: "1.0", key: "layout-flow", name: "布局往返", version: "1.0.0",
+        layout: { nodes: { start: { x: 10, y: 20 }, end: { x: 300, y: 400 } } },
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [{ id: "l1", source: "start", target: "end" }],
+      };
+      const layoutImported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: layoutDef });
+      const layoutFetched = await call("GET", "/api/app/wf-native/workflow/definitions/layout-flow");
+      check("设计器 layout 随定义往返保存（画布坐标不丢）", layoutImported.status === 200 && layoutFetched.body?.definition?.layout?.nodes?.end?.x === 300, layoutFetched.body?.definition?.layout);
       const imported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: baseDefinition });
       check("POST definitions：导入成功", imported.status === 200 && imported.body?.key === "expense-approval", imported.body);
       const started = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-1", data: { amount: 5000 } });
@@ -591,6 +604,8 @@ try {
       });
       const formStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "form-flow", businessKey: "WF-HTTP-N6", data: { amount: 1, reason: "表单", secret: "内部" } });
       check("表单流程经 HTTP 发起（含 formSpec 校验）", formStartHttp.status === 200 && typeof formStartHttp.body?.id === "string", formStartHttp.body);
+      const invalidFormStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "form-flow", businessKey: "WF-N6-FORM-BAD", data: { amount: 1 } });
+      check("formSpec 运行时校验：缺必填 → 422 WF_FORM_INVALID", invalidFormStart.status === 422 && invalidFormStart.body?.error?.code === "WF_FORM_INVALID", invalidFormStart.body);
       const formIdHttp = formStartHttp.body?.id;
       const formDetail = await call("GET", `/api/app/wf-native/workflow/instances/${formIdHttp}`);
       check("字段隐藏：GET 实例不返回 hidden 字段", formDetail.status === 200 && formDetail.body?.instance?.data?.secret === undefined && formDetail.body?.instance?.data?.reason === "表单", formDetail.body?.instance?.data);

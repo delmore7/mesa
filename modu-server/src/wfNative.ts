@@ -74,6 +74,8 @@ export interface WfDefinition {
   edges: WfEdge[];
   /** 定义级设置（N5：业务日历） */
   settings?: { businessCalendar?: boolean };
+  /** 画布布局（设计器产物，仅 UI 用途；运行时忽略） */
+  layout?: { nodes?: Record<string, { x: number; y: number }> };
   /** 表单 schema（N6：启动时按 required/type 校验；设计器产物） */
   formSpec?: WfFormSpec;
 }

@@ -2,49 +2,127 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>流程设计器（原生 · 零依赖）</title>
+<title>流程设计器（原生画布 · 零依赖）</title>
 <style>
-  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;display:flex;height:100vh;background:#f6f7f9;color:#1f2329}
-  header{padding:10px 16px;border-bottom:1px solid #e5e6eb;background:#fff;display:flex;gap:8px;align-items:center}
+  :root{--ink:#1f2329;--muted:#8a919f;--line:#e5e6eb;--bg:#f6f7f9;--pri:#3370ff;--ok:#00a870;--bad:#f54a45}
+  *{box-sizing:border-box}
+  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+  header{display:flex;gap:8px;align-items:center;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
   header b{font-size:14px}
-  main{display:grid;grid-template-columns:380px 1fr;flex:1;min-height:0}
-  textarea{width:100%;height:100%;box-sizing:border-box;border:0;border-right:1px solid #e5e6eb;padding:12px;font:12px/1.6 ui-monospace,Menlo,monospace;resize:none;outline:none}
-  #right{display:flex;flex-direction:column;min-height:0}
-  #graph{padding:12px;font:12px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow:auto;max-height:45%;border-bottom:1px solid #e5e6eb}
-  #log{padding:12px;overflow:auto;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:#fff;flex:1}
-  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer}
-  button.primary{background:#1f2329;color:#fff;border-color:#1f2329}
-  input,select{padding:4px 8px;border:1px solid #c9cdd4;border-radius:6px}
-  .ok{color:#00a870}.bad{color:#f54a45}
+  header .muted{color:var(--muted)}
+  .spacer{flex:1}
+  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer;font:inherit}
+  button.primary{background:var(--pri);border-color:var(--pri);color:#fff}
+  button.danger{color:var(--bad);border-color:#f7b7b4}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{padding:4px 8px;border:1px solid #c9cdd4;border-radius:6px;font:inherit}
+  main{display:grid;grid-template-columns:260px 1fr 320px;gap:10px;padding:10px;flex:1;min-height:0}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0}
+  .panel h4{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .panel .body{padding:10px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+  #canvas{flex:1;min-height:0;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+  #canvas svg{width:100%;height:100%;display:block;cursor:grab}
+  .node{fill:#fff;stroke:#c9cdd4;stroke-width:1.5;rx:8}
+  .node.start{fill:#e8f3ff;stroke:#a8c8ff}
+  .node.end{fill:#f2f3f5;stroke:#c9cdd4}
+  .node.approval{fill:#fff7e8;stroke:#ffd591}
+  .node.condition{fill:#f0f5ff;stroke:#adc6ff}
+  .node.parallel,.node.join{fill:#f5f0ff;stroke:#d3bbff}
+  .node.message{fill:#e6fffb;stroke:#87e8de}
+  .node.sel{stroke:var(--pri);stroke-width:2.5}
+  .node text{font:12px -apple-system,system-ui;fill:#1f2329;pointer-events:none}
+  .node .sub{fill:var(--muted);font-size:10px}
+  .edge{stroke:#86909c;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+  .edge.hit{stroke:var(--pri);stroke-width:3}
+  .edge-label{font:10px -apple-system,system-ui;fill:var(--muted)}
+  #log{white-space:pre-wrap;font:12px/1.6 ui-monospace,Menlo,monospace;padding:10px;color:#4e5969;overflow:auto}
+  #log .ok{color:var(--ok)} #log .bad{color:var(--bad)}
+  .row{display:flex;gap:6px;align-items:center}
+  .row label{width:64px;color:var(--muted);flex:none}
+  .hint{color:var(--muted);font-size:12px;padding:0 10px 8px}
+  #conn{position:absolute;inset:auto 10px 10px auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
-<header><b>流程设计器</b>
-  <span style="color:#8a919f">定义 JSON → 校验 → 保存 → 发起/审批（原生运行时，零依赖）</span>
-  <span style="flex:1"></span>
-  <button onclick="validateDef()">校验/保存</button>
-  <button onclick="lifecycle('publish')">发布</button>
-  <button onclick="lifecycle('deprecate')">弃用</button>
-  <button onclick="lifecycle('archive')">归档</button>
+<header>
+  <b>流程设计器</b><span class="muted">画布编辑 · 校验保存 · 发布 · 发起/审批</span>
+  <span class="spacer"></span>
+  <button class="primary" id="save">校验并保存</button>
+  <button id="publish">发布</button>
+  <button id="deprecate">弃用</button>
+  <button id="archive">归档</button>
+  <button id="run">发起实例</button>
+  <button id="refresh">刷新实例</button>
 </header>
 <main>
-  <textarea id="def" spellcheck="false"></textarea>
-  <section id="right">
-    <div id="graph"></div>
-    <div id="log">就绪。左侧编辑定义，右上为节点/边摘要，右下为操作日志。</div>
+  <section class="panel">
+    <h4>节点 / 边</h4>
+    <div class="body">
+      <div class="row"><label>新增节点</label>
+        <select id="nodeType">
+          <option value="approval">审批节点</option>
+          <option value="condition">条件节点</option>
+          <option value="parallel">并行分支</option>
+          <option value="join">汇合</option>
+          <option value="message">消息等待</option>
+          <option value="end">结束</option>
+        </select>
+        <button id="addNode">+</button>
+      </div>
+      <div class="row"><label>连接</label><button id="connectMode">连线模式：关</button></div>
+      <div class="row"><label>审批人</label><input id="assignee" placeholder="userId 或 role:xxx" style="flex:1"></div>
+      <div class="hint">审批人：`u-alice`（用户）或 `role:finance`（角色）。连线模式下依次点击起点/终点节点。</div>
+      <div class="row"><label>选中</label><span id="selLabel" class="muted">无</span></div>
+      <div class="row"><button id="delNode" class="danger">删除选中节点</button><button id="delEdge" class="danger">删除选中边</button></div>
+      <div class="hint">拖拽节点调整位置；位置随定义 `layout` 保存。</div>
+    </div>
+  </section>
+  <section id="canvas">
+    <svg id="svg" viewBox="0 0 1400 800" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86909c"/></marker></defs>
+      <g id="edges"></g><g id="nodes"></g>
+    </svg>
+    <div id="conn">连线模式：关（点击节点选择）</div>
+  </section>
+  <section class="panel">
+    <h4>实例 / 操作</h4>
+    <div class="body">
+      <div class="row"><label>businessKey</label><input id="bizKey" value="WF-DESIGNER-1" style="flex:1"></div>
+      <div class="row"><label>表单数据</label><textarea id="formData" rows="3" style="flex:1">{"amount":100}</textarea></div>
+      <div id="log">就绪。左列加节点/连线，画布拖拽，右侧发起与审批。</div>
+    </div>
   </section>
 </main>
 <script>
-const appId = new URLSearchParams(location.search).get("app") || window.__MODU_APP__ || "";
+const appId = new URLSearchParams(location.search).get("app") || "";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
+const W = 130, H = 46;
+const state = { def: null, selNode: null, selEdge: null, connect: false, connectFrom: null, running: null };
 const logEl = document.getElementById("log");
-const defEl = document.getElementById("def");
-const graphEl = document.getElementById("graph");
+function log(msg, ok) {
+  const line = document.createElement("div");
+  line.textContent = `${new Date().toLocaleTimeString()} ${msg}`;
+  if (ok === true) line.className = "ok";
+  if (ok === false) line.className = "bad";
+  logEl.prepend(line);
+}
+async function api(path, options) {
+  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
+  const text = await response.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: response.status, body };
+}
 const DEFAULT_DEF = {
   schemaVersion: "1.0", key: "expense-approval", name: "费用审批", version: "1.0.0",
+  layout: {
+    nodes: {
+      start: { x: 500, y: 60 }, mgr: { x: 500, y: 170 }, cond: { x: 500, y: 280 },
+      fin: { x: 800, y: 280 }, end: { x: 500, y: 390 }
+    }
+  },
   nodes: [
     { id: "start", type: "start", name: "发起" },
-    { id: "mgr", type: "approval", name: "主管审批", config: { assignees: [{ source: "role", value: "manager" }], mode: "any" } },
+    { id: "mgr", type: "approval", name: "主管审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
     { id: "cond", type: "condition", name: "金额条件" },
     { id: "fin", type: "approval", name: "财务审批", config: { assignees: [{ source: "role", value: "finance" }], mode: "any" } },
     { id: "end", type: "end", name: "结束" }
@@ -57,36 +135,206 @@ const DEFAULT_DEF = {
     { id: "e5", source: "fin", target: "end" }
   ]
 };
-defEl.value = localStorage.getItem("wf-designer-def") || JSON.stringify(DEFAULT_DEF, null, 2);
-function log(message, ok) { logEl.textContent = `${new Date().toLocaleTimeString()} ${ok === undefined ? "" : ok ? "✓ " : "✗ "}${message}\n` + logEl.textContent; }
-function draw() {
-  try {
-    const def = JSON.parse(defEl.value);
-    graphEl.textContent = (def.nodes || []).map((n) => `${n.type === "approval" ? "◇" : n.type === "start" ? "▶" : n.type === "end" ? "■" : "◆"} ${n.id} ${n.name || ""} ${n.config?.assignees ? `(${n.config.assignees.map((a) => a.source + ":" + (a.value || a.field || a.expression?.source || "")).join(",")})` : ""}`).join("\n")
-      + "\n\n" + (def.edges || []).map((e) => `${e.source} → ${e.target}${e.condition ? "  [when: " + e.condition.source + "]" : ""}${e.isDefault ? "  [default]" : ""}`).join("\n");
-  } catch (error) { graphEl.textContent = "定义 JSON 解析失败：" + error.message; }
+function loadDef() {
+  try { state.def = JSON.parse(document.getElementById("formData").dataset.def || localStorage.getItem("wf-designer-def") || JSON.stringify(DEFAULT_DEF)); }
+  catch { state.def = JSON.parse(JSON.stringify(DEFAULT_DEF)); }
+  normalizeLayout();
+  render();
 }
-defEl.addEventListener("input", () => { localStorage.setItem("wf-designer-def", defEl.value); draw(); });
-async function api(path, options) {
-  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
-  const text = await response.text();
-  let body; try { body = JSON.parse(text); } catch { body = text; }
-  return { status: response.status, body };
+function normalizeLayout() {
+  state.def.layout ??= { nodes: {} };
+  state.def.layout.nodes ??= {};
+  let i = 0;
+  for (const node of state.def.nodes) {
+    if (!state.def.layout.nodes[node.id]) {
+      state.def.layout.nodes[node.id] = { x: 120 + (i % 4) * 220, y: 80 + Math.floor(i / 4) * 120 };
+    }
+    i += 1;
+  }
 }
-async function validateDef() {
-  try { JSON.parse(defEl.value); } catch (error) { log("JSON 解析失败：" + error.message, false); return; }
-  const result = await api("/workflow/definitions", { method: "POST", body: defEl.value });
-  log(result.status === 200 ? `定义校验并保存：${result.body.key}@${result.body.version}` : `校验失败：${JSON.stringify(result.body?.error ?? result.body)}`, result.status === 200);
+document.getElementById("svg").addEventListener("click", (event) => {
+  if (event.target.closest(".edge-hit")) return;
+  if (event.target.closest(".node")) return;
+  state.selNode = null; state.selEdge = null; renderSelection();
+});
+function nodeEl(id) { return document.querySelector(`[data-node="${id}"]`); }
+function pos(id) { return state.def.layout.nodes[id] ?? { x: 100, y: 100 }; }
+function render() {
+  const nodes = document.getElementById("nodes");
+  nodes.innerHTML = "";
+  const SVGNS = "http://www.w3.org/2000/svg";
+  for (const node of state.def.nodes) {
+    const group = document.createElementNS(SVGNS, "g");
+    group.setAttribute("data-node", node.id);
+    const point = pos(node.id);
+    group.setAttribute("transform", `translate(${point.x},${point.y})`);
+    const rect = document.createElementNS(SVGNS, "rect");
+    rect.setAttribute("class", `node ${node.type}${state.selNode === node.id ? " sel" : ""}`);
+    rect.setAttribute("width", W);
+    rect.setAttribute("height", H);
+    rect.setAttribute("rx", node.type === "parallel" || node.type === "join" ? 23 : 8);
+    group.append(rect);
+    const label = document.createElementNS(SVGNS, "text");
+    label.setAttribute("x", 12); label.setAttribute("y", 20); label.textContent = `${node.name || node.id}`.slice(0, 16);
+    group.append(label);
+    const sub = document.createElementNS(SVGNS, "text");
+    sub.setAttribute("x", 12); sub.setAttribute("y", 36); sub.setAttribute("class", "sub");
+    sub.textContent = node.type + (node.config?.assignees?.[0] ? ` · ${node.config.assignees[0].source === "role" ? "role:" : ""}${node.config.assignees[0].value ?? ""}` : "");
+    group.append(sub);
+    group.addEventListener("pointerdown", (event) => onNodeDown(event, node));
+    group.addEventListener("click", (event) => { event.stopPropagation(); onNodeClick(node); });
+    nodes.append(group);
+  }
+  const edgesGroup = document.getElementById("edges");
+  edgesGroup.innerHTML = "";
+  for (const edge of state.def.edges) {
+    const a = pos(edge.source); const b = pos(edge.target);
+    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y;
+    const midY = (y1 + y2) / 2;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("class", `edge${state.selEdge === edge.id ? " hit" : ""}`);
+    path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+    path.setAttribute("data-edge", edge.id);
+    path.addEventListener("click", (event) => { event.stopPropagation(); state.selEdge = edge.id; state.selNode = null; renderSelection(); });
+    edgesGroup.append(path);
+    if (edge.condition?.source) {
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("class", "edge-label"); text.setAttribute("x", (x1 + x2) / 2 + 6); text.setAttribute("y", midY);
+      text.textContent = edge.isDefault ? "default" : edge.condition.source;
+      edgesGroup.append(text);
+    }
+  }
+  renderSelection();
 }
-async function saveDef() { await validateDef(); }
-async function lifecycle(action) {
-  let def;
-  try { def = JSON.parse(defEl.value); } catch (error) { log("JSON 解析失败：" + error.message, false); return; }
-  if (!def.key || !def.version) { log("定义缺 key/version", false); return; }
-  const result = await api(`/workflow/definitions/${encodeURIComponent(def.key)}/${encodeURIComponent(def.version)}/${action}`, { method: "POST" });
-  log(result.status === 200 ? `${action} → ${result.body.status}（${def.key}@${def.version}）` : `${action} 失败：${JSON.stringify(result.body?.error ?? result.body)}`, result.status === 200);
+function renderSelection() {
+  document.getElementById("selLabel").textContent = state.selNode ?? state.selEdge ?? "无";
+  document.querySelectorAll(".node").forEach((el) => el.classList.remove("sel"));
+  const group = state.selNode ? nodeEl(state.selNode) : null;
+  group?.querySelector("rect")?.classList.add("sel");
 }
-draw();
+let drag = null;
+function onNodeDown(event, node) {
+  if (state.connect) return;
+  const point = pos(node.id);
+  drag = { id: node.id, dx: event.clientX - point.x * scale(), dy: event.clientY - point.y * scale() };
+  event.target.closest("g")?.setPointerCapture?.(event.pointerId);
+}
+function scale() {
+  const svg = document.getElementById("svg");
+  return svg.clientWidth / 1400;
+}
+window.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const factor = scale();
+  const point = pos(drag.id);
+  point.x = Math.max(4, (event.clientX - drag.dx) / factor);
+  point.y = Math.max(4, (event.clientY - drag.dy) / factor);
+  state.def.layout.nodes[drag.id] = point;
+  render();
+});
+window.addEventListener("pointerup", () => { drag = null; });
+function onNodeClick(node) {
+  if (state.connect) {
+    if (!state.connectFrom) {
+      state.connectFrom = node.id;
+      log(`连线起点：${node.id}，请点击终点节点`);
+      return;
+    }
+    if (state.connectFrom === node.id) { state.connectFrom = null; return; }
+    const id = `e${Date.now()}`;
+    state.def.edges.push({ id, source: state.connectFrom, target: node.id });
+    log(`已连接 ${state.connectFrom} → ${node.id}（保存后生效）`, true);
+    state.connectFrom = null;
+    render();
+    return;
+  }
+  state.selNode = node.id; state.selEdge = null; renderSelection();
+}
+document.getElementById("connectMode").addEventListener("click", () => {
+  state.connect = !state.connect;
+  state.connectFrom = null;
+  document.getElementById("connectMode").textContent = `连线模式：${state.connect ? "开" : "关"}`;
+  document.getElementById("conn").textContent = `连线模式：${state.connect ? "开（先点起点再点终点）" : "关（点击节点选择）"}`;
+});
+document.getElementById("addNode").addEventListener("click", () => {
+  const type = document.getElementById("nodeType").value;
+  const id = `${type}-${Math.random().toString(36).slice(2, 6)}`;
+  const assignee = document.getElementById("assignee").value.trim();
+  const config = {};
+  if (type === "approval") {
+    const role = assignee.startsWith("role:");
+    config.assignees = [{ source: role ? "role" : "user", value: role ? assignee.slice(5) : (assignee || "u-approver") }];
+    config.mode = "any";
+  }
+  state.def.nodes.push({ id, type, name: id, ...(Object.keys(config).length ? { config } : {}) });
+  state.def.layout.nodes[id] = { x: 200 + Math.random() * 300, y: 150 + Math.random() * 250 };
+  render();
+});
+document.getElementById("delNode").addEventListener("click", () => {
+  if (!state.selNode) return;
+  state.def.nodes = state.def.nodes.filter((node) => node.id !== state.selNode);
+  state.def.edges = state.def.edges.filter((edge) => edge.source !== state.selNode && edge.target !== state.selNode);
+  delete state.def.layout.nodes[state.selNode];
+  state.selNode = null;
+  render();
+});
+document.getElementById("delEdge").addEventListener("click", () => {
+  if (!state.selEdge) return;
+  state.def.edges = state.def.edges.filter((edge) => edge.id !== state.selEdge);
+  state.selEdge = null;
+  render();
+});
+document.getElementById("save").addEventListener("click", async () => {
+  const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: state.def }) });
+  if (result.status === 200) { log(`保存成功：${result.body.key}@${result.body.version}（校验通过）`, true); localStorage.setItem("wf-designer-def", JSON.stringify(state.def)); }
+  else log(`保存失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+});
+for (const [id, action] of [["publish", "publish"], ["deprecate", "deprecate"], ["archive", "archive"]]) {
+  document.getElementById(id).addEventListener("click", async () => {
+    const { key, version } = state.def;
+    const result = await api(`/workflow/definitions/${encodeURIComponent(key)}/${encodeURIComponent(version)}/${action}`, { method: "POST" });
+    if (result.status === 200) log(`${action} → ${result.body.status}`, true);
+    else log(`${action} 失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+  });
+}
+document.getElementById("run").addEventListener("click", async () => {
+  const { key, version } = state.def;
+  const businessKey = document.getElementById("bizKey").value.trim() || `WF-${Date.now()}`;
+  let data;
+  try { data = JSON.parse(document.getElementById("formData").value || "{}"); } catch { log("表单数据不是合法 JSON", false); return; }
+  const started = await api("/workflow/instances", { method: "POST", body: JSON.stringify({ definitionKey: key, version, businessKey, data }) });
+  if (started.status !== 200) { log(`发起失败：${JSON.stringify(started.body?.error ?? started.body)}`, false); return; }
+  state.running = started.body.id;
+  log(`已发起：${state.running}（businessKey=${businessKey}）`, true);
+  await refreshInstance();
+});
+async function refreshInstance() {
+  const id = state.running;
+  if (!id) { log("还没有发起实例", false); return; }
+  const detail = await api(`/workflow/instances/${id}`);
+  if (detail.status !== 200) { log("读取失败：" + JSON.stringify(detail.body), false); return; }
+  const instance = detail.body.instance;
+  const tasks = detail.body.tasks ?? [];
+  log(`实例 ${instance.status}，当前节点 ${instance.current_node ?? "-"}${tasks.length ? `；待办 ${tasks.map((task) => `${task.assignee}@${task.node_id}`).join(", ")}` : ""}`, true);
+  for (const task of tasks) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<span style="flex:1">${task.name} · ${task.assignee}</span>`;
+    for (const [label, action] of [["通过", "approve"], ["驳回", "reject"]]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = async () => {
+        const result = await api(`/workflow/instances/${id}/${action}`, { method: "POST", body: JSON.stringify({ taskId: task.id, comment: `${label}（设计器）` }) });
+        log(`${action}：${result.status === 200 ? result.body.status : JSON.stringify(result.body)}`, result.status === 200);
+        await refreshInstance();
+      };
+      row.append(button);
+    }
+    logEl.prepend(row);
+  }
+}
+document.getElementById("refresh").addEventListener("click", refreshInstance);
+loadDef();
 </script>
 </body>
 </html>

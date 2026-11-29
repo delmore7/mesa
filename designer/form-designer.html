@@ -4,79 +4,157 @@
 <meta charset="utf-8">
 <title>表单设计器（原生 · 零依赖）</title>
 <style>
-  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:grid;grid-template-columns:320px 1fr;background:#f6f7f9;color:#1f2329}
-  aside{padding:12px;border-right:1px solid #e5e6eb;background:#fff}
-  h3{font-size:13px;margin:0 0 10px}
-  .field{padding:6px 8px;border:1px solid #e5e6eb;border-radius:6px;margin-bottom:6px;display:flex;gap:6px;align-items:center}
-  .field b{flex:1;font-weight:500}
-  main{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
-  textarea{flex:1;width:100%;box-sizing:border-box;border:1px solid #e5e6eb;border-radius:8px;padding:10px;font:12px/1.6 ui-monospace,Menlo,monospace;resize:none;outline:none}
-  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer}
-  button.primary{background:#1f2329;color:#fff;border-color:#1f2329}
-  #preview{background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:10px;min-height:120px}
-  label{display:block;margin:8px 0}
-  input[type=text],input[type=number],select{width:100%;padding:5px 8px;border:1px solid #c9cdd4;border-radius:6px;box-sizing:border-box}
+  :root{--ink:#1f2329;--muted:#8a919f;--line:#e5e6eb;--bg:#f6f7f9;--pri:#3370ff;--ok:#00a870;--bad:#f54a45}
+  *{box-sizing:border-box}
+  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:grid;grid-template-columns:340px 1fr;background:var(--bg);color:var(--ink)}
+  aside{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  aside h4{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  #fields{padding:10px;overflow:auto;flex:1}
+  .field{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .field .wide{grid-column:1 / -1;display:flex;gap:6px}
+  label{color:var(--muted);font-size:12px}
+  input,select,textarea{padding:4px 8px;border:1px solid #c9cdd4;border-radius:6px;font:inherit;width:100%}
+  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer;font:inherit}
+  button.primary{background:var(--pri);border-color:var(--pri);color:#fff}
+  button.danger{color:var(--bad)}
+  main{display:flex;flex-direction:column;min-height:0}
+  .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .bar .spacer{flex:1}
+  #preview{padding:14px;overflow:auto;flex:1}
+  #preview .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;max-width:640px}
+  #preview .row{margin-bottom:12px}
+  #preview .err{color:var(--bad);font-size:12px;min-height:16px}
+  pre{margin:0;padding:12px;background:#fff;border-top:1px solid var(--line);font:12px/1.6 ui-monospace,Menlo,monospace;max-height:220px;overflow:auto}
 </style>
 </head>
 <body>
 <aside>
-  <h3>字段（表单 schema）</h3>
+  <h4>字段（formSpec v1）</h4>
   <div id="fields"></div>
-  <div style="display:flex;gap:6px;margin-top:8px">
-    <button onclick="addField()">+ 字段</button>
-    <button class="primary" onclick="copySchema()">复制 JSON</button>
-  </div>
-  <p style="color:#8a919f;font-size:12px">产物是表单 schema（N6 运行时表单的输入）；当前可随定义 `formSpec` 一起保存。</p>
+  <div style="padding:10px;display:flex;gap:6px"><button id="add">+ 字段</button><button id="reset">恢复示例</button></div>
 </aside>
 <main>
+  <div class="bar">
+    <strong>表单设计器</strong><span style="color:var(--muted)">编辑字段 → 预览 → 保存到定义（formSpec）</span>
+    <span class="spacer"></span>
+    <label style="display:flex;gap:6px;align-items:center">定义 key <input id="defKey" value="expense-approval" style="width:170px"></label>
+    <label style="display:flex;gap:6px;align-items:center">版本 <input id="defVersion" value="1.0.0" style="width:90px"></label>
+    <button class="primary" id="save">保存到定义</button>
+    <button id="load">从定义载入</button>
+  </div>
   <div id="preview"></div>
-  <textarea id="schema" spellcheck="false"></textarea>
+  <pre id="json"></pre>
 </main>
 <script>
-const state = JSON.parse(localStorage.getItem("wf-form-schema") || "null") || {
+const appId = new URLSearchParams(location.search).get("app") || "";
+const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
+const DEFAULT = {
   version: 1,
   fields: [
     { name: "reason", label: "事由", type: "text", required: true },
-    { name: "amount", label: "金额", type: "number", required: true }
+    { name: "amount", label: "金额", type: "number", required: true },
+    { name: "secret", label: "保密备注", type: "text", required: false }
   ]
 };
+let spec = JSON.parse(localStorage.getItem("wf-form-spec") || "null") || JSON.parse(JSON.stringify(DEFAULT));
+let definition = null;
 const fieldsEl = document.getElementById("fields");
-const schemaEl = document.getElementById("schema");
 const previewEl = document.getElementById("preview");
+const jsonEl = document.getElementById("json");
+function persist() { localStorage.setItem("wf-form-spec", JSON.stringify(spec)); }
 function render() {
   fieldsEl.innerHTML = "";
-  for (const [index, field] of state.fields.entries()) {
+  spec.fields.forEach((field, index) => {
     const row = document.createElement("div");
     row.className = "field";
-    row.innerHTML = `<b>${field.name || "?"}</b><span style="color:#8a919f">${field.type}${field.required ? " · 必填" : ""}</span>`;
-    const remove = document.createElement("button");
-    remove.textContent = "删除";
-    remove.onclick = () => { state.fields.splice(index, 1); render(); };
-    row.append(remove);
+    row.innerHTML = `
+      <label>name<input data-i="${index}" data-k="name" value="${escapeHtml(field.name)}"></label>
+      <label>显示名<input data-i="${index}" data-k="label" value="${escapeHtml(field.label ?? "")}"></label>
+      <label>类型<select data-i="${index}" data-k="type">
+        ${["text", "number", "textarea", "select"].map((type) => `<option value="${type}" ${field.type === type ? "selected" : ""}>${type}</option>`).join("")}
+      </select></label>
+      <label>必填<select data-i="${index}" data-k="required">
+        <option value="true" ${field.required ? "selected" : ""}>是</option>
+        <option value="false" ${field.required ? "" : "selected"}>否</option>
+      </select></label>
+      <div class="wide"><button data-del="${index}" class="danger">删除字段</button></div>`;
     fieldsEl.append(row);
-  }
-  schemaEl.value = JSON.stringify(state, null, 2);
-  localStorage.setItem("wf-form-schema", JSON.stringify(state));
+  });
+  fieldsEl.querySelectorAll("[data-k]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const index = Number(input.dataset.i);
+      const key = input.dataset.k;
+      if (key === "required") spec.fields[index].required = input.value === "true";
+      else if (key === "type") spec.fields[index].type = input.value;
+      else spec.fields[index][key] = input.value;
+      persist(); renderPreview(); jsonEl.textContent = JSON.stringify(spec, null, 2);
+    });
+  });
+  fieldsEl.querySelectorAll("[data-del]").forEach((button) => {
+    button.addEventListener("click", () => { spec.fields.splice(Number(button.dataset.del), 1); persist(); render(); });
+  });
+  renderPreview();
+  jsonEl.textContent = JSON.stringify(spec, null, 2);
+}
+function escapeHtml(text) { return String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+function renderPreview() {
   previewEl.innerHTML = "";
-  for (const field of state.fields) {
+  const card = document.createElement("div");
+  card.className = "card";
+  for (const field of spec.fields) {
+    const row = document.createElement("div");
+    row.className = "row";
     const label = document.createElement("label");
-    label.textContent = field.label + (field.required ? " *" : "");
-    const input = document.createElement(field.type === "textarea" ? "textarea" : "input");
-    input.type = field.type === "number" ? "number" : "text";
-    label.append(input);
-    previewEl.append(label);
+    label.textContent = `${field.label || field.name}${field.required ? " *" : ""}`;
+    row.append(label);
+    let input;
+    if (field.type === "textarea") input = document.createElement("textarea");
+    else if (field.type === "select") {
+      input = document.createElement("select");
+      input.innerHTML = `<option value="">请选择</option>` + (field.options ?? []).map((option) => `<option>${escapeHtml(option.value)}</option>`).join("");
+    } else input = document.createElement("input");
+    if (input.tagName === "INPUT") input.type = field.type === "number" ? "number" : "text";
+    input.dataset.field = field.name;
+    row.append(input);
+    card.append(row);
   }
+  const error = document.createElement("div");
+  error.className = "err"; error.id = "formError";
+  card.append(error);
+  previewEl.append(card);
 }
-function addField() {
-  const name = prompt("字段名（英文标识）", `field${state.fields.length + 1}`);
+document.getElementById("add").addEventListener("click", () => {
+  const name = prompt("字段名（英文标识）", `field${spec.fields.length + 1}`);
   if (!name) return;
-  state.fields.push({ name, label: prompt("显示名", name) || name, type: "text", required: false });
-  render();
+  spec.fields.push({ name, label: name, type: "text", required: false });
+  persist(); render();
+});
+document.getElementById("reset").addEventListener("click", () => { spec = JSON.parse(JSON.stringify(DEFAULT)); persist(); render(); });
+async function api(path, options) {
+  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
+  const text = await response.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: response.status, body };
 }
-async function copySchema() {
-  await navigator.clipboard.writeText(schemaEl.value);
-  document.title = "已复制表单 schema";
-}
+document.getElementById("load").addEventListener("click", async () => {
+  const key = document.getElementById("defKey").value.trim();
+  const result = await api(`/workflow/definitions/${encodeURIComponent(key)}`);
+  if (result.status !== 200) { document.getElementById("formError")?.replaceChildren(`载入失败：${JSON.stringify(result.body?.error ?? result.body)}`); return; }
+  definition = result.body.definition;
+  if (definition.formSpec) { spec = definition.formSpec; persist(); render(); }
+  document.getElementById("formError")?.replaceChildren(`已载入定义 ${definition.key}@${definition.version}`);
+});
+document.getElementById("save").addEventListener("click", async () => {
+  const key = document.getElementById("defKey").value.trim();
+  const version = document.getElementById("defVersion").value.trim();
+  const current = await api(`/workflow/definitions/${encodeURIComponent(key)}`);
+  if (current.status !== 200) { document.getElementById("formError")?.replaceChildren(`定义不存在：${key}@${version}（先用流程设计器保存）`); return; }
+  definition = current.body.definition;
+  if (definition.version !== version) { document.getElementById("formError")?.replaceChildren(`版本不匹配：定义是 ${definition.version}，输入是 ${version}`); return; }
+  const merged = { ...definition, formSpec: spec };
+  const saved = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: merged }) });
+  document.getElementById("formError")?.replaceChildren(saved.status === 200 ? "✓ 已保存 formSpec 到定义（运行时按 required/type 校验）" : `保存失败：${JSON.stringify(saved.body?.error ?? saved.body)}`);
+});
 render();
 </script>
 </body>
