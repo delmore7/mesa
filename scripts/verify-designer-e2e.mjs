@@ -390,8 +390,8 @@ try {
         { id: "end", type: "end", name: "结束" },
       ],
       edges: [
-        { id: "ok-edge", source: "start", target: "end" },
-        { id: "bad-edge", source: "end", target: "ghost" },
+        { id: "dup-edge", source: "start", target: "end" },
+        { id: "dup-edge", source: "start", target: "end" },
       ],
     }));
   });
@@ -400,10 +400,19 @@ try {
   await edgePage.locator("#validate").click();
   await edgePage.waitForTimeout(800);
   const edgeIssueText = await edgePage.locator("#issues").innerText();
-  await edgePage.locator("#issues div").filter({ hasText: "UNKNOWN_EDGE_NODE" }).first().click();
+  await edgePage.locator("#issues div").filter({ hasText: "DUPLICATE_EDGE" }).first().click();
   await edgePage.waitForTimeout(500);
   const edgeInspectorText = await edgePage.locator("#inspector").innerText();
-  check("边级问题点击定位连线并内联提示", edgeIssueText.includes("点击定位连线 bad-edge") && edgeInspectorText.includes("end → ghost") && edgeInspectorText.includes("UNKNOWN_EDGE_NODE"), { edgeIssueText: edgeIssueText.slice(0, 140), edgeInspectorText: edgeInspectorText.slice(0, 160) });
+  check("边级问题点击定位连线并内联提示", edgeIssueText.includes("点击定位连线 dup-edge") && edgeInspectorText.includes("start → end") && edgeInspectorText.includes("DUPLICATE_EDGE"), { edgeIssueText: edgeIssueText.slice(0, 140), edgeInspectorText: edgeInspectorText.slice(0, 160) });
+  const problemEdgeCount = await edgePage.locator("path.edge.has-problem").count();
+  check("画布问题标记：问题连线红色虚线", problemEdgeCount >= 1, problemEdgeCount);
+  await edgePage.locator("#problemFilter").selectOption("edge");
+  await edgePage.waitForTimeout(300);
+  const edgeFilterText = await edgePage.locator("#issues").innerText();
+  await edgePage.locator("#problemFilter").selectOption("node");
+  await edgePage.waitForTimeout(300);
+  const nodeFilterText = await edgePage.locator("#issues").innerText();
+  check("问题面板筛选：连线/节点", edgeFilterText.includes("DUPLICATE_EDGE") && nodeFilterText.includes("当前筛选下没有匹配的问题"), { edgeFilterText: edgeFilterText.slice(0, 120), nodeFilterText: nodeFilterText.slice(0, 120) });
   await edgePage.close();
   await focusPage.close();
 

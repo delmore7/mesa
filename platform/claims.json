@@ -2813,6 +2813,18 @@
         "verify:docs"
       ],
       "note": "state.problems 驱动画布：问题节点红色虚线边框 + 右下角计数角标，问题连线红色虚线；实时/手动校验与保存失败均更新并重绘；E2E 35 断言（appr 角标=1、坏边 has-problem ≥1）；页面标记含 has-problem。"
+    },
+    {
+      "id": "L245",
+      "kind": "delivered",
+      "title": "问题面板筛选（全部/节点/连线/其他）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "问题面板加筛选下拉（全部/节点/连线/其他），基于 state.problems 过滤并在筛选变化时重渲染；无匹配显示提示；E2E 37 断言（重复边问题定位+连线问题红色虚线+筛选节点/连线）；页面标记含 problemFilter。"
     }
   ]
 }
