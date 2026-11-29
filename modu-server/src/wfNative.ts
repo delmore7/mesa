@@ -52,6 +52,8 @@ export interface WfNode {
     timeoutAction?: "remind" | "escalate" | "autoApprove" | "autoReject";
     /** escalate 时的目标审批人 userId */
     escalateTo?: string;
+    /** 字段级权限（N6）：该节点可写/只读/隐藏的字段 */
+    fieldPermissions?: WfFieldPermission[];
   };
 }
 
@@ -70,10 +72,29 @@ export interface WfDefinition {
   version: string;
   nodes: WfNode[];
   edges: WfEdge[];
-  /** 表单 schema（设计器产物；N6 运行时表单的输入，N1/N2 只透传保存） */
-  formSpec?: unknown;
   /** 定义级设置（N5：业务日历） */
   settings?: { businessCalendar?: boolean };
+  /** 表单 schema（N6：启动时按 required/type 校验；设计器产物） */
+  formSpec?: WfFormSpec;
+}
+
+export interface WfFormField {
+  name: string;
+  label?: string;
+  type?: "text" | "number" | "textarea" | "select";
+  required?: boolean;
+  options?: Array<{ value: string; label?: string }>;
+}
+
+export interface WfFormSpec {
+  version: 1;
+  fields: WfFormField[];
+}
+
+/** 字段级权限（N6）：审批节点上对该节点表单字段的读写/隐藏约束 */
+export interface WfFieldPermission {
+  field: string;
+  access: "read" | "write" | "hidden";
 }
 
 export class WfNativeError extends Error {
@@ -110,6 +131,22 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
   if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  if (def?.formSpec !== undefined) {
+    const formSpec = def.formSpec as { version?: number; fields?: unknown } | undefined;
+    if (!formSpec || formSpec.version !== 1 || !Array.isArray(formSpec.fields)) {
+      push("INVALID_FORM_SPEC", "formSpec 必须是 { version:1, fields: [] }");
+    } else {
+      const names = new Set<string>();
+      for (const field of (formSpec.fields as Array<{ name?: string; type?: string }>)) {
+        if (!field || typeof field.name !== "string" || field.name === "") push("INVALID_FORM_SPEC", "formSpec 字段缺 name");
+        else if (names.has(field.name)) push("INVALID_FORM_SPEC", `formSpec 字段名重复：${field.name}`);
+        else names.add(field.name);
+        if (field?.type !== undefined && !["text", "number", "textarea", "select"].includes(field.type)) {
+          push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 类型非法：${field.type}`);
+        }
+      }
+    }
+  }
   if (!Array.isArray(def?.nodes) || def.nodes.length === 0) push("MISSING_NODES", "nodes 必须是非空数组");
   if (!Array.isArray(def?.edges)) push("INVALID_EDGES", "edges 必须是数组");
   const nodes = Array.isArray(def?.nodes) ? def.nodes : [];
@@ -132,6 +169,13 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     if (node?.type === "join") {
       const inbound = edges.filter((edge) => edge.target === node.id).length;
       if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`);
+    }
+    if (Array.isArray(node?.config?.fieldPermissions)) {
+      for (const item of node.config!.fieldPermissions!) {
+        if (!item || typeof item.field !== "string" || item.field === "" || !["read", "write", "hidden"].includes(item.access)) {
+          push("INVALID_FIELD_PERMISSION", `节点 ${node.id} 的 fieldPermissions 非法（需要 {field, access: read|write|hidden}）`);
+        }
+      }
     }
     if (node?.config?.timeoutHours !== undefined && (!Number.isFinite(node.config.timeoutHours) || node.config.timeoutHours <= 0)) {
       push("INVALID_TIMEOUT", `节点 ${node.id} 的 timeoutHours 必须是正数`);
@@ -592,6 +636,12 @@ export async function startInstance(
     definition_version: def.version,
     initiator: options.initiator,
   };
+  const formProblems = validateFormData(def.formSpec, options.data);
+  if (formProblems.length > 0) {
+    await db.query(`update modu_rt.wf_instances set status = 'failed' where id = $1`, [id]);
+    await recordEvent(db, id, "instance.failed", { error: formProblems.join("；") });
+    throw new WfNativeError("WF_FORM_INVALID", formProblems.join("；"));
+  }
   try {
     await enterNode(db, instance, def, start.id, options.resolver);
   } catch (error) {
@@ -884,4 +934,111 @@ export async function runTimers(
     }
   }
   return result;
+}
+
+
+/** 表单数据校验（N6）：required 非空 + number 类型（缺省不校验） */
+export function validateFormData(formSpec: WfFormSpec | undefined, data: Record<string, unknown>): string[] {
+  if (!formSpec) return [];
+  const problems: string[] = [];
+  for (const field of formSpec.fields ?? []) {
+    const value = data?.[field.name];
+    if (field.required && (value === undefined || value === null || value === "")) {
+      problems.push(`表单字段 ${field.name} 必填`);
+      continue;
+    }
+    if (value !== undefined && value !== null && field.type === "number" && typeof value !== "number" && Number.isNaN(Number(value))) {
+      problems.push(`表单字段 ${field.name} 必须是数字`);
+    }
+  }
+  return problems;
+}
+
+/** 当前节点视角的数据（N6：hidden 字段不出现在返回里） */
+export function visibleData(def: WfDefinition, nodeId: string | null, data: Record<string, unknown>): Record<string, unknown> {
+  const node = nodeId ? def.nodes.find((item) => item.id === nodeId) : undefined;
+  const hidden = new Set((node?.config?.fieldPermissions ?? []).filter((item) => item.access === "hidden").map((item) => item.field));
+  if (hidden.size === 0) return data;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data ?? {})) {
+    if (!hidden.has(key)) out[key] = value;
+  }
+  return out;
+}
+
+/** 字段写权限校验（N6）：dataPatch 的键必须在该节点 access=write 白名单里 */
+export function checkWritablePatch(def: WfDefinition, nodeId: string, patch: Record<string, unknown>): string[] {
+  const node = def.nodes.find((item) => item.id === nodeId);
+  const writable = new Set((node?.config?.fieldPermissions ?? []).filter((item) => item.access === "write").map((item) => item.field));
+  const problems: string[] = [];
+  for (const key of Object.keys(patch)) {
+    if (writable.size > 0 && !writable.has(key)) {
+      problems.push(`字段 ${key} 在当前审批节点不可写（允许：${[...writable].join(" / ") || "无"}）`);
+    }
+  }
+  return problems;
+}
+
+/** 审批时附带的字段更新（N6）：写权限校验 → 合并进实例 data → 记录事件 */
+export async function applyDataPatch(
+  db: SqlDatabase,
+  options: { instanceId: string; nodeId: string; patch: Record<string, unknown>; actor: string },
+): Promise<void> {
+  const instance = await loadInstance(db, options.instanceId);
+  const def = await loadDefinitionFor(db, instance);
+  const problems = checkWritablePatch(def, options.nodeId, options.patch);
+  if (problems.length > 0) throw new WfNativeError("WF_FIELD_FORBIDDEN", problems.join("；"));
+  const nextData = { ...(instance.data ?? {}), ...options.patch };
+  await setInstance(db, instance.id, { data: nextData });
+  await recordEvent(db, instance.id, "instance.data.updated", { node: options.nodeId, fields: Object.keys(options.patch), actor: options.actor });
+}
+
+/** 评论（N6）：落事件流；返回评论视图 */
+export async function addComment(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string; text: string },
+): Promise<{ id: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  const text = options.text.trim();
+  if (text === "") throw new WfNativeError("WF_INPUT_INVALID", "评论内容不能为空");
+  await recordEvent(db, instance.id, "instance.comment", { text, actor: options.actor });
+  return { id: "comment" };
+}
+
+/** 管理终止（N6）：running → cancelled，清待办与分支 */
+export async function terminateInstance(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string; reason?: string },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可终止`);
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [instance.id]);
+  await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
+  await recordEvent(db, instance.id, "instance.terminated", { actor: options.actor, ...(options.reason ? { reason: options.reason } : {}) });
+  await setInstance(db, instance.id, { status: "cancelled", current_node: null });
+  return { status: "cancelled" };
+}
+
+/** 实例列表（N6）：按 businessKey / 状态过滤 */
+export async function listInstances(
+  db: SqlDatabase,
+  options: { businessKey?: string; status?: string; limit?: number } = {},
+): Promise<Array<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number }>> {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  if (options.businessKey) {
+    params.push(options.businessKey);
+    conditions.push(`business_key = $${params.length}`);
+  }
+  if (options.status) {
+    params.push(options.status);
+    conditions.push(`status = $${params.length}`);
+  }
+  params.push(Math.min(Math.max(options.limit ?? 50, 1), 200));
+  const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
+  const result = await db.query<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number }>(
+    `select id, definition_key, business_key, status, current_node, round from modu_rt.wf_instances ${where} order by created_at desc limit $${params.length}`,
+    params,
+  );
+  return result.rows;
 }

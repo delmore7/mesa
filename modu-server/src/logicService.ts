@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, terminateInstance, validateDefinition, visibleData, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -857,6 +857,18 @@ export class CommandService {
     return migrateInstance(this.db, { instanceId, toVersion });
   }
 
+  async wfComment(actor: string, input: { instanceId: string; text: string }): Promise<{ id: string }> {
+    return addComment(this.db, { ...input, actor });
+  }
+
+  async wfTerminate(actor: string, input: { instanceId: string; reason?: string }): Promise<{ status: string }> {
+    return terminateInstance(this.db, { ...input, actor });
+  }
+
+  async wfList(options: { businessKey?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
+    return listInstances(this.db, options);
+  }
+
   async wfMessage(actor: string, input: { instanceId: string; message?: string }): Promise<{ resumed: boolean; node?: string }> {
     return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam) });
   }
@@ -870,7 +882,16 @@ export class CommandService {
     const instance = await getInstance(this.db, instanceId);
     if (!instance) throw new WfNativeError("WF_INSTANCE_MISSING", `实例不存在：${instanceId}`);
     const [tasks, events] = await Promise.all([listPendingTasks(this.db, instanceId), listEvents(this.db, instanceId)]);
-    return { instance, tasks, events };
+    // N6：当前节点字段权限的 hidden 字段不出现在返回里
+    const definitionKey = await this.wfInstanceDefinitionKey(instanceId);
+    const def = definitionKey ? (await getDefinitionRecord(this.db, definitionKey))?.definition : undefined;
+    const visible = def ? visibleData(def, instance.current_node, instance.data) : instance.data;
+    return { instance: { ...instance, data: visible }, tasks, events };
+  }
+
+  private async wfInstanceDefinitionKey(instanceId: string): Promise<string> {
+    const row = await this.db.query<{ definition_key: string }>(`select definition_key from modu_rt.wf_instances where id = $1`, [instanceId]);
+    return row.rows[0]?.definition_key ?? "";
   }
 
   async wfAddSignatory(actor: string, input: { instanceId: string; userId: string }): Promise<{ taskId: string }> {
@@ -881,8 +902,14 @@ export class CommandService {
     return removeSignatory(this.db, { ...input, actor });
   }
 
-  async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string; target?: string }): Promise<{ status: string; target?: string; round?: number }> {
+  async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string; target?: string; dataPatch?: Record<string, unknown> }): Promise<{ status: string; target?: string; round?: number }> {
     const resolver = createIamAssigneeResolver(this.iam);
+    if (input.dataPatch && Object.keys(input.dataPatch).length > 0) {
+      const task = await this.db.query<{ node_id: string }>(`select node_id from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [input.taskId, input.instanceId]);
+      const nodeId = task.rows[0]?.node_id;
+      if (!nodeId) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${input.taskId}`);
+      await applyDataPatch(this.db, { instanceId: input.instanceId, nodeId, patch: input.dataPatch, actor });
+    }
     return action === "approve"
       ? approveTask(this.db, { ...input, actor, resolver })
       : rejectTask(this.db, { ...input, actor, resolver });

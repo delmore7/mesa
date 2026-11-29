@@ -835,6 +835,47 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const result = await service.wfRunTimers("system:timer");
     return reply.send({ ok: true, ...result });
   });
+  const wfComment = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { text?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const text = request.body?.text;
+    if (typeof text !== "string" || text.trim() === "") return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "text 必填" } });
+    try {
+      return reply.send({ ok: true, ...(await service.wfComment(guard.actor!, { instanceId: request.params.id, text })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfTerminate = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { reason?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfTerminate(guard.actor!, { instanceId: request.params.id, reason: request.body?.reason })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfList = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; query?: Record<string, string> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.read");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const query = request.query ?? {};
+    const limit = query.limit ? Number(query.limit) : undefined;
+    return reply.send({
+      ok: true,
+      instances: await service.wfList({ businessKey: query.businessKey, status: query.status, ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
+    });
+  });
   const wfMessage = (service: CommandService): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { message?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -880,7 +921,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     }
   });
   const wfDecide = (service: CommandService, action: "approve" | "reject"): any => (async (
-    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string; comment?: string; target?: string } },
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string; comment?: string; target?: string; dataPatch?: Record<string, unknown> } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const guard = await wfGuard(request, service, "modu.workflow.decide");
@@ -888,7 +929,13 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const taskId = request.body?.taskId;
     if (!taskId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "taskId 必填" } });
     try {
-      const result = await service.wfDecide(guard.actor!, action, { instanceId: request.params.id, taskId, comment: request.body?.comment, ...(request.body?.target ? { target: request.body.target } : {}) });
+      const result = await service.wfDecide(guard.actor!, action, {
+        instanceId: request.params.id,
+        taskId,
+        comment: request.body?.comment,
+        ...(request.body?.target ? { target: request.body.target } : {}),
+        ...(request.body?.dataPatch && typeof request.body.dataPatch === "object" ? { dataPatch: request.body.dataPatch } : {}),
+      });
       return reply.send({ ok: true, ...result });
     } catch (error) {
       if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
@@ -951,7 +998,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
-    wfMessage, wfTimersRun,
+    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList,
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),

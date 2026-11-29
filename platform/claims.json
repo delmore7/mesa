@@ -2357,6 +2357,18 @@
         "verify:docs"
       ],
       "note": "节点 timeoutHours/timeoutAction/escalateTo（校验 INVALID_TIMEOUT/INVALID_TIMEOUT_ACTION）；rt v6 wf_tasks.deadline_at；runTimers 四动作（remind 事件/清 deadline、escalate 改派、autoApprove 逐条通过、autoReject 驳回）；业务日历 addBusinessHours（周末跳过）；worker（MODU_WORKFLOW_NATIVE=1，30s，可配间隔）+ POST workflow/timers/run；门禁 72 断言。"
+    },
+    {
+      "id": "L207",
+      "kind": "delivered",
+      "title": "原生工作流 N6a：表单运行时/字段级权限/评论/管理终止/实例列表",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "formSpec 定义校验 + 启动时 required/type 校验（WF_FORM_INVALID）；节点 fieldPermissions（write 白名单补丁校验 WF_FIELD_FORBIDDEN、hidden 字段 GET 裁剪 visibleData）；评论落事件流；管理终止（running→cancelled 清待办/分支）；实例列表（businessKey/status）；HTTP 端点 comments/terminate/instances(GET)；门禁 83 断言。"
     }
   ]
 }

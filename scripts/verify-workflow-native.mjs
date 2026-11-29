@@ -31,7 +31,11 @@ import {
   removeSignatory,
   saveDefinition,
   addBusinessHours,
+  addComment,
+  applyDataPatch,
+  listInstances,
   resumeMessage,
+  terminateInstance,
   runTimers,
   startInstance,
   validateDefinition,
@@ -380,6 +384,70 @@ try {
     check("escalate 缺 escalateTo → INVALID_TIMEOUT_ACTION", validateDefinition(invalidTimeout).map((p) => p.code).includes("INVALID_TIMEOUT_ACTION"), validateDefinition(invalidTimeout));
   }
 
+  console.log("=== 7e. N6 表单校验 / 字段权限 / 评论 / 终止 / 列表 ===");
+  {
+    const formDef = {
+      schemaVersion: "1.0",
+      key: "form-flow",
+      name: "表单流程",
+      version: "1.0.0",
+      formSpec: {
+        version: 1,
+        fields: [
+          { name: "amount", label: "金额", type: "number", required: true },
+          { name: "reason", label: "事由", type: "text", required: true },
+          { name: "secret", label: "保密备注", type: "text" },
+        ],
+      },
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: {
+          assignees: [{ source: "user", value: "u-mgr" }],
+          mode: "any",
+          fieldPermissions: [{ field: "amount", access: "write" }, { field: "secret", access: "hidden" }],
+        } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "f1", source: "start", target: "appr" },
+        { id: "f2", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, formDef);
+    let formError;
+    try {
+      await startInstance(db, formDef, { businessKey: "WF-N6-BAD", data: { amount: 100 }, initiator: "u1", resolver });
+    } catch (error) {
+      formError = error;
+    }
+    check("表单必填校验：缺 reason → WF_FORM_INVALID", formError?.code === "WF_FORM_INVALID", String(formError));
+    const formRun = await startInstance(db, formDef, { businessKey: "WF-N6-FORM", data: { amount: 100, reason: "采购", secret: "内部" }, initiator: "u1", resolver });
+
+    let forbidden;
+    try {
+      await applyDataPatch(db, { instanceId: formRun.id, nodeId: "appr", patch: { secret: "泄露" }, actor: "u-mgr" });
+    } catch (error) {
+      forbidden = error;
+    }
+    check("字段写权限：非 write 字段打补丁 → WF_FIELD_FORBIDDEN", forbidden?.code === "WF_FIELD_FORBIDDEN", String(forbidden));
+    await applyDataPatch(db, { instanceId: formRun.id, nodeId: "appr", patch: { amount: 800 }, actor: "u-mgr" });
+    const patched = await db.query("select data from modu_rt.wf_instances where id = $1", [formRun.id]);
+    check("字段写权限：write 字段更新生效", Number(patched.rows[0]?.data?.amount) === 800, patched.rows[0]?.data);
+
+    const comment = await addComment(db, { instanceId: formRun.id, actor: "u-mgr", text: "补充说明" });
+    const formEvents = await listEvents(db, formRun.id);
+    check("评论：落事件流（instance.comment，含文本）", formEvents.some((event) => event.type === "instance.comment" && event.payload?.text === "补充说明") && Boolean(comment), formEvents.map((event) => event.type));
+
+    const termRun = await startInstance(db, formDef, { businessKey: "WF-N6-TERM", data: { amount: 1, reason: "终止测试" }, initiator: "u1", resolver });
+    const terminated = await terminateInstance(db, { instanceId: termRun.id, actor: "admin", reason: "人工终止" });
+    check("管理终止：running → cancelled、待办清空", terminated.status === "cancelled" && (await listPendingTasks(db, termRun.id)).length === 0, terminated);
+
+    const listResult = await listInstances(db, { businessKey: "WF-N6-FORM" });
+    check("实例列表：按 businessKey 过滤", listResult.length >= 1 && listResult[0].business_key === "WF-N6-FORM", listResult);
+
+    void formRun;
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -497,6 +565,41 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+
+      // ---- N6：评论 / 终止 / 列表 / 字段隐藏 ----
+      await call("POST", "/api/app/wf-native/workflow/definitions", {
+        definition: {
+          schemaVersion: "1.0", key: "form-flow", name: "表单流程", version: "1.0.0",
+          formSpec: {
+            version: 1,
+            fields: [
+              { name: "amount", label: "金额", type: "number", required: true },
+              { name: "reason", label: "事由", type: "text", required: true },
+              { name: "secret", label: "保密备注", type: "text" },
+            ],
+          },
+          nodes: [
+            { id: "start", type: "start", name: "发起" },
+            { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any", fieldPermissions: [{ field: "amount", access: "write" }, { field: "secret", access: "hidden" }] } },
+            { id: "end", type: "end", name: "结束" },
+          ],
+          edges: [
+            { id: "f1", source: "start", target: "appr" },
+            { id: "f2", source: "appr", target: "end" },
+          ],
+        },
+      });
+      const formStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "form-flow", businessKey: "WF-HTTP-N6", data: { amount: 1, reason: "表单", secret: "内部" } });
+      check("表单流程经 HTTP 发起（含 formSpec 校验）", formStartHttp.status === 200 && typeof formStartHttp.body?.id === "string", formStartHttp.body);
+      const formIdHttp = formStartHttp.body?.id;
+      const formDetail = await call("GET", `/api/app/wf-native/workflow/instances/${formIdHttp}`);
+      check("字段隐藏：GET 实例不返回 hidden 字段", formDetail.status === 200 && formDetail.body?.instance?.data?.secret === undefined && formDetail.body?.instance?.data?.reason === "表单", formDetail.body?.instance?.data);
+      const commentHttp = await call("POST", `/api/app/wf-native/workflow/instances/${formIdHttp}/comments`, { text: "HTTP 评论" });
+      check("POST comments：评论 200", commentHttp.status === 200, commentHttp.body);
+      const terminateHttp = await call("POST", `/api/app/wf-native/workflow/instances/${formIdHttp}/terminate`, { reason: "HTTP 终止" });
+      check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
+      const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
+      check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
 
       // ---- N5：定时器端点 ----
       const timersRun = await call("POST", "/api/app/wf-native/workflow/timers/run", {});
