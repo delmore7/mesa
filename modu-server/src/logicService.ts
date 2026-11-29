@@ -49,8 +49,7 @@ import { dbIamStorage, fileIamStorage, prepareIamDbState, type IamStorage } from
 import { readIamSourceConfig } from "./projectConfig.ts";
 // 四键的物理布局判定只有一份（单文件 / 目录），serve、`modu check`、MCP 写通道共用
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
-import type { LoadedPlugin } from "./pluginFiles.ts";
-import { resolveExtensionHost } from "./extensionHost.ts";
+import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";

@@ -1,7 +1,7 @@
 # 贡献面注册：一等公民 kind（贡献面 v1 · S1 契约）
 
 > 状态：✅ **S1–S4 全部落地（2026-11-29）**：契约+校验器、外部 kind 装载（每应用表+端点兜底）、
-> 数据代理读通、停用显式降级、示例 `examples/modbus-kit`、`verify:kind-plugins` 11 断言。
+> 数据代理读通、停用显式降级、示例在 mesa-pro 仓（modbus-kit）、`kind-plugins` 11 断言（S11 后归 Pro CI）。
 > 后续面（flow-engine 等）见 §6。
 > 纲领依据：architecture.md §7.3（目标宿主「贡献面：物料、数据源 kind、流程节点、分析变换、工具、
 > 策略、新 IR kind——需同时注册 schema + 校验器 + 执行器」）· 铁律 9（数据源可扩展，内核零改动）·
@@ -99,7 +99,7 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
 | S1 契约 + 贡献块校验器 | ✅ 2026-11-29（本文 + `validateExtensionManifestObject`） |
 | S2 注册与解析（每应用外部 kind 表 + 数据源端点兜底 + 允许 `kind` 走 HTTP 上游） | ✅ 2026-11-29（`modu-server/src/externalKinds.ts` + `dataProxy` 外部 kind 通道） |
 | S3 生命周期与 kind-plugins 门禁 | ✅ 2026-11-29（停用即消失显式降级；`verify:kind-plugins` 11 断言） |
-| S4 示例（`examples/modbus-kit`：mock 网关 + contributes 清单 + 派生脚本） | ✅ 2026-11-29（`verify:kind-plugins` 真跑：读通 + 派生落库 + 停用降级） |
+| S4 示例（mesa-pro 仓的 modbus-kit：mock 网关 + contributes 清单 + 派生脚本） | ✅ 2026-11-29（kind-plugins 真跑；S11-S3 随插件机制迁 mesa-pro） |
 
 ## 6. 后续面：flow-engine（工作流引擎，贡献面 v2 · 契约草案）
 
@@ -151,4 +151,4 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
   （或在宿主里注入同接口实现）——base 不认识 license 文件格式；
 - **单一判定源**：授权判定只在 `analyzeProjectPlugins` 一处（check / serve / 热重载同口径）；
   缺授权 = `PLUGIN_ENTITLEMENT_REQUIRED` fail-closed，消息直说升级路径，绝不静默降级；
-- **门禁**：`verify:entitlement`（Community 拒绝 / Pro 放行 / 细粒度 claims / serve 同一判定）。
+- **门禁**：授权门禁（Community 拒绝 / Pro 放行 / 细粒度 claims / serve 同一判定）随宿主迁 Pro（原 verify:entitlement）。

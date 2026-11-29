@@ -1781,7 +1781,6 @@
       "gates": [
         "verify:logic",
         "verify:programmability",
-        "verify:plugin",
         "verify:check",
         "verify:dsl",
         "verify:runtime",
@@ -2112,22 +2111,20 @@
       "status": "delivered",
       "source": "docs/requirements/project-extension-contract.md#C2b",
       "gates": [
-        "verify:check",
-        "verify:extension-cli",
-        "verify:multi-app"
+        "verify:check"
       ],
-      "note": "2026-11-29：manifest trust/capabilities/dependencies/hostApi + modu extension list/enable/disable/install/uninstall/sign/verify（单一写者+备份+审计+回退）；platform-stability §6.4 弃用窗口。"
+      "note": "2026-11-29：manifest trust/capabilities/dependencies/hostApi + modu extension list/enable/disable/install/uninstall/sign/verify（单一写者+备份+审计+回退）；platform-stability §6.4 弃用窗口。（插件语义门禁随 S11 迁 mesa-pro：test/extension-host.test.mjs）"
     },
     {
       "id": "L186",
       "kind": "delivered",
       "title": "B5 退出：宿主 API 冻结 + 三个真实插件跑通",
       "status": "delivered",
-      "source": "examples/plugin-kit/README.md",
+      "source": "docs/requirements/edition-split.md",
       "gates": [
-        "verify:plugins-showcase"
+        "verify:docs"
       ],
-      "note": "2026-11-29：examples/plugin-kit（流程节点 ticket-route / 数据源面派生 ticket-enrich ctx.db / 物料面 ticket-board）；PLUGIN_API_VERSION=PLUGIN_HOST_API_VERSION=1 冻结面。"
+      "note": "B5 退出验收随插件机制迁 mesa-pro（test/extension-host.test.mjs）；base 侧以文档契约（verify:docs）留痕。"
     },
     {
       "id": "L187",
@@ -2216,10 +2213,9 @@
       "status": "delivered",
       "source": "docs/requirements/contribution-face.md",
       "gates": [
-        "verify:kind-plugins",
         "verify:check"
       ],
-      "note": "modu-server/src/externalKinds.ts（每应用 kind 表，fail-closed 装载）；dataProxy 外部 kind 通道（端点兜底 + 只读上游，kind 判定先于 baseUrl）；停用显式降级；examples/modbus-kit（mock 网关 + contributes + 派生脚本）；verify:kind-plugins 11 断言；flow-engine 面契约（§6，未实现）。"
+      "note": "modu-server/src/externalKinds.ts（每应用 kind 表，fail-closed 装载）；dataProxy 外部 kind 通道（端点兜底 + 只读上游，kind 判定先于 baseUrl）；停用显式降级；examples/modbus-kit（mock 网关 + contributes + 派生脚本）；verify:kind-plugins 11 断言；flow-engine 面契约（§6，未实现）。（插件语义门禁随 S11 迁 mesa-pro：test/extension-host.test.mjs）"
     },
     {
       "id": "L195",
@@ -2228,10 +2224,9 @@
       "status": "delivered",
       "source": "docs/requirements/contribution-face.md#6",
       "gates": [
-        "verify:flow-engine-face",
         "verify:check"
       ],
-      "note": "face:flow-engine 进入清单词表（逐面能力词表 start/complete/reconcile/outbox）；每应用至多一个启用声明（check+loader 双判 fail-closed）；/api/apps.flowEngine 暴露 kind/title/endpoint/capabilities/manifestId；停用即 null（零存在）；出站/回调/对账接线未改（适配器抽取后续）。"
+      "note": "face:flow-engine 进入清单词表（逐面能力词表 start/complete/reconcile/outbox）；每应用至多一个启用声明（check+loader 双判 fail-closed）；/api/apps.flowEngine 暴露 kind/title/endpoint/capabilities/manifestId；停用即 null（零存在）；出站/回调/对账接线未改（适配器抽取后续）。（插件语义门禁随 S11 迁 mesa-pro：test/extension-host.test.mjs）"
     },
     {
       "id": "L196",
@@ -2240,10 +2235,9 @@
       "status": "delivered",
       "source": "docs/requirements/contribution-face.md#7",
       "gates": [
-        "verify:entitlement",
         "verify:check"
       ],
-      "note": "ENTITLEMENT_CLAIMS 词表（extension.signed / contribution.datasource / contribution.flow-engine）+ resolveEntitlements（community 缺省）；授权判定只在 analyzeProjectPlugins（check/serve/热重载同口径，PLUGIN_ENTITLEMENT_REQUIRED fail-closed）；社区档 = T1 脚本；pro license 注入 claims；verify:entitlement 11 断言。"
+      "note": "ENTITLEMENT_CLAIMS 词表（extension.signed / contribution.datasource / contribution.flow-engine）+ resolveEntitlements（community 缺省）；授权判定只在 analyzeProjectPlugins（check/serve/热重载同口径，PLUGIN_ENTITLEMENT_REQUIRED fail-closed）；社区档 = T1 脚本；pro license 注入 claims；verify:entitlement 11 断言。（插件语义门禁随 S11 迁 mesa-pro：test/extension-host.test.mjs）"
     },
     {
       "id": "L197",
@@ -2252,10 +2246,22 @@
       "status": "delivered",
       "source": "docs/requirements/edition-split.md",
       "gates": [
-        "verify:entitlement",
         "verify:check"
       ],
-      "note": "ExtensionHost 接缝（analyze/load/contributions/listManifests）+ MODU_EXTENSION_HOST=builtin|none|模块注入（base 零 pro 引用）；none 宿主：有插件物料即 PLUGIN_UNSUPPORTED_IN_EDITION（能力缺失语义）；extension.scripts claim 使 T1 也进授权门（过渡期）；verify:entitlement 18 断言；S11-S2 搬迁实现/S11-S3 门禁分家待做。"
+      "note": "ExtensionHost 接缝（analyze/load/contributions/listManifests）+ MODU_EXTENSION_HOST=builtin|none|模块注入（base 零 pro 引用）；none 宿主：有插件物料即 PLUGIN_UNSUPPORTED_IN_EDITION（能力缺失语义）；extension.scripts claim 使 T1 也进授权门（过渡期）；verify:entitlement 18 断言；S11-S2 搬迁实现/S11-S3 门禁分家待做。（插件语义门禁随 S11 迁 mesa-pro：test/extension-host.test.mjs）"
+    },
+    {
+      "id": "L198",
+      "kind": "delivered",
+      "title": "版本分层 S11-S2/S3：插件实现物理搬迁 mesa-pro + 门禁分家",
+      "status": "delivered",
+      "source": "docs/requirements/edition-split.md",
+      "gates": [
+        "verify:check",
+        "verify:multi-app",
+        "verify:docs"
+      ],
+      "note": "base 删除 pluginFiles/extensionCli/extensionDeps/extensionSignature/externalKinds/entitlements；接缝缺省 none；modu extension 指路 Pro；删 6 个插件语义门禁（96 条）；多应用/可编程门禁去除插件段；示例/eval 语料迁 mesa-pro；mesa-pro 宿主测试 9 断言（含 base CLI 注入端到端）。"
     }
   ]
 }

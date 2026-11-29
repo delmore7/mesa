@@ -1,6 +1,6 @@
 # 版本分层：插件机制全量在 Pro（S11 迁移方案）
 
-> 状态：🟡 **S11-S1 已落地（2026-11-29，base 切出扩展宿主接缝 + 能力缺失语义）；S11-S2 搬迁实现 / S11-S3 门禁分家 / S11-S4 示例与语料迁移待做**。
+> 状态：✅ **S11-S1/S2/S3 已落地（2026-11-29）**：接缝 + 实现物理搬迁 mesa-pro（宿主/CLI/签名/贡献面全部在 pro；base 缺省 `none`）+ 门禁分家（base 删 6 个插件语义门禁，pro 新增宿主契约测试 9 断言）；S11-S4 文档收口进行中。
 > 决策依据（用户拍板）：**pro 单向依赖 base，base 不依赖 pro；基础版不是"授权后可用"，而是"没有这个能力"——插件机制全量在 mesa-pro。**
 > 与 [edition-boundary.md](edition-boundary.md) 的「版本阶梯」一致；与 [contribution-face.md](contribution-face.md) §7 的过渡期授权门一致（过渡期 base 仍带实现，发行构建置 `none`）。
 
@@ -45,7 +45,7 @@ base 只保留一个**不依赖 pro 的接缝**：`ExtensionHost` 接口 + 动�
 | --- | --- | --- |
 | `verify:check` 的插件/清单段 | pro CI | base 保留非插件段；pro 新增同断言 |
 | `verify:extension-cli`、`verify:plugin`、`verify:plugins-showcase`、`verify:kind-plugins`、`verify:flow-engine-face`、`verify:entitlement` | pro CI | 整体迁移；base 保留接缝门禁（none 宿主：物料即拒 / 无物料正常） |
-| `examples/plugin-kit`、`examples/modbus-kit` + `eval/tasks/{plugin-kit,modbus-kit}` | pro 仓 | base 的 eval 语料去掉插件任务 |
+| plugin-kit / modbus-kit 示例 + 对应 eval 任务 | pro 仓 | 已迁 `mesa-pro/examples/`；base eval 语料去掉插件任务 |
 
 ## 3. 批次与退出条件
 

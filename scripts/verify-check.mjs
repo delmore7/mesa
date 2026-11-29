@@ -364,34 +364,13 @@ write("models.json", [
 const plainVersion = run(project);
 check("未声明乐观锁的模型仍可自带 version 列 → 退出码 0（零回归）", plainVersion.code === 0, plainVersion.out.slice(-500));
 
-/*
- * 示例项目：命令 / 菜单 / 插件权限码 ↔ iam 授权交叉一致（任务卡 O ② 闭环 + L179 插件权限声明）。
- *
- * DSL 测试的权限判定是 harness 桩（`setup.permission`），真实 casbin 由 verify:scope C 段
- * 与 verify:runtime 守——两者各测一半，中间有一道缝：命令/菜单/插件声明了权限码、iam 却没授予任何角色。
- * 那种项目 DSL 桩跑绿、真跑 403（"页面能点、服务端拒绝"）。这里用两文件对账把缝补上：
- *  - 命令 `permission` 非空字符串 → 必须被某条授权（精确或 `.*` 通配）覆盖；
- *  - 菜单 `permission.obj` → 同上（页面可见性码，v2.6 口径）；
- *  - 插件清单 `permissions` 声明的码 → 同上（与命令/菜单同一 covered() 口径，L179）。
- */
-function pluginPermissionProblems(analysis, covered, label) {
-  const problems = [];
-  for (const [pluginName, permission] of analysis.permissions) {
-    for (const code of permission.codes) {
-      if (!covered(code)) {
-        problems.push(`${label}插件 ${pluginName}（清单 ${permission.manifestId}）声明的权限码 ${code} 未授予任何角色（真实 casbin 会 403，DSL 权限桩发现不了）`);
-      }
-    }
-  }
-  return problems;
-}
+
 
 {
   const examplesRoot = path.join(root, "examples");
   // 逻辑四键的读取只有一份实现（单文件 / 按模块目录）：按文件名直读会让拆分后的项目
   // **被静默跳过**——apps 计数少一个、check 仍然绿，正是这道门禁要防的「缝」。
   const { readKind } = await import(path.join(root, "modu-server/src/logicFiles.ts"));
-  const { analyzeProjectPlugins } = await import(path.join(root, "modu-server/src/pluginFiles.ts"));
   const problems = [];
   const apps = [];
   for (const name of existsSync(examplesRoot) ? readdirSync(examplesRoot) : []) {
@@ -417,202 +396,12 @@ function pluginPermissionProblems(analysis, covered, label) {
         }
       }
     }
-    problems.push(...pluginPermissionProblems(analyzeProjectPlugins(projectDir), covered, `${name} `));
   }
   check(
     `示例项目命令/菜单/插件权限码 ↔ iam 授权交叉一致（${apps.length} 个应用）`,
     apps.length > 0 && problems.length === 0,
     problems.slice(0, 6),
   );
-}
-
-/*
- * 项目插件启用清单（L162）：`.modu/extensions/<scope>/` 是权威，check 必须与 serve 启动
- * 同一判定——否则「check 绿的包 serve 起不来」或「命令引用了被关的插件、上线才发现」。
- */
-{
-  const extProject = path.join(sandbox, "ext");
-  const modu = path.join(extProject, ".modu");
-  mkdirSync(path.join(modu, "scripts"), { recursive: true });
-  mkdirSync(path.join(modu, "extensions", "business"), { recursive: true });
-  const writeExt = (rel, value) => writeFileSync(path.join(modu, rel), JSON.stringify(value, null, 2));
-  writeExt("project.json", { version: 1, id: "verify-ext", title: "扩展自检" });
-  writeExt("commands.json", [
-    { id: "ext.run", permission: null, idempotentBy: ["k"], slots: { compute: [{ plugin: "probe" }] }, persist: [] },
-  ]);
-  writeFileSync(path.join(modu, "scripts", "probe.js"), 'export const surface = "server";\nexport default async () => ({ patch: { derived: { ok: true } } });\n');
-  const manifest = (value) => writeExt("extensions/business/probe.json", value);
-
-  manifest({ version: 1, id: "business.probe", enabled: false, plugins: ["probe"] });
-  const disabled = run(extProject);
-  check("插件清单 enabled:false 且命令引用它 → PLUGIN_DISABLED", disabled.code !== 0 && disabled.out.includes("[PLUGIN_DISABLED]"), disabled.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"] });
-  const enabled = run(extProject);
-  check("插件清单启用后 → 退出码 0", enabled.code === 0, enabled.out.slice(-400));
-
-  rmSync(path.join(modu, "extensions"), { recursive: true, force: true });
-  const undeclared = run(extProject);
-  check("无清单目录（legacy）→ server 脚本自动加载、check 通过", undeclared.code === 0, undeclared.out.slice(-400));
-
-  mkdirSync(path.join(modu, "extensions", "business"), { recursive: true });
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"] });
-  writeFileSync(path.join(modu, "scripts", "extra.js"), 'export const surface = "server";\nexport default async () => ({});\n');
-  const notDeclared = run(extProject);
-  check("清单存在但 server 脚本未声明 → PLUGIN_NOT_DECLARED", notDeclared.code !== 0 && notDeclared.out.includes("[PLUGIN_NOT_DECLARED]"), notDeclared.out.slice(-400));
-  rmSync(path.join(modu, "scripts", "extra.js"), { force: true });
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "missing"] });
-  const missing = run(extProject);
-  check("清单声明的插件缺文件 → PLUGIN_FILE_MISSING", missing.code !== 0 && missing.out.includes("[PLUGIN_FILE_MISSING]"), missing.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], mystery: 1 });
-  const badManifest = run(extProject);
-  check("清单未知键 → PLUGIN_MANIFEST_INVALID", badManifest.code !== 0 && badManifest.out.includes("[PLUGIN_MANIFEST_INVALID]"), badManifest.out.slice(-400));
-
-  // L179：permissions（插件名 → 权限码数组）——结构校验走 check，语义（⊆iam 授权）走本门禁
-  const { analyzeProjectPlugins } = await import(path.join(root, "modu-server/src/pluginFiles.ts"));
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], permissions: { "not-declared": ["x.y.z"] } });
-  const badPermKey = run(extProject);
-  check("permissions 键不在 plugins 里 → PLUGIN_MANIFEST_INVALID", badPermKey.code !== 0 && badPermKey.out.includes("[PLUGIN_MANIFEST_INVALID]"), badPermKey.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], permissions: { probe: ["ext.probe.run"] } });
-  writeFileSync(
-    path.join(modu, "iam.json"),
-    JSON.stringify({
-      version: 1,
-      orgs: [],
-      roles: [{ id: "r-admin", code: "admin", name: "管理员" }],
-      users: [{ id: "u-admin", username: "admin", status: "active" }],
-      userRoles: [{ userId: "u-admin", roleId: "r-admin" }],
-      rolePermissions: [{ roleId: "r-admin", permissionCode: "ext.probe.run", dataScope: "tenant" }],
-    }),
-  );
-  const permitted = run(extProject);
-  check("清单声明权限码、结构合法 → 退出码 0", permitted.code === 0, permitted.out.slice(-400));
-  const permAnalysis = analyzeProjectPlugins(extProject);
-  check("analyzeProjectPlugins 暴露插件权限码（check/serve/test 单一判定源）", permAnalysis.permissions.get("probe")?.codes.join(",") === "ext.probe.run", [...permAnalysis.permissions]);
-  check(
-    "权限码已授予 → 语义对账零问题",
-    pluginPermissionProblems(permAnalysis, (code) => code === "ext.probe.run", "").length === 0,
-  );
-  const uncovered = pluginPermissionProblems(permAnalysis, () => false, "");
-  check(
-    "权限码未授予 → 语义对账点名插件、清单与码",
-    uncovered.length === 1 && uncovered[0].includes("probe") && uncovered[0].includes("ext.probe.run") && uncovered[0].includes("business.probe"),
-    uncovered,
-  );
-  rmSync(path.join(modu, "iam.json"), { force: true });
-
-  // S1/S2（architecture.md §13-B5）：trust / capabilities / dependencies——声明是治理面，
-  // 但结构与「声明 ↔ 实现」一致性在这里 fail-closed（同 permissions 口径：结构走 check，语义走门禁）。
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], trust: "pack" });
-  const badTrustTier = run(extProject);
-  check("trust pack 档携带进程内插件 → PLUGIN_MANIFEST_INVALID", badTrustTier.code !== 0 && badTrustTier.out.includes("[PLUGIN_MANIFEST_INVALID]"), badTrustTier.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], trust: "bogus" });
-  const unknownTrust = run(extProject);
-  check("trust 未知档位 → PLUGIN_MANIFEST_INVALID", unknownTrust.code !== 0 && unknownTrust.out.includes("[PLUGIN_MANIFEST_INVALID]"), unknownTrust.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], capabilities: ["nope"] });
-  const unknownCap = run(extProject);
-  check("capabilities 未知词 → PLUGIN_MANIFEST_INVALID", unknownCap.code !== 0 && unknownCap.out.includes("[PLUGIN_MANIFEST_INVALID]"), unknownCap.out.slice(-400));
-
-  // S3a：宿主 API 双向握手（hostApi 声明轴 ↔ PLUGIN_HOST_API_VERSION）
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], hostApi: 2 });
-  const hostMismatch = run(extProject);
-  check("清单 hostApi 高于宿主 → PLUGIN_HOST_API_MISMATCH", hostMismatch.code !== 0 && hostMismatch.out.includes("[PLUGIN_HOST_API_MISMATCH]"), hostMismatch.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], hostApi: 1 });
-  const hostOk = run(extProject);
-  check("清单 hostApi 与宿主一致 → 退出码 0", hostOk.code === 0, hostOk.out.slice(-400));
-
-  // S1（contribution-face.md）：贡献块——进程外一等公民 kind 的登记面（薄清单 + 端点 + 只读能力）
-  const CONTRIBUTION = { face: "datasource", kind: "modbus", title: "Modbus 网关", endpoint: "http://127.0.0.1:8610", capabilities: ["read", "introspect"] };
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [CONTRIBUTION] });
-  const contributionOk = run(extProject);
-  check("贡献块合法（datasource kind/endpoint/只读能力）→ 退出码 0", contributionOk.code === 0, contributionOk.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, face: "material" }] });
-  const badFace = run(extProject);
-  check("贡献块 face 未知（v1 只收 datasource）→ PLUGIN_MANIFEST_INVALID", badFace.code !== 0 && badFace.out.includes("[PLUGIN_MANIFEST_INVALID]"), badFace.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, kind: "pglite" }] });
-  const builtinClash = run(extProject);
-  check("贡献块 kind 与内置 kind 冲突 → PLUGIN_MANIFEST_INVALID（内置不可被顶掉）", builtinClash.code !== 0 && builtinClash.out.includes("PLUGIN_MANIFEST_INVALID"), builtinClash.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, endpoint: "http://user:pass@127.0.0.1:8610" }] });
-  const credEndpoint = run(extProject);
-  check("贡献块 endpoint 含 userinfo → PLUGIN_MANIFEST_INVALID（凭据只存引用）", credEndpoint.code !== 0 && credEndpoint.out.includes("PLUGIN_MANIFEST_INVALID"), credEndpoint.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, capabilities: ["read", "write"] }] });
-  const writeCap = run(extProject);
-  check("贡献块能力含 write → PLUGIN_MANIFEST_INVALID（v1 只读面）", writeCap.code !== 0 && writeCap.out.includes("PLUGIN_MANIFEST_INVALID"), writeCap.out.slice(-400));
-
-  // 跨清单：同一 kind 只能一个启用清单登记
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [CONTRIBUTION] });
-  writeExt("extensions/business/kind2.json", { version: 1, id: "business.kind2", enabled: true, contributes: [{ ...CONTRIBUTION, endpoint: "http://127.0.0.1:8611" }] });
-  const duplicateKind = run(extProject);
-  check("跨清单重复 kind → PLUGIN_CONTRIBUTION_INVALID", duplicateKind.code !== 0 && duplicateKind.out.includes("[PLUGIN_CONTRIBUTION_INVALID]"), duplicateKind.out.slice(-400));
-  rmSync(path.join(modu, "extensions", "business", "kind2.json"), { force: true });
-
-  // 纯贡献清单（plugins 为空但 contributes 非空）——v1 允许的形态。
-  // 夹具要清掉命令引用与未声明脚本（启用清单存在时它们是权威，未声明即拒）
-  writeExt("commands.json", []);
-  renameSync(path.join(modu, "scripts", "probe.js"), path.join(modu, "scripts", "probe.js.bak"));
-  manifest({ version: 1, id: "business.probe", enabled: true, contributes: [CONTRIBUTION] });
-  const contributesOnly = run(extProject);
-  check("纯贡献清单（plugins 空 + contributes 非空）→ 退出码 0", contributesOnly.code === 0, contributesOnly.out.slice(-400));
-  renameSync(path.join(modu, "scripts", "probe.js.bak"), path.join(modu, "scripts", "probe.js"));
-  writeExt("commands.json", [
-    { id: "ext.run", permission: null, idempotentBy: ["k"], slots: { compute: [{ plugin: "probe" }] }, persist: [] },
-  ]);
-
-
-  writeFileSync(
-    path.join(modu, "scripts", "dbprobe.js"),
-    'export const surface = "server";\nexport const pluginApi = 1;\nexport default async (ctx) => {\n  await ctx.db.ready;\n  return { patch: { derived: { ok: true } } };\n};\n',
-  );
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"] });
-  const undeclaredCap = run(extProject);
-  check("插件源码用 ctx.db 未声明能力 → PLUGIN_CAPABILITY_UNDECLARED", undeclaredCap.code !== 0 && undeclaredCap.out.includes("[PLUGIN_CAPABILITY_UNDECLARED]"), undeclaredCap.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"] });
-  const declaredCap = run(extProject);
-  check("声明与源码使用一致 → 退出码 0", declaredCap.code === 0, declaredCap.out.slice(-400));
-  const capAnalysis = analyzeProjectPlugins(extProject);
-  check("analyzeProjectPlugins 暴露清单能力声明（单一判定源）", JSON.stringify(capAnalysis.capabilities.get("dbprobe")) === '["db"]', [...capAnalysis.capabilities]);
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db", "call"] });
-  const unusedCap = run(extProject);
-  check("声明了没用到的能力 → PLUGIN_CAPABILITY_UNUSED", unusedCap.code !== 0 && unusedCap.out.includes("[PLUGIN_CAPABILITY_UNUSED]"), unusedCap.out.slice(-400));
-
-  // S2：dependencies——存在性 / 状态一致 / 无环（resolveExtensionOrder，check 与 serve 同一份判定）
-  writeFileSync(path.join(modu, "scripts", "helper.js"), 'export const surface = "server";\nexport default async () => ({});\n');
-  const helperManifest = (value) => writeExt("extensions/business/helper.json", value);
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.helper"] });
-  helperManifest({ version: 1, id: "ext.helper", enabled: true, plugins: ["helper"] });
-  const depOk = run(extProject);
-  check("依赖存在的清单 → 退出码 0", depOk.code === 0, depOk.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.ghost"] });
-  const depMissing = run(extProject);
-  check("依赖不存在的清单 → PLUGIN_DEP_MISSING", depMissing.code !== 0 && depMissing.out.includes("[PLUGIN_DEP_MISSING]"), depMissing.out.slice(-400));
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.helper"] });
-  helperManifest({ version: 1, id: "ext.helper", enabled: false, plugins: ["helper"] });
-  const depDisabled = run(extProject);
-  check("依赖 enabled:false 的清单 → PLUGIN_DEP_DISABLED", depDisabled.code !== 0 && depDisabled.out.includes("[PLUGIN_DEP_DISABLED]"), depDisabled.out.slice(-400));
-
-  helperManifest({ version: 1, id: "ext.helper", enabled: true, plugins: ["helper"], dependencies: ["business.probe"] });
-  const depCycle = run(extProject);
-  check("清单依赖成环 → PLUGIN_DEP_CYCLE", depCycle.code !== 0 && depCycle.out.includes("[PLUGIN_DEP_CYCLE]"), depCycle.out.slice(-400));
-
-  rmSync(path.join(modu, "extensions", "business", "helper.json"), { force: true });
-  rmSync(path.join(modu, "scripts", "helper.js"), { force: true });
-  rmSync(path.join(modu, "scripts", "dbprobe.js"), { force: true });
-
-  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"] });
 }
 
 rmSync(sandbox, { recursive: true, force: true });

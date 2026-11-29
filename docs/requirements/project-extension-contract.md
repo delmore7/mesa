@@ -10,7 +10,7 @@
 > **B5-S1/S2（2026-11-29）**：清单增 `trust`（信任档位）/ `capabilities`（能力声明，closed 词表 +
 > 源码使用对账）/ `dependencies`（依赖声明，无环 ADP，`resolveExtensionOrder` 单一判定，per-app 隔离）；
 > §5「不做插件依赖管理」注记自此收窄为「不做代码/包依赖管理」。
-> **B5 退出（2026-11-29）**：三个真实插件跑通（`examples/plugin-kit`：流程节点 / 数据源面派生 / 物料面），
+> **B5 退出（2026-11-29）**：三个真实插件跑通（mesa-pro 仓的 plugin-kit：流程节点 / 数据源面派生 / 物料面），
 > 宿主 API 冻结（`PLUGIN_API_VERSION` = `PLUGIN_HOST_API_VERSION` = 1；变更走 platform-stability §6.4 弃用窗口）。
 > **B5-S3/S4（2026-11-29）**：`hostApi` 双向握手；signed 档签名校验落地（`<清单>.sig` 信封同 pack +
 > project.json `trustKeys`）；清单生命周期 CLI `modu extension`（list/enable/disable/install/uninstall/

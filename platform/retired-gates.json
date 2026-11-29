@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-12",
+  "updatedAt": "2026-11-29",
   "why": "门禁退役是平台事实：某条 verify:* 被删除后，它的替代者是谁。文档里对退役门禁的历史性提及（评审记录、迁移台账、设计推演）不必逐句改写，但必须能一眼查到「它没了、现在由谁守」。本表由 scripts/verify-docs.mjs 的 D2 断言守护：① 可执行命令 `npm run <退役门禁>` 一律失败（零例外）；② 本表登记的条目若又出现在 package.json 里也判失败，防止登记腐烂成第二份真相。",
   "retired": [
     {
@@ -62,6 +62,42 @@
       "retiredAt": "2026-11-28",
       "replacedBy": "mesa-pro CI",
       "reason": "命令↔MCP 工具对拍随 MCP 迁入 mesa-pro；基础仓的命令面由 verify:docs / verify:binary 继续守护。"
+    },
+    {
+      "gate": "verify:extension-cli",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro test/extension-host.test.mjs（宿主生命周期 + 注入端到端）",
+      "reason": "插件机制全量迁移 mesa-pro（S11）；扩展清单生命周期 CLI 归 Pro 发行版（mesa-extension）。"
+    },
+    {
+      "gate": "verify:plugin",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro test/extension-host.test.mjs（装载/capabilities/清单语义）",
+      "reason": "同上：插件装载语义随宿主迁 Pro；base 只留 ExtensionHost 接缝。"
+    },
+    {
+      "gate": "verify:plugins-showcase",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro test/extension-host.test.mjs（宿主端到端注入）",
+      "reason": "三插件示例（plugin-kit）迁 mesa-pro/examples；其验收改为 Pro 宿主契约测试。"
+    },
+    {
+      "gate": "verify:kind-plugins",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro test/extension-host.test.mjs（contributions 面）",
+      "reason": "外部 kind 贡献面随宿主迁 Pro；示例 modbus-kit 迁 mesa-pro/examples。"
+    },
+    {
+      "gate": "verify:flow-engine-face",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro test/extension-host.test.mjs（贡献面/授权面）",
+      "reason": "流程引擎面属于 Pro 宿主能力（contribution-face §6）。"
+    },
+    {
+      "gate": "verify:entitlement",
+      "retiredAt": "2026-11-29",
+      "replacedBy": "mesa-pro license 校验器 + test/extension-host.test.mjs",
+      "reason": "授权判定随宿主与 license 迁 Pro；base 只保留能力缺失语义（PLUGIN_UNSUPPORTED_IN_EDITION）。"
     }
   ]
 }

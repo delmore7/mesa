@@ -862,7 +862,7 @@ MCP 只读工具：
 
 ### 7.3 金丝雀应用与零代码演练
 
-- 固定金丝雀：`examples/pm`、`examples/shop`、`~/workspace/trend`（外部应用）、`examples/lab-compliance`、`examples/plugin-kit`（插件宿主三面）、`examples/modbus-kit`（外部 kind 接入）。
+- 固定金丝雀：`examples/pm`、`examples/shop`、`~/workspace/trend`（外部应用）、`examples/lab-compliance`。插件宿主/外部 kind 的示例随插件机制下沉到 mesa-pro 仓（plugin-kit / modbus-kit 目录）。
 - 每季度做一次「零代码演练」：给每个金丝雀一个新需求，只允许 C0/C1；记录失败点进 gap ledger。
 - 每次平台发版前跑金丝雀的 `modu check` / `modu test` / 页面 smoke；diff 为零才算兼容。
 - 目标：金丝雀的新需求 C0/C1 比例逐季上升；C5 次数逐季下降。

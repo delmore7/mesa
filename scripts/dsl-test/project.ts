@@ -14,7 +14,7 @@ import path from "node:path";
 
 import type { SlotHandler } from "@modu/core/logic/types.ts";
 import { readKind } from "../../modu-server/src/logicFiles.ts";
-import { loadProjectPlugins } from "../../modu-server/src/pluginFiles.ts";
+import { resolveExtensionHost } from "../../modu-server/src/extensionHost.ts";
 import type { TestFile } from "./types.ts";
 
 export interface DslProject {
@@ -178,7 +178,7 @@ export function loadProject(projectDir: string): DslProject {
  */
 export async function attachProjectPlugins(project: DslProject): Promise<DslProject> {
   try {
-    const loaded = await loadProjectPlugins(project.dir);
+    const loaded = await (await resolveExtensionHost(project.dir)).loadProject(project.dir);
     project.plugins = loaded.handlers;
   } catch (error) {
     const code = (error as { code?: string }).code;

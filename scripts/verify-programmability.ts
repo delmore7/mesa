@@ -26,7 +26,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { analyzeProjectPlugins, loadProjectPlugins, scanProjectScripts, PLUGIN_API_VERSION } from "../modu-server/src/pluginFiles.ts";
 import { createPluginDbHandle, PluginDbGuardError } from "../modu-server/src/pluginDb.ts";
 import { validateLogic } from "../packages/core/src/logic/validate.ts";
 import { createGuardedFetch } from "../packages/core/src/supabase/client.ts";
@@ -167,97 +166,6 @@ async function main(): Promise<void> {
       },
     };
     assert.deepEqual(collectScriptRouteRefs(spec), ["demo-page"]);
-  });
-
-  // ---- P6 项目脚本扫描：文件名白名单 + surface 区分（静态，不执行代码）----
-  await check("P6 scanProjectScripts：只扫顶层白名单文件，server/ui 分开", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "modu-plugins-"));
-    try {
-      mkdirSync(join(dir, ".modu", "scripts"), { recursive: true });
-      writeFileSync(join(dir, ".modu", "scripts", "srv.js"), 'export const surface = "server";\nexport default () => ({});\n');
-      writeFileSync(join(dir, ".modu", "scripts", "comp.jsx"), "export default function C() { return null; }\n");
-      writeFileSync(join(dir, ".modu", "scripts", "Bad Name.js"), "export default 1;\n");
-      writeFileSync(join(dir, ".modu", "scripts", "api2.mjs"), 'export const surface = "server";\nexport const pluginApi = 3;\n');
-      const scripts = scanProjectScripts(dir);
-      assert.deepEqual(scripts.map((script) => script.name).sort(), ["api2", "srv"]);
-      assert.equal(scripts.find((script) => script.name === "srv")?.surface, "server");
-      assert.equal(scripts.find((script) => script.name === "api2")?.pluginApi, 3);
-      // 加载路径：只加载 server 的，且 api 不符时抛 PLUGIN_API_MISMATCH（fail-closed）
-      await assert.rejects(() => loadProjectPlugins(dir), (error: { code?: string }) => error.code === "PLUGIN_API_MISMATCH");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  // ---- P7 校验口径：缺文件报 PLUGIN_REF_MISSING；文件在但没声明 server 只提示 ----
-  await check("P7 validateLogic：PLUGIN_REF_MISSING / PLUGIN_SURFACE_UI", async () => {
-    const bundle = {
-      rules: [],
-      machines: [],
-      integrations: [],
-      commands: [
-        {
-          id: "demo.double",
-          permission: null,
-          idempotentBy: ["n"],
-          slots: { compute: [{ plugin: "double" }] },
-          persist: [],
-        },
-      ],
-    };
-    const missing = await validateLogic(bundle as never, { plugins: new Set<string>(), pluginFiles: new Set<string>() });
-    assert.ok(missing.errors.some((issue) => issue.code === "PLUGIN_REF_MISSING"), "缺文件应报 error");
-    const uiOnly = await validateLogic(bundle as never, { plugins: new Set<string>(), pluginFiles: new Set(["double"]) });
-    assert.ok(uiOnly.warnings.some((issue) => issue.code === "PLUGIN_SURFACE_UI"), "文件在但没声明 server 应只提示");
-    assert.equal(uiOnly.errors.filter((issue) => issue.code.startsWith("PLUGIN_")).length, 0, "不应升级为 error");
-    const ok = await validateLogic(bundle as never, { plugins: new Set(["double"]), pluginFiles: new Set(["double"]) });
-    assert.equal(ok.errors.filter((issue) => issue.code.startsWith("PLUGIN_")).length, 0, "已注册应零错误");
-  });
-
-  // ---- P8 pluginApi 版本常量与扫描缺省一致 ----
-  await check("P8 PLUGIN_API_VERSION 缺省为 1（与契约文档一致）", async () => {
-    assert.equal(PLUGIN_API_VERSION, 1);
-  });
-
-  // ---- P9 启用清单目录化（generic/business）：allowlist / disabled / 缺文件 / 未声明 ----
-  await check("P9 analyzeProjectPlugins：目录清单是权威（allowlist、enabled:false、缺文件、未声明）", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "modu-ext-"));
-    try {
-      const scripts = join(dir, ".modu", "scripts");
-      const ext = join(dir, ".modu", "extensions");
-      mkdirSync(scripts, { recursive: true });
-      mkdirSync(join(ext, "generic"), { recursive: true });
-      mkdirSync(join(ext, "business"), { recursive: true });
-      writeFileSync(join(scripts, "core.js"), 'export const surface = "server";\nexport default () => ({});\n');
-      writeFileSync(join(scripts, "extra.js"), 'export const surface = "server";\nexport default () => ({});\n');
-      writeFileSync(join(scripts, "off.js"), 'export const surface = "server";\nexport default () => ({});\n');
-      writeFileSync(join(scripts, "ui.js"), "export default function C() { return null; }\n");
-      writeFileSync(join(ext, "generic", "generic-core.json"), JSON.stringify({ version: 1, id: "generic.core", plugins: ["core"] }));
-      writeFileSync(join(ext, "business", "business-off.json"), JSON.stringify({ version: 1, id: "business.off", enabled: false, plugins: ["off"] }));
-
-      let staticView = analyzeProjectPlugins(dir);
-      assert.equal(staticView.mode, "manifest");
-      assert.deepEqual([...staticView.plugins], ["core"], "只有清单启用且有文件的 server 插件才加载");
-      assert.deepEqual([...staticView.disabled], ["off"], "enabled:false 进 disabled（check 报 PLUGIN_DISABLED）");
-      assert.ok(staticView.problems.some((item) => item.code === "PLUGIN_NOT_DECLARED" && item.message.includes("extra")), "未声明的 server 脚本必须报错");
-
-      rmSync(join(scripts, "extra.js"));
-      const loaded = await loadProjectPlugins(dir);
-      assert.deepEqual([...loaded.handlers.keys()], ["core"], "加载结果只有启用的插件");
-      assert.equal(loaded.plugins[0]?.scope, "generic");
-      assert.equal(loaded.plugins[0]?.manifest, "generic.core");
-
-      writeFileSync(join(ext, "business", "business-missing.json"), JSON.stringify({ version: 1, id: "business.missing", plugins: ["nope"] }));
-      staticView = analyzeProjectPlugins(dir);
-      assert.ok(staticView.problems.some((item) => item.code === "PLUGIN_FILE_MISSING"), "清单声明但缺文件必须报错");
-      rmSync(join(ext, "business", "business-missing.json"));
-
-      writeFileSync(join(ext, "business", "business-dup.json"), JSON.stringify({ version: 1, id: "business.dup", plugins: ["core"] }));
-      staticView = analyzeProjectPlugins(dir);
-      assert.ok(staticView.problems.some((item) => item.code === "PLUGIN_MANIFEST_INVALID" && item.message.includes("重复")), "插件跨清单重复必须报错");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   // ---- P10 多应用插件表隔离：给了 deps.plugins 就只查这张表，禁止回落全局 ----

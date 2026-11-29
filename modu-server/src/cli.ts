@@ -201,9 +201,15 @@ if (command === "new" || command === "create") {
     const { runMemory } = await import("./memoryCli.ts");
     process.exitCode = await runMemory(process.argv.slice(3));
   } else if (command === "extension") {
-    // 扩展清单生命周期 + 信任签名（S3b/S3c）：list/enable/disable/install/uninstall/sign/verify
-    const { runExtension } = await import("./extensionCli.ts");
-    process.exitCode = await runExtension(process.argv.slice(3));
+    // 插件机制全量在 MESA Pro（edition-split.md S11）：基础包只指路，不回死胡同
+    const json = process.argv.includes("--json");
+    const message = "本发行版不含插件机制（Pro 发行版提供）：modu extension 在 MESA Pro（mesa-extension）";
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: "PLUGIN_UNSUPPORTED_IN_EDITION", message } }, null, 2));
+    else {
+      console.error(`✗ ${message}`);
+      console.error("安装 MESA Pro 后使用其扩展生命周期命令，或设置 MODU_EXTENSION_HOST 指向 Pro 宿主模块。");
+    }
+    process.exitCode = 3;
   } else if (command === "mcp") {
   // MCP 已迁 MESA Pro（open-core-split.md）：基础包只指路；
   // 这里特判指路，不回死胡同「未知命令」（L25）。
