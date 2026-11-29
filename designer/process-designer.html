@@ -1730,6 +1730,7 @@ async function refreshInstance() {
   const detail = await api(`/workflow/instances/${state.running}`);
   if (detail.status !== 200) { log(`读取失败：${JSON.stringify(detail.body)}`, false); return; }
   const instance = detail.body.instance;
+  applyWithdrawable(instance.withdrawable);
   const tasks = detail.body.tasks ?? [];
   const tasksAll = detail.body.tasksAll ?? [];
   const events = detail.body.events ?? [];
@@ -1843,6 +1844,13 @@ $("listInstances").onclick = async () => {
   }
   log(`实例列表：${rows.length} 条（${key}）`, true);
 };
+function applyWithdrawable(withdrawable) {
+  const button = $("withdrawInstance");
+  const allowed = withdrawable?.allowed === true;
+  button.disabled = !allowed;
+  button.title = allowed ? "发起人撤回当前实例" : (withdrawable?.reason ?? "撤回不可用");
+  button.style.opacity = allowed ? "" : "0.5";
+}
 $("withdrawInstance").onclick = async () => {
   if (!state.running) { log("先在配置区发起或打开一个实例再撤回", false); return; }
   const reason = prompt("撤回原因（可空）", "") ?? "";

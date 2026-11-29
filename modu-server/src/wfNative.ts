@@ -1145,11 +1145,15 @@ export interface InstanceView {
   data: Record<string, unknown>;
   business_key: string;
   round?: number;
+  initiator?: string;
+  definition_key?: string;
+  definition_version?: string;
+  parent_instance_id?: string | null;
 }
 
 export async function getInstance(db: SqlDatabase, instanceId: string): Promise<InstanceView | undefined> {
   const result = await db.query<InstanceView>(
-    `select id, status, current_node, data, business_key, round from modu_rt.wf_instances where id = $1`,
+    `select id, status, current_node, data, business_key, round, initiator, definition_key, definition_version, parent_instance_id from modu_rt.wf_instances where id = $1`,
     [instanceId],
   );
   return result.rows[0];

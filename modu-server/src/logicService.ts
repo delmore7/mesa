@@ -1081,15 +1081,27 @@ export class CommandService {
     };
   }
 
-  async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; tasksAll: Awaited<ReturnType<typeof listAllTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
+  async wfInstance(instanceId: string, actor?: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>> & { withdrawable?: { allowed: boolean; reason?: string } }; tasks: Awaited<ReturnType<typeof listPendingTasks>>; tasksAll: Awaited<ReturnType<typeof listAllTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
     const instance = await getInstance(this.db, instanceId);
     if (!instance) throw new WfNativeError("WF_INSTANCE_MISSING", `实例不存在：${instanceId}`);
     const [tasks, tasksAll, events] = await Promise.all([listPendingTasks(this.db, instanceId), listAllTasks(this.db, instanceId), listEvents(this.db, instanceId)]);
     // N6：当前节点字段权限的 hidden 字段不出现在返回里
-    const definitionKey = await this.wfInstanceDefinitionKey(instanceId);
-    const def = definitionKey ? (await getDefinitionRecord(this.db, definitionKey))?.definition : undefined;
+    const definitionKey = instance.definition_key ?? (await this.wfInstanceDefinitionKey(instanceId));
+    const record = definitionKey ? await getDefinitionRecord(this.db, definitionKey, instance.definition_version) : undefined;
+    const def = record?.definition;
     const visible = def ? visibleData(def, instance.current_node, instance.data) : instance.data;
-    return { instance: { ...instance, data: visible }, tasks, tasksAll, events };
+    // N9：撤回可用性由服务端判定（设计器不复制一套规则）
+    const active = instance.status === "running" || instance.status === "suspended";
+    const allowWithdraw = def?.settings?.allowWithdraw !== false;
+    const isInitiator = actor !== undefined && actor === (instance.initiator ?? "");
+    const withdrawable = !allowWithdraw
+      ? { allowed: false, reason: "定义禁止撤回（settings.allowWithdraw=false）" }
+      : !isInitiator
+        ? { allowed: false, reason: "只有发起人可以撤回" }
+        : !active
+          ? { allowed: false, reason: `实例状态 ${instance.status}，不可撤回` }
+          : { allowed: true };
+    return { instance: { ...instance, data: visible, withdrawable }, tasks, tasksAll, events };
   }
 
   private async wfInstanceDefinitionKey(instanceId: string): Promise<string> {

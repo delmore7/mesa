@@ -3078,6 +3078,18 @@
         "verify:docs"
       ],
       "note": "实例面板「撤回实例」：缺省需已打开实例，prompt 原因 → POST instances/:id/withdraw（wfGuard decide/start 权限）→ 成功日志 + refreshInstance；失败显示 structured error；门禁页面标记 withdrawInstance；E2E 51 断言（WF-E2E-WITHDRAW 撤回后 cancelled）。"
+    },
+    {
+      "id": "L267",
+      "kind": "delivered",
+      "title": "撤回可用性服务端判定（withdrawable）+ 设计器禁用与原因提示",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "InstanceView 增加 initiator/definition_key/definition_version；wfInstance(id, actor) 返回 withdrawable{allowed,reason}（定义 allowWithdraw=false → 禁止；非发起人 → 禁止；非 running/suspended → 禁止）；实例详情路由传 actor；设计器 applyWithdrawable 控制按钮禁用/title；门禁 219 断言（发起人 allowed/他人 reason 只有发起人）；E2E 52 断言（撤回后按钮 disabled）。"
     }
   ]
 }

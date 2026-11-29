@@ -242,6 +242,8 @@ try {
   page.off("dialog", onWithdrawDialog);
   const withdrawLog = await page.locator("#log").innerText();
   const withdrawInstances = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-E2E-WITHDRAW");
+  const withdrawButton = page.locator("#withdrawInstance");
+  check("撤回实例：撤回后按钮按 withdrawable 禁用（服务端判定）", await withdrawButton.isDisabled(), await withdrawButton.getAttribute("title"));
   check("撤回实例：发起人撤回后状态 cancelled", withdrawLog.includes("实例已撤回") && (withdrawInstances.body?.instances ?? []).some((item) => item.business_key === "WF-E2E-WITHDRAW" && item.status === "cancelled"), { withdrawLog: withdrawLog.slice(0, 160), instances: withdrawInstances.body?.instances });
 
   // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----

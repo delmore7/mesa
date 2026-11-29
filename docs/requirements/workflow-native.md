@@ -172,8 +172,9 @@ modu-server（单进程）
   （businessCalendar），应用后触发实时校验、保存落库。
 - **撤回开关**：`settings.allowWithdraw`（引擎同名字段映射，缺省允许）——为 false 时发起人撤回被拒
   （`WF_WITHDRAW_DISABLED`）；`withdrawPolicy` 当前仅支持 `always`（其它值校验拒绝）。
-- **撤回实例**：实例面板「撤回实例」以发起人身份撤回当前实例（可填原因），成功刷新运行态；失败（非发起人/
-  已结束/定义禁止撤回）如实显示错误。
+- **撤回实例**：实例面板「撤回实例」以发起人身份撤回当前实例（可填原因），成功刷新运行态；失败如实显示错误。
+  撤回可用性由**服务端**在实例详情返回 `withdrawable {allowed, reason}`（非发起人/已结束/定义禁止撤回），设计器据此
+  禁用按钮并展示原因——不在前端复制一套规则。
 - **待办分页**：`GET workflow/tasks` 支持 `limit`（≤200）/`offset`，供待办中心分页拉取。
 - **待办聚合 API**：`GET workflow/tasks?assignee=&status=&limit=`（跨实例 join，返回 businessKey/definitionKey；
   缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费；设计器实例面板「我的待办」

@@ -1401,6 +1401,11 @@ try {
       check("GET tasks?definitionKey=：按定义过滤", tasksByDefHttp.status === 200 && (tasksByDefHttp.body?.tasks ?? []).every((task) => task.definition_key === "expense-approval") && (tasksByDefHttp.body?.tasks ?? []).length >= 1 && (tasksOtherDefHttp.body?.tasks ?? []).length === 0, { byDef: tasksByDefHttp.body?.tasks?.length, other: tasksOtherDefHttp.body?.tasks?.length });
       const detail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
       const task = detail.body?.tasks?.[0];
+      const detailMgr = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+      const detailOther = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`, undefined, "u-op");
+      check("GET instance：withdrawable 由服务端判定（发起人可撤回、他人不可）",
+        detailMgr.body?.instance?.withdrawable?.allowed === true && detailOther.body?.instance?.withdrawable?.allowed === false && String(detailOther.body?.instance?.withdrawable?.reason ?? "").includes("只有发起人"),
+        { mgr: detailMgr.body?.instance?.withdrawable, other: detailOther.body?.instance?.withdrawable });
       check("GET instance：待办可见（u-mgr）", detail.status === 200 && task?.assignee === "u-mgr", detail.body);
       const approved = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: task?.id, comment: "主管通过" });
       check("POST approve：推进（金额≥1000 → 财务任务）", approved.status === 200 && approved.body?.status === "running", approved.body);

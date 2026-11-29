@@ -1186,7 +1186,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const guard = await wfGuard(request, service, "modu.workflow.read");
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     try {
-      return reply.send({ ok: true, ...(await service.wfInstance(request.params.id)) });
+      return reply.send({ ok: true, ...(await service.wfInstance(request.params.id, guard.actor)) });
     } catch (error) {
       if (error instanceof WfNativeError) return reply.code(404).send({ ok: false, error: { code: error.code, message: error.message } });
       throw error;
