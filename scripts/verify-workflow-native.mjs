@@ -1215,7 +1215,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks", "tasksScope"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1295,6 +1295,9 @@ try {
         tasksHttp.body?.tasks);
       const tasksDefaultHttp = await call("GET", "/api/app/wf-native/workflow/tasks");
       check("GET tasks：缺省返回当前 actor 的待办", tasksDefaultHttp.status === 200 && (tasksDefaultHttp.body?.tasks ?? []).every((task) => task.assignee === "u-mgr"), tasksDefaultHttp.body?.tasks);
+      const tasksByDefHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&definitionKey=expense-approval");
+      const tasksOtherDefHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&definitionKey=form-flow");
+      check("GET tasks?definitionKey=：按定义过滤", tasksByDefHttp.status === 200 && (tasksByDefHttp.body?.tasks ?? []).every((task) => task.definition_key === "expense-approval") && (tasksByDefHttp.body?.tasks ?? []).length >= 1 && (tasksOtherDefHttp.body?.tasks ?? []).length === 0, { byDef: tasksByDefHttp.body?.tasks?.length, other: tasksOtherDefHttp.body?.tasks?.length });
       const detail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
       const task = detail.body?.tasks?.[0];
       check("GET instance：待办可见（u-mgr）", detail.status === 200 && task?.assignee === "u-mgr", detail.body);

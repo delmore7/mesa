@@ -940,7 +940,7 @@ export class CommandService {
     return terminateInstance(this.db, { ...input, actor });
   }
 
-  async wfTasks(options: { assignee?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
+  async wfTasks(options: { assignee?: string; status?: string; definitionKey?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listTasks(this.db, options);
   }
 

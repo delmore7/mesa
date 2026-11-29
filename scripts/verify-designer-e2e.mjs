@@ -201,6 +201,13 @@ try {
   const myTasksText = await page.locator("#instanceList").innerText();
   check("我的待办：按待办人聚合待办列表", myTasksText.includes("主管审批") && myTasksText.includes("WF-E2E-BULK"), myTasksText.slice(0, 160));
   await page.locator("#tasksAssignee").fill("");
+  await page.locator("#tasksScope").selectOption("current");
+  await page.locator("#myTasks").click();
+  await page.waitForTimeout(700);
+  const scopedTasks = await page.locator("#instanceList").innerText();
+  check("我的待办：按当前定义过滤", scopedTasks.includes("WF-E2E-BULK") || scopedTasks.includes("当前没有待办"), scopedTasks.slice(0, 160));
+  await page.locator("#tasksScope").selectOption("");
+  await page.locator("#tasksAssignee").fill("");
   await page.locator("#listInstances").click();
   await page.waitForTimeout(700);
   const runningRow = page.locator("#instanceList div").filter({ hasText: "running" }).first();

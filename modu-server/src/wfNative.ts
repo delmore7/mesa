@@ -1504,13 +1504,17 @@ export async function terminateInstance(
 /** 待办聚合（N10）：跨实例查询任务（待办中心/应用侧"我的待办"） */
 export async function listTasks(
   db: SqlDatabase,
-  options: { assignee?: string; status?: string; limit?: number } = {},
+  options: { assignee?: string; status?: string; definitionKey?: string; limit?: number } = {},
 ): Promise<Array<{ id: string; instance_id: string; node_id: string; name: string; assignee: string; status: string; business_key: string; definition_key: string }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
   if (options.assignee) {
     params.push(options.assignee);
     conditions.push(`t.assignee = $${params.length}`);
+  }
+  if (options.definitionKey) {
+    params.push(options.definitionKey);
+    conditions.push(`i.definition_key = $${params.length}`);
   }
   if (options.status) {
     params.push(options.status);

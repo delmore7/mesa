@@ -975,6 +975,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       tasks: await service.wfTasks({
         assignee: query.assignee ?? guard.actor!,
         ...(query.status ? { status: query.status } : {}),
+        ...(query.definitionKey ? { definitionKey: query.definitionKey } : {}),
         ...(limit && Number.isFinite(limit) ? { limit } : {}),
       }),
     });

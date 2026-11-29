@@ -2946,6 +2946,18 @@
         "verify:docs"
       ],
       "note": "实例面板加「我的待办」按钮 + 待办人输入框（缺省当前 actor）：GET workflow/tasks 渲染任务行（名称/businessKey/节点），点击打开对应实例并加载运行态/回放；门禁页面标记 myTasks；E2E 46 断言（新实例在途后按 u-mgr 聚合，含 WF-E2E-BULK）。"
+    },
+    {
+      "id": "L256",
+      "kind": "delivered",
+      "title": "待办聚合按定义过滤（API + 设计器「当前定义」范围）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listTasks/wfTasks/GET tasks 新增 definitionKey 过滤（join 实例定义）；设计器「我的待办」加范围下拉（全部定义/当前定义）；门禁 205 断言（按定义过滤与无关定义为空）；E2E 47 断言（当前定义范围）。"
     }
   ]
 }

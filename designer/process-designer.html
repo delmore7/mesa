@@ -166,6 +166,10 @@
           <button class="mini" id="listInstances">实例列表</button>
           <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
           <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
+          <select class="mini" id="tasksScope" title="待办范围" style="width:110px">
+            <option value="">全部定义</option>
+            <option value="current">当前定义</option>
+          </select>
           <select class="mini" id="instanceStatusFilter" style="width:110px">
             <option value="">全部状态</option>
             <option value="running">running</option>
@@ -1753,7 +1757,11 @@ $("listInstances").onclick = async () => {
 };
 $("myTasks").onclick = async () => {
   const assignee = $("tasksAssignee").value.trim();
-  const result = await api(`/workflow/tasks${assignee ? `?assignee=${encodeURIComponent(assignee)}` : ""}`);
+  const params = new URLSearchParams();
+  if (assignee) params.set("assignee", assignee);
+  if ($("tasksScope").value === "current" && state.def?.key) params.set("definitionKey", state.def.key);
+  const query = params.toString();
+  const result = await api(`/workflow/tasks${query ? `?${query}` : ""}`);
   const holder = $("instanceList");
   holder.innerHTML = "";
   if (result.status !== 200) {
