@@ -269,6 +269,14 @@ try {
   await page.waitForTimeout(400);
   const eventsText = await page.locator("#instanceList").innerText();
   check("事件时间线：展示实例事件（含评论）", eventsText.includes("instance.comment") && eventsText.includes("instance.started"), eventsText.slice(0, 200));
+  await page.locator("#eventsFilter").selectOption("task");
+  await page.waitForTimeout(300);
+  const taskEventsText = await page.locator("#instanceList").innerText();
+  await page.locator("#eventsFilter").selectOption("instance");
+  await page.waitForTimeout(300);
+  const instanceEventsText = await page.locator("#instanceList").innerText();
+  check("事件时间线：按类型过滤（任务/实例）", taskEventsText.includes("instance.tasks.created") && !taskEventsText.includes("instance.comment") && instanceEventsText.includes("instance.started") && instanceEventsText.includes("instance.comment"), { taskEventsText: taskEventsText.slice(0, 140), instanceEventsText: instanceEventsText.slice(0, 140) });
+  await page.locator("#eventsFilter").selectOption("");
   check("实例评论：添加后事件可见", commentLog.includes("评论已添加") && commentEvents.some((event) => JSON.stringify(event).includes("金额由主管确认")), commentEvents);
 
   // ---- 撤回实例：发起 → 撤回 → 状态 cancelled ----

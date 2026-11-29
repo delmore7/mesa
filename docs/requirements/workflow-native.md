@@ -173,7 +173,7 @@ modu-server（单进程）
 - **撤回开关**：`settings.allowWithdraw`（引擎同名字段映射，缺省允许）——为 false 时发起人撤回被拒
   （`WF_WITHDRAW_DISABLED`）；`withdrawPolicy` 当前仅支持 `always`（其它值校验拒绝）。
 - **事件时间线**：实例面板「事件」把实例全部事件（类型/时间/操作者）按行列出，供审计与排障
-  （与回放、步骤详情互补）。
+  （与回放、步骤详情互补）；可按 **全部/实例/任务/其它** 过滤（事件名重叠时以包含判定，如 `instance.tasks.created` 归任务类）。
 - **加签 / 减签**：实例面板「加签」（给当前审批加签某用户，`POST add-signatory`）与「减签」（取消某个待办任务，
   `POST remove-signatory`，提示当前待办列表），成功刷新实例。
 - **实例评论**：实例面板「加评论」调 `POST workflow/instances/:id/comments`（decide 权限），成功后刷新实例，

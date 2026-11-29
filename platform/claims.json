@@ -3126,6 +3126,18 @@
         "verify:docs"
       ],
       "note": "refreshInstance 保存 state.instanceEvents；「事件」按钮在实例面板渲染时间/类型/操作者列表（审计排障）；门禁页面标记 showEvents；E2E 56 断言（含 instance.comment/instance.started）。"
+    },
+    {
+      "id": "L271",
+      "kind": "delivered",
+      "title": "事件时间线类型过滤（全部/实例/任务/其它）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "eventsFilter 下拉：instance.* 归实例、包含 task 归任务、其余归其它；切换即重渲染，空结果提示；门禁页面标记 eventsFilter；E2E 57 断言（任务类仅 tasks.created、实例类含 started/comment）。"
     }
   ]
 }
