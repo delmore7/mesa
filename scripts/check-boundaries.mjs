@@ -297,12 +297,17 @@ const CORE_SERVER_SAFE = [
   "packages/core/src/logic/recurrences.ts",
   // 审批代理（P3）：纯类型/校验，零第三方依赖。
   "packages/core/src/logic/delegations.ts",
+  // 分析执行器 IR（B3）：MetricSpec/ChartSpec 纯数据+纯校验，零第三方依赖；
+  // serve 装载与执行器共用同一份校验器（否则「校验放行但执行器拒」）。
+  "packages/core/src/analytics/metrics.ts",
   // 绑定槽位注册表（P4）：从真实注册表派生，核心纯模块。
   "packages/core/src/bindings/registry.ts",
   // 数据包 v1 单一实现（任务卡 O 第 1 步）：仓库态 CLI、安装态 `modu pack` 动词与 MCP
   // pack_validate/apply 共用一份；相对依赖闭包只有 proposal/changeSet（已白名单）+ bindings/registry。
   "packages/core/src/pack/packOps.ts",
   "packages/core/src/pack/signature.ts",
+  // 配方依赖图（S7）：packOps 的 `pack recipes` 图校验依赖，纯函数零第三方依赖。
+  "packages/core/src/pack/recipe.ts",
   // 数据源 kind 元数据（纯数据；binding registry 从中派生）
   "packages/core/src/datasources/kinds.ts",
   // 项目模型 DSL（project-model-and-programmability.md §2）：纯数据 + 纯函数，

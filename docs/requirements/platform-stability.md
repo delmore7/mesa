@@ -1,6 +1,6 @@
 # 平台-应用契约稳定机制：六契约面 · 版本协商 · 契约注册表
 
-> 状态：📋 提案（2026-11-05 定稿，未动工）
+> 状态：📋 提案（2026-11-05 定稿，未动工）；**§6.4 已定案并落地（2026-11-29，B5-S4 扩展契约弃用窗口）**，其余各节未动工。
 > 纲领位置：铁律 4（生成物可校验）· 铁律 10（应用侧只提案）· 2.3 端划分（cockpit 评审 / headless 写入）
 > 参照：enterprise-hardening.md §4（spec 迁移注册表与漂移检测，本文是其推广）· studio-cockpit.md §6.1（提案端点硬约束，本文在其上补内容校验）· multi-app-and-real-tables-evaluation.md §3.5（信封 breaking change 无预检，同类问题的前例）· platform-capability-matrix.md（能力矩阵 ↔ JSON 双门禁，文档从代码生成的先例）
 > 前置调研：本文所有「现状」结论均带文件:行号证据（截至 2026-11-05 的代码）。
@@ -155,6 +155,37 @@
 ### 6.2 弃用生命周期（五步，对应图示流程）
 
 RFC 先改文档 → 双写并存 → check 报漂移（不静默丢弃）→ 迁移注册表幂等改写 → 带通知期下线。
+
+### 6.4 扩展契约的弃用窗口（B5-S4，2026-11-29 定案）
+
+> 本文其余各节仍为 📋 提案；**本节已定案**（mesa-doc rollout-plan.md S4）。把 §6.1/§6.2 在**扩展契约面**上
+> 具体化：启用清单 `.modu/extensions/<scope>/*.json` 的键、错误码 `PLUGIN_*`、两个版本轴
+> （[project-extension-contract.md](project-extension-contract.md) §C2b/C4）。首次把「契约 vN → vN+1 的
+> 弃用窗口」写成可执行规则——没有它，契约冻结即「改不动」僵局（extension-model.md §6 缺口 4）。
+
+**版本轴**（两个，分开 bump，不混用）：
+
+- 脚本 ABI 轴：脚本 `pluginApi` ↔ 清单 `api`（不符 → `PLUGIN_API_MISMATCH`）。
+- 宿主面轴：清单 `hostApi` ↔ 宿主 `PLUGIN_HOST_API_VERSION`（不符 → `PLUGIN_HOST_API_MISMATCH`，S3a）。
+
+**变更分类套用 §6.1**：
+
+| 变更 | 分类 | 流程 |
+|---|---|---|
+| 清单新增可选键 / 新增错误码 / 词表扩容（capabilities 加词、trust 加档） | 加法 | 直接上；旧清单与旧脚本零改动（`hostApi` 缺省 1，`capabilities`/`dependencies`/`trust` 全可选） |
+| 字段 / 码进入弃用 | 弃用 | check 对已弃用键报 warning（不静默）+ 本文档标注 + release note；**双写并存一个 minor 版本周期**后转 error（removed） |
+| 删除键 / 收紧校验 / 版本轴语义变更 | 破坏 | 走 §6.2 五步；`PLUGIN_HOST_API_VERSION` bump = 平台先升，清单声明跟上，不匹配拒启 |
+
+**「可预检收紧」三条件**（存量收紧类破坏变更，满足全部三条可**不设宽限、直接 error**）：
+
+1. **可预检**：升级前 `modu check` 全量列出命中点（不静默）；
+2. **迁移机械可判**：每个命中点的修法是一处可机械执行的改写；
+3. **发布说明列明**：变更、命中判定、修法写进 release note。
+
+三条件缺一 → 一版警告宽限（warning → 下一 minor 转 error），判据同 §9 末行（「静默丢弃改为报错」前例）。
+
+首例：S1 能力对账（2026-11-29）按三条件直接严格——`modu check` 预检命中点、迁移为每清单补一行
+`"capabilities": ["db"]`、发布说明列明；受影响面（T1 server 插件使用 ctx.db/ctx.call）系前一日落地，外部暴露≈0。
 
 ### 6.3 兼容 harness
 

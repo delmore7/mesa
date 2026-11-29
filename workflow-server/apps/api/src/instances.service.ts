@@ -682,6 +682,12 @@ export class InstancesService {
         .where("id", "=", instance.id)
         .execute();
       instance.status = "failed";
+      // J4-3：终态事件出进程——管理终止 → instance.failed（reason/actor 进 payload，区分集成耗尽与人工终止）
+      await this.engine.enqueue(trx, caller.tenantId, instance.id, "instance.failed", {
+        reason: reason ?? "administratively terminated",
+        actorId: caller.user.id,
+        definitionVersionId: instance.definition_version_id,
+      });
       await this.engine.onChildTerminal(trx, instance, "failed");
       await trx
         .updateTable("workflow_tasks")

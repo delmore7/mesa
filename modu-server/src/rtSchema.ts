@@ -1,0 +1,108 @@
+/**
+ * `modu_rt` 运行态逻辑段迁移器（B1 / rollout-plan「B1 设计定案」）。
+ *
+ * A3 三分事实：rt = 流程与审批实例 / 任务 / 定时 / 分析快照 / 记忆 / 通知 / 历史 / 分享 /
+ * 集成调用日志 / 幂等 / 命令实体 KV——版本化追加式迁移，owner = 平台迁移器。
+ * 与 systemSchema.ts 同一纪律：版本化、每版一个事务、**只能追加不能改历史版本**；
+ * 版本记录在 `modu_rt.modu_rt_meta`。
+ *
+ * dual 布局（缺省）：跑在骨架库上——`modu_rt` schema 与 `modu_sys_*` 同库，先立段；
+ * single 布局（`MODU_STORAGE_LAYOUT=single`）：一实例三段同库（`modu_sys` 前缀表 / `modu_rt` / `modu_app`）。
+ * 表搬移（outbox / 审批 / 通知… 从 public 归入 `modu_rt`）在搬移批次进行：届时**逐表追加新版本**进
+ * `RT_MIGRATIONS`（create table if not exists + insert select from public 旧表），不改历史版本。
+ */
+import type { SqlDatabase } from "./store.ts";
+
+/**
+ * 运行态段版本化迁移（追加式；B1 搬移批次逐表入列，禁止修改历史条目）。
+ *
+ * v1：跨段只读视图 `modu_app.v_audit_trail`（sys 段审计 → app 段只读投影，B1 退出条件
+ * 「跨 schema 只读视图生效」的演练面）+ 只读拒绝触发器。**单行 do-block**：splitStatements
+ * 按「; + 换行」切分，块内语句必须同行（内部 `;` 后跟空格不触发切分），否则 do-block 会被
+ * 切碎。外层 `$rt$`、函数体内层 `$fn$`，避开 dollar-quote 嵌套冲突。PG 的单表简单视图
+ * 天然 auto-updatable（insert 会真写进基表！），只读语义必须由 INSTEAD 前的 before 触发器
+ * 显式拒绝——「视图即只读」是错觉，触发器才是边界。
+ * dual 布局下骨架库没有 modu_app schema（跨实例建不了视图）→ 条件不满足时 no-op（版本照记，
+ * 视图不补建——dual 本就跨库，视图语义只对 single/同库成立）；single 布局三段同库 → 视图建成。
+ */
+export const RT_MIGRATIONS: { version: number; sql: string }[] = [
+  {
+    version: 1,
+    sql: `do $rt$ begin if to_regclass('public.modu_audit_log') is not null and exists (select 1 from information_schema.schemata where schema_name = 'modu_app') then execute 'create or replace view modu_app.v_audit_trail as select id, at, command, actor, status, trace_id, input_summary from modu_audit_log'; execute 'create or replace function modu_rt.reject_view_write() returns trigger language plpgsql as $fn$ begin raise exception ''跨段只读视图（B1 段白名单）：% 不可写'', tg_table_name; end $fn$'; execute 'drop trigger if exists v_audit_trail_readonly on modu_app.v_audit_trail'; execute 'create trigger v_audit_trail_readonly instead of insert or update or delete on modu_app.v_audit_trail for each row execute function modu_rt.reject_view_write()'; end if; end $rt$`,
+  },
+  {
+    version: 2,
+    // B4 Harness：记忆载体（rt 段第一个真实表）——只追加日志，导出/审计走 CLI
+    sql: `create table if not exists modu_rt.modu_memory (
+      id text primary key,
+      created_at timestamptz not null default now(),
+      scope text not null,
+      key text not null,
+      value jsonb,
+      source text,
+      actor text
+    )`,
+  },
+];
+
+/**
+ * 按分号拆单语句（仅在驱动没有多语句 `exec` 时兜底）。与 systemSchema.ts 同款：
+ * 先删整行注释再切，防注释落进下一条语句开头（PGlite 下会「迁移成功表没建」）。
+ */
+function splitStatements(sql: string): string[] {
+  const withoutComments = sql
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n");
+  return withoutComments
+    .split(/;[ \t]*(?:\r?\n|$)/)
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+}
+
+async function readVersion(db: SqlDatabase): Promise<number> {
+  const result = await db.query<{ value: string }>(
+    "select value from modu_rt.modu_rt_meta where key = $1",
+    ["schema_version"],
+  );
+  const parsed = Number.parseInt(result.rows[0]?.value ?? "", 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** 建段 + 增量执行未应用版本。返回本次实际跑过的版本号（已是最新则空数组）。 */
+export async function migrateRtSchema(db: SqlDatabase): Promise<number[]> {
+  await db.query("create schema if not exists modu_rt");
+  await db.query(`
+    create table if not exists modu_rt.modu_rt_meta (
+      key text primary key,
+      value text not null,
+      updated_at timestamptz not null default now()
+    )
+  `);
+  const current = await readVersion(db);
+  const applied: number[] = [];
+  for (const migration of [...RT_MIGRATIONS].sort((a, b) => a.version - b.version)) {
+    if (migration.version <= current) continue;
+    await db.transaction(async (tx) => {
+      for (const statement of splitStatements(migration.sql)) {
+        await tx.query(statement);
+      }
+      await tx.query(
+        `insert into modu_rt.modu_rt_meta (key, value, updated_at) values ('schema_version', $1, now())
+         on conflict (key) do update set value = excluded.value, updated_at = now()`,
+        [String(migration.version)],
+      );
+    });
+    applied.push(migration.version);
+  }
+  return applied;
+}
+
+/** 当前库里的运行态段版本（诊断/健康检查用；段不存在返回 0） */
+export async function rtSchemaVersion(db: SqlDatabase): Promise<number> {
+  try {
+    return await readVersion(db);
+  } catch {
+    return 0;
+  }
+}

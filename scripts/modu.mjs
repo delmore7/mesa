@@ -813,7 +813,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "resource", "model", "license", "contract", "menu", "connector", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "resource", "model", "license", "contract", "menu", "connector", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval", "extension", "memory"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。

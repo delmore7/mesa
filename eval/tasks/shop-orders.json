@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "shop-orders",
+  "project": "examples/shop",
+  "checks": [
+    "check"
+  ],
+  "note": "电商示例项目基线"
+}

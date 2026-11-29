@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "leave-flow",
+  "project": "examples/leave",
+  "checks": [
+    "check"
+  ],
+  "note": "请假流程示例基线"
+}

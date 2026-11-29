@@ -28,6 +28,7 @@
  *   modu catalog    物料契约目录（--json；安装态可用）
  *   modu gap        list|report：项目缺口台账（只读 project .modu/proposals/gaps）
  *   modu logic      apply：替换一个逻辑键（rules/machines/commands/integrations）
+ *   modu extension  扩展清单生命周期 + 信任签名：list/enable/disable/install/uninstall/sign/verify（S3b/S3c）
  *   modu proposal   submit：变化提案落 .modu/proposals/（不应用配置）
  *   modu build      把项目配置内联进 workbench 壳，产出 dist/ + release.json
  *   modu validate   PageSpec v2 校验（与浏览器同一 validateSpec；L53 起实现住这，dispatcher 转发）
@@ -53,7 +54,7 @@ await registerServerFeatureDeclarations();
 
 /** 用法总表：help 与「未知命令」共用一份，避免两处漂移（L54） */
 const USAGE =
-  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--kind spec|page|menu|datasource|model|logic] [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] [--api-only] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|verify> … [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu resource <list|describe <id>> --project <目录> [--json] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu license <verify|show> <license 文件> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--json] | modu contract [--json] | modu menu replace --project <目录> --file <json|-> [--dry] [--json] | modu connector <list|show|validate> --project <目录> [--json] | modu datasource upsert --project <目录> --file <json|-> [--dry] [--json] | modu spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json] | modu requirement submit --project <目录> --file <json|-> [--force] [--json] | modu catalog [--json] | modu gap <list|report> --project <目录> [--out <file>] [--json] | modu logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] | modu proposal submit --project <目录> --file <changeset.json|-> [--json] | modu build --project <目录> --dist <workbench dist> [--out <目录>] [--server <url>] [--json] | modu mcp（指路 MESA Pro 的 mesa-mcp；基础包不含 MCP 本体） | modu help";
+  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--kind spec|page|menu|datasource|model|logic] [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] [--api-only] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|verify|recipes> … [--json] | modu api <check|openapi|clients|call> … [--project <目录>] | modu resource <list|describe <id>> --project <目录> [--json] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu license <verify|show> <license 文件> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--json] | modu contract [--json] | modu menu replace --project <目录> --file <json|-> [--dry] [--json] | modu connector <list|show|validate> --project <目录> [--json] | modu datasource upsert --project <目录> --file <json|-> [--dry] [--json] | modu spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json] | modu requirement submit --project <目录> --file <json|-> [--force] [--json] | modu catalog [--json] | modu gap <list|report> --project <目录> [--out <file>] [--json] | modu logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] | modu memory <list | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json] | modu extension <list | enable <id> | disable <id> | install <staging目录> [--scope business] [--replace] | uninstall <id> [--keep-scripts] | sign <id> --key <私钥pem> | verify <id> [--public-key <base64>]> --project <目录> [--json] | modu proposal submit --project <目录> --file <changeset.json|-> [--json] | modu build --project <目录> --dist <workbench dist> [--out <目录>] [--server <url>] [--json] | modu mcp（指路 MESA Pro 的 mesa-mcp；基础包不含 MCP 本体） | modu help";
 
 const command = process.argv[2] ?? "serve";
 
@@ -192,10 +193,18 @@ if (command === "new" || command === "create") {
   const { runResource } = await import("./resourceCli.ts");
   process.exitCode = await runResource(process.argv.slice(3));
 } else if (command === "model") {
-  // 业务模型的设计面与建表面：get / apply（写 models.json）/ migrate（迁移成真表）
-  const { runModel } = await import("./modelCli.ts");
-  process.exitCode = await runModel(process.argv.slice(3));
-} else if (command === "mcp") {
+    // 业务模型的设计面与建表面：get / apply（写 models.json）/ migrate（迁移成真表）
+    const { runModel } = await import("./modelCli.ts");
+    process.exitCode = await runModel(process.argv.slice(3));
+  } else if (command === "memory") {
+    // Harness 记忆载体（B4）：rt 段追加式日志——list/append/export（审计 + 单一写者）
+    const { runMemory } = await import("./memoryCli.ts");
+    process.exitCode = await runMemory(process.argv.slice(3));
+  } else if (command === "extension") {
+    // 扩展清单生命周期 + 信任签名（S3b/S3c）：list/enable/disable/install/uninstall/sign/verify
+    const { runExtension } = await import("./extensionCli.ts");
+    process.exitCode = await runExtension(process.argv.slice(3));
+  } else if (command === "mcp") {
   // MCP 已迁 MESA Pro（open-core-split.md）：基础包只指路；
   // 这里特判指路，不回死胡同「未知命令」（L25）。
   console.error("modu 基础包不含 MCP 本体：MCP 在 MESA Pro（mesa-mcp，stdio JSON-RPC）。");

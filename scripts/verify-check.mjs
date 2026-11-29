@@ -504,6 +504,72 @@ function pluginPermissionProblems(analysis, covered, label) {
   );
   rmSync(path.join(modu, "iam.json"), { force: true });
 
+  // S1/S2（architecture.md §13-B5）：trust / capabilities / dependencies——声明是治理面，
+  // 但结构与「声明 ↔ 实现」一致性在这里 fail-closed（同 permissions 口径：结构走 check，语义走门禁）。
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], trust: "pack" });
+  const badTrustTier = run(extProject);
+  check("trust pack 档携带进程内插件 → PLUGIN_MANIFEST_INVALID", badTrustTier.code !== 0 && badTrustTier.out.includes("[PLUGIN_MANIFEST_INVALID]"), badTrustTier.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], trust: "bogus" });
+  const unknownTrust = run(extProject);
+  check("trust 未知档位 → PLUGIN_MANIFEST_INVALID", unknownTrust.code !== 0 && unknownTrust.out.includes("[PLUGIN_MANIFEST_INVALID]"), unknownTrust.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], capabilities: ["nope"] });
+  const unknownCap = run(extProject);
+  check("capabilities 未知词 → PLUGIN_MANIFEST_INVALID", unknownCap.code !== 0 && unknownCap.out.includes("[PLUGIN_MANIFEST_INVALID]"), unknownCap.out.slice(-400));
+
+  // S3a：宿主 API 双向握手（hostApi 声明轴 ↔ PLUGIN_HOST_API_VERSION）
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], hostApi: 2 });
+  const hostMismatch = run(extProject);
+  check("清单 hostApi 高于宿主 → PLUGIN_HOST_API_MISMATCH", hostMismatch.code !== 0 && hostMismatch.out.includes("[PLUGIN_HOST_API_MISMATCH]"), hostMismatch.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], hostApi: 1 });
+  const hostOk = run(extProject);
+  check("清单 hostApi 与宿主一致 → 退出码 0", hostOk.code === 0, hostOk.out.slice(-400));
+
+  writeFileSync(
+    path.join(modu, "scripts", "dbprobe.js"),
+    'export const surface = "server";\nexport const pluginApi = 1;\nexport default async (ctx) => {\n  await ctx.db.ready;\n  return { patch: { derived: { ok: true } } };\n};\n',
+  );
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"] });
+  const undeclaredCap = run(extProject);
+  check("插件源码用 ctx.db 未声明能力 → PLUGIN_CAPABILITY_UNDECLARED", undeclaredCap.code !== 0 && undeclaredCap.out.includes("[PLUGIN_CAPABILITY_UNDECLARED]"), undeclaredCap.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"] });
+  const declaredCap = run(extProject);
+  check("声明与源码使用一致 → 退出码 0", declaredCap.code === 0, declaredCap.out.slice(-400));
+  const capAnalysis = analyzeProjectPlugins(extProject);
+  check("analyzeProjectPlugins 暴露清单能力声明（单一判定源）", JSON.stringify(capAnalysis.capabilities.get("dbprobe")) === '["db"]', [...capAnalysis.capabilities]);
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db", "call"] });
+  const unusedCap = run(extProject);
+  check("声明了没用到的能力 → PLUGIN_CAPABILITY_UNUSED", unusedCap.code !== 0 && unusedCap.out.includes("[PLUGIN_CAPABILITY_UNUSED]"), unusedCap.out.slice(-400));
+
+  // S2：dependencies——存在性 / 状态一致 / 无环（resolveExtensionOrder，check 与 serve 同一份判定）
+  writeFileSync(path.join(modu, "scripts", "helper.js"), 'export const surface = "server";\nexport default async () => ({});\n');
+  const helperManifest = (value) => writeExt("extensions/business/helper.json", value);
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.helper"] });
+  helperManifest({ version: 1, id: "ext.helper", enabled: true, plugins: ["helper"] });
+  const depOk = run(extProject);
+  check("依赖存在的清单 → 退出码 0", depOk.code === 0, depOk.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.ghost"] });
+  const depMissing = run(extProject);
+  check("依赖不存在的清单 → PLUGIN_DEP_MISSING", depMissing.code !== 0 && depMissing.out.includes("[PLUGIN_DEP_MISSING]"), depMissing.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe", "dbprobe"], capabilities: ["db"], dependencies: ["ext.helper"] });
+  helperManifest({ version: 1, id: "ext.helper", enabled: false, plugins: ["helper"] });
+  const depDisabled = run(extProject);
+  check("依赖 enabled:false 的清单 → PLUGIN_DEP_DISABLED", depDisabled.code !== 0 && depDisabled.out.includes("[PLUGIN_DEP_DISABLED]"), depDisabled.out.slice(-400));
+
+  helperManifest({ version: 1, id: "ext.helper", enabled: true, plugins: ["helper"], dependencies: ["business.probe"] });
+  const depCycle = run(extProject);
+  check("清单依赖成环 → PLUGIN_DEP_CYCLE", depCycle.code !== 0 && depCycle.out.includes("[PLUGIN_DEP_CYCLE]"), depCycle.out.slice(-400));
+
+  rmSync(path.join(modu, "extensions", "business", "helper.json"), { force: true });
+  rmSync(path.join(modu, "scripts", "helper.js"), { force: true });
+  rmSync(path.join(modu, "scripts", "dbprobe.js"), { force: true });
+
   manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"] });
 }
 

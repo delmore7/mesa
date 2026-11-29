@@ -121,3 +121,48 @@ Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不
 - **Pro 不 import base 源码**：只经 `@modu/contracts` + `modu ... --json`。
 - **单写者**：`.modu/` 仍由 base CLI 写；Pro 只写 `.modu/mcp/context/`。
 - **删除前先有 Pro 对应实现与测试**：不允许 base 删了、Pro 没接，留下空洞。
+
+## 逐文件删除清单（S6，2026-11-29 盘点；触发器见「运行时归属决定」，Pro 替代未绿前不删）
+
+> Pro 可接管最小接口见 `mesa-pro/docs/interfaces.md`（§3 cockpit 端点 / §4 审批 / §5 多数据源）；
+> 本清单是它的 base 侧镜像——每个接管面列出「删 / 留 / 拆」的逐文件处置。机器可读账本在 Pro
+> （`src/plugins/interfaces.mjs`）；两仓每批次退出时同步复核（mesa-doc rollout-plan G3）。
+
+### A · approvals 引擎/路由（pilot 顺序第 3，状态机最重，最后搬）
+
+| 对象 | 处置 | 说明 |
+|---|---|---|
+| `modu-server/src/routes.ts` 的 approval 端点装配（approvalDefinitions / approvalsGet / approvalSubmit / approvalDecide / delegations） | 删 | 端点迁 Pro 引擎；URL 与语义按 interfaces.md §4 冻结 |
+| `modu-server/src/store.ts`：`modu_approval_instance` DDL + createApproval / getApproval / listApprovals / findActiveApproval / updateApprovalIfPending / updateApproval 等方法 | 删 | 引擎运行态；`.modu/approvals.json` 契约不受影响 |
+| `modu-server/src/logicService.ts`：approvals 装载、approvalSteps 状态机、SLA 定时器、approval.callback 事件 | 删 | 引擎主体；`approval.callback` 语义按 interfaces.md 冻结后由 Pro 重建 |
+| `packages/core/src/logic/approvals.ts`（parseApprovalFile / ApprovalDef / ApprovalStepState） | **留** | contracts，Pro 接管后仍消费 |
+| `modu_approval_instance` 存量数据 | 迁 | 数据随引擎搬（B1 后属 rt 段，随 rt 迁移器归段） |
+| 门禁：verify:runtime 审批段 / verify:scope 审批数据范围用例 | 拆 | Pro 引擎过同样口径（双仓 e2e） |
+
+### B · cockpit 数据端点（pilot 顺序第 2，只读优先）
+
+| 对象 | 处置 | 说明 |
+|---|---|---|
+| `modu-server/src/cockpitServer.ts`（/api/cockpit/project、/api/cockpit/page/:id、/api/changes*、/api/attention 端点装配） | 删 | UI 已在 Pro；端点契约按 interfaces.md §3 |
+| `modu-server/src/cockpitData.ts` / `cockpitMatrix.ts` | 拆 | 数据装配随端点迁；与 base 读面共享的查询函数先抽公共再搬 |
+| `modu-server/src/proposalApi.ts`（HTTP 提案端点） | 删 | 端点迁 Pro |
+| `modu-server/src/proposalStore.ts` + `modu change` CLI | **留** | ChangeSet 通道是单一写者底座，base CLI 共用；只有 HTTP 面迁走 |
+| `modu-server/src/workItems.ts` | **留** | work/attention 是 base 语义（`modu work` CLI），cockpit 只读它 |
+| `modu-server/src/cockpitCli.ts`（--api-only sidecar 装配） | 拆 | 数据端点迁走后 sidecar 退役；启动器形态随 Pro 决策 |
+| 门禁：studio-cockpit.md 对拍段 / 相关 verify 段 | 拆 | Pro UI + Pro 数据端点过双仓 e2e |
+
+### C · datasource adapter 工厂（pilot 顺序第 1，切口最薄）
+
+| 对象 | 处置 | 说明 |
+|---|---|---|
+| `packages/core/src/datasources/factories.ts` 的第三方 kind 注册块 | 拆 | 内置 `mock / pglite / proxy / rest`（铁律 2 可写集 + facade）留 base；第三方 kind 注册随连接器迁 Pro，逐 kind 记账 |
+| `packages/core/src/datasources/registry.ts` / `types.ts` / `kinds.ts` / `writeGate.ts` / `auth.ts` / `tokens.ts` / `operations.ts` / `store.ts` / `connector.ts` | **留** | registry/接口/写门禁 = Pro 插入点（数据源可扩展内核零改动，铁律 9） |
+| `packages/core/src/datasources/mock/`、`proxyProvider.ts` | **留** | 内置演示与 facade 不上锁 |
+| `.modu/connectors/` 清单 + `modu connector list/show/validate` 发现面 | **留** | Pro 连接器消费的发现面（免费承诺） |
+| 门禁：verify:runtime 数据源段按 kind 裁剪 | 拆 | 未实现 kind 明确报「未授权/未实现」，不静默假装可用（interfaces.md §5） |
+
+### 复核纪律
+
+- 本清单是**计划态**：任何一行在 Pro 替代（含测试 / 双仓 e2e）未绿前不得动手（触发器见「运行时归属决定」）；
+- 每行动手时：本表改状态 → 上方归属表改行 → Pro `src/plugins/interfaces.mjs` 账本同步 → 双仓 e2e 绿；
+- 「删」的对象删除后不得留悬空引用（verify:docs 退役引用检查 + check:boundaries 兜底）。

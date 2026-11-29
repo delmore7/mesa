@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveRecipeOrder, type RecipeGraphNode, type RecipeGraphProblem } from "./recipe.ts";
 import { verifyPackDirSignature } from "./signature.ts";
 
 const ROOT_CONTRIBUTIONS = new Set(["models", "menus", "commands", "rules", "machines", "approvals", "integrations", "schedules", "iam", "system", "theme", "datasources", "hooks"]);
@@ -20,6 +21,49 @@ const PACK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const PRO_ONLY = "PACK_PRO_ONLY：pack 安装/升级/回滚在 MESA Pro（mesa-pack）；base 只做 validate/verify";
 
 function readJson(file) { return JSON.parse(readFileSync(file, "utf8")); }
+
+const RECIPE_GATES = new Set(["check", "test"]);
+
+/**
+ * S7 配方段校验（extension-model.md §5：配方 = 内核 pin + 插件集 pin + IR 模板 + 种子 + 门禁 + 签名）。
+ * 插件集是**引用**（{ packId, packVersion }，钉版）而非携带——组合而非继承；携带代码仍被
+ * PACK_PLUGIN_UNSUPPORTED 拒（contributions 的 scripts/extensions/plugins 白名单不变）。
+ * 验收门禁 closed 词表且两把全开：没门禁的组合不是配方，是目录。
+ */
+function validateRecipeSection(raw) {
+  const section = raw.recipe;
+  if (!section || typeof section !== "object" || Array.isArray(section)) {
+    throw new Error("recipe pack 必须声明 recipe 段（{ plugins?, recipes?, gates }）");
+  }
+  if (section.plugins !== undefined) {
+    if (!Array.isArray(section.plugins)) throw new Error("recipe.plugins 必须是数组（{ packId, packVersion } 列表）");
+    const seen = new Set();
+    for (const item of section.plugins) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("recipe.plugins 每项必须是对象（{ packId, packVersion }）");
+      if (typeof item.packId !== "string" || !/^[a-z][a-z0-9_.-]*$/.test(item.packId)) throw new Error(`recipe.plugins packId 非法：${String(item.packId)}`);
+      if (typeof item.packVersion !== "string" || !item.packVersion.trim()) throw new Error(`recipe.plugins.${item.packId} 缺 packVersion pin（配方必须钉版本）`);
+      if (seen.has(item.packId)) throw new Error(`recipe.plugins 重复引用：${item.packId}`);
+      seen.add(item.packId);
+    }
+  }
+  if (section.recipes !== undefined) {
+    if (!Array.isArray(section.recipes)) throw new Error("recipe.recipes 必须是 recipe.* 清单 id 数组");
+    const seen = new Set();
+    for (const item of section.recipes) {
+      if (typeof item !== "string" || !/^recipe\.[a-z][a-z0-9_.-]*$/.test(item)) throw new Error(`recipe.recipes 项非法（必须 recipe.* 清单 id）：${String(item)}`);
+      if (item === raw.id) throw new Error("recipe.recipes 不能包含自己（自依赖即环）");
+      if (seen.has(item)) throw new Error(`recipe.recipes 重复引用：${item}`);
+      seen.add(item);
+    }
+  }
+  const gates = section.gates;
+  if (!gates || typeof gates !== "object" || Array.isArray(gates)) throw new Error("recipe.gates 必须是对象（{ check: true, test: true }）");
+  for (const key of Object.keys(gates)) {
+    if (!RECIPE_GATES.has(key)) throw new Error(`recipe.gates 未知门禁：${key}（允许 check / test）`);
+    if (gates[key] !== true) throw new Error(`recipe.gates.${key} 必须是 true（配方必须自带验收门禁）`);
+  }
+  if (gates.check !== true || gates.test !== true) throw new Error("recipe.gates 必须同时包含 check:true 与 test:true（配方必须自带验收门禁）");
+}
 
 function safeRel(raw, label) {
   const value = String(raw ?? "");
@@ -40,9 +84,12 @@ function readManifest(packDir) {
   if (typeof raw.id !== "string" || !/^[a-z][a-z0-9_.-]*$/.test(raw.id)) throw new Error(`pack.id 非法：${raw.id}`);
   if (typeof raw.title !== "string" || !raw.title.trim()) throw new Error("pack.title 不能为空");
   if (typeof raw.packVersion !== "string" || !raw.packVersion.trim()) throw new Error("pack.packVersion 不能为空");
-  if (raw.kind !== undefined && !["data", "binding"].includes(raw.kind)) throw new Error("pack.kind 只支持 data / binding");
+  if (raw.kind !== undefined && !["data", "binding", "recipe"].includes(raw.kind)) throw new Error("pack.kind 只支持 data / binding / recipe");
   if (raw.kind === "binding") {
     if (!Array.isArray(raw.bindings) || raw.bindings.length === 0) throw new Error("binding pack 必须声明非空 bindings");
+  } else if (raw.kind === "recipe") {
+    // S7：配方 = contributions（IR 模板/种子，可空=纯组合）+ recipe 段（插件集 pin / 子配方引用 / 验收门禁）
+    validateRecipeSection(raw);
   } else if (!raw.contributions || typeof raw.contributions !== "object" || Array.isArray(raw.contributions)) {
     throw new Error("pack.contributions 必须是对象");
   }
@@ -51,7 +98,7 @@ function readManifest(packDir) {
 }
 
 function planOf(packDir, manifest) {
-  if (manifest.kind === "binding" && manifest.contributions === undefined) return [];
+  if ((manifest.kind === "binding" || manifest.kind === "recipe") && manifest.contributions === undefined) return [];
   const plan = [];
   const seen = new Set();
   const add = (fromRel, toRel) => {
@@ -92,14 +139,14 @@ function planOf(packDir, manifest) {
       throw new Error(`PACK_SPEC_INVALID：${item.to} 缺少 version:2/id/root/elements（只做结构预检）`);
     }
   }
-  if (plan.length === 0 && manifest.kind !== "binding") throw new Error("contributions 为空：至少贡献一个文件");
+  if (plan.length === 0 && manifest.kind !== "binding" && manifest.kind !== "recipe") throw new Error("contributions 为空：至少贡献一个文件");
   return plan;
 }
 
 export function validatePackCore(packDir) {
   const manifest = readManifest(packDir);
   const plan = planOf(packDir, manifest);
-  return { ok: true, id: manifest.id, kind: manifest.kind ?? "data", packVersion: manifest.packVersion, files: plan.map((item) => item.to), bindings: Array.isArray(manifest.bindings) ? manifest.bindings : [] };
+  return { ok: true, id: manifest.id, kind: manifest.kind ?? "data", packVersion: manifest.packVersion, files: plan.map((item) => item.to), bindings: Array.isArray(manifest.bindings) ? manifest.bindings : [], ...(manifest.kind === "recipe" ? { recipe: manifest.recipe } : {}) };
 }
 
 function validate(packDir, json) {
@@ -144,6 +191,31 @@ export async function runPackCli(argv) {
     const signature = sigIndex >= 0 ? args[sigIndex + 1] : "pack.sig";
     if (!args[0] || !publicKey) { console.error("用法：modu pack verify <packDir> --public-key <base64> [--signature <file>] [--json]"); process.exitCode = 2; }
     else verifyPack(path.resolve(args[0]), publicKey, signature, json);
+    return;
+  }
+  if (command === "recipes") {
+    // S7：配方图只读校验（组合无环；先逐包跑完整 validate，再对 kind:"recipe" 建图）
+    const dirs = args.filter((arg) => !arg.startsWith("--"));
+    if (dirs.length === 0) { console.error("用法：modu pack recipes <packDir>... [--json]"); process.exitCode = 2; return; }
+    const problems = [];
+    const packs = [];
+    for (const dir of dirs) {
+      try {
+        const core = validatePackCore(path.resolve(dir));
+        packs.push(core);
+      } catch (error) {
+        problems.push({ code: "RECIPE_PACK_INVALID", message: `${path.resolve(dir)}：${error.message}` });
+      }
+    }
+    const graph = resolveRecipeOrder(packs as RecipeGraphNode[]);
+    problems.push(...(graph.problems as RecipeGraphProblem[]));
+    if (json) console.log(JSON.stringify({ ok: problems.length === 0, order: graph.order, problems }, null, 2));
+    else {
+      console.log(`配方图：${packs.length} 个 pack（${packs.filter((pack) => pack.kind === "recipe").length} 条配方）`);
+      for (const id of graph.order) console.log(`  - ${id}`);
+      for (const problem of problems) console.error(`  ✗ [${problem.code}] ${problem.message}`);
+    }
+    if (problems.length > 0) process.exitCode = 1;
     return;
   }
   console.error("MESA Pro 承载 pack 安装/升级/回滚/停用/启用/移除；base 只保留 pack validate / pack verify。\n安装与生命周期请用 mesa-pack（MESA Pro）。");

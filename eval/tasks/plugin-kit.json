@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "plugin-kit",
+  "project": "examples/plugin-kit",
+  "checks": [
+    "check"
+  ],
+  "note": "B5 宿主三插件示例基线"
+}

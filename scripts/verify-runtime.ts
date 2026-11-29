@@ -840,6 +840,37 @@ const upstreamSeen: Array<{ method: string; url: string; prefer?: string }> = []
   const tenantConditions = service.authorizer.scopeConditions("modu.resource.demo.rows.read", "u-op", { tenantId: "t1" });
   check("租户注入 → tenantEq 条件（P2#13）", JSON.stringify(tenantConditions).includes("tenantEq"), tenantConditions);
 
+  // B1 段白名单（pgliteQuery.parseResource）：sys/rt 段显式拒绝（422 语义 RESOURCE_INVALID），不靠 42P01 兜底——
+  // single 布局三段同库后物理隔离消失，段边界必须是显式守卫
+  {
+    const { parseResource } = await import(`${root}/modu-server/src/pgliteQuery.ts`);
+    const reject = (resource: string): string | undefined => {
+      try {
+        parseResource(resource);
+        return undefined;
+      } catch (error) {
+        return (error as { code?: string }).code ?? "thrown";
+      }
+    };
+    check("B1 段白名单：modu_sys.* 资源显式拒绝（RESOURCE_INVALID）", reject("modu_sys.modu_param") === "RESOURCE_INVALID", reject("modu_sys.modu_param"));
+    check("B1 段白名单：modu_rt.* 资源显式拒绝", reject("modu_rt.modu_rt_meta") === "RESOURCE_INVALID", reject("modu_rt.modu_rt_meta"));
+    check("B1 段白名单：public/pg_catalog 同样拒绝", reject("public.anything") === "RESOURCE_INVALID" && reject("pg_catalog.pg_tables") === "RESOURCE_INVALID", "thrown-codes");
+    const okApp = (() => {
+      try {
+        return parseResource("modu_app.demo").schema;
+      } catch {
+        return undefined;
+      }
+    })();
+    check("B1 段白名单：modu_app.* 与裸名仍放行", okApp === "modu_app" && (() => {
+      try {
+        return parseResource("demo").schema;
+      } catch {
+        return undefined;
+      }
+    })() === "modu_app", "app-schema");
+  }
+
   /*
    * 数据源健康检查 + 统一超时（D.datasources，P1）。
    * 两类语义必须分清：**可达即健康**（401/403 说明端点活着、是凭据问题→degraded），

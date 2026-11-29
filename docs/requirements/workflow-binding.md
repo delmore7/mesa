@@ -209,10 +209,11 @@ content-type: application/json
 - 幂等：维持 dedupeBy 列（业务幂等）+ `x-workflow-delivery` 全量落审计（对账键），**不建独立事件表**
   （L14 口径：出向至少一次 + 入向 dedupeBy = 恰好一次；独立事件表待真实对账需求出现再议）。
 
-**C · 对账（叫醒铃 + 权威轮询）**
+**C · 对账（终态事件为主，权威轮询兜底；2026-11-29 J4-3 落地后的语义）**
 
-- webhook 丢失/迟到不影响正确性：权威状态 = `GET /v1/instances/{id}`。
-- modu 调度器新增对账 job：扫投影状态列为 `running` 且超龄（可配，缺省 10 分钟）的行 → 轮询引擎 → 收敛；
+- 主路径：引擎终态事件（`instance.completed` / `instance.failed`）出进程走 outbox 信封 → hook 回调收敛投影列；
+- webhook 丢失/迟到不影响正确性：权威状态 = `GET /v1/instances/{id}`。对账 job 降为**兜底巡检**：
+  扫投影状态列为 `running` 且超龄（可配，缺省 10 分钟）的行 → 轮询引擎 → 收敛；
   引擎不可达时标**「未对账」**而非「无信号」（§8 验收 6）。
 - 引擎 outbox 死信可见性已有（`stats()` HTTP 暴露 + `requeue()` 运维动作），modu 对账 job 不依赖它，仅排障用。
 
@@ -312,11 +313,12 @@ content-type: application/json
 |---|---|---|
 | J4-1 | 引擎 | 停掉 webhook 投递（`OUTBOX_WEBHOOK_URL` 置空或 `OUTBOX_WORKER=false` 重启）——引擎侧事件只落表 |
 | J4-2 | 双端 | 完成一笔新审批（发起 → approve）；modu **收不到**回调，状态列停留 `running` |
-| J4-3 | modu | 对账 worker 在一个周期内（`reconcile.json` 的 `olderThanSeconds` 到期后）轮询 `GET /v1/instances/{id}` → 状态列收敛 `completed`（**没有 webhook 也收敛**） |
+| J4-3 | modu | 对账 worker 在一个周期内（`reconcile.json` 的 `olderThanSeconds` 到期后）轮询 `GET /v1/instances/{id}` → 状态列收敛 `completed`（**兜底巡检收敛**；主路径见 J4-6——2026-11-29 J4-3 落地后语义改写） |
 | J4-4 | 引擎 | 让引擎整个不可达（停进程）→ modu `/health.observability.reconcile.entries[].lastError` 非空（**未对账**可观测），投影列保持 `running` 不猜终态（§8 验收 6：是「未对账」不是「无信号」） |
 | J4-5 | 引擎 | 引擎恢复 → 下一对账周期收敛；引擎 outbox `stats()`/`requeue()` 可用于排障（E5 侧 facts） |
+| J4-6 | 双端 | **主路径（2026-11-29 J4-3 落地）**：实例到终态 → 引擎 outbox 发 `instance.completed` / `instance.failed`（信封 v1 兼容追加）→ 经 hook 端点回调收敛投影列；`modu_app.wf_events` 有 `event_type = instance.completed` 且 aggregate_id 对得上（verify:workflow 步 8 断言） |
 
-判据：J4-3 收敛 + J4-4 如实可见。对应 §10.1-C。
+判据：J4-3 兜底收敛 + J4-4 如实可见 + J4-6 主路径事件在案。对应 §10.1-C。
 
 **J5 · 编译一致性（声明层 + 渲染层；与「渲染对拍」合并执行）**
 

@@ -82,4 +82,10 @@ export interface AppManifest {
    */
   locale?: ShellLocale;
   description?: string;
+  /**
+   * S3c：扩展清单 signed 档信任的 Ed25519 公钥（raw 32 字节的 base64 数组）。
+   * 应用级「这个项目信谁的签」配置；空/缺省 = 不信任任何签名（signed 清单会被
+   * PLUGIN_TRUST_UNVERIFIED 拒启）。签发/验签见 project-extension-contract.md §C2b。
+   */
+  trustKeys?: string[];
 }

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "plugin-kit",
+  "title": "插件宿主三面样例",
+  "defaultRoute": "/"
+}

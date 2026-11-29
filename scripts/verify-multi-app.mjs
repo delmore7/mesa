@@ -12,10 +12,12 @@
  *  6. 骨架库与项目库分离：system/ 与 app/ 两个目录各自存在，互不覆盖
  *  7. **插件按应用隔离（L180）**：两应用同名插件不同实现（进程级注册表会撞名/串号），
  *     pluginDetails 按应用归属；跨应用插件引用在 check 期即拒（PLUGIN_REF_MISSING）
+ *  8. **清单依赖按应用隔离（S2）**：跨应用清单依赖（dependencies 指向别应用的清单 id）
+ *     在 check 期即拒（PLUGIN_DEP_MISSING）——依赖解析是 per-app 的，没有全局清单表
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -278,6 +280,27 @@ try {
   });
   check("跨应用插件引用被 check 拒绝（非零退出）", denied.status !== 0, `${denied.stdout}${denied.stderr}`.slice(-300));
   check("拒绝信息点名缺失的插件", `${denied.stdout}${denied.stderr}`.includes("ghost-of-appb"), `${denied.stdout}${denied.stderr}`.slice(-300));
+
+  console.log("=== 8. 清单依赖按应用隔离：跨应用清单依赖 check 期即拒（S2） ===");
+  // appa 的清单 dependencies 指向 appb 的清单 id → 依赖解析是 per-app 的，必须拒绝；
+  // 若解析是全局的，"ext.appb.echo" 会「存在」，环/缺失检查就形同虚设。
+  const depPoisoned = path.join(sandbox, "appa-dep-poisoned");
+  cpSync(path.join(dirA, ".modu"), path.join(depPoisoned, ".modu"), { recursive: true });
+  mkdirSync(path.join(depPoisoned, ".modu"), { recursive: true });
+  const echoManifestPath = path.join(depPoisoned, ".modu", "extensions", "generic", "echo.json");
+  const echoManifest = JSON.parse(readFileSync(echoManifestPath, "utf8"));
+  echoManifest.dependencies = ["ext.appb.echo"];
+  writeFileSync(echoManifestPath, JSON.stringify(echoManifest, null, 2));
+  const depDenied = spawnSync(process.execPath, ["--no-warnings", path.join(root, "modu-server", "src", "cli.ts"), "check", "--project", depPoisoned], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  check("跨应用清单依赖被 check 拒绝（非零退出）", depDenied.status !== 0, `${depDenied.stdout}${depDenied.stderr}`.slice(-300));
+  check(
+    "拒绝信息点名 PLUGIN_DEP_MISSING 与缺失清单 id",
+    `${depDenied.stdout}${depDenied.stderr}`.includes("[PLUGIN_DEP_MISSING]") && `${depDenied.stdout}${depDenied.stderr}`.includes("ext.appb.echo"),
+    `${depDenied.stdout}${depDenied.stderr}`.slice(-300),
+  );
 } catch (error) {
   failed += 1;
   failures.push("uncaught");

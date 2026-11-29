@@ -17,6 +17,8 @@
  *   - 目录不存在 = 兼容旧行为（加载全部 server 脚本），`mode:"legacy"` 会进 `/health`
  *   - `enabled:false` = 明确关闭（脚本可以留着；命令引用它 → check 报 PLUGIN_DISABLED）
  *   - 清单是**治理/运维**手段，不是安全沙箱：脚本仍是进程内代码（见 §C6）
+ *   - `trust`（S1 信任档位）/ `capabilities`（S1 能力声明）/ `dependencies`（S2 依赖声明，无环 ADP）：
+ *     声明是治理面（同 permissions 口径）；结构/一致性校验在本文件，语义对账在 analyzeProjectPlugins 与 verify:check
  *
  * 三条纪律：
  *   1. **静态扫描不执行代码**：`check` 只读文件名与文件头，执行用户代码的校验器不是校验器；
@@ -29,13 +31,40 @@ import { pathToFileURL } from "node:url";
 
 import type { SlotHandler } from "@modu/core/logic/types.ts";
 
+import { resolveExtensionOrder } from "./extensionDeps.ts";
+import { readExtensionTrustKeys, verifyExtensionSignature } from "./extensionSignature.ts";
+
 /** 宿主支持的插件 API 版本（`pluginApi` 缺省即 1） */
 export const PLUGIN_API_VERSION = 1;
+
+/**
+ * 宿主 API 版本（S3 双向握手）：宿主面（清单契约 + ctx 可用面 + 生命周期）的版本轴，
+ * 与脚本 ABI 轴（pluginApi / 清单 `api`）分开。清单用 `hostApi` 声明它需要的宿主版本
+ * （缺省 1）；与宿主不符 → PLUGIN_HOST_API_MISMATCH（fail-closed）。旧清单不带此字段 = 需要 1。
+ */
+export const PLUGIN_HOST_API_VERSION = 1;
 
 const SCRIPT_FILE_RE = /^([a-z0-9_-]+)\.m?js$/;
 const SCOPE_RE = /^[a-z][a-z0-9_-]*$/;
 const MANIFEST_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const PLUGIN_NAME_RE = /^[a-z0-9_-]+$/;
+
+/**
+ * S1 能力声明词表（closed）：SlotHandler ctx 里需要「声明 ↔ 源码使用」对账的宿主能力。
+ * - `db`：ctx.db（PluginProjectDb，仅 afterCommit 注入）
+ * - `call`：ctx.call(integrationId)（集成白名单调用）
+ * 声明是治理面（同 permissions 口径），不是运行时强制；对账是源码文本级（`ctx.db` / `ctx.call(`），
+ * 解构/别名写法会漏报——漏报时宿主注入（CALL_IN_TRANSACTION 等断言）仍是真实边界。
+ */
+export const MANIFEST_CAPABILITIES = ["db", "call"] as const;
+export type ManifestCapability = (typeof MANIFEST_CAPABILITIES)[number];
+
+/**
+ * S1 信任档位（architecture.md §7.3 信任三档）：pack（声明式配置/物料/DSL）<
+ * external（进程外服务）< signed（签名进程内）。结构一致性在这里校验；签名校验随 B5 宿主落地。
+ */
+export const MANIFEST_TRUST_TIERS = ["pack", "external", "signed"] as const;
+export type ManifestTrustTier = (typeof MANIFEST_TRUST_TIERS)[number];
 
 export interface ProjectScript {
   /** 插件名 = 文件名去扩展名 */
@@ -44,6 +73,8 @@ export interface ProjectScript {
   /** 缺省 "ui"（兼容现有组件文件） */
   surface: "ui" | "server";
   pluginApi: number;
+  /** 脚本源码文本（S1 能力对账用；静态读取，不执行） */
+  source: string;
 }
 
 export interface ExtensionManifest {
@@ -56,12 +87,26 @@ export interface ExtensionManifest {
   plugins: string[];
   /** 期望的 pluginApi（缺省宿主版本；与脚本声明不符 → PLUGIN_API_MISMATCH） */
   api: number;
+  /** S3 双向握手：本清单需要的宿主 API 版本（缺省 1；与 PLUGIN_HOST_API_VERSION 不符 → PLUGIN_HOST_API_MISMATCH） */
+  hostApi?: number;
   /**
    * 插件声明需要的权限码（插件名 → 权限码数组，L179）。治理声明，不是授权：
    * check 期与 `.modu/iam.json` 的 rolePermissions 对账（verify:check），声明的码
    * 没有任何角色被授予 → 真实 casbin 会 403，DSL 权限桩发现不了。键必须 ⊆ plugins。
    */
   permissions?: Record<string, string[]>;
+  /**
+   * S1 能力声明：本清单插件使用的宿主能力（词表 MANIFEST_CAPABILITIES）。
+   * analyzeProjectPlugins 与插件源码使用对账（用了没声明 / 声明了没用都报）。
+   */
+  capabilities?: ManifestCapability[];
+  /**
+   * S2 依赖声明：本清单依赖的其他清单 id（同应用内、无环；enabled 不能依赖 disabled）。
+   * 存在性 / 状态 / 环由 resolveExtensionOrder 统一判（extensionDeps.ts）。
+   */
+  dependencies?: string[];
+  /** S1 信任档位声明：pack/external 档不携带进程内插件；带 plugins 必须显式 signed（签名校验随 B5 宿主落地） */
+  trust?: ManifestTrustTier;
   note?: string;
 }
 
@@ -83,6 +128,8 @@ export interface StaticPlugins {
   declared: Map<string, { scope: string; manifestId: string; api: number }>;
   /** 插件名 → 该插件声明需要的权限码（enabled 插件才有；legacy 模式为空 Map；L179） */
   permissions: Map<string, { codes: string[]; manifestId: string }>;
+  /** 插件名 → 其清单声明的宿主能力（S1；enabled 且清单有声明才有；legacy 模式为空 Map） */
+  capabilities: Map<string, string[]>;
   problems: PluginProblem[];
 }
 
@@ -111,7 +158,16 @@ export class PluginLoadError extends Error {
     | "PLUGIN_MANIFEST_INVALID"
     | "PLUGIN_NOT_DECLARED"
     | "PLUGIN_FILE_MISSING"
-    | "PLUGIN_SURFACE_UI";
+    | "PLUGIN_SURFACE_UI"
+    | "PLUGIN_DEP_MISSING"
+    | "PLUGIN_DEP_DISABLED"
+    | "PLUGIN_DEP_CYCLE"
+    | "PLUGIN_CAPABILITY_UNDECLARED"
+    | "PLUGIN_CAPABILITY_UNUSED"
+    | "PLUGIN_HOST_API_MISMATCH"
+    | "PLUGIN_TRUST_UNSIGNED"
+    | "PLUGIN_TRUST_UNVERIFIED"
+    | "PLUGIN_TRUST_INVALID";
   readonly file: string;
   constructor(code: PluginLoadError["code"], file: string, message: string) {
     super(message);
@@ -149,7 +205,7 @@ export function scanProjectScripts(projectDir: string): ProjectScript[] {
     } catch {
       continue; // 读不到就不算插件；真正的错误在加载期报
     }
-    scripts.push({ name: matched[1]!, file, surface: readSurface(source), pluginApi: readApiVersion(source) });
+    scripts.push({ name: matched[1]!, file, surface: readSurface(source), pluginApi: readApiVersion(source), source });
   }
   return scripts;
 }
@@ -205,98 +261,213 @@ function scanProjectExtensions(projectDir: string): ExtensionsScan {
         continue;
       }
       const raw = parsed as Record<string, unknown>;
-      const known = new Set(["version", "id", "enabled", "plugins", "api", "permissions", "note"]);
-      for (const key of Object.keys(raw)) {
-        if (!known.has(key)) problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/permissions/note）`);
-      }
-      if (raw.version !== 1) problems.push(`${rel}：version 必须是 1`);
-      const id = typeof raw.id === "string" ? raw.id.trim() : "";
-      if (!id || !MANIFEST_ID_RE.test(id)) {
-        problems.push(`${rel}：id 必填且只能由字母/数字/._- 组成（如 lab.idgen）`);
-        continue;
-      }
-      if (seenManifestIds.has(id)) {
-        problems.push(`${rel}：清单 id "${id}" 与 ${seenManifestIds.get(id)} 重复`);
-        continue;
-      }
-      seenManifestIds.set(id, rel);
-      if (raw.enabled !== undefined && typeof raw.enabled !== "boolean") {
-        problems.push(`${rel}：enabled 必须是布尔（true/false）`);
-      }
-      const enabled = raw.enabled !== false;
-      if (raw.api !== undefined && (!Number.isInteger(raw.api) || (raw.api as number) < 1)) {
-        problems.push(`${rel}：api 必须是 ≥1 的整数`);
-      }
-      const api = typeof raw.api === "number" && Number.isInteger(raw.api) && raw.api >= 1 ? raw.api : PLUGIN_API_VERSION;
-      const pluginsRaw = raw.plugins ?? [];
-      if (!Array.isArray(pluginsRaw)) {
-        problems.push(`${rel}：plugins 必须是插件名数组（如 ["idgen"]）`);
-        continue;
-      }
-      const plugins: string[] = [];
-      for (const item of pluginsRaw) {
-        const name = typeof item === "string" ? item.trim() : "";
-        if (!name || !PLUGIN_NAME_RE.test(name)) {
-          problems.push(`${rel}：插件名 "${String(item)}" 不合法（只能 [a-z0-9_-]+）`);
-          continue;
-        }
-        if (seenPlugins.has(name)) {
-          problems.push(`${rel}：插件 "${name}" 与 ${seenPlugins.get(name)} 重复声明（一个插件只允许一个清单）`);
-          continue;
-        }
-        seenPlugins.set(name, rel);
-        plugins.push(name);
-        decision.set(name, { enabled, scope: scopeEntry, manifestId: id, api });
-      }
-      if (enabled && plugins.length === 0) {
-        problems.push(`${rel}：enabled:true 但 plugins 为空（要么列出插件，要么 enabled:false）`);
-      }
-      let permissions: Record<string, string[]> | undefined;
-      if (raw.permissions !== undefined) {
-        // L179：permissions 是「插件名 → 该插件需要的权限码数组」；键必须 ⊆ plugins，
-        // 值必须是非空字符串数组。声明只是治理面，授权仍在 iam.json（verify:check 对账）。
-        if (raw.permissions === null || typeof raw.permissions !== "object" || Array.isArray(raw.permissions)) {
-          problems.push(`${rel}：permissions 必须是对象（{ "<插件名>": ["<权限码>", …] }）`);
-        } else {
-          permissions = {};
-          for (const [pluginName, codes] of Object.entries(raw.permissions as Record<string, unknown>)) {
-            if (!plugins.includes(pluginName)) {
-              problems.push(`${rel}：permissions 的键 "${pluginName}" 不在本清单 plugins 里（先在 plugins 声明插件）`);
-              continue;
-            }
-            if (!Array.isArray(codes) || codes.length === 0) {
-              problems.push(`${rel}：permissions.${pluginName} 必须是非空权限码数组`);
-              continue;
-            }
-            const cleaned: string[] = [];
-            for (const code of codes) {
-              if (typeof code !== "string" || code.trim() === "") {
-                problems.push(`${rel}：permissions.${pluginName} 里的权限码必须是非空字符串`);
-                continue;
-              }
-              cleaned.push(code.trim());
-            }
-            if (cleaned.length > 0) permissions[pluginName] = cleaned;
-          }
-          if (Object.keys(permissions).length === 0) permissions = undefined;
-        }
-      }
-      if (raw.note !== undefined && typeof raw.note !== "string") {
-        problems.push(`${rel}：note 必须是字符串`);
-      }
-      manifests.push({
-        id,
-        scope: scopeEntry,
-        file: rel,
-        enabled,
-        plugins,
-        api,
-        ...(permissions ? { permissions } : {}),
-        ...(typeof raw.note === "string" ? { note: raw.note } : {}),
-      });
+      const outcome = validateExtensionManifestObject(raw, rel, scopeEntry, seenManifestIds, seenPlugins, decision);
+      problems.push(...outcome.problems);
+      if (outcome.manifest) manifests.push(outcome.manifest);
     }
   }
   return { mode: "manifest", manifests, decision, problems };
+}
+
+interface ManifestDecisionEntry {
+  enabled: boolean;
+  scope: string;
+  manifestId: string;
+  api: number;
+}
+
+/**
+ * 单清单结构校验（scanProjectExtensions 与 `modu extension install` 共用的同一把尺；
+ * 消息文本勿随手改——verify:check 的沙箱断言钉死了其中大部分）。
+ * 返回 problems + （结构合法时的）归一化清单；跨清单去重用调用方传入的 seen 表。
+ */
+export function validateExtensionManifestObject(
+  raw: Record<string, unknown>,
+  rel: string,
+  scopeEntry: string,
+  seenManifestIds: Map<string, string>,
+  seenPlugins: Map<string, string>,
+  decision: Map<string, ManifestDecisionEntry>,
+): { problems: string[]; manifest?: ExtensionManifest } {
+  const problems: string[] = [];
+  const known = new Set(["version", "id", "enabled", "plugins", "api", "permissions", "note", "trust", "capabilities", "dependencies", "hostApi"]);
+  for (const key of Object.keys(raw)) {
+    if (!known.has(key)) {
+      problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/hostApi/permissions/note/trust/capabilities/dependencies）`);
+    }
+  }
+  if (raw.version !== 1) problems.push(`${rel}：version 必须是 1`);
+  const id = typeof raw.id === "string" ? raw.id.trim() : "";
+  if (!id || !MANIFEST_ID_RE.test(id)) {
+    problems.push(`${rel}：id 必填且只能由字母/数字/._- 组成（如 lab.idgen）`);
+    return { problems };
+  }
+  if (seenManifestIds.has(id)) {
+    problems.push(`${rel}：清单 id "${id}" 与 ${seenManifestIds.get(id)} 重复`);
+    return { problems };
+  }
+  seenManifestIds.set(id, rel);
+  if (raw.enabled !== undefined && typeof raw.enabled !== "boolean") {
+    problems.push(`${rel}：enabled 必须是布尔（true/false）`);
+  }
+  const enabled = raw.enabled !== false;
+  if (raw.api !== undefined && (!Number.isInteger(raw.api) || (raw.api as number) < 1)) {
+    problems.push(`${rel}：api 必须是 ≥1 的整数`);
+  }
+  const api = typeof raw.api === "number" && Number.isInteger(raw.api) && raw.api >= 1 ? raw.api : PLUGIN_API_VERSION;
+  // S3a：宿主 API 双向握手——清单声明需要的宿主版本，宿主不符即拒（fail-closed）
+  let hostApi: number | undefined;
+  if (raw.hostApi !== undefined) {
+    if (!Number.isInteger(raw.hostApi) || (raw.hostApi as number) < 1) {
+      problems.push(`${rel}：hostApi 必须是 ≥1 的整数`);
+    } else {
+      hostApi = raw.hostApi as number;
+    }
+  }
+  const pluginsRaw = raw.plugins ?? [];
+  if (!Array.isArray(pluginsRaw)) {
+    problems.push(`${rel}：plugins 必须是插件名数组（如 ["idgen"]）`);
+    return { problems };
+  }
+  const plugins: string[] = [];
+  for (const item of pluginsRaw) {
+    const name = typeof item === "string" ? item.trim() : "";
+    if (!name || !PLUGIN_NAME_RE.test(name)) {
+      problems.push(`${rel}：插件名 "${String(item)}" 不合法（只能 [a-z0-9_-]+）`);
+      continue;
+    }
+    if (seenPlugins.has(name)) {
+      problems.push(`${rel}：插件 "${name}" 与 ${seenPlugins.get(name)} 重复声明（一个插件只允许一个清单）`);
+      continue;
+    }
+    seenPlugins.set(name, rel);
+    plugins.push(name);
+    decision.set(name, { enabled, scope: scopeEntry, manifestId: id, api });
+  }
+  if (enabled && plugins.length === 0) {
+    problems.push(`${rel}：enabled:true 但 plugins 为空（要么列出插件，要么 enabled:false）`);
+  }
+  // S1：信任档位——closed 词表 + 结构一致性（pack/external 不携带进程内插件；signed 必须有插件）。
+  // 签名加密校验在 analyzeProjectPlugins（S3c）；这里是声明一致性的 fail-closed 部分。
+  let trust: ManifestTrustTier | undefined;
+  if (raw.trust !== undefined) {
+    if (typeof raw.trust !== "string" || !MANIFEST_TRUST_TIERS.includes(raw.trust as ManifestTrustTier)) {
+      problems.push(`${rel}：trust 必须是 ${MANIFEST_TRUST_TIERS.join(" / ")} 之一`);
+    } else {
+      trust = raw.trust as ManifestTrustTier;
+      if ((trust === "pack" || trust === "external") && plugins.length > 0) {
+        problems.push(`${rel}：trust "${trust}" 不携带进程内插件（pack/external 档是声明式/进程外，plugins 必须为空）`);
+      }
+      if (trust === "signed" && plugins.length === 0) {
+        problems.push(`${rel}：trust "signed" 但 plugins 为空（签名档是给进程内插件的）`);
+      }
+    }
+  }
+  // S1：能力声明——closed 词表；「声明 ↔ 源码使用」对账在 analyzeProjectPlugins
+  let capabilities: ManifestCapability[] | undefined;
+  if (raw.capabilities !== undefined) {
+    if (!Array.isArray(raw.capabilities) || raw.capabilities.length === 0) {
+      problems.push(`${rel}：capabilities 必须是非空数组（词表：${MANIFEST_CAPABILITIES.join(" / ")}）`);
+    } else {
+      const cleaned: ManifestCapability[] = [];
+      for (const item of raw.capabilities) {
+        if (typeof item !== "string" || !MANIFEST_CAPABILITIES.includes(item as ManifestCapability)) {
+          problems.push(`${rel}：capabilities 里的 "${String(item)}" 不在词表里（允许：${MANIFEST_CAPABILITIES.join(" / ")}）`);
+          continue;
+        }
+        if (!cleaned.includes(item as ManifestCapability)) cleaned.push(item as ManifestCapability);
+      }
+      if (cleaned.length === 0) {
+        problems.push(`${rel}：capabilities 没有一个合法词（词表：${MANIFEST_CAPABILITIES.join(" / ")}）`);
+      } else if (plugins.length === 0) {
+        problems.push(`${rel}：capabilities 声明了但没有 plugins（能力是给插件的，先声明插件）`);
+      } else {
+        capabilities = cleaned;
+      }
+    }
+  }
+  // S2：依赖声明——结构在这里（非空清单 id、不自依赖）；存在性/状态/环在 resolveExtensionOrder
+  let dependencies: string[] | undefined;
+  if (raw.dependencies !== undefined) {
+    if (!Array.isArray(raw.dependencies)) {
+      problems.push(`${rel}：dependencies 必须是清单 id 数组（如 ["business.helper"]）`);
+    } else {
+      const cleaned: string[] = [];
+      for (const item of raw.dependencies) {
+        const dep = typeof item === "string" ? item.trim() : "";
+        if (!dep || !MANIFEST_ID_RE.test(dep)) {
+          problems.push(`${rel}：dependencies 里的 "${String(item)}" 不是合法清单 id`);
+          continue;
+        }
+        if (dep === id) {
+          problems.push(`${rel}：dependencies 不能包含自己（自依赖即环）`);
+          continue;
+        }
+        if (!cleaned.includes(dep)) cleaned.push(dep);
+      }
+      if (cleaned.length > 0) dependencies = cleaned;
+    }
+  }
+  let permissions: Record<string, string[]> | undefined;
+  if (raw.permissions !== undefined) {
+    // L179：permissions 是「插件名 → 该插件需要的权限码数组」；键必须 ⊆ plugins，
+    // 值必须是非空字符串数组。声明只是治理面，授权仍在 iam.json（verify:check 对账）。
+    if (raw.permissions === null || typeof raw.permissions !== "object" || Array.isArray(raw.permissions)) {
+      problems.push(`${rel}：permissions 必须是对象（{ "<插件名>": ["<权限码>", …] }）`);
+    } else {
+      permissions = {};
+      for (const [pluginName, codes] of Object.entries(raw.permissions as Record<string, unknown>)) {
+        if (!plugins.includes(pluginName)) {
+          problems.push(`${rel}：permissions 的键 "${pluginName}" 不在本清单 plugins 里（先在 plugins 声明插件）`);
+          continue;
+        }
+        if (!Array.isArray(codes) || codes.length === 0) {
+          problems.push(`${rel}：permissions.${pluginName} 必须是非空权限码数组`);
+          continue;
+        }
+        const cleaned: string[] = [];
+        for (const code of codes) {
+          if (typeof code !== "string" || code.trim() === "") {
+            problems.push(`${rel}：permissions.${pluginName} 里的权限码必须是非空字符串`);
+            continue;
+          }
+          cleaned.push(code.trim());
+        }
+        if (cleaned.length > 0) permissions[pluginName] = cleaned;
+      }
+      if (Object.keys(permissions).length === 0) permissions = undefined;
+    }
+  }
+  if (raw.note !== undefined && typeof raw.note !== "string") {
+    problems.push(`${rel}：note 必须是字符串`);
+  }
+  return {
+    problems,
+    manifest: {
+      id,
+      scope: scopeEntry,
+      file: rel,
+      enabled,
+      plugins,
+      api,
+      ...(hostApi !== undefined ? { hostApi } : {}),
+      ...(trust ? { trust } : {}),
+      ...(capabilities ? { capabilities } : {}),
+      ...(dependencies ? { dependencies } : {}),
+      ...(permissions ? { permissions } : {}),
+      ...(typeof raw.note === "string" ? { note: raw.note } : {}),
+    },
+  };
+}
+
+/** 清单级只读视图（extensionCli 用；结构 problems 在这里，语义 problems 走 analyzeProjectPlugins）。 */
+export function listProjectExtensionManifests(projectDir: string): {
+  mode: "manifest" | "legacy";
+  manifests: ExtensionManifest[];
+  problems: string[];
+} {
+  const scan = scanProjectExtensions(projectDir);
+  return { mode: scan.mode, manifests: scan.manifests, problems: scan.problems };
 }
 
 /**
@@ -317,6 +488,7 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
       disabled: new Set(),
       declared: new Map(),
       permissions: new Map(),
+      capabilities: new Map(),
       problems,
     };
   }
@@ -371,7 +543,98 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
     }
   }
 
-  return { mode: "manifest", plugins, pluginFiles, disabled, declared, permissions, problems };
+  // S3a：宿主 API 双向握手——清单声明的宿主版本与宿主不符 → 拒（宿主先升级，或清单调低声明）
+  for (const manifest of extensions.manifests) {
+    if (manifest.hostApi !== undefined && manifest.hostApi !== PLUGIN_HOST_API_VERSION) {
+      problems.push({
+        code: "PLUGIN_HOST_API_MISMATCH",
+        message: `清单 ${manifest.id} 声明需要宿主 API ${manifest.hostApi}，宿主只提供 ${PLUGIN_HOST_API_VERSION}（先升级宿主，或调低清单 hostApi）`,
+      });
+    }
+  }
+
+  // S1：能力声明 ↔ 源码使用 对账（文本级，词表见 MANIFEST_CAPABILITIES）。
+  // 只对「文件存在且是 server」的插件做——文件缺失/非 server 已在上面单独报，别用 UNUSED 噪音叠错误。
+  const capabilities = new Map<string, string[]>();
+  for (const manifest of extensions.manifests) {
+    if (!manifest.enabled || manifest.plugins.length === 0) continue;
+    const declared = manifest.capabilities ?? [];
+    const used = new Set<ManifestCapability>();
+    let resolvedAny = false;
+    for (const name of manifest.plugins) {
+      const script = byName.get(name);
+      if (!script || script.surface !== "server") continue;
+      resolvedAny = true;
+      if (/ctx\.db\b/.test(script.source)) used.add("db");
+      if (/ctx\.call\s*\(/.test(script.source)) used.add("call");
+      if (declared.length > 0) capabilities.set(name, [...declared]);
+    }
+    if (!resolvedAny) continue;
+    for (const cap of declared) {
+      if (!used.has(cap)) {
+        problems.push({
+          code: "PLUGIN_CAPABILITY_UNUSED",
+          message: `清单 ${manifest.id} 声明能力 "${cap}" 但插件源码未使用——声明要能对上实现（capabilities 是治理面，不是占位符）`,
+        });
+      }
+    }
+    for (const cap of used) {
+      if (!declared.includes(cap)) {
+        problems.push({
+          code: "PLUGIN_CAPABILITY_UNDECLARED",
+          message: `清单 ${manifest.id} 的插件源码使用了宿主能力 "${cap}"（${cap === "db" ? "ctx.db" : "ctx.call(integrationId)"}）但未在 capabilities 声明——声明 ↔ 实现不一致`,
+        });
+      }
+    }
+  }
+
+  // S2：依赖解析（存在性 / 状态一致 / 无环 ADP）——全部清单收齐后统一判
+  const depResult = resolveExtensionOrder(
+    extensions.manifests.map((manifest) => ({
+      id: manifest.id,
+      file: manifest.file,
+      enabled: manifest.enabled,
+      dependencies: manifest.dependencies ?? [],
+    })),
+  );
+  problems.push(...depResult.problems);
+
+  // S3c：信任档位签名校验——enabled 且 trust:"signed" 的清单必须有 <清单>.sig，
+  // 且能用 project.json 的 trustKeys 验过（无钥可验 = fail-closed）。只查 enabled：
+  // 关闭的清单不装载，签名不参与运行。
+  const trustKeys = readExtensionTrustKeys(projectDir);
+  for (const manifest of extensions.manifests) {
+    if (!manifest.enabled || manifest.trust !== "signed") continue;
+    const sidecar = path.join(projectDir, `${manifest.file}.sig`);
+    if (!existsSync(sidecar)) {
+      problems.push({
+        code: "PLUGIN_TRUST_UNSIGNED",
+        message: `清单 ${manifest.id} 声明 trust:"signed" 但缺签名文件 ${manifest.file}.sig（用 modu extension sign 生成，或改回 pack/external 档）`,
+      });
+      continue;
+    }
+    if (trustKeys.length === 0) {
+      problems.push({
+        code: "PLUGIN_TRUST_UNVERIFIED",
+        message: `清单 ${manifest.id} 是 signed 档，但项目 project.json 未配置 trustKeys（Ed25519 公钥 base64 数组）——无钥可验，fail-closed`,
+      });
+      continue;
+    }
+    const verdict = verifyExtensionSignature(
+      projectDir,
+      { manifestRel: manifest.file, scriptRels: manifest.plugins.map((name) => `.modu/scripts/${name}.js`) },
+      readFileSync(sidecar, "utf8"),
+      trustKeys,
+    );
+    if (!verdict.ok) {
+      problems.push({
+        code: "PLUGIN_TRUST_INVALID",
+        message: `清单 ${manifest.id} 的签名验证失败：${verdict.reason ?? "未知原因"}（改了清单或脚本后要重新 modu extension sign）`,
+      });
+    }
+  }
+
+  return { mode: "manifest", plugins, pluginFiles, disabled, declared, permissions, capabilities, problems };
 }
 
 /**

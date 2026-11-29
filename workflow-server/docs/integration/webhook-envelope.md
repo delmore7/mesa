@@ -52,7 +52,10 @@ content-type: application/json
 }
 ```
 
-`payload` 结构随 `eventType` 演进属于**向后兼容追加**，不构成信封版本变更。
+`payload` 结构随 `eventType` 演进属于**向后兼容追加**，不构成信封版本变更。终态事件
+`instance.completed` / `instance.failed`（2026-11-29 起，J4-3）已入事件集合，payload 携带
+`businessKey` / `definitionVersionId` / `reason` / `actorId` 等随事件类型变化的字段；
+事件类型是开放集合，接收方按 `eventType` 分派。
 
 ## 5. 示例
 

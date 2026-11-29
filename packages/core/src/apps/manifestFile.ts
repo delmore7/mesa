@@ -36,6 +36,11 @@ export function parseManifest(text: string, projectId: string): AppManifest | un
       // 壳语言：非法值回落 zh-CN（脏字段不该白屏），但 validateManifest 会把它报出来
       locale: SHELL_LOCALES.includes(raw.locale as ShellLocale) ? (raw.locale as ShellLocale) : "zh-CN",
       description: typeof raw.description === "string" ? raw.description : undefined,
+      // S3c：信任公钥列表——字符串数组才透传（脏值静默丢弃同 locale 先例；check 会报归一化差异）。
+      // 逐项格式（base64 解出 32 字节）在 validateManifest 报，不在解析期炸。
+      ...(Array.isArray(raw.trustKeys) && raw.trustKeys.every((key) => typeof key === "string")
+        ? { trustKeys: raw.trustKeys as string[] }
+        : {}),
     };
   } catch {
     return undefined;
@@ -95,6 +100,23 @@ export function validateManifest(manifest: AppManifest): ManifestValidation {
     warnings.push(
       'auth: "none" 的项目建议 readOnly: true：匿名部署不应指向可写或生产数据源（写通道本就被运行时门禁拦住，这里只是提醒）',
     );
+  }
+  if (manifest.trustKeys !== undefined) {
+    if (!Array.isArray(manifest.trustKeys)) {
+      errors.push("trustKeys 必须是公钥数组（raw 32 字节 Ed25519 公钥的 base64）");
+    } else {
+      for (const key of manifest.trustKeys) {
+        // base64 解出必须是 32 字节（raw Ed25519 公钥）；用 atob 判，不引 node:buffer
+        //（本文件要在浏览器侧可 import）。非字符串项已在 parseManifest 归一化时丢弃。
+        try {
+          if (atob(String(key)).length !== 32) {
+            errors.push(`trustKeys 里有不是 raw 32 字节 Ed25519 公钥的项（base64 解出应为 32 字节）`);
+          }
+        } catch {
+          errors.push(`trustKeys 里有不是合法 base64 的项`);
+        }
+      }
+    }
   }
   return { errors, warnings };
 }

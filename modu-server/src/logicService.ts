@@ -60,6 +60,11 @@ import { loadReconcile, loadSchedules, OutboxWorker, ParamService, runImport, Re
 import { resolveLockTtlMs, resolveSchedulerLockPath, startSchedulerWithLock, type SchedulerLeaderHandle } from "./runLock.ts";
 import { openRawDb, openServerDb, PgliteCommandStore, PgliteUnitOfWork, type ServerDbOptions, type SqlDatabase } from "./store.ts";
 import { migrateEnterpriseSchema } from "./enterpriseSurface.ts";
+import { migrateRtSchema } from "./rtSchema.ts";
+import { PGlite } from "@electric-sql/pglite";
+import { WfOutboxBridge, type WfOutboxEvent } from "./wfOutboxBridge.ts";
+import { handleHookInbound, loadHooks, projectHookRowOps, type HookOutcome, type HookSpec } from "./hooks.ts";
+import { signWorkflowPayload } from "./webhookSignature.ts";
 import { buildTableIndex } from "./businessTables.ts";
 import { parseModelsFile } from "@modu/core/models/modelFile.ts";
 import type { ModelSpec } from "@modu/core/models/types.ts";
@@ -69,6 +74,8 @@ import { createPluginDbHandle } from "./pluginDb.ts";
 import { resolveGateParams } from "./gateParams.ts";
 import { createSecretStore } from "./secretStore.ts";
 import { flushLogSink } from "./logger.ts";
+import { parseMetricsFile, parseChartsFile, type MetricSpec, type ChartSpec } from "@modu/core/analytics/metrics.ts";
+import { AGGREGATES, scopeWhere } from "./pgliteQuery.ts";
 
 /** Node 宿主注入 wasm 读取（同一份 vendor 产物、同一 sha256，§12.3「同一 wasm、两个宿主」） */
 function injectMbelKernel(): void {
@@ -520,6 +527,19 @@ export interface LoginOutcome {
   mustChangePassword?: boolean;
 }
 
+/**
+ * 分析执行器错误（B3 / analytics.md §3.3）：显式错误码 + 人话修法；
+ * routes 层按码映射 HTTP 状态（FORBIDDEN→403，其余→422），绝不静默。
+ */
+export class AnalyticsError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "AnalyticsError";
+    this.code = code;
+  }
+}
+
 export class CommandService {
   readonly db: Awaited<ReturnType<typeof openServerDb>>;
   readonly store: PgliteCommandStore;
@@ -542,10 +562,16 @@ export class CommandService {
   approvals: ApprovalDef[] = [];
   /** 审批代理（P3 v1）：.modu/delegations.json；create 后赋值 */
   delegations: DelegationSpec[] = [];
+  /** 分析执行器（B3）：.modu/metrics.json 装载的指标（create 后赋值） */
+  metrics: MetricSpec[] = [];
+  /** 分析执行器（B3）：.modu/charts.json 装载的图表引用（create 后赋值） */
+  charts: ChartSpec[] = [];
   /** 站内通知模板（P3）：.modu/notification-templates.json；create 后赋值 */
   notificationTemplates: Array<{ id: string; title: string; body?: string; link?: string }> = [];
   /** 审批 SLA 扫描定时器（仅 leader；无 timeoutHours 时不启动） */
   private approvalSlaTimer: ReturnType<typeof setInterval> | null = null;
+  /** M3.1 回调省一跳：引擎 outbox 进程内消费桥（MODU_WF_OUTBOX_DSN 配置时启动；close 先停） */
+  wfOutboxBridge?: WfOutboxBridge;
   /** outbox 投递器（server-runtime.md §6）：命令产生的事件由它异步投递 */
   readonly outbox: OutboxWorker;
   /**
@@ -760,6 +786,7 @@ export class CommandService {
     plugins: LoadedPlugin[];
     pluginMode: string;
     outboxDelivering: boolean;
+    wfOutbox: { started: boolean; lastTickAt: string | null; lastClaimed: number; lastDelivered: number; lastError: string | null } | null;
   } {
     return {
       commands: this.executor.commands(),
@@ -769,7 +796,105 @@ export class CommandService {
       plugins: this.plugins,
       pluginMode: this.pluginMode,
       outboxDelivering: this.outbox.started,
+      wfOutbox: this.wfOutboxBridge ? this.wfOutboxBridge.stats() : null,
     };
+  }
+
+  /**
+   * 分析执行器（B3，analytics.md §3）：权限 → 数据范围 → 聚合下推。
+   *
+   * - 权限判定与数据代理单一路线（authorizer.allow + scopeConditions）；
+   * - 行级范围用**同一 filter builder**（scopeWhere，铁律 7）；memberOf 等不可下推条件
+   *   显式降级 ANALYTICS_SCOPE_UNSUPPORTED，绝不静默放大数据面；
+   * - 聚合只对本机 app 段下推（非 modu_app.* → ANALYTICS_PUSHDOWN_UNSUPPORTED）；
+   * - 请求期维度/过滤只能**收窄**（白名单子集），引入新列即拒。
+   */
+  async runMetricQuery(
+    actor: string,
+    request: { metric: string; dimensions?: string[]; filter?: Record<string, string> },
+  ): Promise<{ columns: string[]; rows: Array<Record<string, unknown>> }> {
+    if (!request || typeof request.metric !== "string" || request.metric.trim() === "") {
+      throw new AnalyticsError("ANALYTICS_METRIC_MISSING", "缺 metric（先 GET /api/analytics/metrics 看可用指标）");
+    }
+    const metric = this.metrics.find((item) => item.id === request.metric);
+    if (!metric) throw new AnalyticsError("ANALYTICS_METRIC_MISSING", `指标不存在：${request.metric}`);
+    if (!(await this.authorizer.allow(metric.permission, actor))) {
+      throw new AnalyticsError("ANALYTICS_FORBIDDEN", `缺少权限码：${metric.permission}`);
+    }
+    if (!metric.table.startsWith("modu_app.")) {
+      throw new AnalyticsError(
+        "ANALYTICS_PUSHDOWN_UNSUPPORTED",
+        `指标 ${metric.id} 的表不在本机 app 段（v1 只支持下推 modu_app.*；外部数据源聚合待扩展）`,
+      );
+    }
+    if (!this.projectDb) {
+      throw new AnalyticsError("ANALYTICS_NO_PROJECT_DB", "项目库未就绪（项目无 models 或未迁移）");
+    }
+    // 维度：只能取指标的 dimensions 子集（防临时拼维度绕列策略）
+    const dims = request.dimensions ?? metric.dimensions ?? [];
+    for (const dim of dims) {
+      if (!(metric.dimensions ?? []).includes(dim)) {
+        throw new AnalyticsError("ANALYTICS_DIMENSION_INVALID", `维度 ${dim} 不在指标 ${metric.id} 的 dimensions 白名单（请求只能收窄）`);
+      }
+    }
+    // 静态过滤：请求只能覆盖既有键（收窄），不能引入新列
+    const mergedFilter: Record<string, string> = { ...(metric.filter ?? {}) };
+    for (const [key, value] of Object.entries(request.filter ?? {})) {
+      if (!(key in mergedFilter)) {
+        throw new AnalyticsError("ANALYTICS_FILTER_INVALID", `过滤列 ${key} 不在指标 ${metric.id} 的静态 filter 里（请求只能收窄）`);
+      }
+      mergedFilter[key] = String(value);
+    }
+    // 行级数据范围：同一 filter builder（scopeWhere）；不可下推条件显式降级
+    const params: unknown[] = [];
+    let scope: { clauses: string[]; impossible: boolean };
+    try {
+      scope = scopeWhere(this.authorizer.scopeConditions(metric.permission, actor, {}), params);
+    } catch {
+      throw new AnalyticsError(
+        "ANALYTICS_SCOPE_UNSUPPORTED",
+        "当前 actor 的数据范围无法下推为聚合前 WHERE（含未解析的成员关系条件）——换角色或改指标定义",
+      );
+    }
+    const columns = [...dims, "value"];
+    if (scope.impossible) return { columns, rows: [] };
+    const where: string[] = [...scope.clauses];
+    for (const [column, expression] of Object.entries(mergedFilter)) {
+      if (!/^[a-z_][a-z0-9_]{0,62}$/.test(column)) {
+        throw new AnalyticsError("ANALYTICS_FILTER_INVALID", `过滤列名非法：${column}`);
+      }
+      const dot = expression.indexOf(".");
+      const op = dot >= 0 ? expression.slice(0, dot) : "";
+      const value = expression.slice(dot + 1);
+      if (op === "eq") {
+        params.push(value);
+        where.push(`"${column}" = $${params.length}`);
+      } else if (op === "neq") {
+        params.push(value);
+        where.push(`"${column}" <> $${params.length}`);
+      } else if (op === "in") {
+        params.push(value.split(",").map((item) => item.trim()).filter((item) => item !== ""));
+        where.push(`"${column}" = any($${params.length}::text[])`);
+      } else {
+        throw new AnalyticsError("ANALYTICS_FILTER_INVALID", `过滤算子非法：${expression}`);
+      }
+    }
+    const agg = metric.measure.agg;
+    if (!Object.hasOwn(AGGREGATES, agg)) {
+      throw new AnalyticsError("ANALYTICS_METRIC_MISSING", `指标的聚合函数不在白名单：${agg}`);
+    }
+    const [schema, table] = metric.table.split(".");
+    const aggregate = agg === "count" && !metric.measure.column
+      ? "count(*)"
+      : `${AGGREGATES[agg]}("${metric.measure.column}")`;
+    const groupBy = dims.length > 0 ? ` group by ${dims.map((dim) => `"${dim}"`).join(", ")}` : "";
+    const orderBy = dims.length > 0 ? ` order by ${dims.map((dim) => `"${dim}"`).join(", ")}` : "";
+    const whereSql = where.length > 0 ? ` where ${where.join(" and ")}` : "";
+    const selectList = `${dims.map((dim) => `"${dim}"`).join(", ")}${dims.length > 0 ? ", " : ""}${aggregate} as value`;
+    const sql = `select ${selectList} from "${schema}"."${table}"${whereSql}${groupBy}${orderBy}`;
+    const db = asSqlDatabase(this.projectDb as never);
+    const result = await db.query<Record<string, unknown>>(sql, params);
+    return { columns, rows: result.rows };
   }
 
   static async create(options: CommandServiceOptions = {}): Promise<CommandService> {
@@ -788,13 +913,35 @@ export class CommandService {
     const sharedPgDb = dsn
       ? await openProjectDb(options.appId ?? options.projectDir ?? options.dataDir ?? "default", "", { dsn })
       : undefined;
-    const db = await openServerDb(options, sharedPgDb && isPgProjectDb(sharedPgDb) ? sharedPgDb.pool : undefined);
+    /*
+     * B1 存储逻辑化（rollout-plan「B1 设计定案」）：`MODU_STORAGE_LAYOUT=single` = 一个 PGlite 实例、
+     * 三段逻辑 schema（`modu_sys` 前缀表 / `modu_rt` / `modu_app`）。镜像上面的 DSN 先例：骨架适配器与
+     * 项目库共享同一实例 → projectSql = db，UoW 回单事务；`modu_rt` 段迁移器在建库块内立段。
+     * 缺省 dual = 双实例双目录，行为不变（回滚期保留一个版本；搬移工具随 B1 搬移批次）。
+     */
+    const singleLayout = !dsn && process.env.MODU_STORAGE_LAYOUT === "single" && !!(options.projectDataDir ?? options.dataDir);
+    const storageRoot = singleLayout
+      ? path.resolve(options.projectDataDir ?? path.dirname(options.dataDir!))
+      : undefined;
+    if (storageRoot) mkdirSync(storageRoot, { recursive: true });
+    const sharedPglite = storageRoot ? await PGlite.create(storageRoot) : undefined;
+    if (sharedPglite) {
+      // 段位落定（B1 single）：modu_app schema 先立（DSN bootstrap 同款先例）——必须在
+      // migrateRtSchema 之前，RT v1 的跨段只读视图建视图时 modu_app 要已在场
+      await sharedPglite.query("create schema if not exists modu_app");
+    }
+    const db = await openServerDb(
+      sharedPglite ? { ...options, dataDir: undefined, pglite: sharedPglite } : options,
+      sharedPgDb && isPgProjectDb(sharedPgDb) ? sharedPgDb.pool : undefined,
+    );
     /*
      * 系统管理骨架表（`modu_sys_*`）在**服务端**建/升级——走 enterpriseSurface seam
      * （docs/requirements/editions.md §4）：企业版建表/升级并打日志；社区版 stub 返回
      * 空数组（不建表、无日志），systemSchema.ts 物理不进社区产物。
      */
     await migrateEnterpriseSchema(db);
+    // B1：`modu_rt` 运行态段立段（dual 布局也跑——`modu_rt` schema 先进骨架库，表搬移随搬移批次）
+    await migrateRtSchema(db);
     const store = new PgliteCommandStore(db);
     /*
      * 项目脚本插件（project-extension-contract.md §C2，L160）：每个应用一份，注入该应用的
@@ -837,14 +984,20 @@ export class CommandService {
        */
       const projectDataDir = options.projectDataDir ?? appDataDirOf(options.projectDir);
       /*
-       * 双实例（PGlite）vs 同库同池（DSN）：
-       *   - PGlite：骨架库与项目库是两个实例 → asSqlDatabase 适配，UoW 走两段式 commitSplit；
+       * 三态：双实例（PGlite dual）vs 同库同池（DSN）vs 同实例三段（B1 single）：
+       *   - PGlite dual：骨架库与项目库是两个实例 → asSqlDatabase 适配，UoW 走两段式 commitSplit；
        *   - DSN：项目库就是骨架库（同池）→ projectSql 直接用骨架适配器，UoW **不传**
        *     projectDb——commit 回到单事务（业务表/骨架表/outbox 同连接同 BEGIN..COMMIT）。
+       *   - B1 single：一实例三段逻辑 schema，与 DSN 同构 → projectSql = db，单事务；
+       *     项目库包装器共享同一 PGlite（close 只逐出缓存）。
        */
       if (sharedPgDb) {
         projectSql = db;
         projectDbHandle = sharedPgDb;
+      } else if (sharedPglite) {
+        // modu_app 段位已在 create() 开头落定（先于 migrateRtSchema）
+        projectDbHandle = await openProjectDb(options.appId ?? storageRoot!, storageRoot!, { pglite: sharedPglite });
+        projectSql = db;
       } else {
         mkdirSync(projectDataDir, { recursive: true });
         const projectDb = await openProjectDb(options.appId ?? projectDataDir, projectDataDir);
@@ -862,7 +1015,7 @@ export class CommandService {
       for (const warning of migrated.warnings) console.warn(`[modu-server] 模型迁移提示：${warning}`);
       for (const sql of migrated.manual) console.warn(`[modu-server] 需人工确认的破坏性变更（未执行）：${sql}`);
       if (migrated.blocked) console.warn(`[modu-server] 本次结构变更未应用，服务继续使用旧结构：${migrated.blocked}`);
-      if (migrated.applied > 0) console.log(`[modu-server] 项目库${sharedPgDb ? "（DSN）" : ` ${projectDataDir}`} 已应用 ${migrated.applied} 条模型迁移`);
+      if (migrated.applied > 0) console.log(`[modu-server] 项目库${sharedPgDb ? "（DSN）" : sharedPglite ? "（single）" : ` ${projectDataDir}`} 已应用 ${migrated.applied} 条模型迁移`);
       if (migrated.comments > 0) console.log(`[modu-server] 表/字段说明已同步到数据库注释：${migrated.comments} 条`);
       /*
        * 种子铺底：把 .modu/seeds/*.json 灌进服务端项目库。
@@ -1313,6 +1466,8 @@ export class CommandService {
     let notificationTemplates: Array<{ id: string; title: string; body?: string; link?: string }> = [];
     let approvals: ApprovalDef[] = [];
     let delegations: DelegationSpec[] = [];
+    let loadedMetrics: MetricSpec[] = [];
+    let loadedCharts: ChartSpec[] = [];
     if (options.projectDir) {
       const delegationFile = path.join(options.projectDir, ".modu", "delegations.json");
       if (existsSync(delegationFile)) {
@@ -1337,6 +1492,31 @@ export class CommandService {
         const parsed = parseApprovalFile(raw, new Set(executor.commands()));
         if (parsed.errors.length > 0) throw new Error(`approvals.json 校验失败：\n- ${parsed.errors.join("\n- ")}`);
         approvals = parsed.approvals;
+      }
+      // 分析执行器（B3 / analytics.md）：metrics/charts 同口径 fail-closed 装载
+      const metricsFile = path.join(options.projectDir, ".modu", "metrics.json");
+      if (existsSync(metricsFile)) {
+        let raw: unknown;
+        try {
+          raw = JSON.parse(readFileSync(metricsFile, "utf8"));
+        } catch (error) {
+          throw new Error(`metrics.json 解析失败：${error instanceof Error ? error.message : String(error)}`);
+        }
+        const parsed = parseMetricsFile(raw);
+        if (parsed.errors.length > 0) throw new Error(`metrics.json 校验失败：\n- ${parsed.errors.join("\n- ")}`);
+        loadedMetrics = parsed.metrics;
+      }
+      const chartsFile = path.join(options.projectDir, ".modu", "charts.json");
+      if (existsSync(chartsFile)) {
+        let raw: unknown;
+        try {
+          raw = JSON.parse(readFileSync(chartsFile, "utf8"));
+        } catch (error) {
+          throw new Error(`charts.json 解析失败：${error instanceof Error ? error.message : String(error)}`);
+        }
+        const parsed = parseChartsFile(raw, loadedMetrics);
+        if (parsed.errors.length > 0) throw new Error(`charts.json 校验失败：\n- ${parsed.errors.join("\n- ")}`);
+        loadedCharts = parsed.charts;
       }
     }
     if (options.projectDir) {
@@ -1415,6 +1595,8 @@ export class CommandService {
     service.automations = automations;
     service.notificationTemplates = notificationTemplates;
     service.approvals = approvals;
+    service.metrics = loadedMetrics;
+    service.charts = loadedCharts;
     proxy.setWriteObserver((events) => service.runRecordAutomations(events));
     service.delegations = delegations;
     outboxWorker.setLocalHandler(async (event) => {
@@ -1429,6 +1611,25 @@ export class CommandService {
       });
       return { handled: true, ok: result.ok, error: result.ok ? undefined : result.error?.message ?? "审批回调命令失败" };
     });
+    /*
+     * M3.1 回调省一跳（workflow-internalization.md M3.1 / 拍板记录 #2）：同机部署时直连引擎库
+     * 轮询 `workflow_outbox`，进程内走 hook 管线（同一映射 / dedupeBy+upsert 幂等 / 审计），
+     * engine→modu 的 HTTP 一跳省掉；引擎自带 HTTP 回调降级为回退路径，双跑并行比对
+     * （skip locked 不重复认领 + hook dedupe 恰好一次落库）。缺省不启（跨机 M2 形态不受影响）。
+     */
+    const wfDsn = appEnv.MODU_WF_OUTBOX_DSN ?? process.env.MODU_WF_OUTBOX_DSN;
+    const wfHookId = appEnv.MODU_WF_OUTBOX_HOOK_ID ?? process.env.MODU_WF_OUTBOX_HOOK_ID;
+    if (wfDsn && wfHookId && options.projectDir) {
+      service.wfOutboxBridge = new WfOutboxBridge({
+        dsn: wfDsn,
+        hookId: wfHookId,
+        deliver: (event) => deliverEngineEvent(service, options.projectDir!, wfHookId, event),
+        log: (message) => console.log(`[modu-server]${options.appId ? ` ${options.appId}` : ""} ${message}`),
+        intervalMs: positiveInt(process.env.MODU_WF_OUTBOX_INTERVAL_MS) ?? 2_000,
+      });
+      service.wfOutboxBridge.start();
+      console.log(`[modu-server]${options.appId ? ` ${options.appId}` : ""} [wf-outbox] 桥已启动（引擎库 DSN 已配；hook: ${wfHookId}）`);
+    }
     if (schedulerLeaderHandle.leader && approvals.some((approval) => approval.steps.some((step) => step.timeoutHours))) {
       service.approvalSlaTimer = setInterval(() => {
         void service.runApprovalSla().catch((error: unknown) => {
@@ -2217,6 +2418,7 @@ export class CommandService {
 
   async close(): Promise<void> {
     // 先停投递器再关库：反过来的话，正在飞的一轮会撞上已关闭的 PGlite
+    this.wfOutboxBridge?.stop();
     this.outbox.stop();
     // 调度：**先停再放锁**——反过来的话，下一个实例会立刻接手，而我们还在跑最后几轮
     this.scheduler.stop();
@@ -2242,4 +2444,86 @@ export class CommandService {
      */
     await flushLogSink().catch(() => undefined);
   }
+}
+
+/**
+ * M3.1：引擎 outbox 事件经 hook 管线进程内交付——与 routes.hookPost 同一依赖面
+ * （command hook → invoke；table hook → projectHookRowOps），HMAC 按 §10.1-B 用 hook 的
+ * 同一 secret 签名（验签管线零特判），成功且非重复时跑 webhook automations。
+ */
+async function deliverEngineEvent(
+  service: CommandService,
+  projectDir: string,
+  hookId: string,
+  event: WfOutboxEvent,
+): Promise<{ ok: boolean; error?: string; duplicate?: boolean }> {
+  const { hooks } = loadHooks(projectDir);
+  const hook = hooks.find((item) => item.id === hookId);
+  if (!hook) {
+    return { ok: false, error: `hook "${hookId}" 不存在（检查 MODU_WF_OUTBOX_HOOK_ID 与 hooks.json）` };
+  }
+  const body = {
+    id: event.id,
+    tenantId: event.tenantId,
+    aggregateType: event.aggregateType,
+    aggregateId: event.aggregateId,
+    eventType: event.eventType,
+    payload: event.payload,
+    occurredAt: event.occurredAt,
+  };
+  const rawBody = JSON.stringify(body);
+  const headers = buildBridgeHeaders(hook, rawBody);
+  const models = loadProjectModels(projectDir);
+  const tableIndex = models.length > 0 ? buildTableIndex(models) : new Map<string, { schema: string; table: string; columns: Set<string> }>();
+  let outcome: HookOutcome;
+  if ("command" in hook) {
+    outcome = await handleHookInbound(hook, undefined, body, {
+      envResolver: (ref) => process.env[ref],
+      headers,
+      rawBody,
+      invokeCommand: async (command, input, actor) =>
+        service.invoke(command, input, { actor, source: "wf-outbox-bridge" }),
+    });
+  } else if (!service.projectDb || !tableIndex.get(hook.into)) {
+    outcome = await handleHookInbound(hook, undefined, body, {
+      declaredTables: new Set(tableIndex.keys()),
+      envResolver: (ref) => process.env[ref],
+      headers,
+      rawBody,
+    });
+  } else {
+    const projectSql = asSqlDatabase(service.projectDb as never);
+    const meta = tableIndex.get(hook.into)!;
+    outcome = await handleHookInbound(hook, undefined, body, {
+      declaredTables: new Set(tableIndex.keys()),
+      envResolver: (ref) => process.env[ref],
+      headers,
+      rawBody,
+      ...projectHookRowOps(projectSql, meta),
+    });
+  }
+  if (outcome.status !== 200) {
+    const message = (outcome.body as { error?: { message?: string } } | undefined)?.error?.message;
+    return { ok: false, error: `hook ${hook.id} → ${outcome.status}${message ? `：${message}` : ""}` };
+  }
+  const duplicate = Boolean((outcome.body as { duplicate?: unknown } | undefined)?.duplicate);
+  if (!duplicate) {
+    await service.runWebhookAutomations(hook.id, body).catch((error: unknown) => {
+      console.warn(`[modu-server] webhook automation 执行失败（hook 已落库）：${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+  return { ok: true, duplicate };
+}
+
+/** M3.1：按 hook 的 secret 构造 §10.1-B 签名头（与引擎 HTTP 路径同一格式；secret 双侧同源） */
+function buildBridgeHeaders(hook: HookSpec, rawBody: string): Record<string, unknown> {
+  if (!("signature" in hook) || !hook.signature) return {};
+  const secret = process.env[hook.signature.secretRef];
+  if (!secret) return {};
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  return {
+    [hook.signature.timestampHeader ?? "x-workflow-timestamp"]: timestamp,
+    [hook.signature.signatureHeader ?? "x-workflow-signature"]: signWorkflowPayload(secret, timestamp, rawBody),
+    "x-workflow-envelope-version": "1",
+  };
 }

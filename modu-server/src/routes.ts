@@ -20,7 +20,7 @@ import { handleHookInbound, loadHooks, projectHookRowOps, type HookOutcome } fro
 import { asSqlDatabase } from "./projectDb.ts";
 import { buildTableIndex } from "./businessTables.ts";
 import { readProjectAuthTier } from "./projectConfig.ts";
-import { loadProjectModels, type CommandService } from "./logicService.ts";
+import { AnalyticsError, loadProjectModels, type CommandService } from "./logicService.ts";
 import type { AppHandle } from "./apps.ts";
 
 export interface BusinessHandlerDeps {
@@ -718,6 +718,56 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     return reply.code(outcome.status).send(outcome.body);
   });
 
+  /*
+   * 分析执行器（B3 / analytics.md §4）：只读指标面。
+   * - GET  metrics：只列当前 actor 有权限的指标 + 对应图表引用（未授权不可见，不泄露存在性）；
+   * - POST query：权限/数据范围/聚合下推全在 service.runMetricQuery（单一判定源），
+   *   错误码按 AnalyticsError 映射：FORBIDDEN→403，其余→422（显式降级，绝不静默）。
+   */
+  const analyticsMetrics = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActorOrAnonymous(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "指标清单需要认证" } });
+    const visible: Array<Record<string, unknown>> = [];
+    for (const metric of service.metrics) {
+      if (await service.authorizer.allow(metric.permission, actor)) {
+        visible.push({
+          id: metric.id,
+          title: metric.title,
+          dimensions: metric.dimensions ?? [],
+          table: metric.table,
+          charts: service.charts.filter((chart) => chart.metric === metric.id).map((chart) => chart.id),
+        });
+      }
+    }
+    return reply.send({ ok: true, metrics: visible, charts: service.charts.filter((chart) => visible.some((metric) => metric.id === chart.metric)) });
+  });
+  const analyticsQuery = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { metric?: unknown; dimensions?: unknown; filter?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActorOrAnonymous(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "指标查询需要认证" } });
+    const body = request.body ?? {};
+    try {
+      const result = await service.runMetricQuery(actor, {
+        metric: typeof body.metric === "string" ? body.metric : "",
+        ...(Array.isArray(body.dimensions) ? { dimensions: body.dimensions.filter((item): item is string => typeof item === "string") } : {}),
+        ...(body.filter && typeof body.filter === "object" && !Array.isArray(body.filter)
+          ? { filter: Object.fromEntries(Object.entries(body.filter as Record<string, unknown>).filter(([, value]) => typeof value === "string").map(([key, value]) => [key, value as string])) }
+          : {}),
+      });
+      return reply.send({ ok: true, ...result });
+    } catch (error) {
+      if (error instanceof AnalyticsError) {
+        return reply.code(error.code === "ANALYTICS_FORBIDDEN" ? 403 : 422).send({ ok: false, error: { code: error.code, message: error.message } });
+      }
+      throw error;
+    }
+  });
+
   return {
     dataRead, dataWrite, paramsGet, paramsPut, paramsDelete,
     approvalDefinitions, approvalsGet, approvalSubmit, approvalDecide,
@@ -727,6 +777,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     historyGet, historyExport, historyPrune,
     notificationsGet, notificationSend, notificationRead, notificationReadAll,
     notificationPrefsGet, notificationPrefsPut,
+    analyticsMetrics, analyticsQuery,
     automationRun, prefGet, prefPut, cmdPost, hookPost, replayPost, importPost, scheduleRun,
   };
 }

@@ -333,6 +333,11 @@ export interface ServerDbOptions {
   /** 真 PG DSN（server-runtime.md §4）；设置时走 pg.Pool，SQL 与迁移完全共用 */
   dsn?: string;
   /**
+   * B1 single 布局：调用方已开好的共享 PGlite 实例（一实例三段逻辑 schema）。
+   * 给出时忽略 dataDir/dsn，适配器只包一层；实例生命周期归调用方（logicService 装配段）。
+   */
+  pglite?: PGlite;
+  /**
    * true = **不回落** `MODU_PG_DSN`（显式用本地 dataDir）。
    * IAM db 数据源在「dsnRef 缺省 = 本地骨架库」时必须这样：否则环境里恰好导出了
    * `MODU_PG_DSN` 就会把 CLI/工具悄悄连到另一个库，读写的不是 serve 那一份授权。
@@ -363,6 +368,8 @@ export async function openServerDb(options: ServerDbOptions = {}, sharedPool?: P
  * （PGlite / pg.Pool 双驱动），差别只在「不跑 MIGRATIONS」。
  */
 export async function openRawDb(options: ServerDbOptions = {}, sharedPool?: Pool): Promise<SqlDatabase> {
+  // B1 single 布局：共享 PGlite 实例优先（一实例三段），适配器只包一层、不拥有实例
+  if (options.pglite) return new PGliteAdapter(options.pglite);
   // DSN 判定与 openServerDb 同序：显式 options.dsn 优先，其次环境变量，否则 PGlite；
   // ignoreEnvDsn 显式关掉环境回落（IAM 本地 dataDir 形态靠它保证「读写的就是本地那份」）
   const dsn = options.dsn ?? (options.ignoreEnvDsn ? undefined : process.env.MODU_PG_DSN);
@@ -402,7 +409,11 @@ export class PgliteCommandStore implements CommandStore {
     this.projectDb = projectDb;
   }
 
-  /** 该 resource 是否读真实业务表 */
+  /**
+   * 该 resource 是否读真实业务表（B1 段路由）：只有 app 段（`modu_app.*`）进业务表路由；
+   * sys（`modu_sys_*` / public 管理面）与 rt（`modu_rt` 段）资源走骨架侧路径——它们不是
+   * 数据代理/命令 from 的业务读面，段边界由 pgliteQuery.parseResource 白名单显式守卫。
+   */
   private realTableOf(resource: string): TableTarget | undefined {
     if (!this.tables || !this.projectDb || !resource.startsWith("modu_app.")) return undefined;
     return resolveTarget(this.tables, resource);
@@ -840,7 +851,11 @@ export class PgliteUnitOfWork implements UnitOfWork {
     this.projectDb = projectDb;
   }
 
-  /** 该 resource 是否写真实业务表 */
+  /**
+   * 该 resource 是否写真实业务表（B1 段路由）：app 段（`modu_app.*`）进业务表；
+   * sys/rt 段资源（`modu_rt.*` 等）不是 persist 合法目标面——落骨架 `modu_cmd_entity`
+   * 的既有路径保持不变，段边界显式化见 realTableOf 注记与 parseResource 白名单。
+   */
   private targetOf(resource: string): TableTarget | undefined {
     if (!this.tables || !resource.startsWith("modu_app.")) return undefined;
     return resolveTarget(this.tables, resource);

@@ -448,6 +448,13 @@ export class EngineHostService {
           detail: { nodeName: node.name },
           requestId,
         });
+        // J4-3：终态事件出进程——completed 走 outbox 信封（与 rejected/withdrawn/cancelled 同构，
+        // 投递由 OutboxWorker.deliver 兜底分支按 webhook-envelope v1 发出）
+        await this.enqueue(trx, instance.tenant_id, instance.id, "instance.completed", {
+          businessKey: instance.business_key,
+          definitionVersionId: instance.definition_version_id,
+          nodeName: node.name,
+        });
         await this.flushConditionFailures(trx, instance, conditionFailures, requestId);
         // 子流程子实例同步/异步到达终态都经此统一通知父实例（onChildTerminal
         // 内部只对 parent_instance_id 非空的实例生效）。

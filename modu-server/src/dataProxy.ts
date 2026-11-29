@@ -24,7 +24,7 @@ import { resourcePermission } from "@modu/core/iam/model.ts";
 import type { PgliteCommandStore } from "./store.ts";
 import type { ProjectDb } from "./projectDb.ts";
 import { evalMbelSync, type MbelFunctions } from "@modu/core/mbel/bridge.ts";
-import { QueryError, buildCount, buildDelete, buildInsert, buildRelTuples, buildSelect, buildUpdate, hasAggregateFragment, IDENT, nextCursorOf, parseAggregatePlan, parseCountMode, parseResource, referencedColumns, scopeWhere, type AggregatePlan, type CountMode, type FlatJoin, type RelationFilter, type RelationSort, type TableRef } from "./pgliteQuery.ts";
+import { APP_SCHEMA, QueryError, buildCount, buildDelete, buildInsert, buildRelTuples, buildSelect, buildUpdate, hasAggregateFragment, IDENT, nextCursorOf, parseAggregatePlan, parseCountMode, parseResource, referencedColumns, scopeWhere, type AggregatePlan, type CountMode, type FlatJoin, type RelationFilter, type RelationSort, type TableRef } from "./pgliteQuery.ts";
 import { encodeValue } from "./pgliteQuery.ts";
 import { createSecretStore, type SecretStore } from "./secretStore.ts";
 import type { IamFileLoader } from "./iamFile.ts";
@@ -1835,9 +1835,9 @@ export class DataProxy {
     }
   }
 
-  /** 该物理表是否声明了页面级乐观锁（v2.11 ⑤；表名按模型 table 匹配，与 parseResource 同口径） */
+  /** 该物理表是否声明了页面级乐观锁（v2.11 ⑤；表名按模型 table 匹配，与 parseResource 同口径；B1 段白名单同源常量） */
   private isOptimisticLockTable(ref: TableRef): boolean {
-    if (ref.schema !== "modu_app") return false;
+    if (ref.schema !== APP_SCHEMA) return false;
     return this.loadModelSpecs().some((model) => model.table === ref.table && model.optimisticLock === true);
   }
 

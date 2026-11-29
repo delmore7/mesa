@@ -7,6 +7,15 @@
 > 目录化启用清单 `.modu/extensions/<scope>/`、MCP `script_write` 与端到端门禁；
 > **L179** 清单 `permissions` 声明 + 权限码⊆iam 对账；**L180** 多应用同名插件隔离进 verify:multi-app；
 > §C1.1 固化 SlotHandler 可用面。
+> **B5-S1/S2（2026-11-29）**：清单增 `trust`（信任档位）/ `capabilities`（能力声明，closed 词表 +
+> 源码使用对账）/ `dependencies`（依赖声明，无环 ADP，`resolveExtensionOrder` 单一判定，per-app 隔离）；
+> §5「不做插件依赖管理」注记自此收窄为「不做代码/包依赖管理」。
+> **B5 退出（2026-11-29）**：三个真实插件跑通（`examples/plugin-kit`：流程节点 / 数据源面派生 / 物料面），
+> 宿主 API 冻结（`PLUGIN_API_VERSION` = `PLUGIN_HOST_API_VERSION` = 1；变更走 platform-stability §6.4 弃用窗口）。
+> **B5-S3/S4（2026-11-29）**：`hostApi` 双向握手；signed 档签名校验落地（`<清单>.sig` 信封同 pack +
+> project.json `trustKeys`）；清单生命周期 CLI `modu extension`（list/enable/disable/install/uninstall/
+> sign/verify：单一写者 + 备份 + 审计 + install 后态复核回滚）；弃用窗口与「可预检收紧」三条件进
+> platform-stability.md §6.4；门禁 `verify:extension-cli`。
 >
 > 结论先说：**接口和沙箱已经有了，缺的是「加载」这一环。** 项目脚本目前只能被浏览器侧加载
 > （组件），服务端从不加载 `.modu/scripts/*.js`，所以 `{ plugin: … }` 在 `serve` 里必然
@@ -138,16 +147,50 @@ export default async function (ctx) {
   （真实 casbin 会 403，DSL 权限桩发现不了）。结构：键必须 ⊆ 本清单 `plugins`，值必须是非空
   字符串数组，违反 → `PLUGIN_MANIFEST_INVALID`。静态暴露在 `analyzeProjectPlugins().permissions`
   （check / serve / `modu test` 单一判定源）。
+- **`trust`（S1 信任档位）**：`pack`（声明式配置/物料/DSL）< `external`（进程外服务）< `signed`（签名进程内）
+  三档封闭词表（[architecture.md §7.3](../../../mesa-doc/architecture.md) 信任三档；实现常量
+  `MANIFEST_TRUST_TIERS`）。结构一致性在 check 期 fail-closed：pack/external 档**不携带进程内插件**
+  （`plugins` 必须为空），带 `plugins` 必须显式 `signed`。**签名加密校验已落地（S3c）**：enabled 且
+  `signed` 的清单必须有 `<清单>.sig`（信封同 pack：Ed25519，覆盖清单 + 其全部脚本），且能用
+  project.json `trustKeys` 验过——无 .sig → `PLUGIN_TRUST_UNSIGNED`；无钥可验 → `PLUGIN_TRUST_UNVERIFIED`；
+  验不过 → `PLUGIN_TRUST_INVALID`，全部 fail-closed。判定单一源：analyzeProjectPlugins（check / serve /
+  `modu test`）与 `modu extension verify` 同一把尺（`extensionSignature.ts`）；签发/验签命令见「写入通道」。
+  `trustKeys` 是**应用级**「这个项目信谁的签」配置（raw 32 字节 Ed25519 公钥 base64 数组，与 auth/features
+  同层）；公钥是运维配置，私钥永不进项目目录。
+- **`capabilities`（S1 能力声明）**：本清单插件使用的宿主能力，封闭词表 `db`（ctx.db，仅 afterCommit 注入）/
+  `call`（ctx.call 集成白名单）（实现常量 `MANIFEST_CAPABILITIES`）。声明 ↔ 源码使用对账（文本级
+  `ctx.db` / `ctx.call(`）：**用了没声明 → error `PLUGIN_CAPABILITY_UNDECLARED`；声明了没用 → error
+  `PLUGIN_CAPABILITY_UNUSED`**。对账是治理面（同 permissions 口径），解构/别名写法会漏报——漏报时
+  宿主运行期断言（`CALL_IN_TRANSACTION` 等）仍是真实边界。静态暴露在 `analyzeProjectPlugins().capabilities`。
+- **`hostApi`（S3 双向握手）**：本清单需要的宿主 API 版本（缺省 1）。两个版本轴分开：`api` 是脚本 ABI 轴
+  （pluginApi），`hostApi` 是宿主面轴（清单契约 + ctx 可用面 + 生命周期）。与宿主
+  `PLUGIN_HOST_API_VERSION` 不符 → **error `PLUGIN_HOST_API_MISMATCH`**（fail-closed：宿主先升级，
+  或清单调低声明）。旧清单不带此字段 = 需要 1，天然兼容。
+- **`dependencies`（S2 依赖声明）**：本清单依赖的其他清单 id 数组。判定单一实现：`modu-server/src/extensionDeps.ts`
+  的 `resolveExtensionOrder`（Kahn 拓扑 + 环路径点名，纯函数确定性输出），check / serve / `modu test` 共用。
+  规则：只能引用**同一应用**已声明的清单 id（跨应用引用 → `PLUGIN_DEP_MISSING`，verify:multi-app §8 钉死）；
+  enabled 清单不能依赖 enabled:false 清单（`PLUGIN_DEP_DISABLED`）；依赖图必须无环
+  （`PLUGIN_DEP_CYCLE`，消息点名环路径）。**只做清单级声明与校验，不做代码/包管理**——npm 依赖仍由项目
+  自己的 `package.json` 管理（见 §5 反转注记）。
 - 清单是**治理/运维**手段（谁负责、开没开、api 期望），不是沙箱；
   文件怎么写、能不能跑仍由项目作者权限决定。
-- **写入通道（MCP，应用侧唯一合法入口，铁律 10）**：
-  - `script_write`：写脚本（名字/源码 + 可选 scope），路径锁死 `.modu/scripts/`，
-    原子写 + `.modu/.backup/scripts|extensions/` 备份 + 审计；给 scope 时同时建/更新清单。
-  - `extension_list`：只读视图（清单 id/scope/enabled/api/plugins 与脚本文件是否存在、
-    未声明的 server 脚本、legacy 标记），不执行代码。
-  - `extension_write`：只改清单（开/关、换 scope、设置组内 plugins 全量集合、note）；
-    与 serve 启动同一套静态校验（脚本存在 + `surface:"server"` + 同清单 api 一致 +
-    跨清单不重复），原子写 + 备份 + 审计；清单改动需重启生效。
+- **写入通道（base CLI `modu extension`，S3b，应用侧唯一合法入口铁律 10）**：
+  - `list`：清单级只读视图（id/scope/enabled/api/hostApi/trust/capabilities/dependencies/plugins 与结构 problems）。
+  - `enable/disable <id>`：**翻转后态校验**（依赖关系、空插件、命令引用、signed 签名）不过不写盘；
+    无变化不写不审；写盘走 writeAtomic（`.modu/.backup/extension/` 自动备份）。
+  - `install <staging目录>`：staging = `manifest.json` + `scripts/*.js`；结构校验与目录扫描同一把尺
+    （`validateExtensionManifestObject`）；id 冲突拒（`--replace` 即升级）、插件名冲突拒（`--replace` 也不放）、
+    脚本缺 `surface:"server"` 拒；**后态经 analyzeProjectPlugins 复核，新增问题一律回滚**——唯一例外是
+    signed 清单的「缺 .sig / 无钥可验」（由随后的 `modu extension sign` 修复，安装器不代签），
+    `PLUGIN_TRUST_INVALID` 仍回滚。
+  - `uninstall <id>`：命令引用 / 被其它启用清单依赖即拒；独占脚本与 `.sig` 一并移除（各带备份）；
+    `--keep-scripts` 保留脚本。
+  - `sign <id> --key <私钥pem>`：生成 `<清单>.sig`（信封同 pack）；私钥不落盘、不进审计。
+  - `verify <id>`：验签（`--public-key` / `--public-key-file` / project.json `trustKeys` 三来源）。
+  - 审计：写动作落 `.modu/audit/admin.jsonl`（`action: extension.install|upgrade|enable|disable|uninstall|sign`，
+    `entity: "extension"`）；actor = `--actor ?? MODU_ACTOR ?? "cli"`。
+  - 门禁：`verify:extension-cli`（生命周期 + 签名的黑盒契约，30 断言）。
+  - （MESA Pro 的 MCP `script_write` / `extension_write` 维持 not-ported——清单写入走本 CLI/allowlist 路径。）
 - **发布/数据包边界**：pack v1 **不携带** `.modu/scripts` / `.modu/extensions`——
   声明 `contributions.scripts|extensions|plugins` 会得到 `PACK_PLUGIN_UNSUPPORTED`。
   插件随项目目录（或镜像）部署；要跨项目复用代码，走 T2 进程外适配器（`rest` / `Embed`）。
@@ -192,13 +235,24 @@ export default async function (ctx) {
 | 清单形状坏、重复 id/插件、未知键、scope 非法 | **error `PLUGIN_MANIFEST_INVALID`** |
 | 清单 `permissions` 键不在 `plugins` 里 / 值不是非空码数组 | **error `PLUGIN_MANIFEST_INVALID`** |
 | 清单 `permissions` 声明的码没有任何角色授予 | **verify:check 红（L179 对账；`modu check` 不读 iam 语义，见 C3 注）** |
+| 清单 `trust` 值不在三档词表；pack/external 档带 `plugins`；signed 档无插件 | **error `PLUGIN_MANIFEST_INVALID`** |
+| 清单 `capabilities` 词不在封闭词表 / 非空数组约束 / 无插件却声明 | **error `PLUGIN_MANIFEST_INVALID`** |
+| 插件源码使用宿主能力但清单未声明 / 声明了源码未使用 | **error `PLUGIN_CAPABILITY_UNDECLARED` / `PLUGIN_CAPABILITY_UNUSED`** |
+| 清单 `dependencies` 非清单 id 数组 / 含自身 | **error `PLUGIN_MANIFEST_INVALID`** |
+| 清单 `hostApi` 高于宿主 `PLUGIN_HOST_API_VERSION` | **error `PLUGIN_HOST_API_MISMATCH`** |
+| enabled 且 `trust:"signed"` 的清单缺 `<清单>.sig` | **error `PLUGIN_TRUST_UNSIGNED`** |
+| signed 清单存在但 project.json 未配置 `trustKeys` | **error `PLUGIN_TRUST_UNVERIFIED`** |
+| signed 清单签名验证失败（文件集 / 哈希 / 公钥不符） | **error `PLUGIN_TRUST_INVALID`** |
+| 清单 `dependencies` 引用不存在的清单 id（含跨应用引用） | **error `PLUGIN_DEP_MISSING`** |
+| enabled 清单依赖 enabled:false 清单 | **error `PLUGIN_DEP_DISABLED`** |
+| 清单依赖成环 | **error `PLUGIN_DEP_CYCLE`（点名环路径）** |
 
 `modu check` 与 serve 启动、`modu test` 共用同一份静态分析（`analyzeProjectPlugins`），
 不执行脚本。「check 绿的包 serve 起不来」属于同一类事故。
 
 **不执行项目代码**：check 只做静态读取（文件名 + 文件头正则）。执行用户代码的校验器不是校验器，是运行器。
 
-### C4 错误码（补齐三个）
+### C4 错误码
 
 | 码 | 时机 | 含义 |
 |---|---|---|
@@ -211,6 +265,15 @@ export default async function (ctx) {
 | `PLUGIN_FILE_MISSING` | 启动期 / check | 清单声明的插件没有对应脚本文件 |
 | `PLUGIN_DISABLED` | check | 命令引用了清单里 `enabled:false` 的插件 |
 | `PLUGIN_INTO_UNSUPPORTED` | check | 插件步骤写了 `into`（插件用 patch 回填） |
+| `PLUGIN_CAPABILITY_UNDECLARED` | 启动期 / check | 插件源码使用宿主能力（ctx.db / ctx.call）但清单 `capabilities` 未声明（S1） |
+| `PLUGIN_CAPABILITY_UNUSED` | 启动期 / check | 清单 `capabilities` 声明了插件源码未使用的能力（S1） |
+| `PLUGIN_DEP_MISSING` | 启动期 / check | 清单 `dependencies` 引用不存在的清单 id，含跨应用引用（S2） |
+| `PLUGIN_DEP_DISABLED` | 启动期 / check | enabled 清单依赖 enabled:false 的清单（S2） |
+| `PLUGIN_DEP_CYCLE` | 启动期 / check | 清单依赖成环（ADP；消息点名环路径）（S2） |
+| `PLUGIN_HOST_API_MISMATCH` | 启动期 / check | 清单 `hostApi` 声明的宿主 API 版本与宿主不符（S3 双向握手） |
+| `PLUGIN_TRUST_UNSIGNED` | 启动期 / check | enabled 且 `trust:"signed"` 的清单缺 `<清单>.sig`（S3c） |
+| `PLUGIN_TRUST_UNVERIFIED` | 启动期 / check | signed 清单存在但 project.json 无 `trustKeys`（无钥可验，fail-closed）（S3c） |
+| `PLUGIN_TRUST_INVALID` | 启动期 / check | signed 清单签名验证失败：文件集 / 哈希 / 公钥不符（S3c） |
 
 ### C5 平台级扩展：**进程内不开放，进程外开放**
 
@@ -294,8 +357,13 @@ export default async function (ctx) {
 
 ## 5. 明确不做
 
-热更新、插件市场/签名、进程级沙箱、kind/物料 SPI、跨应用插件共享、插件依赖管理（项目自己在
-`package.json` 里装，随项目打包）。
+热更新、插件市场、进程级沙箱、kind/物料 SPI、跨应用插件共享、**插件代码/包依赖管理**（npm 依赖仍由项目
+自己在 `package.json` 里装，随项目打包）。
+
+> **反转注记（B5-S1/S2，2026-11-29）**：本节原文「不做插件依赖管理」自 S2 起收窄为「不做代码/包依赖管理」：
+> 清单级 `dependencies` 声明 + 无环校验（ADP）已落地（[extension-model.md §6](../../../mesa-doc/extension-model.md)
+> 缺口 3）——声明与校验是治理面，不装包、不解析 node_modules、不做版本协商；宿主生命周期与签名档位
+> 随 B5-S3 另行落地。
 
 ## 6. 一句话
 

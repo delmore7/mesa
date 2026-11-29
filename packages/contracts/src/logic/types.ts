@@ -724,8 +724,8 @@ export interface ValidationReport {
 
 // ---------------------------------------------------------------- 命令执行（§3.4.9）
 
-/** 五个来源共用一条链路（§3.4.8）：界面 / 导入 / 外部 API / 定时 / 审批引擎回调（approval-callback，铁律 2 v2.12②） */
-export type CommandSource = "ui" | "import" | "api" | "timer" | "automation" | "approval-callback";
+/** 五个来源共用一条链路（§3.4.8）：界面 / 导入 / 外部 API / 定时 / 审批引擎回调（approval-callback，铁律 2 v2.12②）/ M3.1 引擎 outbox 进程内消费桥（wf-outbox-bridge） */
+export type CommandSource = "ui" | "import" | "api" | "timer" | "automation" | "approval-callback" | "wf-outbox-bridge";
 
 export interface CommandAuditEntry {
   runId: string;

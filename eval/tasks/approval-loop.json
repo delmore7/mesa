@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "approval-loop",
+  "project": "examples/approval",
+  "checks": [
+    "check"
+  ],
+  "note": "审批示例项目的交付态自检基线"
+}

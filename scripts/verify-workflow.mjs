@@ -368,10 +368,14 @@ try {
     summary: finalState.body?.summary?.status,
   });
 
-  // 8) 引擎 outbox → modu hook（HMAC）。引擎没有行级投递查询端点（admin/outbox 只有 stats/requeue），
-  //    用投递宽限期（outbox 2s 轮询）后停 modu 直查真表核行——确定性优于猜端点形状。
-  //    已知引擎事件面缺口：终态没有 instance.completed 事件（只有 task 级/withdrawn/cancelled/rejected），
-  //    终态收敛靠 reconcile 轮询（workflow-binding J4-3 正是为此设计）——见 M.workflow gap。
+  // 8) 引擎 outbox → modu hook（HMAC HTTP 回调，dev 回环形态的主路径）。桥 2s 轮询，宽限期后
+  //    停 modu 直查真表核行——确定性优于猜端点形状。
+  //    J4-3 已落地（2026-11-29）：终态 instance.completed / instance.failed 出进程走 outbox 信封（webhook-envelope v1
+  //    兼容追加），hook 回调收敛为主路径，reconcile 降为兜底巡检（workflow-binding §10.1-C 语义已同步改写）。
+  //    M3.1 回调省一跳（wfOutboxBridge）为真 PG 同机形态（MODU_WF_OUTBOX_DSN 开关）——PGlite socket 上
+  //    跨连接写永久阻塞（实测），dev 回环不用桥；本层 8b 断言对两种投递形态通用。
+  //    J4-3 已落地（2026-11-29）：终态 instance.completed / instance.failed 出进程走 outbox 信封（webhook-envelope v1
+  //    兼容追加），hook 回调收敛为主路径，reconcile 降为兜底巡检（workflow-binding §10.1-C 语义已同步改写）。
   await sleep(9000);
   const tampered = await fetchJson(`http://127.0.0.1:${moduPort}/api/hooks/wf-verify`, {
     method: "POST",
@@ -380,6 +384,7 @@ try {
   });
   check("篡改签名被 modu hook 拒绝（401）", tampered.status === 401, tampered);
 
+  // 9s 后二探：区分「interval 从未触发」（lastTickAt 仍 null）与「延迟/缓慢触发」
   moduProc.child.kill("SIGTERM");
   await moduProc.stop();
   const { PGlite } = await import("@electric-sql/pglite");
@@ -388,8 +393,29 @@ try {
     const rows = await db.query("select event_type, aggregate_id, occurred_at from modu_app.wf_events order by received_at");
     check("回调落 modu 真表（≥1 行、聚合 id 对得上）", rows.rows.length >= 1 && rows.rows.some((row) => row.aggregate_id === instanceId), rows.rows);
     check("instance.started 事件已投递（信封根键映射）", rows.rows.some((row) => row.event_type === "instance.started"), rows.rows.map((row) => row.event_type));
+    check("instance.completed 事件已投递（终态事件面 J4-3）", rows.rows.some((row) => row.event_type === "instance.completed" && row.aggregate_id === instanceId), rows.rows.map((row) => row.event_type));
   } finally {
     await db.close();
+  }
+
+  // 8b) 引擎侧落账核行：workflow_outbox 全部进投递完成态（引擎词汇 = sent；HTTP 投递完成的对账面）
+  const { Client } = await import("pg");
+  const engineDb = new Client({ connectionString: dsn });
+  await engineDb.connect();
+  try {
+    const outbox = await engineDb.query("select status, count(*)::int as count from workflow_outbox group by status");
+    const byStatus = Object.fromEntries(outbox.rows.map((row) => [row.status, row.count]));
+    const total = outbox.rows.reduce((sum, row) => sum + row.count, 0);
+    const deliveredState = (byStatus.sent ?? 0) + (byStatus.delivered ?? 0);
+    check(
+      "引擎 outbox 全部落账（无 pending/dead 残留）",
+      total > 0 && deliveredState === total && !byStatus.pending && !byStatus.dead && !byStatus.delivering,
+      { byStatus, total },
+    );
+    const events = await engineDb.query("select event_type from workflow_outbox where event_type in ('instance.started','instance.completed') order by event_type");
+    check("终态事件在引擎 outbox 在案（instance.started/completed）", events.rows.some((row) => row.event_type === "instance.started") && events.rows.some((row) => row.event_type === "instance.completed"), events.rows);
+  } finally {
+    await engineDb.end();
   }
 } catch (error) {
   failed += 1;

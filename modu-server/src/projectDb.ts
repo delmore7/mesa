@@ -236,6 +236,11 @@ export function isPgProjectDb(db: ProjectDb): db is PgProjectDb {
 export interface OpenProjectDbOptions {
   /** 真 PG 连接串（`MODU_PG_DSN`）：给出时忽略 dataDir，项目库落 PG */
   dsn?: string;
+  /**
+   * B1 single 布局：调用方已开好的共享 PGlite 实例（一实例三段逻辑 schema，与骨架库同实例）。
+   * 包装层 close 只逐出缓存、**不关底层实例**（生命周期归骨架适配器，关服序 db.close → projectDb.close）。
+   */
+  pglite?: PGlite;
 }
 
 /**
@@ -262,6 +267,28 @@ export function openProjectDb(key: string, dataDir: string, options: OpenProject
         db.onClosed = evict;
         return db;
       })
+    : options.pglite
+      ? (async (): Promise<ProjectDb> => {
+          const db = options.pglite!;
+          await db.waitReady;
+          return {
+            query: (sql, params) => db.query(sql, params),
+            exec: (sql) => db.exec(sql),
+            transaction: (fn) => db.transaction((tx) => fn({
+              query: (sql: string, params?: unknown[]) => tx.query(sql, params),
+              exec: (sql: string) => tx.exec(sql),
+              transaction: () => {
+                throw new Error("不支持嵌套事务");
+              },
+              close: async () => {},
+            })),
+            dumpDataDir: (compression) => db.dumpDataDir(compression) as Promise<Blob>,
+            // 共享实例：逐出缓存但不关底层（骨架适配器拥有实例生命周期）
+            close: async () => {
+              evict();
+            },
+          } satisfies ProjectDb;
+        })()
     : (async (): Promise<ProjectDb> => {
       const db = await PGlite.create({ dataDir });
       await db.waitReady;

@@ -37,10 +37,11 @@ import { readIamSourceConfig, readProjectId } from "./projectConfig.ts";
  * - `system` / `app`：PGlite 模式的两个 dataDir（骨架库 + 项目库）
  * - `pg`：真 PG 模式的**整库归档**（骨架表在 public、业务表在 modu_app，同库所以只有一份）
  *
- * 三者互斥：一个备份文件里要么是 system+app，要么是单个 pg，
- * 恢复时按载体类型分派——混在一份里说明生成过程出错了，读取端会报错而不是猜。
+ * 四者互斥：一个备份文件里要么是 system+app（dual 双库），要么是单个 pg，
+ * 要么是单个 single（B1 单实例整库）——恢复时按载体类型分派；混在一份里说明生成
+ * 过程出错了，读取端会报错而不是猜。读取端兼容两代载体（system/app 与 single）。
  */
-export type BackupCarrierKind = "system" | "app" | "pg";
+export type BackupCarrierKind = "system" | "app" | "pg" | "single";
 
 /** 备份清单（与 tar 一起落盘，便于人/CI 判断「这份备份是哪来的、完不完整」） */
 export interface BackupManifest {
@@ -98,6 +99,16 @@ export function appDataDirOf(projectDir: string): string {
   return path.join(projectDir, ".modu", ".data", "app");
 }
 
+/** B1 single 布局的整库目录（一实例三段逻辑 schema） */
+export function singleDataDirOf(projectDir: string): string {
+  return path.join(projectDir, ".modu", ".data");
+}
+
+/** B1 存储布局开关（缺省 dual = 双 dataDir 行为不变；single = 一实例三段，见 rollout-plan 设计定案） */
+export function storageLayoutSingle(): boolean {
+  return process.env.MODU_STORAGE_LAYOUT === "single";
+}
+
 function stamp(): string {
   return new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
 }
@@ -152,14 +163,19 @@ export async function backupProject(options: BackupOptions): Promise<BackupResul
   const dsn = options.dsn ?? (projectId ? projectDsn(projectId) : undefined);
   if (dsn) return backupPgProject(projectDir, dsn, options, problems);
 
-  const dirs = dataDirsOf(projectDir);
+  // B1：single 布局整库单载体（一实例三段一起进 dump）；dual 维持 system+app 两载体
+  const dirs: Array<{ kind: "system" | "app" | "single"; dir: string }> = storageLayoutSingle()
+    ? [{ kind: "single", dir: singleDataDirOf(projectDir) }]
+    : dataDirsOf(projectDir);
   const present = dirs.filter((entry) => isPgliteDir(entry.dir));
   const databases = dirs.map((entry) => ({ ...entry, exists: isPgliteDir(entry.dir) }));
   if (present.length === 0) {
     return {
       ok: false,
       databases,
-      problems: ["没有任何已初始化的库可备份（既无 .modu/.data/system 也无 .modu/.data/app）——服务还没跑过？"],
+      problems: [storageLayoutSingle()
+        ? "没有任何已初始化的库可备份（缺 .modu/.data/PG_VERSION）——服务还没跑过？"
+        : "没有任何已初始化的库可备份（既无 .modu/.data/system 也无 .modu/.data/app）——服务还没跑过？"],
     };
   }
   const outBase = path.resolve(options.out ?? path.join(projectDir, ".modu", ".backup", `modu-${stamp()}`));
@@ -169,7 +185,7 @@ export async function backupProject(options: BackupOptions): Promise<BackupResul
 
   mkdirSync(path.dirname(outBase), { recursive: true });
   const entries: BackupManifest["databases"] = [];
-  const blobs: Array<{ kind: "system" | "app"; bytes: Uint8Array }> = [];
+  const blobs: Array<{ kind: BackupCarrierKind; bytes: Uint8Array }> = [];
   for (const entry of present) {
     const db = await PGlite.create({ dataDir: entry.dir });
     try {
@@ -222,11 +238,15 @@ export async function backupBeforeMigration(
     if (input.dumpDataDir) {
       const blob = await input.dumpDataDir("gzip");
       const bytes = new Uint8Array(await blob.arrayBuffer());
+      // B1：single 布局的项目库句柄 dump 的是**整库**（一实例三段），载体记 "single"；
+      // dual 维持 "app"（只盖业务段）
+      const kind: BackupCarrierKind = storageLayoutSingle() ? "single" : "app";
+      const source = storageLayoutSingle() ? ".modu/.data" : ".modu/.data/app";
       const { output } = writeBackupFile(
         outBase,
         input.projectDir,
-        [{ kind: "app", bytes }],
-        [{ kind: "app", source: ".modu/.data/app", bytes: bytes.byteLength, tables: input.tables ?? [] }],
+        [{ kind, bytes }],
+        [{ kind, source, bytes: bytes.byteLength, tables: input.tables ?? [] }],
       );
       return { ok: true, output };
     }
@@ -381,7 +401,7 @@ function readBackup(file: string): { createdAt: string; carriers: Array<{ kind: 
      * 载体类型白名单：旧版本读新文件时，未知 kind 必须**立刻报错**。
      * 静默忽略会得到「恢复成功但数据没进来」——比恢复失败难查得多。
      */
-    if (carrier.kind !== "system" && carrier.kind !== "app" && carrier.kind !== "pg") {
+    if (carrier.kind !== "system" && carrier.kind !== "app" && carrier.kind !== "pg" && carrier.kind !== "single") {
       throw new Error(`备份里有未知载体类型：${String(carrier.kind)}（文件来自更新的版本？）`);
     }
     carriers.push({ kind: carrier.kind, bytes: raw.subarray(offset, offset + carrier.bytes) });
@@ -436,8 +456,9 @@ export async function restoreProject(options: RestoreOptions): Promise<RestoreRe
     return restorePgProject(projectDir, dsn, pgCarriers[0]!.bytes, options, problems);
   }
 
-  const dirs = dataDirsOf(projectDir);
-  const targetOf = (kind: "system" | "app"): string => dirs.find((entry) => entry.kind === kind)!.dir;
+  // 恢复目标按载体代际分派（见上）：single → 整库根；system/app → dual 两目录
+  const targetOf = (kind: "system" | "app" | "single"): string =>
+    kind === "single" ? singleDataDirOf(projectDir) : dataDirsOf(projectDir).find((entry) => entry.kind === kind)!.dir;
 
   /*
    * 纪律③：serve 正在跑就拒绝恢复。
@@ -459,11 +480,19 @@ export async function restoreProject(options: RestoreOptions): Promise<RestoreRe
     };
   }
 
-  // pg 载体已在上面分流走了；这里剩下的必然是 dataDir 载体
+  // pg 载体已在上面分流走了；这里剩下的必然是 dataDir 载体（dual 双库或 B1 single 整库）
   const fsCarriers = parsed.carriers.filter(
-    (carrier): carrier is { kind: "system" | "app"; bytes: Uint8Array } =>
-      carrier.kind === "system" || carrier.kind === "app",
+    (carrier): carrier is { kind: "system" | "app" | "single"; bytes: Uint8Array } =>
+      carrier.kind === "system" || carrier.kind === "app" || carrier.kind === "single",
   );
+  // single 载体必须独占：与 system/app 混在一份里 = 生成过程损坏（报错，不猜目标）
+  if (fsCarriers.some((carrier) => carrier.kind === "single") && fsCarriers.length !== 1) {
+    return {
+      ok: false,
+      problems: ["备份里 single 载体与 system/app 载体混在一起，无法判断该恢复到哪里（文件可能被拼接过）"],
+      restored: [],
+    };
+  }
 
   // 纪律②：默认拒绝覆盖已有库（恢复错项目 = 把别人的数据灌进来）
   const existing = fsCarriers.filter((carrier) => existsSync(path.join(targetOf(carrier.kind), "PG_VERSION")));

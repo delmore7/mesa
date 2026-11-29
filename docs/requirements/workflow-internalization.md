@@ -57,18 +57,26 @@
     engine webhook HMAC 回调 modu 侧 `/api/hooks/<id>` → modu 状态列 `transition` → reconcile 对账收敛；
   - 登记 `verify-all` EXCLUDED（双进程 + 端口 + PGlite socket；零网络层由 workflow:test 常跑）。
 
-### M3 融合批次（后续，按 M2 证据推进，本批不做）
+### M3 融合批次（2026-11-29 部分落地；M3.2/M3.3 待前置件）
 
 按收益排序的候选（每项独立立项 + Claim）：
 
-1. **回调省一跳**：同机部署时 engine outbox → modu OutboxWorker `localHandler`（进程内消费，
-   retry/死信语义复用），HTTP 回调降级为回退路径；**双跑开关**先并行比对。
+1. **回调省一跳**：✅ **已落地（2026-11-29，真 PG 同机形态）**——`modu-server/src/wfOutboxBridge.ts`
+   （`MODU_WF_OUTBOX_DSN` + `MODU_WF_OUTBOX_HOOK_ID` 开关）：直连引擎库租约式认领
+   `workflow_outbox`（单条 UPDATE，无行锁等待），进程内走 hook 管线（同一映射 / dedupeBy+upsert
+   幂等 / HMAC 同 §10.1-B），retry/死信复用引擎侧字段；运行态进 `/api/apps` 每应用段。
+   **实测限制**：PGlite socket（dev 回环）上跨连接写操作**永久阻塞**（engine 的 Kysely 会话持写、
+   其它连接的 UPDATE 永不返回，`for update skip locked` 与 statement_timeout 均无法解）——
+   dev 回环形态不用桥，走引擎 HTTP 回调（M2 缺省叙事）；verify:workflow 回路层即此形态
+   （30 断言含引擎 outbox 落账核行）。双跑：桥与引擎 HTTP worker 可并行（`status='pending'`
+   条件认领 + hook 幂等，重复投递无害）。
 2. **身份 DI**：同进程形态下 token 往返替换为 `resolveActor` 依赖注入（`registerSystemRoutes`
-   模式）；JWKS/RS256 保留给真正外部消费者。
+   模式）；JWKS/RS256 保留给真正外部消费者。**待件：同进程融合形态拍板**（M3.3 同）。
 3. **persistence 并轨**：Kysely/pg → modu 侧 store 与迁移体系（骨架库裸表 `modu_wf_*`）、34 表迁移
-   重写、PGlite 双跑——**最大重写面**，需要 engine api 层先补单测才可动。
-4. **版次归属拍板**：M3 前决定 feature 版次（enterpriseSurface 缝为默认倾向，system 子系统同款）。
-   M1/M2 阶段引擎不进 modu-server 产物，版次闸无对象。
+   重写、PGlite 双跑——**最大重写面**，需要 engine api 层先补单测才可动（§4 前置件不变）。
+4. **版次归属拍板**：✅ **已拍板（2026-11-29，拍板记录 #2「全做并归 mesa」）**——版次缝取
+   **enterpriseSurface 缝**（本文默认倾向采纳）；M1/M2 阶段引擎不进 modu-server 产物，版次闸
+   仍无对象，融合形态落地时生效。
 
 ## 3. 口径修订（随本决策生效）
 

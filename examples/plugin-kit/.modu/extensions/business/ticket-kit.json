@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "ext.business.ticket-kit",
+  "enabled": true,
+  "plugins": [
+    "ticket-route",
+    "ticket-enrich"
+  ],
+  "api": 1,
+  "capabilities": [
+    "db"
+  ],
+  "permissions": {
+    "ticket-enrich": [
+      "ticket.derive.write"
+    ]
+  },
+  "note": "工单插件包：流程节点（ticket-route）+ 数据源面派生（ticket-enrich）；ticket-enrich 使用 ctx.db 故声明能力 db"
+}

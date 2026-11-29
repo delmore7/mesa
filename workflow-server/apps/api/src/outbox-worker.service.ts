@@ -466,6 +466,11 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         .where("id", "=", instance.id)
         .execute();
       instance.status = "failed";
+      // J4-3：终态事件出进程——集成失败重试耗尽 → instance.failed（reason 进 payload 可辨因）
+      await this.engine.enqueue(trx, instance.tenant_id, instance.id, "instance.failed", {
+        reason: error,
+        definitionVersionId: instance.definition_version_id,
+      });
       await this.engine.onChildTerminal(trx, instance, "failed");
       await trx
         .updateTable("workflow_tasks")

@@ -18,6 +18,16 @@
 /** 标识符白名单（dataProxy 的 CAS 路径同用一份——此前在 dataProxy 手抄过，conformance 纪律：一份实现） */
 export const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 
+/** 业务段 schema（B1 三段逻辑 schema 的 app 段；数据代理可读可写的唯一 schema） */
+export const APP_SCHEMA = "modu_app";
+
+/**
+ * 保留段（B1 守卫显式化）：sys（骨架/身份/审计/outbox，表名前缀 `modu_sys_*` 与 public 管理面）
+ * 与 rt（运行态段 schema `modu_rt`）永不进数据代理；显式点名拒绝，不靠 42P01 兜底——
+ * single 布局三段同库后，物理隔离消失，段边界必须是显式守卫。
+ */
+export const RESERVED_SCHEMAS = new Set(["modu_sys", "modu_rt", "public", "pg_catalog", "information_schema"]);
+
 /** 数据范围条件 IR（core 单源，铁律 7「同一个 filter builder」） */
 import type { ScopeCondition } from "@modu/core/iam/scopeConditions.ts";
 export type { ScopeCondition };
@@ -51,6 +61,15 @@ export function parseResource(resource: string, defaultSchema = "modu_app"): Tab
   const [schema, table] = parts.length === 2 ? parts : [defaultSchema, parts[0]!];
   if (!IDENT.test(schema) || !IDENT.test(table)) {
     throw new QueryError("RESOURCE_INVALID", `资源名含非法标识符：${resource}`);
+  }
+  // B1 段白名单：业务资源只允许 modu_app（裸名缺省落到它）；sys/rt/系统 schema 显式拒绝
+  if (schema !== APP_SCHEMA) {
+    throw new QueryError(
+      "RESOURCE_INVALID",
+      RESERVED_SCHEMAS.has(schema)
+        ? `资源 schema 越界（B1 段白名单）：${schema}.${table}——sys/rt 段永不进数据代理（跨段只读视图建在 modu_app 内）`
+        : `资源 schema 不在业务段：${schema}.${table}（只允许 modu_app.* 或裸表名）`,
+    );
   }
   return { schema, table };
 }

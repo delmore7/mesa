@@ -1845,6 +1845,8 @@ async function main(): Promise<void> {
     { suffix: "notifications/read-all", method: "post", make: (s) => H.notificationReadAll(s) },
     { suffix: "notifications/:id/read", method: "post", make: (s) => H.notificationRead(s) },
     { suffix: "automations/:id/run", method: "post", make: (s) => H.automationRun(s) },
+    { suffix: "analytics/metrics", method: "get", make: (s) => H.analyticsMetrics(s) },
+    { suffix: "analytics/query", method: "post", make: (s) => H.analyticsQuery(s) },
     { suffix: "cmd/:command", method: "post", make: (s) => H.cmdPost(s) },
     { suffix: "hooks/:hook", method: "post", make: (s) => H.hookPost(s) },
     { suffix: "replay/:command", method: "post", make: (s) => H.replayPost(s) },

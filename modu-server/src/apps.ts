@@ -194,21 +194,29 @@ export async function startApps(
         console.log(`[modu-server] ${entry.id} 数据目录独占锁已获取（${lockPath}，pid ${dataLock.pid}）`);
       }
     }
-    // PGlite 的 dataDir 不会自建父目录；这里先把两级目录备好（锁已到手，建目录安全）
-    mkdirSync(path.join(projectDataDir, "system"), { recursive: true });
-    mkdirSync(path.join(projectDataDir, "app"), { recursive: true });
+    // PGlite 的 dataDir 不会自建父目录；这里先把目录备好（锁已到手，建目录安全）
+    // dual（缺省）：system/ 与 app/ 两级；B1 single：只备根目录，一实例三段逻辑 schema
+    const singleLayout = process.env.MODU_STORAGE_LAYOUT === "single";
+    if (singleLayout) {
+      mkdirSync(projectDataDir, { recursive: true });
+    } else {
+      mkdirSync(path.join(projectDataDir, "system"), { recursive: true });
+      mkdirSync(path.join(projectDataDir, "app"), { recursive: true });
+    }
     let service: Awaited<ReturnType<typeof CommandService.create>>;
     try {
       service = await CommandService.create({
         projectDir: entry.dir,
         /**
-         * `dataDir` 是**骨架库**（modu_cmd_entity/modu_param/audit/outbox），
+         * dual（缺省）：`dataDir` 是**骨架库**（modu_cmd_entity/modu_param/audit/outbox），
          * `projectDataDir` 是**项目库**（modu_app.* 业务表）。两者必须是不同目录：
          * 指向同一处会让两个 PGlite 实例抢同一个 dataDir，后开的覆盖先建的 schema。
          * DSN 模式下两者都走真 PG（`dsn`），目录参数不参与。
+         * B1 single：两者都传根目录——logicService 只开**一个**共享 PGlite 实例
+         * （三段逻辑 schema `modu_sys` 前缀表 / `modu_rt` / `modu_app` 同库），不再开第二实例。
          */
-        dataDir: path.join(projectDataDir, "system"),
-        projectDataDir: path.join(projectDataDir, "app"),
+        dataDir: singleLayout ? projectDataDir : path.join(projectDataDir, "system"),
+        projectDataDir: singleLayout ? projectDataDir : path.join(projectDataDir, "app"),
         ...(dsn ? { dsn } : {}),
         env,
         appId: entry.id,
