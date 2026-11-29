@@ -154,12 +154,59 @@ function mapNode(raw: EngineNode, approvalIds: Set<string>, warnings: string[]):
   }
 }
 
-/** 导入引擎形态定义（含 { definition } / { definitions } 包装均由调用方解包） */
-export function importEngineDefinition(raw: unknown): EngineImportResult {
+interface EngineFormProperty {
+  type?: string;
+  enum?: unknown[];
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  "x-wf"?: { widget?: string; label?: string; placeholder?: string; options?: Array<{ value?: string; label?: string }> };
+}
+
+/** 引擎表单（jsonSchema + uiSchema）→ 原生 formSpec（N9 扩充） */
+export function importEngineForm(form: unknown, warnings: string[]): WfDefinition["formSpec"] {
+  if (!form || typeof form !== "object") return undefined;
+  const schema = (form as { jsonSchema?: { properties?: Record<string, EngineFormProperty>; required?: string[] } }).jsonSchema;
+  if (!schema?.properties) return undefined;
+  const required = new Set(schema.required ?? []);
+  const fields: NonNullable<WfDefinition["formSpec"]>["fields"] = [];
+  for (const [name, property] of Object.entries(schema.properties)) {
+    const widget = property["x-wf"]?.widget ?? (property.type === "number" ? "number" : "text");
+    let type: "text" | "number" | "textarea" | "select" = "text";
+    if (widget === "textarea") type = "textarea";
+    else if (widget === "number") type = "number";
+    else if (widget === "select" || widget === "radio" || widget === "checkbox") type = "select";
+    const options: Array<{ value?: string; label?: string }> | undefined = property["x-wf"]?.options
+      ?? (Array.isArray(property.enum) ? property.enum.map((value) => ({ value: String(value) })) : undefined)
+      ?? (widget === "checkbox" ? [{ value: "true" }, { value: "false" }] : undefined);
+    if (type === "select" && (!options || options.length === 0)) {
+      warnings.push(`表单字段 ${name}: select 缺选项，已按 text 导入`);
+      type = "text";
+    }
+    const field: Record<string, unknown> = { name, label: property["x-wf"]?.label ?? name, type, required: required.has(name) };
+    if (property["x-wf"]?.placeholder) field.placeholder = property["x-wf"].placeholder;
+    if (property.maxLength !== undefined) field.maxLength = property.maxLength;
+    if (property.minimum !== undefined) field.min = property.minimum;
+    if (property.maximum !== undefined) field.max = property.maximum;
+    if (type === "select" && options) field.options = options.map((option) => ({ value: String(option.value ?? ""), ...(option.label ? { label: option.label } : {}) }));
+    fields.push(field as never);
+  }
+  const layout = (form as { uiSchema?: { layout?: Array<{ type?: string; title?: string; fields?: string[] }> } }).uiSchema?.layout;
+  const sections = (layout ?? [])
+    .filter((section) => section.type === "section" && Array.isArray(section.fields))
+    .map((section, index) => ({ id: `section-${index + 1}`, title: section.title ?? "基本信息", fields: (section.fields ?? []).filter((name) => fields.some((field) => field.name === name)) }))
+    .filter((section) => section.fields.length > 0);
+  return { version: 1, fields, ...(sections.length > 0 ? { sections } : {}) };
+}
+
+/** 导入引擎形态定义（含 { definition } / { definitions } 包装均由调用方解包）；可选伴随表单一起映射 */
+export function importEngineDefinition(raw: unknown, form?: unknown): EngineImportResult {
   const warnings: string[] = [];
   if (!raw || typeof raw !== "object") return { definition: null, warnings, problems: [{ code: "INVALID_SCHEMA", message: "不是对象" }] };
   const source = raw as { key?: string; name?: string; version?: string; nodes?: EngineNode[]; edges?: EngineEdge[]; form?: unknown; settings?: unknown };
-  if (source.form !== undefined) warnings.push("引擎 form 引用未导入（原生用 formSpec；请用表单设计器补全）");
+  const mappedForm = importEngineForm(form ?? source.form, warnings);
+  if (source.form !== undefined && form === undefined) warnings.push("引擎 definition.form 是引用；如需表单请同时传 form 定义（import-engine body.form）");
   if (source.settings !== undefined) warnings.push("引擎 settings 未逐项映射（业务日历/触发请在设计器里重新声明）");
   const engineNodes = Array.isArray(source.nodes) ? source.nodes : [];
   const engineEdges = Array.isArray(source.edges) ? source.edges : [];
@@ -215,6 +262,7 @@ export function importEngineDefinition(raw: unknown): EngineImportResult {
     version: String(source.version ?? "1.0.0"),
     nodes,
     edges,
+    ...(mappedForm ? { formSpec: mappedForm } : {}),
   } as WfDefinition;
   const problems = validateDefinition(definition);
   return { definition, warnings, problems };

@@ -845,7 +845,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     }
   });
   const wfEngineImport = (service: CommandService): any => (async (
-    request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
+    request: { headers: Record<string, unknown>; body?: { definition?: unknown; form?: unknown } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const guard = await wfGuard(request, service, "modu.workflow.define");
@@ -853,7 +853,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     if (!request.body || request.body.definition === undefined) {
       return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "definition 必填" } });
     }
-    const result = await service.wfImportEngineDefinition(request.body.definition);
+    const result = await service.wfImportEngineDefinition(request.body.definition, request.body.form);
     if (result.problems.length > 0) {
       return reply.code(422).send({ ok: false, ...result });
     }

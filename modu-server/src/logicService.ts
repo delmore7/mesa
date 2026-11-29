@@ -879,8 +879,8 @@ export class CommandService {
   }
 
   /** 引擎定义导入（N9：映射为原生定义，不落库；返回 warnings/problems） */
-  async wfImportEngineDefinition(definition: unknown): Promise<{ definition: unknown; warnings: string[]; problems: Array<{ code: string; message: string; nodeId?: string }> }> {
-    const result = importEngineDefinition(definition);
+  async wfImportEngineDefinition(definition: unknown, form?: unknown): Promise<{ definition: unknown; warnings: string[]; problems: Array<{ code: string; message: string; nodeId?: string }> }> {
+    const result = importEngineDefinition(definition, form);
     return { definition: result.definition, warnings: result.warnings, problems: result.problems as never };
   }
 

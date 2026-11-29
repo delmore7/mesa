@@ -1526,7 +1526,8 @@ $("engineFileInput").addEventListener("change", async (event) => {
     return;
   }
   const engineDefinition = raw?.definition ?? raw;
-  const result = await api("/workflow/definitions/import-engine", { method: "POST", body: JSON.stringify({ definition: engineDefinition }) });
+  const engineForm = raw?.form;
+  const result = await api("/workflow/definitions/import-engine", { method: "POST", body: JSON.stringify({ definition: engineDefinition, ...(engineForm ? { form: engineForm } : {}) }) });
   if (result.status !== 200 || !result.body?.definition) {
     const problems = result.body?.problems ?? [];
     renderProblemList($("issues"), problems, String(result.body?.error?.message ?? "引擎定义导入失败"));

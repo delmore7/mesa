@@ -794,7 +794,8 @@ try {
     const undeclared = await triggerWebhook(db, { definitionKey: "no-trigger-flow", businessKey: "WF-N8D-UN", data: {}, initiator: "system:webhook", resolver }).catch((error) => error);
     check("webhook 触发：未声明触发 → WF_TRIGGER_NOT_DECLARED", undeclared?.code === "WF_TRIGGER_NOT_DECLARED", String(undeclared));
 
-    const now = new Date();
+    // 对齐到 15 分钟窗口开始 +1s：否则 now 与 now+60s 可能跨窗口（时间边界导致的假失败）
+    const now = new Date(Math.floor(Date.now() / (15 * 60_000)) * (15 * 60_000) + 1_000);
     const schedFirst = await runScheduleTriggers(db, { now, resolver });
     const schedSecond = await runScheduleTriggers(db, { now: new Date(now.getTime() + 60_000), resolver });
     check("定时触发：首轮发起、同窗口幂等不重复", schedFirst.fired >= 1 && schedSecond.fired === 0, { schedFirst, schedSecond });
@@ -1116,13 +1117,19 @@ try {
       const entries = Array.isArray(raw?.definitions) ? raw.definitions : Array.isArray(raw?.versions) ? raw.versions : [raw.definition ?? raw];
       for (const [index, entry] of entries.entries()) {
         totalEntries += 1;
-        const result = importEngineDefinition(entry);
+        const result = importEngineDefinition(entry, raw.form);
         if (result.definition) definitionsByFile[`${file}#${index}`] = result.definition;
         warningsByFile[`${file}#${index}`] = result.warnings;
         if (result.problems.length === 0) imported += 1;
         else failures.push({ file, index, problems: result.problems });
       }
     }
+    const assigneeDef = definitionsByFile["assignee.json#0"];
+    const assigneeForm = assigneeDef?.formSpec;
+    const reasonField = assigneeForm?.fields?.find((field) => field.name === "reason");
+    check("导入引擎 form：jsonSchema → formSpec（widget/required/maxLength）与 uiSchema 分区",
+      reasonField?.type === "textarea" && reasonField?.required === true && reasonField?.maxLength === 500 && (assigneeForm?.sections ?? []).some((section) => section.title === "申请信息" && section.fields.includes("reason")),
+      { reasonField, sections: assigneeForm?.sections });
     check("引擎 conformance 定义全部可导入（无结构性问题）", failures.length === 0 && imported === totalEntries && totalEntries >= 12, { imported, totalEntries, failures: failures.slice(0, 3) });
 
     const expense = definitionsByFile["expense.json#0"];
@@ -1291,6 +1298,10 @@ try {
         importBad.status === 422 && (importBad.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
         importBad.body);
       const engineImportHttp = await call("POST", "/api/app/wf-native/workflow/definitions/import-engine", {
+        form: {
+          jsonSchema: { type: "object", required: ["amount"], properties: { amount: { type: "number", minimum: 1, "x-wf": { widget: "number", label: "金额" } } } },
+          uiSchema: { layout: [{ type: "section", title: "金额信息", fields: ["amount"] }] },
+        },
         definition: {
           schemaVersion: "1.0", key: "engine-http", name: "引擎导入", version: "1.0.0",
           nodes: [
@@ -1304,7 +1315,12 @@ try {
           ],
         },
       });
-      check("POST definitions/import-engine：引擎定义映射为原生定义", engineImportHttp.status === 200 && engineImportHttp.body?.definition?.nodes?.find((node) => node.id === "appr")?.config?.assignees?.[0]?.value === "finance", engineImportHttp.body);
+      check("POST definitions/import-engine：引擎定义映射为原生定义",
+        engineImportHttp.status === 200
+        && engineImportHttp.body?.definition?.nodes?.find((node) => node.id === "appr")?.config?.assignees?.[0]?.value === "finance"
+        && engineImportHttp.body?.definition?.formSpec?.fields?.[0]?.name === "amount"
+        && engineImportHttp.body?.definition?.formSpec?.sections?.[0]?.title === "金额信息",
+        engineImportHttp.body);
       const validateOk = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: baseDefinition });
       check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
       const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });

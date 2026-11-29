@@ -3006,6 +3006,18 @@
         "verify:docs"
       ],
       "note": "头部按钮 + 文件输入：读 JSON → POST definitions/import-engine → 映射定义载入画布（自动分层布局、'未保存'标注、warnings 逐条入日志）；422 时渲染 problems 并标画布；页面标记 importEngine；E2E 49 断言（engine-imported 3 节点载入+未保存提示）。"
+    },
+    {
+      "id": "L261",
+      "kind": "delivered",
+      "title": "引擎表单映射（jsonSchema/uiSchema → formSpec）+ 定时触发测试去抖",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "importEngineForm：number/textarea/select(widget/enum/checkbox) 类型映射、required/min/max/maxLength/placeholder、uiSchema sections；select 缺选项降级 text 并告警；import-engine body.form 与 definition.form 引用的区分；门禁 214 断言（assignee.json formSpec reason textarea/required/maxLength + 申请信息分区；HTTP body.form）；同时把定时触发断言对齐 15 分钟窗口起点（消除时间边界假失败）。"
     }
   ]
 }
