@@ -2633,6 +2633,18 @@
         "verify:docs"
       ],
       "note": "刷新实例后按 instance.node.entered 事件构建回放时间轴（滑杆 + ←/→），已走过节点标绿、当前步虚线橙环高亮、标签显示回放 N/M + nodeId；E2E 扩到 16 断言（回放可见/逐步切换），截图 designer-replay.png；门禁页面标记含 applyReplay。"
+    },
+    {
+      "id": "L230",
+      "kind": "delivered",
+      "title": "设计器实例面板：按 definitionKey 反查实例并切换运行态/回放",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listInstances/wfList/GET workflow/instances 新增 definitionKey 过滤；设计器实例面板「实例列表」拉取该定义实例（状态+businessKey），点击切换当前实例并加载运行态着色与回放，当前实例标签显示短 id；门禁 183 断言（HTTP definitionKey 过滤）；E2E 18 断言（列表渲染/切换/回放可见）。"
     }
   ]
 }

@@ -119,6 +119,8 @@ modu-server（单进程）
   设计器页面支持 `?def=<key>`（从服务端载入定义）与 `?readonly=1`（只读嵌入），作为物料嵌入时上报
   `oct-modu-embed:ready` / `oct-modu-embed:height`。`verify:authoring` 6b 段断言：物料注册、
   合法 spec、缺 src / 通配 origin / 越界高度拒绝、未声明事件告警。
+- **实例面板（按定义反查）**：`GET workflow/instances?definitionKey=...` 列表（状态 + businessKey），设计器「实例列表」
+  点击任一行切换当前实例并加载运行态着色 + 回放；`listInstances` 新增 definitionKey 过滤。
 - **运行态回放**：`GET instance` 的事件流（`instance.node.entered`）构建时间轴，实例面板提供滑杆与 ←/→
   逐步回放：已走过的节点标绿、当前步节点虚线橙环高亮，标签显示"回放 N/M · nodeId"；E2E 断言回放可逐步切换。
 - **决策表规则接入条件构建器**：规则卡片直接由字段/算子/值生成 MBEL 条件（与边检查器共用

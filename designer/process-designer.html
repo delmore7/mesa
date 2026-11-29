@@ -130,6 +130,11 @@
       <div class="stack">
         <h4 style="border:0;padding:0;color:var(--muted);font-size:12px;margin-bottom:6px">实例 / 操作</h4>
         <div class="field"><label>businessKey</label><input id="bizKey" value="WF-DESIGNER-1"></div>
+        <div style="display:flex;gap:6px">
+          <button class="mini" id="listInstances">实例列表</button>
+          <button class="mini" id="runHint" title="发起后会自动刷新">当前实例：—</button>
+        </div>
+        <div id="instanceList"></div>
         <div class="field"><label>表单数据</label><textarea id="formData" rows="3">{"amount":100}</textarea></div>
         <div id="replayBar">
           <label id="replayLabel">回放</label>
@@ -1125,6 +1130,7 @@ $("replayNext").onclick = () => applyReplay(Number($("replayRange").value) + 1);
 
 async function refreshInstance() {
   if (!state.running) { log("还没有发起实例", false); return; }
+  $("runHint").textContent = `当前实例：${state.running.slice(0, 8)}…`;
   const detail = await api(`/workflow/instances/${state.running}`);
   if (detail.status !== 200) { log(`读取失败：${JSON.stringify(detail.body)}`, false); return; }
   const instance = detail.body.instance;
@@ -1193,6 +1199,33 @@ $("minimap").addEventListener("click", (event) => {
   state.panY = 800 / 2 - wy * state.zoom;
   applyViewport(); renderMinimap();
 });
+$("listInstances").onclick = async () => {
+  const key = state.def?.key;
+  if (!key) return;
+  const result = await api(`/workflow/instances?definitionKey=${encodeURIComponent(key)}&limit=20`);
+  const holder = $("instanceList");
+  holder.innerHTML = "";
+  if (result.status !== 200) {
+    holder.textContent = `列表失败：${JSON.stringify(result.body?.error ?? result.body)}`;
+    return;
+  }
+  const rows = result.body?.instances ?? [];
+  if (rows.length === 0) { holder.innerHTML = '<div class="hint">该定义还没有实例。</div>'; return; }
+  for (const row of rows) {
+    const button = document.createElement("button");
+    button.className = "mini";
+    button.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:4px";
+    button.innerHTML = `<span>${row.status}</span><span class="hint">${row.business_key}</span>`;
+    button.onclick = async () => {
+      state.running = row.id;
+      $("bizKey").value = row.business_key;
+      await refreshInstance();
+      log(`已切换到实例 ${row.id}`, true);
+    };
+    holder.append(button);
+  }
+  log(`实例列表：${rows.length} 条（${key}）`, true);
+};
 $("refresh").onclick = refreshInstance;
 await loadDef();
 fitView();

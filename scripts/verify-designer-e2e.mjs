@@ -139,6 +139,17 @@ try {
   const replayStep1 = await page.locator(".node-card.run-replay").count();
   check("运行态回放：时间轴可逐步高亮节点", replayVisible && replayMax >= 1 && replayStep0 === 1 && replayStep1 === 1 && replayLabel.includes("回放 1/"), { replayVisible, replayMax, replayStep0, replayStep1, replayLabel });
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-replay.png") });
+
+  // ---- 实例列表：按 definitionKey 反查并切换 ----
+  await page.locator("#listInstances").click();
+  await page.waitForTimeout(700);
+  const listRows = await page.locator("#instanceList button").count();
+  check("实例列表：按 definitionKey 返回并渲染", listRows >= 1, listRows);
+  await page.locator("#instanceList button").first().click();
+  await page.waitForTimeout(700);
+  const instanceLabel = await page.locator("#runHint").innerText();
+  const replayAfterSwitch = await page.locator("#replayBar").isVisible();
+  check("实例列表：点击切换实例并加载运行态/回放", instanceLabel.includes("当前实例") && replayAfterSwitch, { instanceLabel, replayAfterSwitch });
   await page.screenshot({ path: path.join(root, "design/designer-screenshots/designer-runstate.png") });
 
   // ---- 决策表编辑：新增表 + 构建器生成规则条件 + 输出 → 保存到定义 ----

@@ -891,7 +891,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const limit = query.limit ? Number(query.limit) : undefined;
     return reply.send({
       ok: true,
-      instances: await service.wfList({ businessKey: query.businessKey, status: query.status, ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
+      instances: await service.wfList({ businessKey: query.businessKey, status: query.status, definitionKey: query.definitionKey, ...(limit && Number.isFinite(limit) ? { limit } : {}) }),
     });
   });
   const wfUrge = (service: CommandService): any => (async (

@@ -1435,13 +1435,17 @@ export async function terminateInstance(
 /** 实例列表（N6）：按 businessKey / 状态过滤 */
 export async function listInstances(
   db: SqlDatabase,
-  options: { businessKey?: string; status?: string; limit?: number } = {},
+  options: { businessKey?: string; status?: string; definitionKey?: string; limit?: number } = {},
 ): Promise<Array<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
   if (options.businessKey) {
     params.push(options.businessKey);
     conditions.push(`business_key = $${params.length}`);
+  }
+  if (options.definitionKey) {
+    params.push(options.definitionKey);
+    conditions.push(`definition_key = $${params.length}`);
   }
   if (options.status) {
     params.push(options.status);
