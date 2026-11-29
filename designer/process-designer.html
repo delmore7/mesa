@@ -134,7 +134,10 @@
 <script type="module">
 import { NODE_INSERT_MENU, appendBranch, collapseParallel, genId, insertExclusive, insertInline, insertParallel, layeredLayout } from "./graph-ops.js";
 
-const appId = new URLSearchParams(location.search).get("app") || "";
+const params = new URLSearchParams(location.search);
+const appId = params.get("app") || "";
+const defKey = params.get("def") || "";
+const readonly = params.get("readonly") === "1";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const CARD_W = 150, CARD_H = 60, HEADER_H = 20;
 const NODE_LABEL = { start: "开始", end: "结束", approval: "审批", condition: "条件", parallel: "并行", join: "汇合", message: "消息", timer: "定时", integration: "集成", subprocess: "子流程", decision: "决策" };
@@ -205,14 +208,30 @@ async function api(path, options) {
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };
 }
-function loadDef() {
+async function loadDef() {
   try {
     state.def = JSON.parse(localStorage.getItem("wf-designer-def") || JSON.stringify(DEFAULT_DEF));
   } catch { state.def = JSON.parse(JSON.stringify(DEFAULT_DEF)); }
+  if (defKey) {
+    const loaded = await api(`/workflow/definitions/${encodeURIComponent(defKey)}`);
+    if (loaded.status === 200 && loaded.body?.definition) {
+      state.def = loaded.body.definition;
+      log(`已载入 ${state.def.key}@${state.def.version}（?def=）`, true);
+    } else {
+      log(`按 ?def=${defKey} 载入失败：${JSON.stringify(loaded.body?.error ?? loaded.body)}`, false);
+    }
+  }
   if (!state.def.layout?.nodes) state.def.layout = { nodes: {} };
   if (!state.def.decisionTables) state.def.decisionTables = [];
   $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}`;
   state.selNode = null; state.selEdge = null;
+  if (readonly) {
+    for (const id of ["validate", "save", "publish", "deprecate", "archive", "run", "loadJson"]) {
+      const button = $(id);
+      if (button) button.style.display = "none";
+    }
+    $("legend").textContent = "只读模式（?readonly=1）· 滚轮缩放 · 空白拖拽平移";
+  }
   render();
 }
 function persist() { localStorage.setItem("wf-designer-def", JSON.stringify(state.def)); }
@@ -889,8 +908,16 @@ $("minimap").addEventListener("click", (event) => {
   applyViewport(); renderMinimap();
 });
 $("refresh").onclick = refreshInstance;
-loadDef();
+await loadDef();
 fitView();
+// 作为 PageSpec 物料（FlowDesigner/Embed）嵌入时：上报 ready 与高度（与 embedHost 协议一致，无凭据）
+if (window.parent !== window) {
+  window.parent.postMessage({ type: "oct-modu-embed:ready" }, "*");
+  const reportHeight = () => window.parent.postMessage({ type: "oct-modu-embed:height", height: Math.max(360, document.documentElement.scrollHeight) }, "*");
+  reportHeight();
+  let heightTimer;
+  window.addEventListener("resize", () => { clearTimeout(heightTimer); heightTimer = setTimeout(reportHeight, 200); });
+}
 </script>
 </body>
 </html>

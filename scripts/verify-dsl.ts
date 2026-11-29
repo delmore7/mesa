@@ -218,8 +218,8 @@ section("5. studio dry-run 面板（F5）与提案携带测试（断言 13）的
     ["packages/core/src/config/keys.ts", "integrations|tests|models|seeds", "isConfigKey 正则同步了全部配置键（漏改会写了读不到）"],
     ["packages/core/src/config/keys.ts", "|theme)", "isConfigKey 覆盖 theme（主题键漏改会写了读不到）"],
     ["scripts/modu.mjs", "cmdTest", "CLI 侧有 modu test（headless 后 DSL 测试的唯一入口）"],
-    ["scripts/modu-mcp-service.mjs", "args.tests", "MCP submit_spec 接收 tests"],
-    ["scripts/modu-mcp-service.mjs", "validateProposalTests", "MCP 侧对提案测试做同一道闸门（断言 13）"],
+    // MCP 服务已迁 mesa-pro（base 零 pro 引用）：submit_spec 携带 tests / 提案测试闸门
+    // 由 pro 侧门禁覆盖；base 只校验 core runner 与 CLI 的接线点（上面几条）。
   ];
   const offenders: string[] = [];
   for (const [file, needle, why] of mustContain) {

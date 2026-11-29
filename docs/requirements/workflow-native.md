@@ -113,6 +113,12 @@ modu-server（单进程）
 - 画布 v4（X6 类交互的零依赖等价）：正交折线 + 小地图视口、Shift 框选/多选、Ctrl+C/V 复制粘贴、
   Ctrl+Z/Y 撤销重做（快照栈）、运行态节点着色（`GET instance` 的 `tasksAll` + `current_node` + 驳回事件）；
   门禁断言 `tasksAll` 返回已处理任务，设计器页面标记覆盖 minimap/撤销/粘贴。
+- **PageSpec 编排入口（FlowDesigner 物料）**：`packages/core/src/spec/contracts/flowDesigner.ts`
+  （category=business，props: src/title/height/allowDomains/auth，events: ready/error）+
+  `packages/core/src/spec/materials/flowDesigner.tsx`（iframe + 受控宿主桥，与 Embed 同一套协议）；
+  设计器页面支持 `?def=<key>`（从服务端载入定义）与 `?readonly=1`（只读嵌入），作为物料嵌入时上报
+  `oct-modu-embed:ready` / `oct-modu-embed:height`。`verify:authoring` 6b 段断言：物料注册、
+  合法 spec、缺 src / 通配 origin / 越界高度拒绝、未声明事件告警。
 - 画布 v5：**边检查器**（选中边编辑 MBEL 条件 / default 标记 / 删边）、**真机 E2E**
   （`scripts/verify-designer-e2e.mjs`：起 serve → 浏览器保存/发起/审批/刷新 → 断言运行态绿勾与边条件编辑，9 断言，截图
   `design/designer-screenshots/designer-runstate.png`）；设计器静态模块由

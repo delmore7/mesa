@@ -2537,6 +2537,18 @@
         "verify:docs"
       ],
       "note": "边检查器（MBEL 条件/default/删边）；graph-ops.js 静态模块路由（workflow/designers/:asset 白名单）；设计器外壳本地开发可匿名加载 + localStorage 开发态 actor；scripts/verify-designer-e2e.mjs 真机 9 断言（保存/发起/审批/运行态绿勾/边条件/无 JS 报错）；门禁 160+ 保持。"
+    },
+    {
+      "id": "L222",
+      "kind": "delivered",
+      "title": "FlowDesigner PageSpec 物料（设计器进入 catalog）+ 设计器 ?def/?readonly + 嵌入握手",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:authoring",
+        "verify:docs"
+      ],
+      "note": "新增 contract flowDesigner.ts（category=business；src/title/height/allowDomains/auth；events ready/error）并注册 contracts/index.ts；material flowDesigner.tsx 复用 embedHost 桥（逐字 origin/凭据只走 postMessage）；设计器页支持 ?def= 载入与 ?readonly=1，嵌入时上报 ready/height；verify:authoring 6b 六断言（注册/合法/缺 src/通配/高度/未声明事件告警）；顺带修复 verify:dsl 里指向已迁 mesa-pro 的 MCP 接线断言（56/56 绿）。"
     }
   ]
 }

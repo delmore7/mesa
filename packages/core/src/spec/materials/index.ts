@@ -21,6 +21,7 @@ import "./nav.tsx";
 import "./kit.tsx";
 // M4/L19：嵌入外部系统（iframe + 受控宿主桥，workflow-binding.md §10.1）
 import "./embed.tsx";
+import "./flowDesigner.tsx";
 // M7：看板 / 甘特（零新依赖：antd + 原生拖拽 / CSS Grid；只抛事件不写库）
 import "./board.tsx";
 // 燃尽图（2026-11-17）：按完成日期重算每日剩余；SVG 自绘，只读渲染

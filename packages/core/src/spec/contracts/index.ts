@@ -21,5 +21,7 @@ import "./nav.ts";
 import "./kit.ts";
 // M4/L19：嵌入外部系统（workflow-binding.md §10.1）
 import "./embed.ts";
+// 原生流程设计器（kind 插件 designer 面的 PageSpec 编排入口）
+import "./flowDesigner.ts";
 
 export { listMaterials, materialsByCategory, getMaterial } from "../catalog.ts";

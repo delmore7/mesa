@@ -683,6 +683,34 @@ check(
   embedHost.resolveEmbedToken() === undefined,
 );
 
+// ---------------------------------------------------------------- 6b. FlowDesigner 物料（PageSpec 扩展词汇）
+
+section("6b. FlowDesigner 物料：设计器作为可编排元素");
+const flowDesignerSpec = (overrides: Record<string, unknown> = {}) =>
+  ({
+    ...structuredClone(baseSpec),
+    elements: {
+      root: {
+        type: "FlowDesigner",
+        props: {
+          src: "https://wf.example.com/api/app/leave/workflow/designers/process?app=leave&def=expense-approval",
+          title: "费用审批流程",
+          height: 720,
+          allowDomains: ["https://wf.example.com"],
+          ...overrides,
+        },
+      },
+    },
+  }) as Record<string, unknown>;
+const flowDesignerMaterial = materials.find((m) => m.name === "FlowDesigner");
+check("FlowDesigner 物料已注册（category=business，Designer 面进入 catalog）", flowDesignerMaterial !== undefined && flowDesignerMaterial?.category === "business", flowDesignerMaterial?.category);
+check("合法 FlowDesigner spec → 通过", catalog.validateSpec(flowDesignerSpec() as never).errors.length === 0, catalog.validateSpec(flowDesignerSpec() as never).errors);
+check("缺 src → 拒绝（必须声明设计器页面地址）", catalog.validateSpec(flowDesignerSpec({ src: "" }) as never).errors.length > 0, catalog.validateSpec(flowDesignerSpec({ src: "" }) as never).errors);
+check("allowDomains 带通配 → 拒绝（与 Embed 同一安全边界）", catalog.validateSpec(flowDesignerSpec({ allowDomains: ["*"] }) as never).errors.length > 0);
+check("height 超出 360..2000 → 拒绝", catalog.validateSpec(flowDesignerSpec({ height: 200 }) as never).errors.length > 0);
+const undeclaredEvent = catalog.validateSpec({ ...flowDesignerSpec(), elements: { root: { type: "FlowDesigner", props: { src: "https://wf.example.com/d", allowDomains: ["https://wf.example.com"] }, events: { onClick: [{ kind: "state.set", path: "/x", value: 1 }] } } } } as never);
+check("未声明事件 → 校验告警（契约声明的事件才可编排）", undeclaredEvent.warnings.some((message) => message.includes("未声明该事件")), undeclaredEvent.warnings);
+
 // ---------------------------------------------------------------- 7. 工作流表单编译器（M3/L18 · workflow-binding §10.2-M3）
 
 section("7. 工作流表单编译器：definition.form → DataForm，超出子集显式失败");
