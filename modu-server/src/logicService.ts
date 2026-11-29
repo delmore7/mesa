@@ -52,6 +52,7 @@ import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
 import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, isHistoricalVersion, listAllTasks, listDefinitions, listEvents, listInstances, listPendingTasks, listTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { importEngineDefinition } from "./wfEngineImport.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -875,6 +876,12 @@ export class CommandService {
     if (!existsSync(file)) throw new WfNativeError("WF_TEMPLATE_MISSING", `模板不存在：${key}.json`);
     unlinkSync(file);
     return { deleted: true };
+  }
+
+  /** 引擎定义导入（N9：映射为原生定义，不落库；返回 warnings/problems） */
+  async wfImportEngineDefinition(definition: unknown): Promise<{ definition: unknown; warnings: string[]; problems: Array<{ code: string; message: string; nodeId?: string }> }> {
+    const result = importEngineDefinition(definition);
+    return { definition: result.definition, warnings: result.warnings, problems: result.problems as never };
   }
 
   /** 纯校验（N9：POST definitions/validate，不落库；CI/工具链/设计器「验证」共用） */

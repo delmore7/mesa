@@ -844,6 +844,21 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfEngineImport = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    if (!request.body || request.body.definition === undefined) {
+      return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "definition 必填" } });
+    }
+    const result = await service.wfImportEngineDefinition(request.body.definition);
+    if (result.problems.length > 0) {
+      return reply.code(422).send({ ok: false, ...result });
+    }
+    return reply.send({ ok: true, ...result });
+  });
   const wfDefinitionValidate = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1266,7 +1281,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
-    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfTemplatesList, wfTemplateSave, wfTemplateDelete,
+    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfEngineImport, wfTemplatesList, wfTemplateSave, wfTemplateDelete,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

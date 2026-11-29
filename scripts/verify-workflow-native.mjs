@@ -1100,6 +1100,48 @@ try {
     check("字段跨多个分区 → INVALID_FORM_SPEC", withSections([{ id: "s1", title: "A", fields: ["a"] }, { id: "s2", title: "B", fields: ["a"] }]).includes("INVALID_FORM_SPEC"));
   }
 
+  console.log("=== 7u. 引擎定义导入（vendored conformance → 原生定义） ===");
+  {
+    const { importEngineDefinition } = await import("../modu-server/src/wfEngineImport.ts");
+    const fs = await import("node:fs");
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "workflow-server", "conformance", "definitions");
+    const files = fs.readdirSync(dir).filter((file) => file.endsWith(".json"));
+    let imported = 0;
+    let totalEntries = 0;
+    const failures = [];
+    const warningsByFile = {};
+    const definitionsByFile = {};
+    for (const file of files) {
+      const raw = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+      const entries = Array.isArray(raw?.definitions) ? raw.definitions : Array.isArray(raw?.versions) ? raw.versions : [raw.definition ?? raw];
+      for (const [index, entry] of entries.entries()) {
+        totalEntries += 1;
+        const result = importEngineDefinition(entry);
+        if (result.definition) definitionsByFile[`${file}#${index}`] = result.definition;
+        warningsByFile[`${file}#${index}`] = result.warnings;
+        if (result.problems.length === 0) imported += 1;
+        else failures.push({ file, index, problems: result.problems });
+      }
+    }
+    check("引擎 conformance 定义全部可导入（无结构性问题）", failures.length === 0 && imported === totalEntries && totalEntries >= 12, { imported, totalEntries, failures: failures.slice(0, 3) });
+
+    const expense = definitionsByFile["expense.json#0"];
+    const ccMerged = expense?.nodes?.find((node) => node.id === "approve-fin")?.config?.cc;
+    const mgrTargets = expense?.nodes?.find((node) => node.id === "approve-mgr")?.config?.rejectTargets;
+    check("导入 expense：cc 节点合并为前驱审批 config.cc，非审批 rejectTarget 被丢弃并告警",
+      JSON.stringify(ccMerged) === '["u3"]' && mgrTargets === undefined && warningsByFile["expense.json#0"].some((message) => message.includes("rejectTargets 目标 start")),
+      { ccMerged, mgrTargets, warnings: warningsByFile["expense.json#0"] });
+
+    const claimpool = definitionsByFile["claimpool.json#0"];
+    check("导入 claimPool：映射为 claimGroup（role:manager）", JSON.stringify(claimpool?.nodes?.find((node) => node.id === "approve-pool")?.config?.claimGroup) === '{"source":"role","value":"manager"}', claimpool?.nodes?.find((node) => node.id === "approve-pool")?.config);
+
+    const inclusive = definitionsByFile["inclusive.json#0"];
+    check("导入 inclusive：parallel/join(all) 保留", inclusive?.nodes?.some((node) => node.type === "parallel") && inclusive?.nodes?.some((node) => node.type === "join" && node.config?.joinMode === "all"), inclusive?.nodes?.map((node) => node.type));
+
+    const subprocessEntries = Object.entries(definitionsByFile).filter(([key]) => key.startsWith("subprocess.json"));
+    check("导入 subprocess 父/子定义（definitionKey 映射）", subprocessEntries.length === 2 && subprocessEntries.some(([, def]) => def.nodes.some((node) => node.type === "subprocess" && node.config?.definitionKey)), subprocessEntries.map(([key, def]) => ({ key, types: def.nodes.map((node) => node.type) })));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1248,6 +1290,21 @@ try {
       check("POST definitions：导入失败也返回结构化 problems（含 nodeId，设计器可定位）",
         importBad.status === 422 && (importBad.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
         importBad.body);
+      const engineImportHttp = await call("POST", "/api/app/wf-native/workflow/definitions/import-engine", {
+        definition: {
+          schemaVersion: "1.0", key: "engine-http", name: "引擎导入", version: "1.0.0",
+          nodes: [
+            { id: "start", type: "start", name: "开始" },
+            { id: "appr", type: "approval", name: "审批", config: { assignee: { source: "role", value: "finance" }, mode: "any" } },
+            { id: "end", type: "end", name: "结束" },
+          ],
+          edges: [
+            { id: "e1", source: "start", target: "appr" },
+            { id: "e2", source: "appr", target: "end" },
+          ],
+        },
+      });
+      check("POST definitions/import-engine：引擎定义映射为原生定义", engineImportHttp.status === 200 && engineImportHttp.body?.definition?.nodes?.find((node) => node.id === "appr")?.config?.assignees?.[0]?.value === "finance", engineImportHttp.body);
       const validateOk = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: baseDefinition });
       check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
       const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });

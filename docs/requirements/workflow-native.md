@@ -157,6 +157,10 @@ modu-server（单进程）
   （新流程复用旧流程的起点），保存后切换为副本并刷新清单。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
+- **引擎定义导入**：`POST workflow/definitions/import-engine`（`modu-server/src/wfEngineImport.ts`）把 vendored 引擎
+  `schemaVersion 1.0` 定义映射为原生定义（单 assignee→assignees、claimPool→claimGroup、cc 节点合并到前驱审批
+  config.cc 并重连边、rejectTargets 过滤非审批目标、form/settings 出 warning），产物再走 `validateDefinition`；
+  `verify:workflow-native` 7u 段直接导入全部引擎 conformance 定义（12 份，0 结构性问题）。
 - **待办分页**：`GET workflow/tasks` 支持 `limit`（≤200）/`offset`，供待办中心分页拉取。
 - **待办聚合 API**：`GET workflow/tasks?assignee=&status=&limit=`（跨实例 join，返回 businessKey/definitionKey；
   缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费；设计器实例面板「我的待办」

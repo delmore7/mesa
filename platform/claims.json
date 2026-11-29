@@ -2982,6 +2982,18 @@
         "verify:docs"
       ],
       "note": "listTasks/wfTasks/GET tasks 新增 offset（limit≤200）；矩阵将 SLA 边界事件/任务级租约标 N/A 并写明理由（超时动作覆盖/请求驱动无任务池），未覆盖项收敛为'无业务阻塞项'；门禁 207 断言（分页）。"
+    },
+    {
+      "id": "L259",
+      "kind": "delivered",
+      "title": "引擎定义导入器（conformance 12 份全导入，映射显式告警）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "wfEngineImport.importEngineDefinition：assignee→assignees、claimPool→claimGroup、cc 节点合并前驱 config.cc+重连、rejectTargets 过滤非审批目标、subprocess definitionKey、form/settings warning，末尾 validateDefinition；POST definitions/import-engine；门禁 213 断言（7u：12 份 conformance 全导入 + expense/claimpool/inclusive/subprocess 具体映射 + HTTP 端点）。"
     }
   ]
 }
