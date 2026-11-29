@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 
 import { flowDesignerContract } from "../contracts/flowDesigner.ts";
 import { defineMaterial } from "../catalog.ts";
-import { embedTokenMessage, isAllowedOrigin, isEmbedReadyMessage, readEmbedHeight, resolveEmbedToken } from "../../micro/embedHost.ts";
+import { embedTokenMessage, isAllowedOrigin, isEmbedReadyMessage, readEmbedEvent, readEmbedHeight, resolveEmbedToken } from "../../micro/embedHost.ts";
 
 export const FlowDesigner = defineMaterial({
   ...flowDesignerContract,
-  impl: ({ props }) => {
+  impl: ({ props, emit }) => {
     const [height, setHeight] = useState<number | undefined>(undefined);
     const allowDomains = Array.isArray(props.allowDomains) ? (props.allowDomains as string[]) : [];
     const auth = props.auth === "modu-session" ? ("modu-session" as const) : ("none" as const);
@@ -29,7 +29,13 @@ export const FlowDesigner = defineMaterial({
           return;
         }
         const reported = readEmbedHeight(event.data);
-        if (reported !== null) setHeight(reported);
+        if (reported !== null) {
+          setHeight(reported);
+          return;
+        }
+        // 语义事件（如 saved）：按契约事件名 emit，供 spec 的 events 编排
+        const semantic = readEmbedEvent(event.data);
+        if (semantic) emit(semantic.name, semantic.payload);
       };
       window.addEventListener("message", onMessage);
       return () => window.removeEventListener("message", onMessage);

@@ -2549,6 +2549,18 @@
         "verify:docs"
       ],
       "note": "新增 contract flowDesigner.ts（category=business；src/title/height/allowDomains/auth；events ready/error）并注册 contracts/index.ts；material flowDesigner.tsx 复用 embedHost 桥（逐字 origin/凭据只走 postMessage）；设计器页支持 ?def= 载入与 ?readonly=1，嵌入时上报 ready/height；verify:authoring 6b 六断言（注册/合法/缺 src/通配/高度/未声明事件告警）；顺带修复 verify:dsl 里指向已迁 mesa-pro 的 MCP 接线断言（56/56 绿）。"
+    },
+    {
+      "id": "L223",
+      "kind": "delivered",
+      "title": "设计器语义事件闭环：oct-modu-embed:event → FlowDesigner saved 事件 → PageSpec 编排",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:authoring",
+        "verify:docs"
+      ],
+      "note": "embedHost 新增 oct-modu-embed:event（readEmbedEvent 形状校验，非法不 emit）；FlowDesigner 契约新增 saved 事件（{key,version,action}），物料在 allowDomains 校验后 emit；设计器保存/发布/弃用/归档成功回传 saved；页面可用 events.saved 接 resource.invalidate/state.set；verify:authoring 198 断言（事件形状/契约声明/编排无告警）。"
     }
   ]
 }

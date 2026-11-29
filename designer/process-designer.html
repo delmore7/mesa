@@ -201,6 +201,10 @@ function log(message, ok) {
   logEl.prepend(line);
 }
 function setStatus(text) { $("status").textContent = text; }
+function reportEvent(name, payload) {
+  if (window.parent === window) return;
+  window.parent.postMessage({ type: "oct-modu-embed:event", name, payload }, "*");
+}
 async function api(path, options) {
   const devActor = localStorage.getItem("modu-actor") || "";
   const response = await fetch(base + path, { headers: { "content-type": "application/json", ...(devActor ? { "x-modu-actor": devActor } : {}) }, ...options });
@@ -813,6 +817,7 @@ async function validateAndSave() {
     if (result.body?.status) state.def.version = state.def.version;
     setStatus(`已保存 ${result.body.key}@${result.body.version}`);
     log(`保存成功：${result.body.key}@${result.body.version}`, true);
+    reportEvent("saved", { key: result.body.key, version: result.body.version, action: "save" });
     persist();
   } else {
     const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
@@ -834,7 +839,11 @@ for (const [id, action] of [["publish", "publish"], ["deprecate", "deprecate"], 
   $(id).onclick = async () => {
     const { key, version } = state.def;
     const result = await api(`/workflow/definitions/${encodeURIComponent(key)}/${encodeURIComponent(version)}/${action}`, { method: "POST" });
-    if (result.status === 200) { setStatus(`${action} → ${result.body.status}`); log(`${action} → ${result.body.status}`, true); }
+    if (result.status === 200) {
+      setStatus(`${action} → ${result.body.status}`);
+      log(`${action} → ${result.body.status}`, true);
+      reportEvent("saved", { key, version, action, status: result.body.status });
+    }
     else { setStatus(`${action} 失败`); log(`${action} 失败：${JSON.stringify(result.body?.error ?? result.body)}`, false); }
   };
 }

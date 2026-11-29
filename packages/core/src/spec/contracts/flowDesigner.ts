@@ -24,6 +24,7 @@ export const flowDesignerContract = defineContract({
     "嵌入原生流程设计器（画布/边插入/节点配置/发布）。src 指向设计器页面（可带 app/def/readonly 查询参数）；allowDomains 是 postMessage 白名单（逐字 origin，拒绝 *）；auth=modu-session 时 ready 后经 postMessage 投递会话凭据。",
   events: [
     { name: "ready", description: "设计器页面握手完成（桥内消费，一般不编排）", payload: "{}" },
+    { name: "saved", description: "设计器保存定义成功（可用于刷新页面数据）", payload: "{ key, version }" },
     { name: "error", description: "iframe 加载失败", payload: "{}" },
   ],
   props: z.object({

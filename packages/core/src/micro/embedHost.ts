@@ -5,7 +5,8 @@
  * `Embed` 物料承载外部系统（工作流待办工作台等），受控地向可信来源投递会话凭据。
  *
  * 协议（`oct-modu-embed:*` 子→宿主、`oct-modu-host:*` 宿主→子）：
- *  - 子 → 宿主：`oct-modu-embed:ready`（握手）、`oct-modu-embed:height`（高度上报）
+ *  - 子 → 宿主：`oct-modu-embed:ready`（握手）、`oct-modu-embed:height`（高度上报）、
+ *    `oct-modu-embed:event`（语义事件回传：`{ name, payload }`，宿主侧再按契约 emit）
  *  - 宿主 → 子：`oct-modu-host:token`（`auth: "modu-session"` 时，收到 ready 后投一次）
  *
  * 纪律（违反即不投/不收，安全断言 §8 验收 5）：
@@ -18,8 +19,8 @@
  * 纯函数层（无 React）：门禁在 Node 下直接 import 断言，不为验证拖进 .tsx。
  */
 
-/** 子 → 宿主的消息类型（握手与高度上报） */
-export const EMBED_TO_HOST = ["oct-modu-embed:ready", "oct-modu-embed:height"] as const;
+/** 子 → 宿主的消息类型（握手 / 高度上报 / 语义事件回传） */
+export const EMBED_TO_HOST = ["oct-modu-embed:ready", "oct-modu-embed:height", "oct-modu-embed:event"] as const;
 /** 宿主 → 子的消息类型（凭据投递） */
 export const HOST_TO_EMBED = ["oct-modu-host:token"] as const;
 
@@ -89,4 +90,16 @@ export function readEmbedHeight(data: unknown): number | null {
   if (record.type !== "oct-modu-embed:height") return null;
   const height = record.height;
   return typeof height === "number" && Number.isFinite(height) && height >= 120 && height <= 4000 ? height : null;
+}
+
+
+/** 子 → 宿主：语义事件（如设计器 saved）。形状非法返回 null，宿主不 emit。 */
+export function readEmbedEvent(data: unknown): { name: string; payload: Record<string, unknown> } | null {
+  if (typeof data !== "object" || data === null) return null;
+  const record = data as Record<string, unknown>;
+  if (record.type !== "oct-modu-embed:event") return null;
+  if (typeof record.name !== "string" || record.name.trim() === "") return null;
+  const payload = record.payload;
+  if (payload !== undefined && (typeof payload !== "object" || payload === null || Array.isArray(payload))) return null;
+  return { name: record.name, payload: (payload as Record<string, unknown>) ?? {} };
 }

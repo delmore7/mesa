@@ -711,6 +711,23 @@ check("height 超出 360..2000 → 拒绝", catalog.validateSpec(flowDesignerSpe
 const undeclaredEvent = catalog.validateSpec({ ...flowDesignerSpec(), elements: { root: { type: "FlowDesigner", props: { src: "https://wf.example.com/d", allowDomains: ["https://wf.example.com"] }, events: { onClick: [{ kind: "state.set", path: "/x", value: 1 }] } } } } as never);
 check("未声明事件 → 校验告警（契约声明的事件才可编排）", undeclaredEvent.warnings.some((message) => message.includes("未声明该事件")), undeclaredEvent.warnings);
 
+// —— 语义事件回传（oct-modu-embed:event → 契约事件 emit）——
+check("readEmbedEvent：合法事件形状（saved + payload）", JSON.stringify(embedHost.readEmbedEvent({ type: "oct-modu-embed:event", name: "saved", payload: { key: "k", version: "1.0.0" } })) === '{"name":"saved","payload":{"key":"k","version":"1.0.0"}}');
+check("readEmbedEvent：缺 name / 空 name / payload 非对象 → null（不 emit）", ["", null, 1].every((name) => embedHost.readEmbedEvent({ type: "oct-modu-embed:event", name }) === null) && embedHost.readEmbedEvent({ type: "oct-modu-embed:event", name: "saved", payload: [] }) === null);
+const flowDesignerSpecWithEvent = (eventName: string) => ({
+  ...structuredClone(baseSpec),
+  elements: {
+    root: {
+      type: "FlowDesigner",
+      props: { src: "https://wf.example.com/d", allowDomains: ["https://wf.example.com"] },
+      events: { [eventName]: [{ kind: "state.set", path: "/flowSaved", value: { $event: "payload" } }] },
+    },
+  },
+}) as Record<string, unknown>;
+check("FlowDesigner 契约声明 saved 事件（可被 spec 编排）", materials.find((m) => m.name === "FlowDesigner")?.events?.some((event) => event.name === "saved") === true);
+const savedWarnings = catalog.validateSpec(flowDesignerSpecWithEvent("saved") as never).warnings;
+check("events.saved 编排 → 不再告警「未声明该事件」（契约已声明）", !savedWarnings.some((message) => message.includes("未声明该事件")), savedWarnings);
+
 // ---------------------------------------------------------------- 7. 工作流表单编译器（M3/L18 · workflow-binding §10.2-M3）
 
 section("7. 工作流表单编译器：definition.form → DataForm，超出子集显式失败");

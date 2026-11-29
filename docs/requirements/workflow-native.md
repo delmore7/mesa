@@ -119,6 +119,10 @@ modu-server（单进程）
   设计器页面支持 `?def=<key>`（从服务端载入定义）与 `?readonly=1`（只读嵌入），作为物料嵌入时上报
   `oct-modu-embed:ready` / `oct-modu-embed:height`。`verify:authoring` 6b 段断言：物料注册、
   合法 spec、缺 src / 通配 origin / 越界高度拒绝、未声明事件告警。
+- **语义事件回传闭环**：桥协议新增 `oct-modu-embed:event`（子→宿主 `{name, payload}`，纯函数
+  `readEmbedEvent` 校验形状）；设计器保存/发布成功后回传 `saved({key, version, action})`，
+  `FlowDesigner` 物料按契约 `emit`，页面即可用 `events.saved` 编排
+  （如 `resource.invalidate` / `state.set`）。契约只声明 `ready/saved/error`，未声明事件在校验期告警。
 - 画布 v5：**边检查器**（选中边编辑 MBEL 条件 / default 标记 / 删边）、**真机 E2E**
   （`scripts/verify-designer-e2e.mjs`：起 serve → 浏览器保存/发起/审批/刷新 → 断言运行态绿勾与边条件编辑，9 断言，截图
   `design/designer-screenshots/designer-runstate.png`）；设计器静态模块由
