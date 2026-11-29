@@ -851,71 +851,85 @@ function renderInspector() {
     row.append(label, input);
     fields.append(row);
   };
+  const ensureConfig = () => { node.config ??= {}; return node.config; };
   const nameInput = document.createElement("input");
   nameInput.value = node.name ?? node.id;
   nameInput.addEventListener("input", () => { beginEdit(); node.name = nameInput.value; persist(); render(); });
   addField("名称", nameInput);
   if (node.type === "approval") {
-    node.config ??= {};
-    node.config.assignees ??= [{ source: "user", value: "" }];
+    const config = node.config ?? {};
+    const assignees = Array.isArray(config.assignees) && config.assignees.length > 0 ? config.assignees : [{ source: "user", value: "" }];
     const source = document.createElement("select");
     for (const [value, label] of [["user", "用户"], ["role", "角色"], ["orgUnit", "组织"], ["orgUnitLeader", "组织负责人"], ["initiator", "发起人"], ["initiatorLeader", "发起人上级"]]) {
       const option = document.createElement("option");
       option.value = value; option.textContent = label;
-      if (node.config.assignees[0]?.source === value) option.selected = true;
+      if (assignees[0]?.source === value) option.selected = true;
       source.append(option);
     }
-    source.addEventListener("change", () => { node.config.assignees[0] = { source: source.value, ...(source.value === "initiator" || source.value === "initiatorLeader" ? {} : { value: node.config.assignees[0]?.value ?? "" }) }; persist(); render(); renderInspector(); });
+    source.addEventListener("change", () => {
+      ensureConfig().assignees = [{ source: source.value, ...(source.value === "initiator" || source.value === "initiatorLeader" ? {} : { value: assignees[0]?.value ?? "" }) }];
+      persist(); render(); renderInspector();
+    });
     addField("受派人", source);
-    if (node.config.assignees[0]?.source && !["initiator", "initiatorLeader"].includes(node.config.assignees[0].source)) {
+    if (assignees[0]?.source && !["initiator", "initiatorLeader"].includes(assignees[0].source)) {
       const value = document.createElement("input");
       value.placeholder = "u-alice 或 finance";
-      value.value = node.config.assignees[0].value ?? "";
-      value.addEventListener("input", () => { beginEdit(); node.config.assignees[0].value = value.value; persist(); render(); });
+      value.value = assignees[0].value ?? "";
+      value.addEventListener("input", () => { beginEdit(); ensureConfig().assignees = [{ ...(assignees[0] ?? { source: "user" }), value: value.value }]; persist(); render(); });
       addField("取值", value);
     }
     const mode = document.createElement("select");
     for (const [value, label] of [["any", "或签（any）"], ["all", "会签（all）"]]) {
       const option = document.createElement("option");
       option.value = value; option.textContent = label;
-      if ((node.config.mode ?? "any") === value) option.selected = true;
+      if ((config.mode ?? "any") === value) option.selected = true;
       mode.append(option);
     }
-    mode.addEventListener("change", () => { node.config.mode = mode.value; persist(); });
+    mode.addEventListener("change", () => { ensureConfig().mode = mode.value; persist(); });
     addField("模式", mode);
     const sequence = document.createElement("select");
     for (const [value, label] of [["false", "并行会签"], ["true", "顺序会签"]]) {
       const option = document.createElement("option");
       option.value = value; option.textContent = label;
-      if (String(node.config.sequence === true) === value) option.selected = true;
+      if (String(config.sequence === true) === value) option.selected = true;
       sequence.append(option);
     }
-    sequence.addEventListener("change", () => { node.config.sequence = sequence.value === "true"; persist(); render(); });
+    sequence.addEventListener("change", () => { ensureConfig().sequence = sequence.value === "true"; persist(); render(); });
     addField("顺序", sequence);
     const timeout = document.createElement("input");
     timeout.type = "number"; timeout.min = "0"; timeout.step = "0.5";
-    timeout.value = node.config.timeoutHours ?? "";
-    timeout.addEventListener("input", () => { node.config.timeoutHours = timeout.value === "" ? undefined : Number(timeout.value); persist(); if (node.config.timeoutHours === undefined) delete node.config.timeoutHours; render(); });
+    timeout.value = config.timeoutHours ?? "";
+    timeout.addEventListener("input", () => {
+      const target = ensureConfig();
+      if (timeout.value === "") delete target.timeoutHours;
+      else target.timeoutHours = Number(timeout.value);
+      persist(); render();
+    });
     addField("超时(时)", timeout);
     const cc = document.createElement("input");
     cc.placeholder = "u-cc1,u-cc2";
-    cc.value = Array.isArray(node.config.cc) ? node.config.cc.join(",") : "";
-    cc.addEventListener("input", () => { const list = cc.value.split(",").map((item) => item.trim()).filter(Boolean); if (list.length) node.config.cc = list; else delete node.config.cc; persist(); });
+    cc.value = Array.isArray(config.cc) ? config.cc.join(",") : "";
+    cc.addEventListener("input", () => {
+      const target = ensureConfig();
+      const list = cc.value.split(",").map((item) => item.trim()).filter(Boolean);
+      if (list.length) target.cc = list; else delete target.cc;
+      persist();
+    });
     addField("抄送", cc);
   }
   if (node.type === "timer") {
-    node.config ??= {};
+    const config = node.config ?? {};
     const hours = document.createElement("input");
     hours.type = "number"; hours.min = "0.1"; hours.step = "0.5"; hours.value = node.config.hours ?? 1;
     hours.addEventListener("input", () => { node.config.hours = Number(hours.value); persist(); render(); });
     addField("小时", hours);
   }
   if (node.type === "integration") {
-    node.config ??= {};
+    const config = node.config ?? {};
     const integration = document.createElement("input");
     integration.placeholder = "integrations.json 的 id";
-    integration.value = node.config.integration ?? "";
-    integration.addEventListener("input", () => { node.config.integration = integration.value; persist(); render(); });
+    integration.value = config.integration ?? "";
+    integration.addEventListener("input", () => { ensureConfig().integration = integration.value; persist(); render(); });
     addField("集成 id", integration);
     const attempts = document.createElement("input");
     attempts.type = "number"; attempts.min = "1"; attempts.max = "5"; attempts.value = node.config.maxAttempts ?? 1;
@@ -923,7 +937,7 @@ function renderInspector() {
     addField("重试次数", attempts);
   }
   if (node.type === "decision") {
-    node.config ??= {};
+    const config = node.config ?? {};
     const table = document.createElement("select");
     const empty = document.createElement("option");
     empty.value = ""; empty.textContent = "（未选择）";
@@ -931,40 +945,44 @@ function renderInspector() {
     for (const item of state.def.decisionTables ?? []) {
       const option = document.createElement("option");
       option.value = item.id; option.textContent = item.id;
-      if (node.config.decisionTable === item.id) option.selected = true;
+      if (config.decisionTable === item.id) option.selected = true;
       table.append(option);
     }
-    table.addEventListener("change", () => { node.config.decisionTable = table.value; persist(); render(); });
+    table.addEventListener("change", () => { ensureConfig().decisionTable = table.value; persist(); render(); });
     addField("决策表", table);
     const editTables = document.createElement("button");
     editTables.className = "mini";
     editTables.textContent = "编辑决策表";
-    editTables.onclick = () => openTables(node.config.decisionTable);
+    editTables.onclick = () => openTables(config.decisionTable);
     fields.append(editTables);
   }
   if (node.type === "join") {
-    node.config ??= {};
+    const config = node.config ?? {};
     const mode = document.createElement("select");
     for (const [value, label] of [["all", "全部合流（all）"], ["any", "任一合流（any）"]]) {
       const option = document.createElement("option");
       option.value = value; option.textContent = label;
-      if ((node.config.joinMode ?? "all") === value) option.selected = true;
+      if ((config.joinMode ?? "all") === value) option.selected = true;
       mode.append(option);
     }
-    mode.addEventListener("change", () => { node.config.joinMode = mode.value; persist(); render(); });
+    mode.addEventListener("change", () => { ensureConfig().joinMode = mode.value; persist(); render(); });
     addField("合流", mode);
   }
   if (node.type === "subprocess") {
-    node.config ??= {};
+    const config = node.config ?? {};
     const key = document.createElement("input");
     key.placeholder = "子流程定义 key";
-    key.value = node.config.definitionKey ?? "";
-    key.addEventListener("input", () => { node.config.definitionKey = key.value; persist(); render(); });
+    key.value = config.definitionKey ?? "";
+    key.addEventListener("input", () => { ensureConfig().definitionKey = key.value; persist(); render(); });
     addField("定义 key", key);
     const output = document.createElement("input");
     output.placeholder = "subprocessOutput";
-    output.value = node.config.outputField ?? "";
-    output.addEventListener("input", () => { node.config.outputField = output.value || undefined; persist(); });
+    output.value = config.outputField ?? "";
+    output.addEventListener("input", () => {
+      const target = ensureConfig();
+      if (output.value) target.outputField = output.value; else delete target.outputField;
+      persist();
+    });
     addField("回写字段", output);
   }
   holder.append(fields);
@@ -1214,15 +1232,20 @@ async function validateAndSave() {
     persist(); void loadDefinitionOptions();
 void loadVersionOptions(); void loadVersionOptions();
   } else {
-    const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
-    const parts = message.split(/[；;\n]/).filter(Boolean);
-    issuesEl.innerHTML = "";
-    for (const part of parts) {
-      const line = document.createElement("div");
-      line.textContent = `• ${part}`;
-      issuesEl.append(line);
+    const structured = Array.isArray(result.body?.problems) ? result.body.problems : [];
+    if (structured.length > 0) {
+      renderProblemList(issuesEl, structured, "校验失败");
+    } else {
+      const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
+      const parts = message.split(/[；;\n]/).filter(Boolean);
+      issuesEl.innerHTML = "";
+      for (const part of parts) {
+        const line = document.createElement("div");
+        line.textContent = `• ${part}`;
+        issuesEl.append(line);
+      }
+      $("issueCount").textContent = String(parts.length);
     }
-    $("issueCount").textContent = String(parts.length);
     setStatus(`校验失败（${parts.length} 处）`);
     log(`保存失败：${message}`, false);
   }

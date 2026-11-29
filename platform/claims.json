@@ -2753,6 +2753,18 @@
         "verify:docs"
       ],
       "note": "WfProblem 增加可选 nodeId；节点级校验（重复/类型/受派人/认领池/并行汇合/集成/定时/子流程/决策/字段权限/超时/回退目标）统一带 nodeId；设计器 renderProblemList 渲染可点击行，focusNode 选中节点并平移视图+检查器；门禁 197 断言（MISSING_ASSIGNEES→nodeId=mgr）；E2E 30 断言（点击问题定位 appr）。"
+    },
+    {
+      "id": "L240",
+      "kind": "delivered",
+      "title": "保存失败返回结构化 problems + 检查器只读不写",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfNativeError 增加 problems；wfImportDefinition 校验失败抛错带 problems；导入路由 422 响应含 problems（nodeId 可定位）；设计器保存失败与验证共用 renderProblemList/点击定位；同时修复检查器查看节点时 ??= 默认 config 造成的静默修复（仅编辑控件时写回）。门禁 198 断言；E2E 31 断言（保存失败可点击定位）。"
     }
   ]
 }

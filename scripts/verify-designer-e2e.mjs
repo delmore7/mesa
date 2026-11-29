@@ -348,6 +348,15 @@ try {
   const selectedName = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
   const selectedCard = await focusPage.locator('[data-node="appr"] .node-card.sel').count();
   check("校验问题点击定位节点（MISSING_ASSIGNEES → appr 选中）", issueText.includes("点击定位 appr") && selectedName === "缺审批人节点" && selectedCard === 1, { issueText: issueText.slice(0, 160), selectedName, selectedCard });
+  // 保存失败路径同样返回结构化 problems 并可定位
+  await focusPage.locator("#save").click();
+  await focusPage.waitForTimeout(600);
+  const saveIssueText = await focusPage.locator("#issues").innerText();
+  const saveIssueLine = focusPage.locator("#issues div").filter({ hasText: "MISSING_ASSIGNEES" }).first();
+  await saveIssueLine.click();
+  await focusPage.waitForTimeout(300);
+  const selectedAfterSave = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
+  check("保存失败也返回结构化 problems 并可点击定位", saveIssueText.includes("点击定位 appr") && selectedAfterSave === "缺审批人节点", { saveIssueText: saveIssueText.slice(0, 160), selectedAfterSave });
   await focusPage.close();
 
   // ---- ?def= 深链：直接载入指定定义 ----

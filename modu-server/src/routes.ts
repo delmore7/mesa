@@ -781,7 +781,13 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       const saved = await service.wfImportDefinition(request.body?.definition, request.body?.status as never);
       return reply.send({ ok: true, ...saved });
     } catch (error) {
-      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      if (error instanceof WfNativeError) {
+        return reply.code(422).send({
+          ok: false,
+          error: { code: error.code, message: error.message },
+          ...(error.problems ? { problems: error.problems } : {}),
+        });
+      }
       throw error;
     }
   });

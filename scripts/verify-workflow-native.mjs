@@ -1233,6 +1233,12 @@ try {
       const layoutFetched = await call("GET", "/api/app/wf-native/workflow/definitions/layout-flow");
       check("设计器 layout 随定义往返保存（画布坐标不丢）", layoutImported.status === 200 && layoutFetched.body?.definition?.layout?.nodes?.end?.x === 300, layoutFetched.body?.definition?.layout);
       const imported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: baseDefinition });
+      const importBad = await call("POST", "/api/app/wf-native/workflow/definitions", {
+        definition: { ...baseDefinition, key: "import-bad", nodes: baseDefinition.nodes.map((node) => node.id === "mgr" ? { ...node, config: { mode: "any" } } : node) },
+      });
+      check("POST definitions：导入失败也返回结构化 problems（含 nodeId，设计器可定位）",
+        importBad.status === 422 && (importBad.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
+        importBad.body);
       const validateOk = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: baseDefinition });
       check("POST definitions/validate：合法定义校验通过且不落库（纯校验）", validateOk.status === 200 && validateOk.body?.ok === true && (validateOk.body?.problems ?? []).length === 0, validateOk.body);
       const validateBad = await call("POST", "/api/app/wf-native/workflow/definitions/validate", { definition: { ...baseDefinition, key: "validate-bad", nodes: baseDefinition.nodes.filter((node) => node.type !== "start") } });

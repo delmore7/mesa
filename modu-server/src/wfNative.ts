@@ -167,10 +167,13 @@ export interface WfFieldPermission {
 
 export class WfNativeError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
+  /** 结构化问题（定义校验失败时携带，供设计器定位节点） */
+  readonly problems?: WfProblem[];
+  constructor(code: string, message: string, problems?: WfProblem[]) {
     super(message);
     this.name = "WfNativeError";
     this.code = code;
+    if (problems) this.problems = problems;
   }
 }
 

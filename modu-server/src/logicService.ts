@@ -832,7 +832,9 @@ export class CommandService {
 
   async wfImportDefinition(definition: unknown, status?: WfDefinitionStatus): Promise<{ key: string; version: string; status: WfDefinitionStatus }> {
     const problems = validateDefinition(definition as WfDefinition);
-    if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
+    if (problems.length > 0) {
+      throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"), problems);
+    }
     const def = definition as WfDefinition;
     if ((status ?? "published") !== "draft" && await isHistoricalVersion(this.db, def.key, def.version)) {
       const existing = await getDefinitionRecord(this.db, def.key, def.version);
