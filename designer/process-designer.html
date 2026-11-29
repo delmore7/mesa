@@ -106,6 +106,8 @@
   <button id="autoLayout">自动布局</button>
   <button id="tables">决策表</button>
   <button id="jsonPreview">JSON 预览</button>
+  <button id="exportJson">导出 JSON</button>
+  <button id="saveAsNew">另存为新定义</button>
   <button id="loadJson">加载 JSON</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
   <button id="validate">验证</button>
@@ -1287,6 +1289,38 @@ $("autoLayout").onclick = () => {
   log("已按分层自动布局并适配画布", true);
 };
 $("jsonPreview").onclick = () => { $("modalBody").textContent = JSON.stringify(state.def, null, 2); $("modal").style.display = "flex"; };
+$("exportJson").onclick = () => {
+  const blob = new Blob([JSON.stringify(state.def, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${state.def.key}@${state.def.version}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  log(`已导出 ${link.download}`, true);
+};
+$("saveAsNew").onclick = async () => {
+  const key = prompt("新定义 key（复制当前定义为新流程）", `${state.def.key}-copy`);
+  if (!key || key.trim() === "") return;
+  const version = prompt("新定义版本", "1.0.0");
+  if (!version || version.trim() === "") return;
+  const clone = JSON.parse(JSON.stringify(state.def));
+  clone.key = key.trim();
+  clone.version = version.trim();
+  clone.name = `${state.def.name}（副本）`;
+  const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: clone }) });
+  if (result.status !== 200) {
+    log(`另存失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+    return;
+  }
+  state.def = clone;
+  state.versionLocked = false;
+  $("defMeta").textContent = `${clone.name} · ${clone.key}@${clone.version}`;
+  for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
+  persist(); render(); renderInspector(); fitView();
+  void loadDefinitionOptions(); void loadVersionOptions();
+  log(`已另存为新定义 ${clone.key}@${clone.version}`, true);
+};
 $("modalClose").onclick = () => { $("modal").style.display = "none"; };
 $("modal").addEventListener("click", (event) => { if (event.target === $("modal")) $("modal").style.display = "none"; });
 $("loadJson").onclick = () => $("fileInput").click();

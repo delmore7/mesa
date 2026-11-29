@@ -253,6 +253,23 @@ try {
   await formPage.screenshot({ path: path.join(root, "design/designer-screenshots/form-designer-v2.png") });
   await formPage.close();
 
+  // ---- 导出 JSON / 另存为新定义 ----
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#exportJson").click(),
+  ]);
+  const downloadName = download.suggestedFilename();
+  check("导出 JSON：下载文件名含 key@version", downloadName.includes("expense-approval@") && downloadName.endsWith(".json"), downloadName);
+
+  const copyAnswers = ["expense-approval-copy", "1.0.0"];
+  const onCopyDialog = async (dialog) => { await dialog.accept(copyAnswers.shift() ?? ""); };
+  page.on("dialog", onCopyDialog);
+  await page.locator("#saveAsNew").click();
+  await page.waitForTimeout(900);
+  page.off("dialog", onCopyDialog);
+  const copyDefs = await call("GET", "/api/app/wf-native/workflow/definitions?key=expense-approval-copy");
+  check("另存为新定义：副本落库（新 key）", copyDefs.status === 200 && (copyDefs.body?.definitions ?? []).some((item) => item.key === "expense-approval-copy"), copyDefs.body?.definitions);
+
   // ---- 嵌入宿主桥：iframe 内保存 → 父页面收到 oct-modu-embed:event(saved) ----
   const embedPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await embedPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));

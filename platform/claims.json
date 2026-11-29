@@ -2838,6 +2838,18 @@
         "verify:docs"
       ],
       "note": "verify:all 首跑 8 道红：R6b（flowDesigner 契约 zod 例外未登记）、AGENTS 缺 verify:migrate-pg 登记行、定位矩阵 L2.plugin/M.apps 证据指向已迁 pro 的 pluginFiles/verify:plugin、zcr 对缺 .modu/specs 的示例目录崩溃、secrets 误报（.env.example 模板 + 本地固定 HMAC 示例）、bindings 因 FlowDesigner 物料漂移、metrics claims.total 漂移、contracts 受本机 npm 缓存 EPERM（环境，非代码）。修复后 71/71 全绿；pro 133 pass。"
+    },
+    {
+      "id": "L247",
+      "kind": "delivered",
+      "title": "设计器导出 JSON + 另存为新定义（副本复用）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "头部「导出 JSON」下载 <key>@<version>.json；「另存为新定义」克隆当前定义为新 key/版本（名称加'副本'），保存后切换为副本、刷新清单与版本；E2E 39 断言（下载文件名、副本落库）。"
     }
   ]
 }

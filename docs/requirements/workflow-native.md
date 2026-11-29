@@ -146,6 +146,8 @@ modu-server（单进程）
 - **头部撤销/重做按钮**：与 Ctrl+Z/Y 同一快照栈。
 - **定义清单搜索/筛选/分页**：`GET definitions?q=&status=&limit=&offset=`（key/名称 ilike、状态过滤、分页 ≤200）；
   设计器头部搜索框（300ms 防抖）与状态下拉，选择后载入定义。
+- **导出 / 另存**：头部「导出 JSON」下载 `<key>@<version>.json`；「另存为新定义」把当前定义复制成新 key/版本
+  （新流程复用旧流程的起点），保存后切换为副本并刷新清单。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
 - **实例面板（按定义反查 + 批量终止）**：`GET workflow/instances?definitionKey=...&status=...` 列表（状态 + businessKey），
