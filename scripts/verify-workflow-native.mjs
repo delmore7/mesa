@@ -1206,7 +1206,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1246,6 +1246,12 @@ try {
       const validateNodeIssue = await call("POST", "/api/app/wf-native/workflow/definitions/validate", {
         definition: { ...baseDefinition, key: "validate-node", nodes: baseDefinition.nodes.map((node) => node.id === "mgr" ? { ...node, config: { mode: "any" } } : node) },
       });
+      const validateEdgeIssue = await call("POST", "/api/app/wf-native/workflow/definitions/validate", {
+        definition: { ...baseDefinition, key: "validate-edge", edges: [...baseDefinition.edges, { id: "bad-edge", source: "end", target: "ghost" }] },
+      });
+      check("POST definitions/validate：边级问题带 edgeId（设计器可定位）",
+        validateEdgeIssue.status === 422 && (validateEdgeIssue.body?.problems ?? []).some((problem) => problem.code === "UNKNOWN_EDGE_NODE" && problem.edgeId === "bad-edge"),
+        validateEdgeIssue.body);
       check("POST definitions/validate：节点级问题带 nodeId（设计器可定位）",
         validateNodeIssue.status === 422 && (validateNodeIssue.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
         validateNodeIssue.body);

@@ -347,7 +347,7 @@ try {
   await focusPage.waitForTimeout(400);
   const selectedName = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
   const selectedCard = await focusPage.locator('[data-node="appr"] .node-card.sel').count();
-  check("校验问题点击定位节点（MISSING_ASSIGNEES → appr 选中）", issueText.includes("点击定位 appr") && selectedName === "缺审批人节点" && selectedCard === 1, { issueText: issueText.slice(0, 160), selectedName, selectedCard });
+  check("校验问题点击定位节点（MISSING_ASSIGNEES → appr 选中）", issueText.includes("点击定位节点 appr") && selectedName === "缺审批人节点" && selectedCard === 1, { issueText: issueText.slice(0, 160), selectedName, selectedCard });
   // 保存失败路径同样返回结构化 problems 并可定位
   await focusPage.locator("#save").click();
   await focusPage.waitForTimeout(600);
@@ -356,7 +356,7 @@ try {
   await saveIssueLine.click();
   await focusPage.waitForTimeout(300);
   const selectedAfterSave = await focusPage.locator("#inspector input").first().inputValue().catch(() => "");
-  check("保存失败也返回结构化 problems 并可点击定位", saveIssueText.includes("点击定位 appr") && selectedAfterSave === "缺审批人节点", { saveIssueText: saveIssueText.slice(0, 160), selectedAfterSave });
+  check("保存失败也返回结构化 problems 并可点击定位", saveIssueText.includes("点击定位节点 appr") && selectedAfterSave === "缺审批人节点", { saveIssueText: saveIssueText.slice(0, 160), selectedAfterSave });
   // 实时校验：删掉 start 节点 → 650ms 后自动出现 MISSING_START → 撤销后自动恢复
   await focusPage.evaluate(() => document.querySelectorAll('[data-node="start"]').forEach((node) => node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))));
   await focusPage.keyboard.press("Delete");
@@ -377,6 +377,32 @@ try {
   await focusPage.waitForTimeout(900);
   const inspectorWarning = await focusPage.locator("#inspector").innerText();
   check("检查器内联问题：当前节点 MISSING_ASSIGNEES 提示", inspectorWarning.includes("MISSING_ASSIGNEES") && inspectorWarning.includes("审批节点 appr"), inspectorWarning.slice(0, 160));
+  // 边级问题：悬空边 → 点击问题行定位连线（独立页面，避免 addInitScript 覆盖 localStorage）
+  const edgePage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await edgePage.addInitScript(() => {
+    localStorage.setItem("modu-actor", "u-fin");
+    localStorage.setItem("wf-designer-def", JSON.stringify({
+      schemaVersion: "1.0", key: "bad-edge-flow", name: "坏边定义", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "ok-edge", source: "start", target: "end" },
+        { id: "bad-edge", source: "end", target: "ghost" },
+      ],
+    }));
+  });
+  await edgePage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
+  await edgePage.waitForTimeout(700);
+  await edgePage.locator("#validate").click();
+  await edgePage.waitForTimeout(800);
+  const edgeIssueText = await edgePage.locator("#issues").innerText();
+  await edgePage.locator("#issues div").filter({ hasText: "UNKNOWN_EDGE_NODE" }).first().click();
+  await edgePage.waitForTimeout(500);
+  const edgeInspectorText = await edgePage.locator("#inspector").innerText();
+  check("边级问题点击定位连线并内联提示", edgeIssueText.includes("点击定位连线 bad-edge") && edgeInspectorText.includes("end → ghost") && edgeInspectorText.includes("UNKNOWN_EDGE_NODE"), { edgeIssueText: edgeIssueText.slice(0, 140), edgeInspectorText: edgeInspectorText.slice(0, 160) });
+  await edgePage.close();
   await focusPage.close();
 
   // ---- ?def= 深链：直接载入指定定义 ----

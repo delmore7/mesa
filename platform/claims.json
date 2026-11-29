@@ -2789,6 +2789,18 @@
         "verify:docs"
       ],
       "note": "实时/手动校验结果存 state.problems；检查器顶部按 nodeId 聚合显示当前节点问题（⚠ [CODE] message），校验结果变化时刷新检查器；E2E 33 断言（选中 appr 显示 MISSING_ASSIGNEES 提示）。"
+    },
+    {
+      "id": "L243",
+      "kind": "delivered",
+      "title": "边级校验问题（edgeId）+ 设计器连线定位与内联提示",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfProblem 增加 edgeId；DUPLICATE_EDGE/UNKNOWN_EDGE_NODE 带 edgeId；设计器 focusEdge 定位连线并选中，问题行提示'点击定位连线'，边检查器内联显示该边问题；门禁 199 断言（UNKNOWN_EDGE_NODE edgeId=bad-edge）；E2E 34 断言（独立坏边页面定位与内联提示）。"
     }
   ]
 }

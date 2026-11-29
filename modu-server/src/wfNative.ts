@@ -197,6 +197,8 @@ export interface WfProblem {
   message: string;
   /** 问题归属节点（N9：设计器点击问题定位节点） */
   nodeId?: string;
+  /** 问题归属边（N9：设计器点击问题定位连线） */
+  edgeId?: string;
 }
 
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
@@ -209,8 +211,8 @@ const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "para
  *  N1/N2 未实现的节点类型显式报 NODE_TYPE_NOT_SUPPORTED，绝不静默跳过） */
 export function validateDefinition(def: WfDefinition): WfProblem[] {
   const problems: WfProblem[] = [];
-  const push = (code: string, message: string, nodeId?: string): void => {
-    problems.push({ code, message, ...(nodeId ? { nodeId } : {}) });
+  const push = (code: string, message: string, nodeId?: string, edgeId?: string): void => {
+    problems.push({ code, message, ...(nodeId ? { nodeId } : {}), ...(edgeId ? { edgeId } : {}) });
   };
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
@@ -368,9 +370,9 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (ends.length === 0) push("MISSING_END", "至少一个 end 节点");
   const edgeIds = new Set<string>();
   for (const edge of edges) {
-    if (!edge?.id || edgeIds.has(edge.id)) push("DUPLICATE_EDGE", `边 id 缺失或重复：${edge?.id}`);
+    if (!edge?.id || edgeIds.has(edge.id)) push("DUPLICATE_EDGE", `边 id 缺失或重复：${edge?.id}`, undefined, edge?.id);
     else edgeIds.add(edge.id);
-    if (!ids.has(edge?.source) || !ids.has(edge?.target)) push("UNKNOWN_EDGE_NODE", `边 ${edge?.id} 引用了不存在的节点（${edge?.source} → ${edge?.target}）`);
+    if (!ids.has(edge?.source) || !ids.has(edge?.target)) push("UNKNOWN_EDGE_NODE", `边 ${edge?.id} 引用了不存在的节点（${edge?.source} → ${edge?.target}）`, undefined, edge?.id);
   }
   // 前向环拦截（与引擎同一纪律：回退只能走显式 rejectTargets，N4 引入）
   if (starts.length === 1 && problems.length === 0) {
