@@ -828,6 +828,55 @@ try {
     check("集成死信：重试耗尽记 deadletter 并失败", deadRun?.code === "WF_INTEGRATION_FAILED" && deadAttempts === 3 && deadEvents.some((event) => event.type === "instance.integration.deadletter"), { dead: String(deadRun), deadAttempts, events: deadEvents.map((event) => event.type) });
   }
 
+  console.log("=== 7m. N8e 嵌套并行（父分支链） ===");
+  {
+    // start → outer fork → [inner fork → (a,b) → inner join] / [c] → outer join → end
+    const nestedDef = {
+      schemaVersion: "1.0",
+      key: "nested-parallel",
+      name: "嵌套并行",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "outer", type: "parallel", name: "外层并行" },
+        { id: "inner", type: "parallel", name: "内层并行" },
+        { id: "a", type: "approval", name: "A", config: { assignees: [{ source: "user", value: "u-a" }], mode: "any" } },
+        { id: "b", type: "approval", name: "B", config: { assignees: [{ source: "user", value: "u-b" }], mode: "any" } },
+        { id: "c", type: "approval", name: "C", config: { assignees: [{ source: "user", value: "u-c" }], mode: "any" } },
+        { id: "innerjoin", type: "join", name: "内层汇合", config: { joinMode: "all" } },
+        { id: "outerjoin", type: "join", name: "外层汇合", config: { joinMode: "all" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "np1", source: "start", target: "outer" },
+        { id: "np2", source: "outer", target: "inner" },
+        { id: "np3", source: "outer", target: "c" },
+        { id: "np4", source: "inner", target: "a" },
+        { id: "np5", source: "inner", target: "b" },
+        { id: "np6", source: "a", target: "innerjoin" },
+        { id: "np7", source: "b", target: "innerjoin" },
+        { id: "np8", source: "innerjoin", target: "outerjoin" },
+        { id: "np9", source: "c", target: "outerjoin" },
+        { id: "np10", source: "outerjoin", target: "end" },
+      ],
+    };
+    await saveDefinition(db, nestedDef);
+    const nestedRun = await startInstance(db, nestedDef, { businessKey: "WF-N8E-NESTED", data: {}, initiator: "u1", resolver });
+    let nestedTasks = await listPendingTasks(db, nestedRun.id);
+    check("嵌套并行：三个分支待办（A/B 内层 + C 外层）", nestedTasks.length === 3, nestedTasks.map((task) => task.assignee));
+    const approveBy = async (who) => {
+      const task = (await listPendingTasks(db, nestedRun.id)).find((item) => item.assignee === who);
+      await approveTask(db, { instanceId: nestedRun.id, taskId: task.id, actor: who, resolver });
+    };
+    await approveBy("u-a");
+    await approveBy("u-b");
+    const afterInner = await getInstance(db, nestedRun.id);
+    check("嵌套并行：内层两支通过后内层汇合，仍在等外层 C", afterInner?.status === "running" && (await listPendingTasks(db, nestedRun.id)).length === 1, afterInner);
+    await approveBy("u-c");
+    const nestedDone = await getInstance(db, nestedRun.id);
+    check("嵌套并行：外层 C 通过后外层汇合 → completed", nestedDone?.status === "completed", nestedDone);
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");

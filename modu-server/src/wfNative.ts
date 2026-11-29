@@ -471,10 +471,17 @@ interface InstanceRow {
 }
 
 /** 从某节点推进：start/condition 选边，approval 建任务，end 完成。返回「已进入」的节点。 */
+interface BranchContext {
+  parentBranchId: string | null;
+  siblings: number;
+}
+
 interface BranchState {
   branchId: string;
   parentBranchId: string | null;
   siblings: number;
+  /** 嵌套并行的父分支链（N8e）：join 合并后回到上一层上下文 */
+  ancestors: BranchContext[];
 }
 
 interface BranchRow {
@@ -485,12 +492,13 @@ interface BranchRow {
   parent_branch_id: string | null;
   siblings: number;
   status: string;
+  ancestors?: BranchContext[];
 }
 
 async function insertBranch(db: SqlDatabase, instanceId: string, state: { nodeId: string; branch: BranchState; status: string }): Promise<void> {
   await db.query(
-    `insert into modu_rt.wf_active_nodes (id, instance_id, node_id, branch_id, parent_branch_id, siblings, status) values ($1,$2,$3,$4,$5,$6,$7)`,
-    [randomUUID(), instanceId, state.nodeId, state.branch.branchId, state.branch.parentBranchId, state.branch.siblings, state.status],
+    `insert into modu_rt.wf_active_nodes (id, instance_id, node_id, branch_id, parent_branch_id, siblings, status, ancestors) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`,
+    [randomUUID(), instanceId, state.nodeId, state.branch.branchId, state.branch.parentBranchId, state.branch.siblings, state.status, JSON.stringify(state.branch.ancestors ?? [])],
   );
 }
 
@@ -513,7 +521,7 @@ async function updateBranch(db: SqlDatabase, instanceId: string, branchId: strin
 
 async function findBranch(db: SqlDatabase, instanceId: string, branchId: string): Promise<BranchRow | undefined> {
   const result = await db.query<BranchRow>(
-    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status from modu_rt.wf_active_nodes where instance_id = $1 and branch_id = $2 limit 1`,
+    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status, ancestors from modu_rt.wf_active_nodes where instance_id = $1 and branch_id = $2 limit 1`,
     [instanceId, branchId],
   );
   return result.rows[0];
@@ -579,7 +587,7 @@ async function resumeParent(db: SqlDatabase, child: InstanceRow, resolver: Assig
   if (row) await updateBranch(db, parent.id, row.branch_id, { status: "active" });
   await recordEvent(db, parent.id, "instance.subprocess.completed", { node: nodeId, child: child.id, outputField });
   const branch: BranchState | undefined = row
-    ? { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings }
+    ? { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings, ancestors: row.ancestors ?? [] }
     : undefined;
   await moveNext(db, { ...parent, data: nextData }, def, nodeId, resolver, branch, runtime);
 }
@@ -625,7 +633,10 @@ async function enterNode(
       await setInstance(db, instance.id, { current_node: node.id });
       await recordEvent(db, instance.id, "instance.parallel.forked", { node: node.id, branches: eligible.length });
       for (const edge of eligible) {
-        const childBranch: BranchState = { branchId: randomUUID(), parentBranchId: node.id, siblings: eligible.length };
+        const inherited: BranchContext[] = branch
+          ? [...(branch.ancestors ?? []), { parentBranchId: branch.parentBranchId, siblings: branch.siblings }]
+          : [];
+        const childBranch: BranchState = { branchId: randomUUID(), parentBranchId: node.id, siblings: eligible.length, ancestors: inherited };
         await insertBranch(db, instance.id, { nodeId: edge.target, branch: childBranch, status: "active" });
         await enterNode(db, instance, def, edge.target, resolver, childBranch, { runtime: opts.runtime });
       }
@@ -653,8 +664,16 @@ async function enterNode(
       }
       await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1 and (parent_branch_id = $2 or branch_id = $3)`, [instance.id, parent, branch.branchId]);
       await recordEvent(db, instance.id, "instance.join.merged", { node: node.id, mode });
-      const merged: BranchState = { branchId: branch.branchId, parentBranchId: null, siblings: 1 };
+      const inheritedChain = branch.ancestors ?? [];
+      const outer = inheritedChain[inheritedChain.length - 1];
+      const merged: BranchState = {
+        branchId: branch.branchId,
+        parentBranchId: outer?.parentBranchId ?? null,
+        siblings: outer?.siblings ?? 1,
+        ancestors: inheritedChain.slice(0, -1),
+      };
       const edge = pickEdge(def, node.id, instance);
+      await insertBranch(db, instance.id, { nodeId: edge.target, branch: merged, status: "active" });
       await enterNode(db, instance, def, edge.target, resolver, merged, { runtime: opts.runtime });
       return;
     }
@@ -671,7 +690,7 @@ async function enterNode(
         if (depth >= 8) throw new WfNativeError("WF_SUBPROCESS_DEPTH", "子流程层级超过 8 层（深度护栏）");
         cursor = (await loadInstance(db, cursor.parent_instance_id).catch(() => undefined)) as InstanceRow | undefined;
       }
-      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1, ancestors: [] };
       if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
       else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
       const childId = randomUUID();
@@ -705,7 +724,7 @@ async function enterNode(
       return;
     }
     case "timer": {
-      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1, ancestors: [] };
       const deadlineAt = new Date(Date.now() + (node.config?.hours ?? 0) * 3600_000).toISOString();
       if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
       else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
@@ -755,7 +774,7 @@ async function enterNode(
     }
     case "message": {
       // 单路径进入消息节点时自建分支上下文（等待可被消息投递唤醒）
-      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1, ancestors: [] };
       if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
       else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
       await setInstance(db, instance.id, { current_node: node.id });
@@ -974,7 +993,7 @@ export async function approveTask(
   }
   const branchRow = row.branch_id ? await findBranch(db, instance.id, row.branch_id) : undefined;
   const branch: BranchState | undefined = branchRow
-    ? { branchId: branchRow.branch_id, parentBranchId: branchRow.parent_branch_id, siblings: branchRow.siblings }
+    ? { branchId: branchRow.branch_id, parentBranchId: branchRow.parent_branch_id, siblings: branchRow.siblings, ancestors: branchRow.ancestors ?? [] }
     : undefined;
   await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
   const after = await loadInstance(db, instance.id);
@@ -1074,7 +1093,7 @@ export async function resumeMessage(
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可投递消息`);
   const def = await loadDefinitionFor(db, instance);
   const rows = await db.query<BranchRow>(
-    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status from modu_rt.wf_active_nodes where instance_id = $1 and status = 'waiting' order by created_at`,
+    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status, ancestors from modu_rt.wf_active_nodes where instance_id = $1 and status = 'waiting' order by created_at`,
     [instance.id],
   );
   for (const row of rows.rows) {
@@ -1082,7 +1101,7 @@ export async function resumeMessage(
     if (!node || node.type !== "message") continue;
     await updateBranch(db, instance.id, row.branch_id, { status: "active" });
     await recordEvent(db, instance.id, "instance.message.received", { node: row.node_id, ...(options.message ? { message: options.message } : {}), actor: options.actor });
-    const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings };
+    const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings, ancestors: row.ancestors ?? [] };
     await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
     const after = await loadInstance(db, instance.id);
     void after;
@@ -1114,8 +1133,8 @@ export async function runTimers(
   const actor = options.actor ?? "system:timer";
   const result: TimerRunResult = { reminded: 0, escalated: 0, autoApproved: 0, autoRejected: 0, errors: [] };
   // 中间定时等待（N8c）：active_nodes payload.deadlineAt 到期即唤醒分支
-  const dueTimers = await db.query<{ instance_id: string; node_id: string; branch_id: string; parent_branch_id: string | null; siblings: number }>(
-    `select instance_id, node_id, branch_id, parent_branch_id, siblings from modu_rt.wf_active_nodes
+  const dueTimers = await db.query<{ instance_id: string; node_id: string; branch_id: string; parent_branch_id: string | null; siblings: number; ancestors: BranchContext[] }>(
+    `select instance_id, node_id, branch_id, parent_branch_id, siblings, ancestors from modu_rt.wf_active_nodes
      where status = 'waiting' and payload ? 'deadlineAt' and (payload->>'deadlineAt')::timestamptz <= $1`,
     [now.toISOString()],
   );
@@ -1128,7 +1147,7 @@ export async function runTimers(
       if (!node || node.type !== "timer") continue;
       await updateBranch(db, instance.id, row.branch_id, { status: "active" });
       await recordEvent(db, instance.id, "instance.timer.fired", { node: row.node_id });
-      const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings };
+      const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings, ancestors: row.ancestors ?? [] };
       await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
     } catch (error) {
       result.errors.push(error instanceof Error ? error.message : String(error));
