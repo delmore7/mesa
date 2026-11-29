@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, claimTask, createDraft, deleteDraft, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, requeueDeadLetter, resumeInstance, resumeMessage, runScheduleTriggers, runTimers, saveDefinition, setDefinitionStatus, startInstance, submitDraft, suspendInstance, terminateInstance, triggerWebhook, validateDefinition, visibleData, withdrawInstance, WfNativeError, WF_DEFINITION_STATUSES, type AssigneeResolver, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -875,6 +875,10 @@ export class CommandService {
 
   async wfTriggerWebhook(actor: string, input: { definitionKey: string; triggerId?: string; businessKey: string; data?: Record<string, unknown> }): Promise<{ id: string }> {
     return triggerWebhook(this.db, { ...input, initiator: actor, resolver: this.wfResolver(), runtime: this.wfRuntime() });
+  }
+
+  async wfRequeueDeadLetter(actor: string, deadLetterId: string): Promise<{ requeued: boolean; status?: string }> {
+    return requeueDeadLetter(this.db, { deadLetterId, actor, resolver: this.wfResolver(), runtime: this.wfRuntime() });
   }
 
   async wfRunScheduleTriggers(actor = "system:scheduler"): Promise<{ fired: number; errors: string[] }> {
@@ -1832,7 +1836,8 @@ export class CommandService {
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
     service.wfIntegrationRunner = workflowIntegrationRunner as never;
-    if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir) {
+    // 单活：定时器/触发 worker 跟随平台调度 leader（与 outbox/对账同门，多实例部署不重复处理）
+    if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir && schedulerLeaderHandle?.leader) {
       service.wfTimerWorker = setInterval(() => {
         void service.wfRunScheduleTriggers().catch(() => undefined);
         void service.wfRunTimers().catch((error: unknown) => {

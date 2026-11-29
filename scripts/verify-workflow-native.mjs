@@ -28,6 +28,7 @@ import {
   createDraft,
   deleteDraft,
   evaluateDecisionTable,
+  requeueDeadLetter,
   runScheduleTriggers,
   triggerWebhook,
   submitDraft,
@@ -941,6 +942,53 @@ try {
 
     const badTable = { ...decisionDef, key: "decision-bad", nodes: decisionDef.nodes.map((node) => node.id === "decide" ? { ...node, config: { decisionTable: "ghost" } } : node) };
     check("决策节点引用不存在的表 → INVALID_DECISION_TABLE", validateDefinition(badTable).map((p) => p.code).includes("INVALID_DECISION_TABLE"), validateDefinition(badTable));
+  }
+
+  console.log("=== 7o. N8g 死信重投 / 触发条件 / 定时幂等 ===");
+  {
+    // 死信重投：首次必败 → 产生死信；换成功 runner 后重投 → 实例继续
+    const dlDef = {
+      schemaVersion: "1.0", key: "dead-replay", name: "死信重投", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "call", type: "integration", name: "外部调用", config: { integration: "erp.dl", maxAttempts: 1 } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "dl1", source: "start", target: "call" },
+        { id: "dl2", source: "call", target: "end" },
+      ],
+    };
+    await saveDefinition(db, dlDef);
+    const failingRuntime = { runIntegration: async () => ({ ok: false, status: "http_error" }) };
+    const dlRun = await startInstance(db, dlDef, { businessKey: "WF-N8G-DL", data: {}, initiator: "u1", resolver, runtime: failingRuntime }).catch((error) => error);
+    const dlRow = await db.query("select id, status from modu_rt.wf_dead_letters where instance_id = (select id from modu_rt.wf_instances where business_key = 'WF-N8G-DL' order by created_at desc limit 1)");
+    check("死信：集成失败后落 wf_dead_letters（pending）", dlRun?.code === "WF_INTEGRATION_FAILED" && dlRow.rows[0]?.status === "pending", { dead: String(dlRun), rows: dlRow.rows });
+    const okRuntime = { runIntegration: async () => ({ ok: true, status: "ok", response: { done: true } }) };
+    const requeued = await requeueDeadLetter(db, { deadLetterId: dlRow.rows[0].id, actor: "admin", resolver, runtime: okRuntime });
+    const requeuedRow = await db.query("select status from modu_rt.wf_dead_letters where id = $1", [dlRow.rows[0].id]);
+    check("死信重投：成功后死信标记 requeued、实例 completed", requeued.requeued && requeuedRow.rows[0]?.status === "requeued" && requeued.status === "completed", { requeued, row: requeuedRow.rows });
+
+    // 触发条件过滤
+    const condDef = {
+      schemaVersion: "1.0", key: "trigger-cond", name: "条件触发", version: "1.0.0",
+      settings: { triggers: [{ id: "wh", type: "webhook", condition: { schemaVersion: "1.0", source: "form.amount >= 100" } }] },
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [{ id: "tc1", source: "start", target: "end" }],
+    };
+    await saveDefinition(db, condDef);
+    const denied = await triggerWebhook(db, { definitionKey: "trigger-cond", businessKey: "WF-N8G-C1", data: { amount: 1 }, initiator: "system:webhook", resolver }).catch((error) => error);
+    const allowed = await triggerWebhook(db, { definitionKey: "trigger-cond", businessKey: "WF-N8G-C2", data: { amount: 500 }, initiator: "system:webhook", resolver });
+    check("触发条件：不满足拒发（WF_TRIGGER_CONDITION_FALSE）、满足发起", denied?.code === "WF_TRIGGER_CONDITION_FALSE" && typeof allowed.id === "string", { denied: String(denied), allowed });
+
+    // 定时触发幂等：已处理过的窗口再次扫描无副作用
+    const schedNow = new Date();
+    await runScheduleTriggers(db, { now: schedNow, resolver });
+    const again = await runScheduleTriggers(db, { now: new Date(schedNow.getTime() + 1_000), resolver });
+    check("定时触发：同窗口重扫幂等（fired=0）", again.fired === 0, again);
   }
 
   console.log("=== 8. IAM 受派人解析（N2） ===");

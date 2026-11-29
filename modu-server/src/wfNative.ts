@@ -121,7 +121,7 @@ export interface WfDefinition {
   settings?: {
     businessCalendar?: boolean;
     /** 触发声明（N8d）：webhook 需声明才可被外部触发；schedule 由定时器 worker 按 everyMinutes 发起 */
-    triggers?: Array<{ id: string; type: "webhook" | "schedule"; everyMinutes?: number }>;
+    triggers?: Array<{ id: string; type: "webhook" | "schedule"; everyMinutes?: number; condition?: WfExpression }>;
   };
   /** 画布布局（设计器产物，仅 UI 用途；运行时忽略） */
   layout?: { nodes?: Record<string, { x: number; y: number }> };
@@ -878,6 +878,10 @@ async function enterNode(
       }
       await recordEvent(db, instance.id, "instance.integration.failed", { node: node.id, integration: integrationId, status: result.status ?? "error", attempts: attempt });
       await recordEvent(db, instance.id, "instance.integration.deadletter", { node: node.id, integration: integrationId, attempts: attempt });
+      await db.query(
+        `insert into modu_rt.wf_dead_letters (id, instance_id, node_id, integration, attempts) values ($1,$2,$3,$4,$5)`,
+        [randomUUID(), instance.id, node.id, integrationId, attempt],
+      );
       if (node.config?.onError === "skip") {
         await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
         return;
@@ -1601,6 +1605,10 @@ export async function triggerWebhook(
   const triggers = (record.definition.settings?.triggers ?? []).filter((trigger) => trigger.type === "webhook");
   const trigger = options.triggerId ? triggers.find((item) => item.id === options.triggerId) : triggers[0];
   if (!trigger) throw new WfNativeError("WF_TRIGGER_NOT_DECLARED", `定义 ${options.definitionKey} 未声明 webhook 触发${options.triggerId ? `（${options.triggerId}）` : ""}`);
+  if (trigger.condition) {
+    const accepted = evalMbelSync(trigger.condition.source, { form: options.data ?? {}, initiator: options.initiator });
+    if (accepted !== true) throw new WfNativeError("WF_TRIGGER_CONDITION_FALSE", `触发 ${trigger.id} 条件不满足，未发起`);
+  }
   return startInstance(db, record.definition, {
     businessKey: options.businessKey,
     data: options.data ?? {},
@@ -1653,4 +1661,41 @@ export async function runScheduleTriggers(
     }
   }
   return result;
+}
+
+
+/** 死信重投（N8g）：重新执行失败节点；成功则实例继续，失败再入死信（attempts+1） */
+export async function requeueDeadLetter(
+  db: SqlDatabase,
+  options: { deadLetterId: string; actor: string; resolver: AssigneeResolver; runtime?: WfRuntime },
+): Promise<{ requeued: boolean; status?: string }> {
+  const row = await db.query<{ id: string; instance_id: string; node_id: string; integration: string; attempts: number; status: string }>(
+    `select id, instance_id, node_id, integration, attempts, status from modu_rt.wf_dead_letters where id = $1`,
+    [options.deadLetterId],
+  );
+  const dead = row.rows[0];
+  if (!dead) throw new WfNativeError("WF_DEAD_LETTER_MISSING", `死信不存在：${options.deadLetterId}`);
+  if (dead.status !== "pending") throw new WfNativeError("WF_DEAD_LETTER_DONE", `死信已处理：${options.deadLetterId}`);
+  const instance = await loadInstance(db, dead.instance_id);
+  if (instance.status !== "failed") throw new WfNativeError("WF_NOT_FAILED", `实例状态 ${instance.status}，不是失败态，无需重投`);
+  const def = await loadDefinitionFor(db, instance);
+  await db.query(`update modu_rt.wf_dead_letters set status = 'requeued' where id = $1`, [dead.id]);
+  await recordEvent(db, instance.id, "instance.dead_letter.requeued", { deadLetter: dead.id, node: dead.node_id, actor: options.actor });
+  await setInstance(db, instance.id, { status: "running" });
+  const branchRow = await db.query<BranchRow>(
+    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status, ancestors from modu_rt.wf_active_nodes where instance_id = $1 and node_id = $2 limit 1`,
+    [instance.id, dead.node_id],
+  );
+  const row2 = branchRow.rows[0];
+  const branch: BranchState | undefined = row2
+    ? { branchId: row2.branch_id, parentBranchId: row2.parent_branch_id, siblings: row2.siblings, ancestors: row2.ancestors ?? [] }
+    : undefined;
+  try {
+    await enterNode(db, { ...instance, status: "running" }, def, dead.node_id, options.resolver, branch, { runtime: options.runtime });
+  } catch (error) {
+    await db.query(`update modu_rt.wf_instances set status = 'failed' where id = $1`, [instance.id]);
+    throw error;
+  }
+  const after = await getInstance(db, instance.id);
+  return { requeued: true, status: after?.status };
 }

@@ -903,6 +903,19 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfRequeueDeadLetter = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfRequeueDeadLetter(guard.actor!, request.params.id)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfTrigger = (service: CommandService): any => (async (
     request: { params: { key: string }; headers: Record<string, unknown>; body?: { triggerId?: string; businessKey?: string; data?: Record<string, unknown> } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1125,7 +1138,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfDefinitionLifecycle, wfMigrate,
     wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfClaim,
-    wfTrigger, wfScheduleRun,
+    wfTrigger, wfScheduleRun, wfRequeueDeadLetter,
     wfDraftCreate: (s: CommandService) => wfDraft(s, "create"),
     wfDraftSubmit: (s: CommandService) => wfDraft(s, "submit"),
     wfDraftDelete: (s: CommandService) => wfDraft(s, "delete"),
