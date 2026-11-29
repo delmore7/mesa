@@ -66,6 +66,8 @@ export interface WfNode {
     input?: Record<string, unknown>;
     /** 集成失败策略（缺省 fail） */
     onError?: "fail" | "skip";
+    /** 集成重试（N8d）：最多尝试次数（含首次），失败每次记重试事件 */
+    maxAttempts?: number;
     /** 集成响应回写（JSON pointer 取值后写入 instance.data[field]） */
     responseMapping?: { field: string; pointer?: string };
     /** 子流程：被调定义 key（版本缺省取最新 published） */
@@ -93,8 +95,12 @@ export interface WfDefinition {
   version: string;
   nodes: WfNode[];
   edges: WfEdge[];
-  /** 定义级设置（N5：业务日历） */
-  settings?: { businessCalendar?: boolean };
+  /** 定义级设置（N5：业务日历；N8d：触发） */
+  settings?: {
+    businessCalendar?: boolean;
+    /** 触发声明（N8d）：webhook 需声明才可被外部触发；schedule 由定时器 worker 按 everyMinutes 发起 */
+    triggers?: Array<{ id: string; type: "webhook" | "schedule"; everyMinutes?: number }>;
+  };
   /** 画布布局（设计器产物，仅 UI 用途；运行时忽略） */
   layout?: { nodes?: Record<string, { x: number; y: number }> };
   /** 表单 schema（N6：启动时按 required/type 校验；设计器产物） */
@@ -165,6 +171,21 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
   if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  if (def?.settings?.triggers !== undefined) {
+    if (!Array.isArray(def.settings.triggers)) push("INVALID_TRIGGER", "settings.triggers 必须是数组");
+    else {
+      const triggerIds = new Set<string>();
+      for (const trigger of def.settings.triggers) {
+        if (!trigger || typeof trigger.id !== "string" || trigger.id === "") push("INVALID_TRIGGER", "触发缺 id");
+        else if (triggerIds.has(trigger.id)) push("INVALID_TRIGGER", `触发 id 重复：${trigger.id}`);
+        else triggerIds.add(trigger.id);
+        if (trigger?.type !== "webhook" && trigger?.type !== "schedule") push("INVALID_TRIGGER", `触发 ${trigger?.id} 类型必须是 webhook/schedule`);
+        if (trigger?.type === "schedule" && (!Number.isFinite(trigger.everyMinutes) || (trigger.everyMinutes as number) <= 0)) {
+          push("INVALID_TRIGGER", `定时触发 ${trigger.id} 必须声明正数 everyMinutes`);
+        }
+      }
+    }
+  }
   if (def?.formSpec !== undefined) {
     const formSpec = def.formSpec as { version?: number; fields?: unknown } | undefined;
     if (!formSpec || formSpec.version !== 1 || !Array.isArray(formSpec.fields)) {
@@ -213,6 +234,9 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
       }
       if (node.config?.onError !== undefined && !["fail", "skip"].includes(node.config.onError)) {
         push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`);
+      }
+      if (node.config?.maxAttempts !== undefined && (!Number.isInteger(node.config.maxAttempts) || (node.config.maxAttempts as number) < 1 || (node.config.maxAttempts as number) > 5)) {
+        push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 maxAttempts 必须是 1..5 的整数`);
       }
     }
     if (node?.type === "timer" && (!Number.isFinite(node.config?.hours) || (node.config?.hours as number) <= 0)) {
@@ -696,7 +720,14 @@ async function enterNode(
       }
       const integrationId = node.config?.integration ?? "";
       const input = { ...(node.config?.input ?? {}), form: instance.data };
-      const result = await opts.runtime.runIntegration(integrationId, input);
+      const maxAttempts = node.config?.maxAttempts ?? 1;
+      let result = await opts.runtime.runIntegration(integrationId, input);
+      let attempt = 1;
+      while (!result.ok && attempt < maxAttempts) {
+        attempt += 1;
+        await recordEvent(db, instance.id, "instance.integration.retrying", { node: node.id, integration: integrationId, attempt, status: result.status ?? "error" });
+        result = await opts.runtime.runIntegration(integrationId, input);
+      }
       if (result.ok) {
         await recordEvent(db, instance.id, "instance.integration.succeeded", { node: node.id, integration: integrationId, status: result.status });
         if (node.config?.responseMapping?.field) {
@@ -714,7 +745,8 @@ async function enterNode(
         await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
         return;
       }
-      await recordEvent(db, instance.id, "instance.integration.failed", { node: node.id, integration: integrationId, status: result.status ?? "error" });
+      await recordEvent(db, instance.id, "instance.integration.failed", { node: node.id, integration: integrationId, status: result.status ?? "error", attempts: attempt });
+      await recordEvent(db, instance.id, "instance.integration.deadletter", { node: node.id, integration: integrationId, attempts: attempt });
       if (node.config?.onError === "skip") {
         await moveNext(db, instance, def, node.id, resolver, branch, opts.runtime);
         return;
@@ -1424,4 +1456,70 @@ export async function deleteDraft(db: SqlDatabase, options: { instanceId: string
   await db.query(`delete from modu_rt.wf_events where instance_id = $1`, [options.instanceId]);
   await db.query(`delete from modu_rt.wf_instances where id = $1`, [options.instanceId]);
   return { deleted: true };
+}
+
+
+/** Webhook 触发（N8d）：定义必须声明 webhook 触发；按 businessKey 幂等（在途唯一） */
+export async function triggerWebhook(
+  db: SqlDatabase,
+  options: { definitionKey: string; triggerId?: string; businessKey: string; data?: Record<string, unknown>; initiator: string; resolver: AssigneeResolver; runtime?: WfRuntime },
+): Promise<{ id: string }> {
+  const record = await getDefinitionRecord(db, options.definitionKey);
+  if (!record) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${options.definitionKey}`);
+  if (record.status !== "published") throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `定义未发布：${options.definitionKey}`);
+  const triggers = (record.definition.settings?.triggers ?? []).filter((trigger) => trigger.type === "webhook");
+  const trigger = options.triggerId ? triggers.find((item) => item.id === options.triggerId) : triggers[0];
+  if (!trigger) throw new WfNativeError("WF_TRIGGER_NOT_DECLARED", `定义 ${options.definitionKey} 未声明 webhook 触发${options.triggerId ? `（${options.triggerId}）` : ""}`);
+  return startInstance(db, record.definition, {
+    businessKey: options.businessKey,
+    data: options.data ?? {},
+    initiator: options.initiator,
+    resolver: options.resolver,
+    runtime: options.runtime,
+  });
+}
+
+/** 定时触发（N8d）：扫描 published 定义声明的 schedule 触发，按窗口幂等发起 */
+export async function runScheduleTriggers(
+  db: SqlDatabase,
+  options: { now?: Date; resolver: AssigneeResolver; runtime?: WfRuntime; actor?: string },
+): Promise<{ fired: number; errors: string[] }> {
+  const now = options.now ?? new Date();
+  const result = { fired: 0, errors: [] as string[] };
+  const rows = await db.query<{ key: string; version: string; definition: WfDefinition }>(
+    `select key, version, definition from modu_rt.wf_definitions where status = 'published' and definition->'settings'->'triggers' is not null`,
+  );
+  for (const row of rows.rows) {
+    const triggers = (row.definition.settings?.triggers ?? []).filter((trigger) => trigger.type === "schedule");
+    for (const trigger of triggers) {
+      try {
+        const window = Math.floor(now.getTime() / ((trigger.everyMinutes ?? 15) * 60_000));
+        const state = await db.query<{ last_fired_at: string }>(
+          `select last_fired_at from modu_rt.wf_trigger_state where definition_key = $1 and trigger_id = $2`,
+          [row.key, trigger.id],
+        );
+        const lastWindow = state.rows[0]
+          ? Math.floor(new Date(state.rows[0].last_fired_at).getTime() / ((trigger.everyMinutes ?? 15) * 60_000))
+          : -1;
+        if (lastWindow >= window) continue;
+        const businessKey = `trigger:${trigger.id}:${window}`;
+        await startInstance(db, row.definition, {
+          businessKey,
+          data: { trigger: trigger.id, firedAt: now.toISOString() },
+          initiator: options.actor ?? "system:scheduler",
+          resolver: options.resolver,
+          runtime: options.runtime,
+        });
+        await db.query(
+          `insert into modu_rt.wf_trigger_state (definition_key, trigger_id, last_fired_at) values ($1,$2,$3)
+           on conflict (definition_key, trigger_id) do update set last_fired_at = excluded.last_fired_at`,
+          [row.key, trigger.id, now.toISOString()],
+        );
+        result.fired += 1;
+      } catch (error) {
+        result.errors.push(`${row.key}/${trigger.id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+  return result;
 }

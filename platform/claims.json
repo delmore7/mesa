@@ -2453,6 +2453,18 @@
         "verify:docs"
       ],
       "note": "草稿：createDraft（status=draft 不启动）、submitDraft（仅发起人、formSpec 校验、businessKey 在途唯一、进入 start）、deleteDraft（仅发起人）；timer 节点（config.hours，分支 payload.deadlineAt），runTimers 扫到期 active_nodes 唤醒继续；HTTP workflow/drafts + instances/:id/submit|draft-delete；门禁 125 断言；矩阵同步 ✅。"
+    },
+    {
+      "id": "L215",
+      "kind": "delivered",
+      "title": "原生工作流 N8d：Webhook/定时触发 + 集成重试/死信",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "定义 settings.triggers 声明（webhook/schedule，校验 INVALID_TRIGGER）；webhook 触发端点（未声明 WF_TRIGGER_NOT_DECLARED、businessKey 在途幂等）；schedule 触发按 everyMinutes 窗口幂等（rt v9 wf_trigger_state）+ worker 每轮执行；集成节点 maxAttempts 1..5 重试（retrying 事件）+ 耗尽记 deadletter；HTTP triggers/:key 与 triggers/run-schedule；门禁 134 断言。"
     }
   ]
 }

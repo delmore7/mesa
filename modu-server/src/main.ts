@@ -1864,6 +1864,8 @@ async function main(): Promise<void> {
           { suffix: "workflow/instances/terminate-bulk", method: "post" as const, make: (s: CommandService) => H.wfTerminateBulk(s) },
           { suffix: "workflow/admin/archive", method: "post" as const, make: (s: CommandService) => H.wfArchive(s) },
           { suffix: "workflow/instances/:id/terminate", method: "post" as const, make: (s: CommandService) => H.wfTerminate(s) },
+          { suffix: "workflow/triggers/:key", method: "post" as const, make: (s: CommandService) => H.wfTrigger(s) },
+          { suffix: "workflow/triggers/run-schedule", method: "post" as const, make: (s: CommandService) => H.wfScheduleRun(s) },
           { suffix: "workflow/drafts", method: "post" as const, make: (s: CommandService) => H.wfDraftCreate(s) },
           { suffix: "workflow/instances/:id/submit", method: "post" as const, make: (s: CommandService) => H.wfDraftSubmit(s) },
           { suffix: "workflow/instances/:id/draft-delete", method: "post" as const, make: (s: CommandService) => H.wfDraftDelete(s) },

@@ -27,6 +27,8 @@ import {
   claimTask,
   createDraft,
   deleteDraft,
+  runScheduleTriggers,
+  triggerWebhook,
   submitDraft,
   getInstance,
   listEvents,
@@ -756,6 +758,76 @@ try {
     check("中间定时等待：到期唤醒并继续 → completed", fired?.status === "completed", fired);
   }
 
+  console.log("=== 7l. N8d 触发（webhook/schedule）+ 集成重试/死信 ===");
+  {
+    const triggerDef = {
+      schemaVersion: "1.0",
+      key: "trigger-flow",
+      name: "触发流程",
+      version: "1.0.0",
+      settings: {
+        triggers: [
+          { id: "wh", type: "webhook" },
+          { id: "daily", type: "schedule", everyMinutes: 60 },
+        ],
+      },
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "tg1", source: "start", target: "appr" },
+        { id: "tg2", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, triggerDef);
+    const whStarted = await triggerWebhook(db, { definitionKey: "trigger-flow", triggerId: "wh", businessKey: "WF-N8D-WH-1", data: { src: "webhook" }, initiator: "system:webhook", resolver });
+    check("webhook 触发：声明后可按 businessKey 发起", typeof whStarted.id === "string" && (await listPendingTasks(db, whStarted.id)).length === 1);
+    const whDup = await triggerWebhook(db, { definitionKey: "trigger-flow", businessKey: "WF-N8D-WH-1", data: {}, initiator: "system:webhook", resolver }).catch((error) => error);
+    check("webhook 触发：businessKey 幂等（在途重复拒）", whDup?.code === "WF_BUSINESS_KEY_DUPLICATE", String(whDup));
+    const plainDef = { ...triggerDef, key: "no-trigger-flow", settings: {} };
+    await saveDefinition(db, plainDef);
+    const undeclared = await triggerWebhook(db, { definitionKey: "no-trigger-flow", businessKey: "WF-N8D-UN", data: {}, initiator: "system:webhook", resolver }).catch((error) => error);
+    check("webhook 触发：未声明触发 → WF_TRIGGER_NOT_DECLARED", undeclared?.code === "WF_TRIGGER_NOT_DECLARED", String(undeclared));
+
+    const now = new Date();
+    const schedFirst = await runScheduleTriggers(db, { now, resolver });
+    const schedSecond = await runScheduleTriggers(db, { now: new Date(now.getTime() + 60_000), resolver });
+    check("定时触发：首轮发起、同窗口幂等不重复", schedFirst.fired >= 1 && schedSecond.fired === 0, { schedFirst, schedSecond });
+    const schedLater = await runScheduleTriggers(db, { now: new Date(now.getTime() + 2 * 3600_000), resolver });
+    check("定时触发：跨窗口再次发起", schedLater.fired >= 1, schedLater);
+
+    // 集成重试 + 死信
+    let attempts = 0;
+    const flakyRuntime = { runIntegration: async () => { attempts += 1; return attempts < 3 ? { ok: false, status: "http_error" } : { ok: true, status: "ok", response: { done: true } }; } };
+    const retryDef = {
+      schemaVersion: "1.0", key: "retry-flow", name: "重试流程", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "call", type: "integration", name: "重试集成", config: { integration: "erp.retry", maxAttempts: 3 } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "rt1", source: "start", target: "call" },
+        { id: "rt2", source: "call", target: "end" },
+      ],
+    };
+    await saveDefinition(db, retryDef);
+    const retryRun = await startInstance(db, retryDef, { businessKey: "WF-N8D-RETRY", data: {}, initiator: "u1", resolver, runtime: flakyRuntime });
+    const retryEvents = await listEvents(db, retryRun.id);
+    check("集成重试：失败两次后第三次成功（retrying 事件 2 条）", attempts === 3 && retryEvents.filter((event) => event.type === "instance.integration.retrying").length === 2 && (await getInstance(db, retryRun.id))?.status === "completed", { attempts, types: retryEvents.map((event) => event.type) });
+
+    let deadAttempts = 0;
+    const deadRuntime = { runIntegration: async () => { deadAttempts += 1; return { ok: false, status: "http_error" }; } };
+    const deadDef = { ...retryDef, key: "deadletter-flow" };
+    await saveDefinition(db, deadDef);
+    const deadRun = await startInstance(db, deadDef, { businessKey: "WF-N8D-DEAD", data: {}, initiator: "u1", resolver, runtime: deadRuntime }).catch((error) => error);
+    const deadRow = await db.query("select id from modu_rt.wf_instances where business_key = 'WF-N8D-DEAD' order by created_at desc limit 1");
+    const deadEvents = deadRow.rows[0] ? await listEvents(db, deadRow.rows[0].id) : [];
+    check("集成死信：重试耗尽记 deadletter 并失败", deadRun?.code === "WF_INTEGRATION_FAILED" && deadAttempts === 3 && deadEvents.some((event) => event.type === "instance.integration.deadletter"), { dead: String(deadRun), deadAttempts, events: deadEvents.map((event) => event.type) });
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -928,6 +1000,26 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N8d：触发 ----
+      const triggerHttpDef = {
+        schemaVersion: "1.0", key: "trigger-flow", name: "触发流程", version: "1.0.0",
+        settings: { triggers: [{ id: "wh", type: "webhook" }] },
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "htg1", source: "start", target: "appr" },
+          { id: "htg2", source: "appr", target: "end" },
+        ],
+      };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: triggerHttpDef });
+      const whHttp = await call("POST", "/api/app/wf-native/workflow/triggers/trigger-flow", { triggerId: "wh", businessKey: "WF-HTTP-TRIGGER", data: { src: "http" } });
+      check("POST triggers/:key：webhook 触发发起实例", whHttp.status === 200 && typeof whHttp.body?.id === "string", whHttp.body);
+      const schedRunHttp = await call("POST", "/api/app/wf-native/workflow/triggers/run-schedule", {});
+      check("POST triggers/run-schedule：定时触发执行端点可用", schedRunHttp.status === 200 && typeof schedRunHttp.body?.fired === "number", schedRunHttp.body);
 
       // ---- N8c：草稿 ----
       const draftHttp = await call("POST", "/api/app/wf-native/workflow/drafts", { definitionKey: "expense-approval", businessKey: "WF-HTTP-DRAFT", data: { amount: 5 } });

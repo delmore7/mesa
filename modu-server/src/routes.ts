@@ -903,6 +903,33 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfTrigger = (service: CommandService): any => (async (
+    request: { params: { key: string }; headers: Record<string, unknown>; body?: { triggerId?: string; businessKey?: string; data?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.start");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    if (!request.body?.businessKey) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "businessKey 必填" } });
+    try {
+      return reply.send({ ok: true, ...(await service.wfTriggerWebhook(guard.actor!, {
+        definitionKey: request.params.key,
+        ...(request.body.triggerId ? { triggerId: request.body.triggerId } : {}),
+        businessKey: request.body.businessKey,
+        data: request.body.data ?? {},
+      })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfScheduleRun = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    return reply.send({ ok: true, ...(await service.wfRunScheduleTriggers()) });
+  });
   const wfDraft = (service: CommandService, action: "create" | "submit" | "delete"): any => (async (
     request: { params: { id?: string }; headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1098,6 +1125,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfDefinitionLifecycle, wfMigrate,
     wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfClaim,
+    wfTrigger, wfScheduleRun,
     wfDraftCreate: (s: CommandService) => wfDraft(s, "create"),
     wfDraftSubmit: (s: CommandService) => wfDraft(s, "submit"),
     wfDraftDelete: (s: CommandService) => wfDraft(s, "delete"),

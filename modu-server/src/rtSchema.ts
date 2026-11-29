@@ -31,6 +31,16 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
     sql: `do $rt$ begin if to_regclass('public.modu_audit_log') is not null and exists (select 1 from information_schema.schemata where schema_name = 'modu_app') then execute 'create or replace view modu_app.v_audit_trail as select id, at, command, actor, status, trace_id, input_summary from modu_audit_log'; execute 'create or replace function modu_rt.reject_view_write() returns trigger language plpgsql as $fn$ begin raise exception ''跨段只读视图（B1 段白名单）：% 不可写'', tg_table_name; end $fn$'; execute 'drop trigger if exists v_audit_trail_readonly on modu_app.v_audit_trail'; execute 'create trigger v_audit_trail_readonly instead of insert or update or delete on modu_app.v_audit_trail for each row execute function modu_rt.reject_view_write()'; end if; end $rt$`,
   },
   {
+    version: 9,
+    // N8d：定时触发状态（每个定义×触发一次窗口一次）
+    sql: `create table if not exists modu_rt.wf_trigger_state (
+      definition_key text not null,
+      trigger_id text not null,
+      last_fired_at timestamptz not null,
+      primary key (definition_key, trigger_id)
+    )`,
+  },
+  {
     version: 8,
     // N7：终态实例归档（镜像表 + 迁移）
     sql: `create table if not exists modu_rt.wf_instances_archive (like modu_rt.wf_instances including defaults);
