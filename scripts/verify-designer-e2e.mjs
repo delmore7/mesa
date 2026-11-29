@@ -263,6 +263,27 @@ try {
   check("打开定义：清单可选并载入（定义清单 API）", optionCount >= 2 && pickedMeta.includes("expense-approval"), { optionCount, pickedMeta });
   await pickPage.close();
 
+  // ---- 版本切换：历史版本只读 ----
+  const currentDef = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval");
+  await call("POST", "/api/app/wf-native/workflow/definitions", { definition: { ...currentDef.body.definition, version: "1.0.1" } });
+  const versionPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  await versionPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));
+  await versionPage.goto(`http://127.0.0.1:${port}/api/app/wf-native/workflow/designers/process?app=wf-native`, { waitUntil: "networkidle" });
+  await versionPage.waitForTimeout(900);
+  const latestOption = versionPage.locator("#openDefinition option").filter({ hasText: "expense-approval@1.0.1" }).first();
+  await versionPage.locator("#openDefinition").selectOption(await latestOption.getAttribute("value"));
+  await versionPage.waitForTimeout(900);
+  const versionOptionCount = await versionPage.locator("#definitionVersion option").count();
+  await versionPage.locator("#definitionVersion").selectOption("1.0.0");
+  await versionPage.waitForTimeout(900);
+  const historicalMeta = await versionPage.locator("#defMeta").innerText();
+  const saveDisabled = await versionPage.locator("#save").isDisabled();
+  await versionPage.locator("#definitionVersion").selectOption("1.0.1");
+  await versionPage.waitForTimeout(900);
+  const latestSaveEnabled = await versionPage.locator("#save").isEnabled();
+  check("版本切换：历史版本只读、最新版本可编辑", versionOptionCount >= 2 && historicalMeta.includes("历史版本只读") && saveDisabled && latestSaveEnabled, { versionOptionCount, historicalMeta, saveDisabled, latestSaveEnabled });
+  await versionPage.close();
+
   // ---- ?def= 深链：直接载入指定定义 ----
   const deepPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await deepPage.addInitScript(() => localStorage.setItem("modu-actor", "u-fin"));

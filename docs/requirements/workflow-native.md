@@ -122,6 +122,8 @@ modu-server（单进程）
 - **表单分区（sections）**：`WfFormSpec` 新增 `sections`（id/title/fields），运行时校验拒绝重复分区 id / 引用不存在字段 /
   字段跨多个分区；表单设计器可增删分区并编辑标题与字段列表，预览按分区渲染、未分组字段落到"其他"；
   分区不影响 `validateFormData`（表单数据校验与分区正交）。
+- **版本切换（历史只读）**：头部版本下拉由 `GET definitions?key=` 填充；切到非最新 published 版本时禁用
+  保存/发布/弃用/归档/发起并标注"历史版本只读"（防止静默改写已发布版本体），切回最新版本恢复编辑。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
 - **实例面板（按定义反查 + 批量终止）**：`GET workflow/instances?definitionKey=...&status=...` 列表（状态 + businessKey），

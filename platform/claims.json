@@ -2693,6 +2693,18 @@
         "verify:docs"
       ],
       "note": "listDefinitions（key/version/status/name，支持 key 过滤）与 GET workflow/definitions；GET definitions/:key 支持 ?version=；设计器头部「打开定义」下拉载入并重置选中/运行态/回放 + fitView，保存后刷新清单；门禁 189 断言（清单/版本读取）；E2E 24 断言（选择载入）。"
+    },
+    {
+      "id": "L235",
+      "kind": "delivered",
+      "title": "设计器版本切换（历史版本只读保护）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "头部版本下拉由 GET definitions?key= 填充；切换非最新 published 版本时禁用 save/publish/deprecate/archive/run 并标注历史版本只读（防止静默改写已发布版本体），切回最新恢复；save 入口加 versionLocked 守卫；E2E 25 断言（导入 1.0.1 后切 1.0.0 只读、切回可编辑）；页面标记 loadVersionOptions。"
     }
   ]
 }

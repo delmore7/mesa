@@ -84,6 +84,7 @@
   <select class="mini" id="openDefinition" title="打开已有定义" style="max-width:220px">
     <option value="">打开定义…</option>
   </select>
+  <select class="mini" id="definitionVersion" title="切换版本（历史版本只读）" style="max-width:170px;display:none"></select>
   <span id="status"></span>
   <span class="spacer"></span>
   <button class="mini" id="zoomOut" title="缩小">−</button><span id="zoomLabel">100%</span><button class="mini" id="zoomIn" title="放大">+</button>
@@ -189,7 +190,7 @@ const readonly = params.get("readonly") === "1";
 const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
 const CARD_W = 150, CARD_H = 60, HEADER_H = 20;
 const NODE_LABEL = { start: "开始", end: "结束", approval: "审批", condition: "条件", parallel: "并行", join: "汇合", message: "消息", timer: "定时", integration: "集成", subprocess: "子流程", decision: "决策" };
-const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {}, replay: [] };
+const state = { def: null, selNode: null, selEdge: null, selNodes: new Set(), running: null, zoom: 1, panX: 0, panY: 0, runState: {}, replay: [], versionLocked: false };
 const history = { undo: [], redo: [] };
 let clipboard = null;
 let pendingSnapshot = null;
@@ -260,6 +261,41 @@ async function api(path, options) {
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };
 }
+async function loadVersionOptions() {
+  const select = $("definitionVersion");
+  const key = state.def?.key;
+  if (!key) { select.style.display = "none"; return; }
+  const result = await api(`/workflow/definitions?key=${encodeURIComponent(key)}`);
+  const rows = result.status === 200 ? result.body?.definitions ?? [] : [];
+  select.innerHTML = "";
+  for (const item of rows) {
+    const option = document.createElement("option");
+    option.value = item.version;
+    option.textContent = `${item.version}（${item.status}）`;
+    if (item.version === state.def.version) option.selected = true;
+    select.append(option);
+  }
+  select.style.display = rows.length > 0 ? "block" : "none";
+  select.onchange = async () => {
+    const loaded = await api(`/workflow/definitions/${encodeURIComponent(key)}?version=${encodeURIComponent(select.value)}`);
+    if (loaded.status !== 200 || !loaded.body?.definition) { log(`版本载入失败：${JSON.stringify(loaded.body?.error ?? loaded.body)}`, false); return; }
+    state.def = loaded.body.definition;
+    state.def.layout ??= { nodes: {} };
+    state.def.decisionTables ??= [];
+    const latestPublished = rows.find((item) => item.status === "published");
+    state.versionLocked = Boolean(latestPublished && latestPublished.version !== state.def.version);
+    for (const id of ["save", "publish", "deprecate", "archive", "run"]) {
+      const button = $(id);
+      if (button) button.disabled = state.versionLocked;
+    }
+    state.selNode = null; state.selEdge = null; state.selNodes.clear();
+    state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
+    $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}${state.versionLocked ? "（历史版本只读）" : ""}`;
+    persist(); render(); renderInspector(); fitView();
+    log(`已切换到版本 ${state.def.version}${state.versionLocked ? "（只读）" : ""}`, true);
+  };
+}
+
 async function loadDefinitionOptions() {
   const result = await api("/workflow/definitions");
   const select = $("openDefinition");
@@ -287,6 +323,7 @@ $("openDefinition").addEventListener("change", async (event) => {
   $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}`;
   persist(); render(); renderInspector(); fitView();
   log(`已打开 ${state.def.key}@${state.def.version}`, true);
+  void loadVersionOptions();
   setTimeout(() => { event.target.value = ""; }, 0);
 });
 
@@ -1107,6 +1144,10 @@ $("fileInput").addEventListener("change", async (event) => {
   event.target.value = "";
 });
 async function validateAndSave() {
+  if (state.versionLocked) {
+    log("历史版本只读：先切回最新已发布版本，或用「JSON 预览」复制后另存新版本", false);
+    return;
+  }
   const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: state.def }) });
   const issuesEl = $("issues");
   if (result.status === 200) {
@@ -1117,6 +1158,7 @@ async function validateAndSave() {
     log(`保存成功：${result.body.key}@${result.body.version}`, true);
     reportEvent("saved", { key: result.body.key, version: result.body.version, action: "save" });
     persist(); void loadDefinitionOptions();
+void loadVersionOptions(); void loadVersionOptions();
   } else {
     const message = String(result.body?.error?.message ?? result.body?.error ?? result.body ?? "校验失败");
     const parts = message.split(/[；;\n]/).filter(Boolean);
@@ -1310,6 +1352,7 @@ $("refresh").onclick = refreshInstance;
 await loadDef();
 fitView();
 void loadDefinitionOptions();
+void loadVersionOptions();
 // 作为 PageSpec 物料（FlowDesigner/Embed）嵌入时：上报 ready 与高度（与 embedHost 协议一致，无凭据）
 if (window.parent !== window) {
   window.parent.postMessage({ type: "oct-modu-embed:ready" }, "*");
