@@ -1504,7 +1504,7 @@ export async function terminateInstance(
 /** 待办聚合（N10）：跨实例查询任务（待办中心/应用侧"我的待办"） */
 export async function listTasks(
   db: SqlDatabase,
-  options: { assignee?: string; status?: string; definitionKey?: string; limit?: number } = {},
+  options: { assignee?: string; status?: string; definitionKey?: string; limit?: number; offset?: number } = {},
 ): Promise<Array<{ id: string; instance_id: string; node_id: string; name: string; assignee: string; status: string; business_key: string; definition_key: string }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
@@ -1525,11 +1525,14 @@ export async function listTasks(
     conditions.push(`t.status = 'pending'`);
   }
   params.push(Math.min(Math.max(options.limit ?? 100, 1), 200));
+  const limitParam = params.length;
+  params.push(Math.max(options.offset ?? 0, 0));
+  const offsetParam = params.length;
   const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
   const result = await db.query<{ id: string; instance_id: string; node_id: string; name: string; assignee: string; status: string; business_key: string; definition_key: string }>(
     `select t.id, t.instance_id, t.node_id, t.name, t.assignee, t.status, i.business_key, i.definition_key
      from modu_rt.wf_tasks t join modu_rt.wf_instances i on i.id = t.instance_id
-     ${where} order by t.created_at desc limit $${params.length}`,
+     ${where} order by t.created_at desc limit $${limitParam} offset $${offsetParam}`,
     params,
   );
   return result.rows;

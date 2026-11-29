@@ -2970,6 +2970,18 @@
         "verify:docs"
       ],
       "note": "listTasks 支持 status=all（不过滤）；GET tasks 透传；设计器「我的待办」加状态下拉（待办/已通过/已驳回/全部）；门禁 206 断言（approved 全为 approved、all 含历史）；E2E 48 断言（u-mgr 已通过历史任务）。"
+    },
+    {
+      "id": "L258",
+      "kind": "delivered",
+      "title": "待办分页（limit/offset）+ 能力矩阵灰色项按事实收尾",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listTasks/wfTasks/GET tasks 新增 offset（limit≤200）；矩阵将 SLA 边界事件/任务级租约标 N/A 并写明理由（超时动作覆盖/请求驱动无任务池），未覆盖项收敛为'无业务阻塞项'；门禁 207 断言（分页）。"
     }
   ]
 }

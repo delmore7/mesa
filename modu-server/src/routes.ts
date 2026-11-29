@@ -970,6 +970,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     const query = request.query ?? {};
     const limit = query.limit ? Number(query.limit) : undefined;
+    const offset = query.offset ? Number(query.offset) : undefined;
     return reply.send({
       ok: true,
       tasks: await service.wfTasks({
@@ -977,6 +978,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
         ...(query.status ? { status: query.status } : {}),
         ...(query.definitionKey ? { definitionKey: query.definitionKey } : {}),
         ...(limit && Number.isFinite(limit) ? { limit } : {}),
+        ...(offset && Number.isFinite(offset) ? { offset } : {}),
       }),
     });
   });

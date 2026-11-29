@@ -49,10 +49,10 @@
 | 审批节点超时（remind/escalate/autoApprove/autoReject） | ✅ N5 | — |
 | 业务日历（跳过周末） | ✅ N5 | 假日表（租户覆盖）❌ |
 | 死信记录 + 重投 | ✅ N8d/N8g（`wf_dead_letters` + `admin/dead-letters/:id/requeue`） | — |
-| worker 单活 / 定时行原子领取 | ✅ N8g（跟随平台调度 leader + waiting→active 原子更新） | 任务级僵死租约回收 ❌ |
+| worker 单活 / 定时行原子领取 | ✅ N8g（跟随平台调度 leader + waiting→active 原子更新） | 任务级僵死租约：**N/A**——本运行时是请求驱动（无后台 worker 领取任务池），定时/触发 worker 已按调度 leader 单活；若未来引入任务池再立项 |
 | 定时触发 / 入站 Webhook 触发 | ✅ N8d/N8g（声明制、幂等、**条件过滤** MBEL） | — |
 | 消息 / 信号事件（按 businessKey 路由） | ✅ N4b（消息节点 + 投递） | 按 businessKey 全局路由 ❌ N8 |
-| 中间定时等待 | ✅ N8c（`timer` 节点 + runTimers 唤醒） | SLA 边界事件 ❌ N8d |
+| 中间定时等待 | ✅ N8c（`timer` 节点 + runTimers 唤醒） | SLA 边界事件：**N/A**——审批节点超时四动作（N5）已覆盖常规 SLA 语义；引擎的边界事件是图模型扩展，无业务需求不引入 |
 
 ## E. 数据与决策
 
@@ -84,5 +84,6 @@
 - **原生已覆盖**：日常审批主路径（串/条件/并行/汇合/回退/会签/加签/子流程/消息/超时/集成/表单/字段权限/版本/迁移/归档/管理）。
 - **部署面**：`MODU_WORKFLOW_NATIVE=1`（kind 声明 `flow-engine/native` 驱动）即可**不部署引擎独立服务**；
   引擎树（`workflow-server/`）保留为对照神谕与回滚形态，不参与运行。
-- **未覆盖项**（上表 ❌）：SLA 边界事件（中间定时等待已覆盖常规超时）；其余 A–G 主路径已由 N1–N8g 覆盖。
+- **未覆盖项**：无业务阻塞项。两处灰色项已按事实标 N/A（SLA 边界事件 = 超时动作覆盖；任务级租约 = 请求驱动模型无任务池）；
+  复杂 DMN 语义（多输出列/优先级表/决策依赖图）未做——决策表已覆盖 first/unique 与 MBEL 输出表达式，需要时再立项。
   在有 ❌ 项之前，若项目需要这些能力，仍可回退到引擎服务部署（vended 树在仓）。

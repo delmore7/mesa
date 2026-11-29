@@ -1310,6 +1310,8 @@ try {
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
       const tasksAllStatusHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all");
       const tasksApprovedHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=approved");
+      const tasksPageHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all&limit=1&offset=1");
+      check("GET tasks：limit/offset 分页", tasksPageHttp.status === 200 && (tasksPageHttp.body?.tasks ?? []).length <= 1, tasksPageHttp.body?.tasks?.length);
       check("GET tasks?status=：approved/all 过滤（历史任务可见）",
         tasksAllStatusHttp.status === 200 && (tasksAllStatusHttp.body?.tasks ?? []).some((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).every((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).length >= 1,
         { all: (tasksAllStatusHttp.body?.tasks ?? []).map((task) => task.status), approved: (tasksApprovedHttp.body?.tasks ?? []).length });

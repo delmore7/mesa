@@ -157,6 +157,7 @@ modu-server（单进程）
   （新流程复用旧流程的起点），保存后切换为副本并刷新清单。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
+- **待办分页**：`GET workflow/tasks` 支持 `limit`（≤200）/`offset`，供待办中心分页拉取。
 - **待办聚合 API**：`GET workflow/tasks?assignee=&status=&limit=`（跨实例 join，返回 businessKey/definitionKey；
   缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费；设计器实例面板「我的待办」
   按钮消费该端点（可填待办人查看他人待办、可按"当前定义"过滤、可选状态 pending/approved/rejected/all；
