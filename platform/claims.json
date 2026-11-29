@@ -2874,6 +2874,18 @@
         "verify:docs"
       ],
       "note": "流程设计器「表单设计」新窗口打开 form 设计器（pathname process→form + ?def=&version=）；表单页读取 defParam 自动填 key/版本并触发载入；门禁页面标记（process: openFormDesigner；form: defParam）；E2E 41 断言（popup URL 携带 def=contract-e2e 且自动载入成功）。"
+    },
+    {
+      "id": "L250",
+      "kind": "delivered",
+      "title": "表单设计器反向跳转流程设计器（双向上下文）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "表单设计器加「流程设计」按钮：以当前 defKey/defVersion 打开 process 设计器（pathname form→process + def/version），缺 key 时提示先载入；门禁 form 页面标记 openProcessDesigner；E2E 42 断言（反向 popup URL 含 /designers/process 与 def=contract-e2e）。"
     }
   ]
 }

@@ -65,6 +65,7 @@
     <label>版本 <input id="defVersion" value="1.0.0"></label>
     <button class="primary" id="save">保存到定义</button>
     <button id="load">从定义载入</button>
+    <button id="openProcessDesigner" title="打开该定义的流程设计器">流程设计</button>
     <label>预览节点视角 <select id="nodeView" style="width:170px"><option value="">默认（无约束）</option></select></label>
   </div>
   <div id="issues"></div>
@@ -352,6 +353,16 @@ document.getElementById("load").addEventListener("click", async () => {
   renderNodeView();
   if (definition.formSpec) { spec = definition.formSpec; persist(); render(); }
   showIssues([`已载入定义${definition.key}@${definition.version}${definition.formSpec ? "" : "（该定义尚无 formSpec）"}`]);
+});
+document.getElementById("openProcessDesigner").addEventListener("click", () => {
+  const key = document.getElementById("defKey").value.trim();
+  if (!key) { showIssues(["先填定义 key（或从定义载入）再打开流程设计器"]); return; }
+  const version = document.getElementById("defVersion").value.trim();
+  const url = new URL(location.href);
+  url.pathname = url.pathname.replace(/form$/, "process");
+  url.searchParams.set("def", key);
+  if (version) url.searchParams.set("version", version);
+  window.open(url.toString(), "_blank");
 });
 document.getElementById("save").addEventListener("click", async () => {
   const key = document.getElementById("defKey").value.trim();

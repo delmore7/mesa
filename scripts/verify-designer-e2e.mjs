@@ -279,6 +279,15 @@ try {
   await formPopup.waitForTimeout(900);
   const popupIssues = await formPopup.locator("#issues").innerText();
   check("表单设计器跳转：URL 携带 def 并自动载入", popupUrl.includes("def=contract-e2e") && popupUrl.includes("/designers/form") && popupIssues.includes("已载入定义"), { popupUrl, popupIssues: popupIssues.slice(0, 120) });
+  // 反向跳回流程设计器
+  const [processPopup] = await Promise.all([
+    formPopup.waitForEvent("popup"),
+    formPopup.locator("#openProcessDesigner").click(),
+  ]);
+  await processPopup.waitForLoadState("networkidle");
+  const processUrl = processPopup.url();
+  check("表单设计器反向跳转：URL 携带 def 回到流程设计器", processUrl.includes("/designers/process") && processUrl.includes("def=contract-e2e"), processUrl);
+  await processPopup.close();
   await formPopup.close();
 
   // ---- 导出 JSON / 另存为新定义 ----
