@@ -365,6 +365,21 @@ try {
   const engineNodeCount = await page.locator("[data-node]").count();
   const engineMeta = await page.locator("#defMeta").innerText();
   check("导入引擎定义：映射并载入画布（未保存提示）", engineLog.includes("已导入引擎定义 engine-imported@1.0.0") && engineNodeCount === 3 && engineMeta.includes("未保存"), { engineLog: engineLog.slice(0, 200), engineNodeCount, engineMeta });
+  // 流程设置：发起角色 + 禁止撤回 + 业务日历 → 保存落库
+  await page.locator("#openSettings").click();
+  await page.waitForTimeout(200);
+  await page.locator("#settingsInitiatorRoles").fill("fin, manager");
+  await page.locator("#settingsAllowWithdraw").uncheck();
+  await page.locator("#settingsBusinessCalendar").check();
+  await page.locator("#settingsApply").click();
+  await page.waitForTimeout(400);
+  await page.locator("#save").click();
+  await page.waitForTimeout(1000);
+  const settingsDef = await call("GET", "/api/app/wf-native/workflow/definitions/engine-imported");
+  const savedSettings = settingsDef.body?.definition?.settings;
+  check("流程设置：发起角色/禁止撤回/业务日历保存并落库",
+    JSON.stringify(savedSettings?.initiatorRoles) === '["fin","manager"]' && savedSettings?.allowWithdraw === false && savedSettings?.businessCalendar === true,
+    savedSettings);
 
   await formPopup.close();
 

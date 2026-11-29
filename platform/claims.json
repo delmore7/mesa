@@ -3054,6 +3054,18 @@
         "verify:docs"
       ],
       "note": "settings.allowWithdraw 布尔校验、withdrawPolicy 仅 always；withdrawInstance 读定义记录，allowWithdraw=false → WF_WITHDRAW_DISABLED；引擎导入映射两者（未知 policy 告警丢弃），expense 不再产生 settings.* 告警；门禁 218 断言（撤回被拒 + 非法 policy 校验拒绝 + expense 映射）。"
+    },
+    {
+      "id": "L265",
+      "kind": "delivered",
+      "title": "设计器流程设置面板（发起角色/撤回/业务日历）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "头部「流程设置」弹窗：initiatorRoles 逗号文本、allowWithdraw 复选框（勾选=缺省删除字段）、businessCalendar；应用后写 state.def.settings、persist + 实时校验，保存落库；门禁页面标记 settingsModal；E2E 50 断言（engine-imported 保存后 API settings 断言）。"
     }
   ]
 }

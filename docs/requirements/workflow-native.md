@@ -168,6 +168,8 @@ modu-server（单进程）
   「导入引擎定义」选 JSON 文件 → 调该端点 → 映射结果载入画布（标注"未保存"，提示逐条进日志，保存后落库）。
 - **发起人角色限制**：`settings.initiatorRoles`（引擎 initiatorRoles 映射）——非空时发起需发起人角色码命中
   （IAM 快照查询；`system:*` 不受限），否则 `WF_INITIATOR_FORBIDDEN`。
+- **流程设置面板**：设计器「流程设置」编辑发起角色（initiatorRoles）、允许撤回（allowWithdraw）、业务日历
+  （businessCalendar），应用后触发实时校验、保存落库。
 - **撤回开关**：`settings.allowWithdraw`（引擎同名字段映射，缺省允许）——为 false 时发起人撤回被拒
   （`WF_WITHDRAW_DISABLED`）；`withdrawPolicy` 当前仅支持 `always`（其它值校验拒绝）。
 - **待办分页**：`GET workflow/tasks` 支持 `limit`（≤200）/`offset`，供待办中心分页拉取。

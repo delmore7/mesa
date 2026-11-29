@@ -111,6 +111,7 @@
   <button id="saveTemplate" title="把当前定义存为项目模板（.modu/workflow-templates）">存为模板</button>
   <button class="primary" id="newFromTemplate">新建流程</button>
   <button id="openFormDesigner" title="打开该定义的表单设计器">表单设计</button>
+  <button id="openSettings" title="流程级设置（发起角色/撤回/业务日历）">流程设置</button>
   <button id="loadJson">加载 JSON</button>
   <button id="importEngine" title="导入 vendored 引擎定义（自动映射为原生定义）">导入引擎定义</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
@@ -204,6 +205,28 @@
   </section>
 </main>
 <div id="modal"><div class="card"><div class="head"><strong>定义 JSON</strong><button class="mini" id="modalClose">关闭</button></div><pre id="modalBody"></pre></div></div>
+<div id="settingsModal" style="position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:70">
+  <div style="background:#fff;border-radius:12px;width:min(520px,92vw);display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)">
+      <strong style="flex:1">流程设置</strong>
+      <button class="mini" id="settingsClose">关闭</button>
+    </div>
+    <div style="padding:14px;display:grid;gap:10px">
+      <label class="hint">发起角色（逗号分隔角色码；留空=不限制）<br>
+        <input class="mini" id="settingsInitiatorRoles" style="width:100%" placeholder="如 finance, manager">
+      </label>
+      <label class="hint" style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="settingsAllowWithdraw"> 允许发起人撤回实例
+      </label>
+      <label class="hint" style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="settingsBusinessCalendar"> 超时按业务日历（跳过非工作日）
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="primary" id="settingsApply">应用</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="templateModal" style="position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:70">
   <div style="background:#fff;border-radius:12px;width:min(720px,92vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden">
     <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)">
@@ -548,6 +571,25 @@ async function renderTemplates() {
   }
 }
 $("newFromTemplate").onclick = async () => { $("templateModal").style.display = "flex"; await renderTemplates(); };
+$("openSettings").onclick = () => {
+  const settings = state.def?.settings ?? {};
+  $("settingsInitiatorRoles").value = Array.isArray(settings.initiatorRoles) ? settings.initiatorRoles.join(",") : "";
+  $("settingsAllowWithdraw").checked = settings.allowWithdraw !== false;
+  $("settingsBusinessCalendar").checked = settings.businessCalendar === true;
+  $("settingsModal").style.display = "flex";
+};
+$("settingsClose").onclick = () => { $("settingsModal").style.display = "none"; };
+$("settingsApply").onclick = () => {
+  const roles = $("settingsInitiatorRoles").value.split(",").map((role) => role.trim()).filter(Boolean);
+  const settings = { ...(state.def.settings ?? {}) };
+  if (roles.length > 0) settings.initiatorRoles = roles; else delete settings.initiatorRoles;
+  if ($("settingsAllowWithdraw").checked) delete settings.allowWithdraw; else settings.allowWithdraw = false;
+  if ($("settingsBusinessCalendar").checked) settings.businessCalendar = true; else delete settings.businessCalendar;
+  if (Object.keys(settings).length > 0) state.def.settings = settings; else delete state.def.settings;
+  $("settingsModal").style.display = "none";
+  persist(); void runLiveValidate();
+  log("流程设置已更新（保存后落库）", true);
+};
 $("openFormDesigner").onclick = () => {
   const url = new URL(location.href);
   url.pathname = url.pathname.replace(/process$/, "form");
