@@ -809,6 +809,19 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     return reply.send({ ok: true, templates: await service.wfListTemplates() });
   });
+  const wfTemplateDelete = (service: CommandService): any => (async (
+    request: { params: { key: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfDeleteTemplate(request.params.key)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfTemplateSave = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definition?: unknown; overwrite?: boolean } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1233,7 +1246,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
-    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfTemplatesList, wfTemplateSave,
+    wfDesignerAsset, wfDefinitionsList, wfDefinitionValidate, wfTemplatesList, wfTemplateSave, wfTemplateDelete,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

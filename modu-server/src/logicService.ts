@@ -5,7 +5,7 @@
  * 接 IAM 后换成 casbin enforce）。铁律 2：写库只发生在 modu 自有库（PGlite）。
  * 集成调用：唯一的真实外部 I/O 通道（§3.4.10），凭据只存引用名、由本进程 env 解析。
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { appDataDirOf } from "./backup.ts";
@@ -865,6 +865,16 @@ export class CommandService {
 `);
     renameSync(tmp, file);
     return { file: `.modu/workflow-templates/${def.key}.json` };
+  }
+
+  /** 删除项目模板（N9：仅项目模板目录内、key 白名单） */
+  async wfDeleteTemplate(key: string): Promise<{ deleted: boolean }> {
+    if (!this.projectDir) throw new WfNativeError("WF_PROJECT_MISSING", "当前服务没有项目目录，无法删除模板");
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(key)) throw new WfNativeError("WF_INPUT_INVALID", `模板 key 非法：${key}`);
+    const file = path.join(this.projectDir, ".modu", "workflow-templates", `${key}.json`);
+    if (!existsSync(file)) throw new WfNativeError("WF_TEMPLATE_MISSING", `模板不存在：${key}.json`);
+    unlinkSync(file);
+    return { deleted: true };
   }
 
   /** 纯校验（N9：POST definitions/validate，不落库；CI/工具链/设计器「验证」共用） */

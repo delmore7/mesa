@@ -151,7 +151,8 @@ modu-server（单进程）
 - **模板新建**：头部「新建流程」提供 3 个内置模板（费用审批/请假审批/合同会签——后者演示并行+汇合），
   另加载**项目模板** `.modu/workflow-templates/*.json`（团队共享；坏文件就地报错不入卡）；选择后填新 key 即保存并载入，
   画布自动分层布局。设计器「存为模板」把当前定义快照写入该目录（`POST workflow/templates`，已存在需 overwrite；
-  定义先过校验、文件名按 key 白名单、原子写）。
+  定义先过校验、文件名按 key 白名单、原子写）；项目模板卡片支持删除（`DELETE workflow/templates/:key`，key 白名单、
+  缺失报 `WF_TEMPLATE_MISSING`）。
 - **导出 / 另存**：头部「导出 JSON」下载 `<key>@<version>.json`；「另存为新定义」把当前定义复制成新 key/版本
   （新流程复用旧流程的起点），保存后切换为副本并刷新清单。
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；

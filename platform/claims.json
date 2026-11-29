@@ -2910,6 +2910,18 @@
         "verify:docs"
       ],
       "note": "wfSaveTemplate：定义先过 validateDefinition（失败带 problems）、key 作文件名白名单、目录 mkdir、存在需 overwrite（WF_TEMPLATE_EXISTS）、原子写（tmp+rename）；POST workflow/templates（define 权限）；设计器「存为模板」按钮；门禁 201 断言（保存+重复 422+读回）；E2E 44 断言（contract-e2e 落为项目模板）。"
+    },
+    {
+      "id": "L253",
+      "kind": "delivered",
+      "title": "项目模板删除（DELETE workflow/templates/:key + 模板卡片删除）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "wfDeleteTemplate：key 白名单、仅项目模板目录、缺失 WF_TEMPLATE_MISSING；DELETE workflow/templates/:key（define 权限）；设计器项目模板卡片右上'删除'（confirm 后重渲染）；门禁 202 断言（删除成功+再删缺失+目录不含）；E2E 45 断言（卡片删除后目录不含 e2e-template）。"
     }
   ]
 }

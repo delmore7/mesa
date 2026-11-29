@@ -287,6 +287,19 @@ try {
   const projectTemplates = await call("GET", "/api/app/wf-native/workflow/templates");
   const savedTemplate = (projectTemplates.body?.templates ?? []).find((item) => item.key === "contract-e2e");
   check("存为模板：当前定义写入 .modu/workflow-templates 并读回", savedTemplate?.definition?.nodes?.some((node) => node.type === "parallel"), savedTemplate?.file);
+  // 删除该模板：重新打开模板弹窗 → 卡片上的"删除"→ 确认 → 模板目录不再包含
+  const deleteAnswers = ["yes"];
+  const onDeleteDialog = async (dialog) => { await dialog.accept(deleteAnswers.length > 0 ? "确认" : ""); };
+  page.on("dialog", onDeleteDialog);
+  await page.locator("#newFromTemplate").click();
+  await page.waitForTimeout(700);
+  const projectCard = page.locator("#templateList button").filter({ hasText: "E2E 项目模板" }).first();
+  await projectCard.locator("span", { hasText: "删除" }).click();
+  await page.waitForTimeout(700);
+  page.off("dialog", onDeleteDialog);
+  const templatesAfterDelete = await call("GET", "/api/app/wf-native/workflow/templates");
+  check("删除项目模板：卡片删除后目录不再包含", !(templatesAfterDelete.body?.templates ?? []).some((item) => item.key === "e2e-template"), (templatesAfterDelete.body?.templates ?? []).map((item) => item.key));
+  await page.locator("#templateClose").click();
 
   // ---- 表单设计器跳转（携带 def 上下文并自动载入） ----
   const [formPopup] = await Promise.all([

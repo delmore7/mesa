@@ -444,7 +444,7 @@ async function loadProjectTemplates() {
   const result = await api("/workflow/templates");
   return result.status === 200 ? (result.body?.templates ?? []) : [];
 }
-function renderTemplateCard(list, template, definition) {
+function renderTemplateCard(list, template, definition, deletableKey) {
   const card = document.createElement("button");
   card.className = "mini";
   card.style.cssText = "text-align:left;padding:12px;border-color:var(--line)";
@@ -455,6 +455,21 @@ function renderTemplateCard(list, template, definition) {
   desc.className = "hint";
   desc.textContent = template.description;
   card.append(title, desc);
+  card.style.position = "relative";
+  if (deletableKey) {
+    const del = document.createElement("span");
+    del.textContent = "删除";
+    del.style.cssText = "position:absolute;top:6px;right:8px;font-size:11px;color:var(--bad);cursor:pointer";
+    del.onclick = async (event) => {
+      event.stopPropagation();
+      if (!confirm(`删除项目模板 ${deletableKey}.json？`)) return;
+      const result = await api(`/workflow/templates/${encodeURIComponent(deletableKey)}`, { method: "DELETE" });
+      if (result.status !== 200) { log(`删除模板失败：${JSON.stringify(result.body?.error ?? result.body)}`, false); return; }
+      log(`已删除模板 ${deletableKey}`, true);
+      await renderTemplates();
+    };
+    card.append(del);
+  }
   card.onclick = async () => {
     const def = JSON.parse(JSON.stringify(definition));
     const key = prompt("新流程 key", def.key);
@@ -514,7 +529,7 @@ async function renderTemplates() {
       renderTemplateCard(list, {
         title: item.name || item.key || item.file,
         description: `项目模板 · ${item.file}（${item.key ?? "?"}@${item.version ?? "?"}）`,
-      }, item.definition);
+      }, item.definition, item.key);
     }
   }
 }
