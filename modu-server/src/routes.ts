@@ -826,6 +826,19 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfMessage = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { message?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfMessage(guard.actor!, { instanceId: request.params.id, message: request.body?.message })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfStart = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -929,6 +942,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
+    wfMessage,
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),

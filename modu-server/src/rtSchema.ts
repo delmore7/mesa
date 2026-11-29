@@ -31,6 +31,23 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
     sql: `do $rt$ begin if to_regclass('public.modu_audit_log') is not null and exists (select 1 from information_schema.schemata where schema_name = 'modu_app') then execute 'create or replace view modu_app.v_audit_trail as select id, at, command, actor, status, trace_id, input_summary from modu_audit_log'; execute 'create or replace function modu_rt.reject_view_write() returns trigger language plpgsql as $fn$ begin raise exception ''跨段只读视图（B1 段白名单）：% 不可写'', tg_table_name; end $fn$'; execute 'drop trigger if exists v_audit_trail_readonly on modu_app.v_audit_trail'; execute 'create trigger v_audit_trail_readonly instead of insert or update or delete on modu_app.v_audit_trail for each row execute function modu_rt.reject_view_write()'; end if; end $rt$`,
   },
   {
+    version: 5,
+    // N4b：多活跃节点（并行分支 / 消息等待）
+    sql: `alter table modu_rt.wf_tasks add column if not exists branch_id text;
+    create table if not exists modu_rt.wf_active_nodes (
+      id text primary key,
+      instance_id text not null,
+      node_id text not null,
+      branch_id text not null,
+      parent_branch_id text,
+      siblings int not null default 1,
+      status text not null default 'active',
+      payload jsonb not null default '{}'::jsonb,
+      created_at timestamptz not null default now()
+    );
+    create index if not exists wf_active_nodes_instance_idx on modu_rt.wf_active_nodes (instance_id, status);`,
+  },
+  {
     version: 4,
     // N4：回退轮次 + 顺序会签索引
     sql: `alter table modu_rt.wf_instances add column if not exists round int not null default 1;

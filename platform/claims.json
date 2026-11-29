@@ -2333,6 +2333,18 @@
         "verify:docs"
       ],
       "note": "rejectTargets（校验 INVALID_REJECT_TARGET + 回退轮次 round + instance.returned 事件 + 目标节点重建待办）；sequence 顺序会签（waiting→pending 逐位激活）；addSignatory/removeSignatory（服务方法 + HTTP 端点）；rt v4（round/sequence_index）；门禁 55 断言。N4b（并行/子流程/消息）待开工。"
+    },
+    {
+      "id": "L205",
+      "kind": "delivered",
+      "title": "原生工作流 N4b：并行分支/汇合（all/any）+ 消息等待节点",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "多活跃节点模型：rt v5 wf_active_nodes（branch_id/parent_branch_id/siblings/status）+ wf_tasks.branch_id；并行 fork、join all/any（any 取消兄弟分支）、消息节点等待 + POST instances/:id/messages 唤醒；校验 INVALID_PARALLEL/INVALID_JOIN；门禁 65 断言。子流程/嵌套并行 = N4c。"
     }
   ]
 }

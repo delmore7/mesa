@@ -35,7 +35,7 @@ export type WfAssignee =
 
 export interface WfNode {
   id: string;
-  type: "start" | "approval" | "condition" | "end";
+  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "end";
   name: string;
   config?: {
     assignees?: WfAssignee[];
@@ -44,6 +44,8 @@ export interface WfNode {
     sequence?: boolean;
     /** 回退目标（驳回时允许退回的审批节点 id；缺省 = 终止实例） */
     rejectTargets?: string[];
+    /** join 节点：all = 等待全部分支（缺省）/ any = 任一支到达即合流（取消其余分支） */
+    joinMode?: "all" | "any";
   };
 }
 
@@ -87,7 +89,7 @@ export interface WfProblem {
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
 export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
 export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
-const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "end"]);
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "end"]);
 
 /** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
  *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
@@ -114,6 +116,14 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
     }
     if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0)) {
       push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees`);
+    }
+    if (node?.type === "parallel") {
+      const out = edges.filter((edge) => edge.source === node.id).length;
+      if (out < 2) push("INVALID_PARALLEL", `并行节点 ${node.id} 至少需要两条出边（当前 ${out}）`);
+    }
+    if (node?.type === "join") {
+      const inbound = edges.filter((edge) => edge.target === node.id).length;
+      if (inbound < 1) push("INVALID_JOIN", `汇合节点 ${node.id} 缺少入边`);
     }
     if (Array.isArray(node?.config?.rejectTargets)) {
       for (const target of node.config!.rejectTargets!) {
@@ -290,86 +300,219 @@ interface InstanceRow {
 }
 
 /** 从某节点推进：start/condition 选边，approval 建任务，end 完成。返回「已进入」的节点。 */
-async function advanceFrom(
+interface BranchState {
+  branchId: string;
+  parentBranchId: string | null;
+  siblings: number;
+}
+
+interface BranchRow {
+  id: string;
+  instance_id: string;
+  node_id: string;
+  branch_id: string;
+  parent_branch_id: string | null;
+  siblings: number;
+  status: string;
+}
+
+async function insertBranch(db: SqlDatabase, instanceId: string, state: { nodeId: string; branch: BranchState; status: string }): Promise<void> {
+  await db.query(
+    `insert into modu_rt.wf_active_nodes (id, instance_id, node_id, branch_id, parent_branch_id, siblings, status) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [randomUUID(), instanceId, state.nodeId, state.branch.branchId, state.branch.parentBranchId, state.branch.siblings, state.status],
+  );
+}
+
+async function updateBranch(db: SqlDatabase, instanceId: string, branchId: string, patch: { nodeId?: string; status?: string }): Promise<void> {
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (patch.nodeId !== undefined) {
+    params.push(patch.nodeId);
+    sets.push(`node_id = $${params.length}`);
+  }
+  if (patch.status !== undefined) {
+    params.push(patch.status);
+    sets.push(`status = $${params.length}`);
+  }
+  if (sets.length === 0) return;
+  params.push(instanceId);
+  params.push(branchId);
+  await db.query(`update modu_rt.wf_active_nodes set ${sets.join(", ")} where instance_id = $${params.length - 1} and branch_id = $${params.length}`, params);
+}
+
+async function findBranch(db: SqlDatabase, instanceId: string, branchId: string): Promise<BranchRow | undefined> {
+  const result = await db.query<BranchRow>(
+    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status from modu_rt.wf_active_nodes where instance_id = $1 and branch_id = $2 limit 1`,
+    [instanceId, branchId],
+  );
+  return result.rows[0];
+}
+
+async function liveBranchCount(db: SqlDatabase, instanceId: string): Promise<number> {
+  const result = await db.query<{ count: number }>(
+    `select count(*)::int as count from modu_rt.wf_active_nodes where instance_id = $1 and status in ('active','waiting','joined')`,
+    [instanceId],
+  );
+  return result.rows[0]?.count ?? 0;
+}
+
+async function joinedCount(db: SqlDatabase, instanceId: string, parentBranchId: string): Promise<number> {
+  const result = await db.query<{ count: number }>(
+    `select count(*)::int as count from modu_rt.wf_active_nodes where instance_id = $1 and parent_branch_id = $2 and status = 'joined'`,
+    [instanceId, parentBranchId],
+  );
+  return result.rows[0]?.count ?? 0;
+}
+
+function pickEdge(def: WfDefinition, fromNodeId: string, instance: InstanceRow): WfEdge {
+  const outgoing = def.edges.filter((edge) => edge.source === fromNodeId);
+  for (const edge of outgoing) {
+    if (edge.isDefault) continue;
+    if (edge.condition && !evalCondition(edge.condition, { form: instance.data, initiator: instance.initiator })) continue;
+    return edge;
+  }
+  const fallback = outgoing.find((edge) => edge.isDefault);
+  if (!fallback) throw new WfNativeError("WF_NODE_DEAD_END", `节点 ${fromNodeId} 没有可走的出边（条件不满足且无 default）`);
+  return fallback;
+}
+
+async function completeInstance(db: SqlDatabase, instance: InstanceRow, nodeId: string): Promise<void> {
+  await recordEvent(db, instance.id, "instance.completed", { node: nodeId });
+  await setInstance(db, instance.id, { status: "completed", current_node: null });
+}
+
+/** 进入节点（N4b：start/condition/approval/parallel/join/message/end 的分支感知执行） */
+async function enterNode(
+  db: SqlDatabase,
+  instance: InstanceRow,
+  def: WfDefinition,
+  nodeId: string,
+  resolver: AssigneeResolver,
+  branch?: BranchState,
+  opts: { returned?: boolean } = {},
+): Promise<void> {
+  const nodeById = new Map(def.nodes.map((item) => [item.id, item]));
+  const node = nodeById.get(nodeId);
+  if (!node) throw new WfNativeError("WF_EDGE_TARGET", `节点不存在：${nodeId}`);
+  await recordEvent(db, instance.id, "instance.node.entered", { node: node.id, type: node.type, ...(opts.returned ? { returned: true } : {}) });
+  if (opts.returned) {
+    await setInstance(db, instance.id, { current_node: node.id });
+  }
+  switch (node.type) {
+    case "start":
+    case "condition": {
+      await setInstance(db, instance.id, { current_node: node.id });
+      const edge = pickEdge(def, node.id, instance);
+      await enterNode(db, instance, def, edge.target, resolver, branch);
+      return;
+    }
+    case "parallel": {
+      const outgoing = def.edges.filter((edge) => edge.source === node.id);
+      const eligible: WfEdge[] = [];
+      for (const edge of outgoing) {
+        if (edge.isDefault) continue;
+        if (edge.condition && !evalCondition(edge.condition, { form: instance.data, initiator: instance.initiator })) continue;
+        eligible.push(edge);
+      }
+      if (eligible.length === 0) {
+        const fallback = outgoing.find((edge) => edge.isDefault);
+        if (fallback) eligible.push(fallback);
+      }
+      if (eligible.length === 0) throw new WfNativeError("WF_NODE_DEAD_END", `并行节点 ${node.id} 没有激活的分支`);
+      await setInstance(db, instance.id, { current_node: node.id });
+      await recordEvent(db, instance.id, "instance.parallel.forked", { node: node.id, branches: eligible.length });
+      for (const edge of eligible) {
+        const childBranch: BranchState = { branchId: randomUUID(), parentBranchId: node.id, siblings: eligible.length };
+        await insertBranch(db, instance.id, { nodeId: edge.target, branch: childBranch, status: "active" });
+        await enterNode(db, instance, def, edge.target, resolver, childBranch);
+      }
+      return;
+    }
+    case "join": {
+      if (!branch) throw new WfNativeError("WF_JOIN_ORPHAN", `汇合节点 ${node.id} 没有分支上下文`);
+      const parent = branch.parentBranchId;
+      await updateBranch(db, instance.id, branch.branchId, { nodeId: node.id, status: "joined" });
+      const joined = parent ? await joinedCount(db, instance.id, parent) : 1;
+      const mode = node.config?.joinMode ?? "all";
+      if (mode === "all" && joined < branch.siblings) {
+        await recordEvent(db, instance.id, "instance.join.waiting", { node: node.id, joined, siblings: branch.siblings });
+        return;
+      }
+      if (mode === "any") {
+        await db.query(
+          `update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and branch_id is not null and branch_id <> $2 and status in ('pending','waiting')`,
+          [instance.id, branch.branchId],
+        );
+        await db.query(
+          `update modu_rt.wf_active_nodes set status = 'cancelled' where instance_id = $1 and parent_branch_id = $2 and branch_id <> $3`,
+          [instance.id, parent, branch.branchId],
+        );
+      }
+      await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1 and (parent_branch_id = $2 or branch_id = $3)`, [instance.id, parent, branch.branchId]);
+      await recordEvent(db, instance.id, "instance.join.merged", { node: node.id, mode });
+      const merged: BranchState = { branchId: branch.branchId, parentBranchId: null, siblings: 1 };
+      const edge = pickEdge(def, node.id, instance);
+      await enterNode(db, instance, def, edge.target, resolver, merged);
+      return;
+    }
+    case "message": {
+      // 单路径进入消息节点时自建分支上下文（等待可被消息投递唤醒）
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
+      else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
+      await setInstance(db, instance.id, { current_node: node.id });
+      await recordEvent(db, instance.id, "instance.message.waiting", { node: node.id });
+      return;
+    }
+    case "approval": {
+      const resolved: string[] = [];
+      for (const assignee of node.config?.assignees ?? []) {
+        resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
+      }
+      if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${node.id} 没有解析出任何审批人`);
+      const mode = node.config?.mode ?? "any";
+      const sequence = node.config?.sequence === true;
+      let index = 0;
+      for (const assignee of resolved) {
+        const status = sequence && index > 0 ? "waiting" : "pending";
+        await db.query(
+          `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index, branch_id) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [randomUUID(), instance.id, node.id, node.name, assignee, status, index, branch?.branchId ?? null],
+        );
+        index += 1;
+      }
+      if (branch) await updateBranch(db, instance.id, branch.branchId, { nodeId: node.id, status: "waiting" });
+      await setInstance(db, instance.id, { current_node: node.id });
+      await recordEvent(db, instance.id, "instance.tasks.created", { node: node.id, mode, sequence, assignees: resolved, ...(branch ? { branch: branch.branchId } : {}) });
+      return;
+    }
+    case "end": {
+      if (branch) {
+        await updateBranch(db, instance.id, branch.branchId, { nodeId: node.id, status: "completed" });
+        const live = await liveBranchCount(db, instance.id);
+        if (live === 0) await completeInstance(db, instance, node.id);
+        else await recordEvent(db, instance.id, "instance.branch.completed", { node: node.id, branch: branch.branchId });
+        return;
+      }
+      await completeInstance(db, instance, node.id);
+      return;
+    }
+    default:
+      throw new WfNativeError("NODE_TYPE_NOT_SUPPORTED", `节点类型未实现：${(node as { type?: string }).type ?? "?"}`);
+  }
+}
+
+/** 从审批/消息等节点决定是否推进（单个出边） */
+async function moveNext(
   db: SqlDatabase,
   instance: InstanceRow,
   def: WfDefinition,
   fromNodeId: string,
   resolver: AssigneeResolver,
-  mode: "forward" | "reject",
-  options: { skipEnter?: boolean } = {},
+  branch?: BranchState,
 ): Promise<void> {
-  const nodeById = new Map(def.nodes.map((node) => [node.id, node]));
-  const outgoing = def.edges.filter((edge) => edge.source === fromNodeId);
-  if (mode === "reject" || nodeById.get(fromNodeId)?.type === "end") {
-    await recordEvent(db, instance.id, "instance.completed", { node: fromNodeId });
-    await setInstance(db, instance.id, { status: "completed", current_node: null });
-    return;
-  }
-  if (options.skipEnter) {
-    const self = nodeById.get(fromNodeId)!;
-    await recordEvent(db, instance.id, "instance.node.entered", { node: self.id, type: self.type, returned: true });
-    if (self.type === "approval") {
-      const resolved: string[] = [];
-      for (const assignee of self.config?.assignees ?? []) resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
-      if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${self.id} 没有解析出任何审批人`);
-      const sequence = self.config?.sequence === true;
-      let index = 0;
-      for (const assignee of resolved) {
-        const status = sequence && index > 0 ? "waiting" : "pending";
-        await db.query(
-          `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index) values ($1,$2,$3,$4,$5,$6,$7)`,
-          [randomUUID(), instance.id, self.id, self.name, assignee, status, index],
-        );
-        index += 1;
-      }
-      await recordEvent(db, instance.id, "instance.tasks.created", { node: self.id, returned: true, assignees: resolved });
-      await setInstance(db, instance.id, { current_node: self.id });
-      return;
-    }
-  }
-  let nextEdge: WfEdge | undefined;
-  for (const edge of outgoing) {
-    if (edge.isDefault) continue;
-    if (edge.condition && !evalCondition(edge.condition, { form: instance.data, initiator: instance.initiator })) continue;
-    nextEdge = edge;
-    break;
-  }
-  nextEdge ??= outgoing.find((edge) => edge.isDefault);
-  if (!nextEdge) {
-    throw new WfNativeError("WF_NODE_DEAD_END", `节点 ${fromNodeId} 没有可走的出边（条件不满足且无 default）`);
-  }
-  const next = nodeById.get(nextEdge.target);
-  if (!next) throw new WfNativeError("WF_EDGE_TARGET", `边 ${nextEdge.id} 指向不存在的节点 ${nextEdge.target}`);
-  await recordEvent(db, instance.id, "instance.node.entered", { node: next.id, type: next.type });
-  if (next.type === "approval") {
-    const assignees = next.config?.assignees ?? [];
-    const resolved: string[] = [];
-    for (const assignee of assignees) resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
-    if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${next.id} 没有解析出任何审批人`);
-    const mode = next.config?.mode ?? "any";
-    const sequence = next.config?.sequence === true;
-    let index = 0;
-    for (const assignee of resolved) {
-      const status = sequence && index > 0 ? "waiting" : "pending";
-      await db.query(
-        `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status, sequence_index) values ($1,$2,$3,$4,$5,$6,$7)`,
-        [randomUUID(), instance.id, next.id, next.name, assignee, status, index],
-      );
-      index += 1;
-    }
-    await recordEvent(db, instance.id, "instance.tasks.created", { node: next.id, mode, sequence, assignees: resolved });
-    await setInstance(db, instance.id, { current_node: next.id });
-    return;
-  }
-  if (next.type === "end") {
-    await recordEvent(db, instance.id, "instance.completed", { node: next.id });
-    await setInstance(db, instance.id, { status: "completed", current_node: null });
-    return;
-  }
-  // start / condition：继续推进
-  await setInstance(db, instance.id, { current_node: next.id });
-  await advanceFrom(db, { ...instance, current_node: next.id }, def, next.id, resolver, "forward");
+  const edge = pickEdge(def, fromNodeId, instance);
+  await enterNode(db, instance, def, edge.target, resolver, branch);
 }
 
 export interface StartedInstance {
@@ -382,7 +525,7 @@ export async function startInstance(
   options: { businessKey: string; data: Record<string, unknown>; initiator: string; resolver: AssigneeResolver },
 ): Promise<StartedInstance> {
   const problems = validateDefinition(def);
-  if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.join("；"));
+  if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
   const id = randomUUID();
   const start = def.nodes.find((node) => node.type === "start")!;
   await db.query(
@@ -401,7 +544,7 @@ export async function startInstance(
     initiator: options.initiator,
   };
   try {
-    await advanceFrom(db, instance, def, start.id, options.resolver, "forward");
+    await enterNode(db, instance, def, start.id, options.resolver);
   } catch (error) {
     await setInstance(db, id, { status: "failed" });
     await recordEvent(db, id, "instance.failed", { error: error instanceof Error ? error.message : String(error) });
@@ -418,6 +561,7 @@ export interface TaskRow {
   assignee: string;
   status: string;
   sequence_index?: number;
+  branch_id?: string | null;
 }
 
 export async function listPendingTasks(db: SqlDatabase, instanceId: string): Promise<TaskRow[]> {
@@ -476,7 +620,7 @@ export async function approveTask(
 ): Promise<{ status: string }> {
   const instance = await loadInstance(db, options.instanceId);
   if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
-  const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
+  const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status, branch_id from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
   const row = task.rows[0];
   if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
   if (row.status !== "pending") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
@@ -506,7 +650,11 @@ export async function approveTask(
   } else {
     await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and node_id = $2 and status = 'pending'`, [instance.id, row.node_id]);
   }
-  await advanceFrom(db, instance, def, row.node_id, options.resolver, "forward");
+  const branchRow = row.branch_id ? await findBranch(db, instance.id, row.branch_id) : undefined;
+  const branch: BranchState | undefined = branchRow
+    ? { branchId: branchRow.branch_id, parentBranchId: branchRow.parent_branch_id, siblings: branchRow.siblings }
+    : undefined;
+  await moveNext(db, instance, def, row.node_id, options.resolver, branch);
   const after = await loadInstance(db, instance.id);
   return { status: after.status };
 }
@@ -535,16 +683,17 @@ export async function rejectTask(
     const nextRound = (instance.round ?? 1) + 1;
     await recordEvent(db, instance.id, "instance.task.rejected", { task: row.id, node: row.node_id, actor: options.actor });
     await recordEvent(db, instance.id, "instance.returned", { from: row.node_id, to: options.target, round: nextRound, actor: options.actor });
+    await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
     await setInstance(db, instance.id, { status: "running", current_node: options.target });
     await db.query(`update modu_rt.wf_instances set round = $2 where id = $1`, [instance.id, nextRound]);
-    const targetNode = def.nodes.find((item) => item.id === options.target)!;
-    await advanceFrom(db, { ...instance, current_node: options.target, round: nextRound }, { ...def }, targetNode.id, options.resolver, "forward", { skipEnter: true });
+    await enterNode(db, { ...instance, current_node: options.target, round: nextRound }, def, options.target, options.resolver, undefined, { returned: true });
     return { status: "running", target: options.target, round: nextRound };
   }
   await db.query(`update modu_rt.wf_tasks set status = 'rejected', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
   await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status in ('pending','waiting')`, [instance.id]);
   await recordEvent(db, instance.id, "instance.task.rejected", { task: row.id, node: row.node_id, actor: options.actor });
   await recordEvent(db, instance.id, "instance.rejected", { node: row.node_id, actor: options.actor });
+  await db.query(`delete from modu_rt.wf_active_nodes where instance_id = $1`, [instance.id]);
   await setInstance(db, instance.id, { status: "rejected", current_node: null });
   return { status: "rejected" };
 }
@@ -590,4 +739,31 @@ export async function removeSignatory(
   await db.query(`update modu_rt.wf_tasks set status = 'cancelled', decided_by = $2, decided_at = now() where id = $1`, [row.id, options.actor]);
   await recordEvent(db, instance.id, "instance.signatory.removed", { node: row.node_id, assignee: row.assignee, actor: options.actor });
   return { cancelled: true };
+}
+
+
+/** 消息节点投递（N4b）：唤醒等待中的消息节点并沿出边推进 */
+export async function resumeMessage(
+  db: SqlDatabase,
+  options: { instanceId: string; message?: string; actor: string; resolver: AssigneeResolver },
+): Promise<{ resumed: boolean; node?: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可投递消息`);
+  const def = await loadDefinitionFor(db, instance);
+  const rows = await db.query<BranchRow>(
+    `select id, instance_id, node_id, branch_id, parent_branch_id, siblings, status from modu_rt.wf_active_nodes where instance_id = $1 and status = 'waiting' order by created_at`,
+    [instance.id],
+  );
+  for (const row of rows.rows) {
+    const node = def.nodes.find((item) => item.id === row.node_id);
+    if (!node || node.type !== "message") continue;
+    await updateBranch(db, instance.id, row.branch_id, { status: "active" });
+    await recordEvent(db, instance.id, "instance.message.received", { node: row.node_id, ...(options.message ? { message: options.message } : {}), actor: options.actor });
+    const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings };
+    await moveNext(db, instance, def, row.node_id, options.resolver, branch);
+    const after = await loadInstance(db, instance.id);
+    void after;
+    return { resumed: true, node: row.node_id };
+  }
+  throw new WfNativeError("WF_MESSAGE_NOT_WAITING", "实例没有等待中的消息节点");
 }

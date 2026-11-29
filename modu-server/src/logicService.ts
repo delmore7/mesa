@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addSignatory, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -853,6 +853,10 @@ export class CommandService {
 
   async wfMigrate(instanceId: string, toVersion: string): Promise<{ from: string; to: string }> {
     return migrateInstance(this.db, { instanceId, toVersion });
+  }
+
+  async wfMessage(actor: string, input: { instanceId: string; message?: string }): Promise<{ resumed: boolean; node?: string }> {
+    return resumeMessage(this.db, { ...input, actor, resolver: createIamAssigneeResolver(this.iam) });
   }
 
   async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {

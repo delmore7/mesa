@@ -5,8 +5,9 @@
 > + **原生零依赖设计器页**（流程/表单）；**以 kind 插件形式交付**（清单 `contributes` 声明 flow-engine/native + designer，
 > Pro 启动器据此注入开关；不声明 = 零存在）；N3 = 校验错误码与引擎对齐（MISSING_START/MULTIPLE_START/DEAD_END/
 > UNREACHABLE_NODE/FORWARD_CYCLE/UNKNOWN_EDGE_NODE…）+ 定义发布态状态机（draft→published→deprecated→archived）
-> + 实例钉版本 + 迁移 API（待办节点兼容校验）；**N4a 控制流**：回退目标（rejectTargets + 轮次）、顺序会签（sequence）、
-> 加签/减签端点。门禁 `verify:workflow-native`（55 断言）。**N4b**（并行/汇合/子流程/消息）与 N5–N6 未开工（见 §4）。
+> + 实例钉版本 + 迁移 API（待办节点兼容校验）；**N4a**：回退目标（rejectTargets + 轮次）、顺序会签（sequence）、
+> 加签/减签端点；**N4b**：并行分支 + 汇合（all/any，多活跃节点表 `wf_active_nodes`）、消息等待节点（`POST messages` 唤醒）。
+> 门禁 `verify:workflow-native`（65 断言）。**N4c**（子流程/嵌套并行）与 N5–N6 未开工（见 §4）。
 >
 > 决策（用户 2026-11-29）：**内化 = 在现有框架下零依赖、全量实现 vendored 引擎的能力**——
 > 不依赖独立进程 / 独立 Postgres / NestJS；语义住 `modu-server` 进程内，状态落平台自有库（rt 段），
@@ -57,7 +58,8 @@ modu-server（单进程）
 | N2 | 受派人解析接 IAM：角色/组织（含下级）/部门负责人链/表单字段/表达式/代理委托；任务认领池 | 目录解析用例全绿（与引擎六类 source 对齐） |
 | **N3 ✅** | 校验错误码与引擎对齐 + 定义发布态状态机（非法流转拒）+ 实例钉版本（审批按钉版本）+ 迁移 API（待办节点兼容校验） | `verify:workflow-native` 42 绿（含 draft 不可发起/弃用不可新发/迁移兼容与不兼容两路） |
 | **N4a ✅** | 回退目标（rejectTargets + 轮次）/ 顺序会签（sequence）/ 加签减签（含 HTTP） | `verify:workflow-native` 55 绿 |
-| N4b | 并行/汇合（all/any、嵌套分支）、子流程、消息/信号节点 | 引擎 conformance 控制流场景逐条绿 |
+| **N4b ✅** | 并行分支 + 汇合（all/any，多活跃节点模型 `wf_active_nodes`）；消息等待节点 + `POST instances/:id/messages` 唤醒；校验 INVALID_PARALLEL/INVALID_JOIN | `verify:workflow-native` 65 绿（并行 all 等待另一支/any 合流取消、消息等待→投递→completed、HTTP 端点） |
+| N4c | 子流程（父/子实例）、嵌套并行（父分支链） | 引擎 conformance 子流程场景绿 |
 | N5 | 定时器（remind/escalate/autoApprove/autoReject + 业务日历 + 僵死租约）、定时/Webhook 触发、业务日历 | 定时器与触发场景全绿 |
 | N6 | 表单/字段级权限/运行时表单模型、集成节点（outbox 重试/熔断/responseMapping）、管理 API（bulk terminate/requeue/归档）、通知/抄送/评论/催办 | `capabilities.md` A–G 逐项打勾；`verify:workflow` 对照跑通后移除引擎服务依赖 |
 

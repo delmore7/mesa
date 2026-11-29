@@ -30,6 +30,7 @@ import {
   rejectTask,
   removeSignatory,
   saveDefinition,
+  resumeMessage,
   startInstance,
   validateDefinition,
 } from "../modu-server/src/wfNative.ts";
@@ -104,8 +105,8 @@ try {
   check("边指向不存在节点 → UNKNOWN_EDGE_NODE", codes(validateDefinition(dangling)).includes("UNKNOWN_EDGE_NODE"), validateDefinition(dangling));
   const deadEnd = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "extra", type: "condition", name: "死端" }] };
   check("非 end 无出边 → DEAD_END", codes(validateDefinition(deadEnd)).includes("DEAD_END"), validateDefinition(deadEnd));
-  const parallel = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "par", type: "parallel", name: "并行" }] };
-  check("未实现节点类型 → NODE_TYPE_NOT_SUPPORTED（不静默）", codes(validateDefinition(parallel)).includes("NODE_TYPE_NOT_SUPPORTED"), validateDefinition(parallel));
+  const subprocess = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "sub", type: "subprocess", name: "子流程" }] };
+  check("未实现节点类型 → NODE_TYPE_NOT_SUPPORTED（不静默）", codes(validateDefinition(subprocess)).includes("NODE_TYPE_NOT_SUPPORTED"), validateDefinition(subprocess));
   await saveDefinition(db, baseDefinition);
 
   console.log("=== 2. 条件边（金额小额直达 end） ===");
@@ -252,6 +253,78 @@ try {
     check("加签减签后正常审批完成", sigDone.status === "completed", sigDone);
   }
 
+  console.log("=== 7c. N4b 并行/汇合/消息 ===");
+  {
+    const mkParallel = (key, joinMode) => ({
+      schemaVersion: "1.0",
+      key,
+      name: "并行审批",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "par", type: "parallel", name: "并行" },
+        { id: "a", type: "approval", name: "审批 A", config: { assignees: [{ source: "user", value: "u-a" }], mode: "any" } },
+        { id: "b", type: "approval", name: "审批 B", config: { assignees: [{ source: "user", value: "u-b" }], mode: "any" } },
+        { id: "join", type: "join", name: "汇合", config: { joinMode } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "p1", source: "start", target: "par" },
+        { id: "p2", source: "par", target: "a" },
+        { id: "p3", source: "par", target: "b" },
+        { id: "p4", source: "a", target: "join" },
+        { id: "p5", source: "b", target: "join" },
+        { id: "p6", source: "join", target: "end" },
+      ],
+    });
+    const badParallel = { ...mkParallel("bad-parallel", "all"), edges: mkParallel("bad-parallel", "all").edges.filter((edge) => edge.id !== "p3") };
+    check("并行节点单出边 → INVALID_PARALLEL", validateDefinition(badParallel).map((p) => p.code).includes("INVALID_PARALLEL"), validateDefinition(badParallel));
+
+    const allDef = mkParallel("parallel-all", "all");
+    await saveDefinition(db, allDef);
+    const allRun = await startInstance(db, allDef, { businessKey: "WF-N4B-ALL", data: {}, initiator: "u1", resolver });
+    let allTasks = await listPendingTasks(db, allRun.id);
+    check("并行(all)：两个分支各生成待办", allTasks.length === 2, allTasks.map((task) => task.assignee));
+    await approveTask(db, { instanceId: allRun.id, taskId: allTasks.find((task) => task.assignee === "u-a").id, actor: "u-a", resolver });
+    const midState = await getInstance(db, allRun.id);
+    check("并行(all)：一支审批后仍在途（等待另一支）", midState?.status === "running" && (await listPendingTasks(db, allRun.id)).length === 1, midState);
+    await approveTask(db, { instanceId: allRun.id, taskId: (await listPendingTasks(db, allRun.id))[0].id, actor: "u-b", resolver });
+    const allDone = await getInstance(db, allRun.id);
+    check("并行(all)：两支持续后汇合 → completed", allDone?.status === "completed", allDone);
+
+    const anyDef = mkParallel("parallel-any", "any");
+    await saveDefinition(db, anyDef);
+    const anyRun = await startInstance(db, anyDef, { businessKey: "WF-N4B-ANY", data: {}, initiator: "u1", resolver });
+    const anyTasks = await listPendingTasks(db, anyRun.id);
+    check("并行(any)：两个分支待办", anyTasks.length === 2);
+    await approveTask(db, { instanceId: anyRun.id, taskId: anyTasks.find((task) => task.assignee === "u-a").id, actor: "u-a", resolver });
+    const anyDone = await getInstance(db, anyRun.id);
+    check("并行(any)：一支审批即汇合 → completed，其余待办取消", anyDone?.status === "completed" && (await listPendingTasks(db, anyRun.id)).length === 0, anyDone);
+
+    const msgDef = {
+      schemaVersion: "1.0",
+      key: "message-wait",
+      name: "消息等待",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "wait", type: "message", name: "等待消息" },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "m1", source: "start", target: "wait" },
+        { id: "m2", source: "wait", target: "end" },
+      ],
+    };
+    await saveDefinition(db, msgDef);
+    const msgRun = await startInstance(db, msgDef, { businessKey: "WF-N4B-MSG", data: {}, initiator: "u1", resolver });
+    const msgState = await getInstance(db, msgRun.id);
+    check("消息节点：实例在途等待（无待办）", msgState?.status === "running" && (await listPendingTasks(db, msgRun.id)).length === 0, msgState);
+    const resumed = await resumeMessage(db, { instanceId: msgRun.id, message: "go", actor: "u1", resolver });
+    const msgDone = await getInstance(db, msgRun.id);
+    check("消息投递：唤醒并沿出边推进 → completed", resumed.resumed === true && msgDone?.status === "completed", { resumed, msgDone });
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -369,6 +442,28 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+
+      // ---- N4b：消息端点 ----
+      await call("POST", "/api/app/wf-native/workflow/definitions", {
+        definition: {
+          schemaVersion: "1.0", key: "message-wait", name: "消息等待", version: "1.0.0",
+          nodes: [
+            { id: "start", type: "start", name: "发起" },
+            { id: "wait", type: "message", name: "等待消息" },
+            { id: "end", type: "end", name: "结束" },
+          ],
+          edges: [
+            { id: "m1", source: "start", target: "wait" },
+            { id: "m2", source: "wait", target: "end" },
+          ],
+        },
+      });
+      const msgStartHttp = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "message-wait", businessKey: "WF-HTTP-MSG", data: {} });
+      const msgIdHttp = msgStartHttp.body?.id;
+      const msgSend = await call("POST", `/api/app/wf-native/workflow/instances/${msgIdHttp}/messages`, { message: "go" });
+      check("POST messages：消息投递唤醒等待节点", msgSend.status === 200 && msgSend.body?.resumed === true, msgSend.body);
+      const msgStateHttp = await call("GET", `/api/app/wf-native/workflow/instances/${msgIdHttp}`);
+      check("消息投递后实例 completed", msgStateHttp.body?.instance?.status === "completed", msgStateHttp.body);
 
       // ---- N4：加签/减签端点 ----
       const sigStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-SIGN", data: { amount: 100 } });
