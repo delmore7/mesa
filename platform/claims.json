@@ -2197,6 +2197,17 @@
         "verify:pack"
       ],
       "note": "2026-11-29：pack v1 kind:recipe（plugins pin / recipes 组合无环 / gates 双门禁）；pack recipes 只读图校验；安装/分发仍在 Pro。"
+    },
+    {
+      "id": "L193",
+      "kind": "delivered",
+      "title": "贡献面注册 S1：contributes 块契约 + 校验器（一等公民 kind v1）",
+      "status": "delivered",
+      "source": "docs/requirements/contribution-face.md",
+      "gates": [
+        "verify:check"
+      ],
+      "note": "manifest contributes 块（face=datasource；kind 不得顶内置；endpoint http(s) 无凭据；只读能力词表；清单内/跨清单重复 fail-closed；纯贡献清单允许）；S2 注册 / S3 生命周期门禁 / S4 示例待开工。"
     }
   ]
 }

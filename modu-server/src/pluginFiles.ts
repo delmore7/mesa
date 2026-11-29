@@ -30,6 +30,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { SlotHandler } from "@modu/core/logic/types.ts";
+import { PROVIDER_KINDS } from "@modu/core/datasources/kinds.ts";
 
 import { resolveExtensionOrder } from "./extensionDeps.ts";
 import { readExtensionTrustKeys, verifyExtensionSignature } from "./extensionSignature.ts";
@@ -65,6 +66,29 @@ export type ManifestCapability = (typeof MANIFEST_CAPABILITIES)[number];
  */
 export const MANIFEST_TRUST_TIERS = ["pack", "external", "signed"] as const;
 export type ManifestTrustTier = (typeof MANIFEST_TRUST_TIERS)[number];
+
+/**
+ * 贡献面（contribution-face.md S1）：v1 只收 `datasource`（一等公民 kind 的登记面）。
+ * 后续面（material / flow-engine / analysis / tool / policy / ir-kind）各自独立立项，
+ * 每面三件套 = schema + 校验器 + 执行器；词表是唯一事实。
+ */
+export const MANIFEST_CONTRIBUTION_FACES = ["datasource"] as const;
+export type ManifestContributionFace = (typeof MANIFEST_CONTRIBUTION_FACES)[number];
+
+/** 外部 kind 的能力词表（v1 只读：write 不收——铁律 2 的写通道走独立判据） */
+export const MANIFEST_CONTRIBUTION_CAPABILITIES = ["read", "introspect", "test"] as const;
+export type ManifestContributionCapability = (typeof MANIFEST_CONTRIBUTION_CAPABILITIES)[number];
+
+export interface ManifestContribution {
+  face: ManifestContributionFace;
+  /** 外部 kind 名（如 modbus）；不得与内置 PROVIDER_KINDS 冲突 */
+  kind: string;
+  /** 可选展示名 */
+  title?: string;
+  /** 进程外端点（http/https；不得含 userinfo——凭据只存引用） */
+  endpoint: string;
+  capabilities: ManifestContributionCapability[];
+}
 
 export interface ProjectScript {
   /** 插件名 = 文件名去扩展名 */
@@ -107,6 +131,12 @@ export interface ExtensionManifest {
   dependencies?: string[];
   /** S1 信任档位声明：pack/external 档不携带进程内插件；带 plugins 必须显式 signed（签名校验随 B5 宿主落地） */
   trust?: ManifestTrustTier;
+  /**
+   * 贡献面（contribution-face.md S1）：本清单登记的进程外一等公民 kind。
+   * 形态是「薄清单 + 外部端点」——通信逻辑在独立进程（T2），平台只登记 kind/端点/能力；
+   * 不是进程内插件（不进 plugins 词表，不受 signed/pack 档约束）。
+   */
+  contributes?: ManifestContribution[];
   note?: string;
 }
 
@@ -167,7 +197,8 @@ export class PluginLoadError extends Error {
     | "PLUGIN_HOST_API_MISMATCH"
     | "PLUGIN_TRUST_UNSIGNED"
     | "PLUGIN_TRUST_UNVERIFIED"
-    | "PLUGIN_TRUST_INVALID";
+    | "PLUGIN_TRUST_INVALID"
+    | "PLUGIN_CONTRIBUTION_INVALID";
   readonly file: string;
   constructor(code: PluginLoadError["code"], file: string, message: string) {
     super(message);
@@ -290,10 +321,10 @@ export function validateExtensionManifestObject(
   decision: Map<string, ManifestDecisionEntry>,
 ): { problems: string[]; manifest?: ExtensionManifest } {
   const problems: string[] = [];
-  const known = new Set(["version", "id", "enabled", "plugins", "api", "permissions", "note", "trust", "capabilities", "dependencies", "hostApi"]);
+  const known = new Set(["version", "id", "enabled", "plugins", "api", "permissions", "note", "trust", "capabilities", "dependencies", "hostApi", "contributes"]);
   for (const key of Object.keys(raw)) {
     if (!known.has(key)) {
-      problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/hostApi/permissions/note/trust/capabilities/dependencies）`);
+      problems.push(`${rel}：未知键 ${key}（允许 version/id/enabled/plugins/api/hostApi/permissions/note/trust/capabilities/dependencies/contributes）`);
     }
   }
   if (raw.version !== 1) problems.push(`${rel}：version 必须是 1`);
@@ -344,8 +375,8 @@ export function validateExtensionManifestObject(
     plugins.push(name);
     decision.set(name, { enabled, scope: scopeEntry, manifestId: id, api });
   }
-  if (enabled && plugins.length === 0) {
-    problems.push(`${rel}：enabled:true 但 plugins 为空（要么列出插件，要么 enabled:false）`);
+  if (enabled && plugins.length === 0 && !(Array.isArray(raw.contributes) && raw.contributes.length > 0)) {
+    problems.push(`${rel}：enabled:true 但 plugins 与 contributes 都为空（要么列出插件/贡献，要么 enabled:false）`);
   }
   // S1：信任档位——closed 词表 + 结构一致性（pack/external 不携带进程内插件；signed 必须有插件）。
   // 签名加密校验在 analyzeProjectPlugins（S3c）；这里是声明一致性的 fail-closed 部分。
@@ -361,6 +392,83 @@ export function validateExtensionManifestObject(
       if (trust === "signed" && plugins.length === 0) {
         problems.push(`${rel}：trust "signed" 但 plugins 为空（签名档是给进程内插件的）`);
       }
+    }
+  }
+  // S1（contribution-face.md）：贡献块——进程外一等公民 kind 的登记面（薄清单 + 端点 + 只读能力）
+  const builtinKinds = new Set<string>(PROVIDER_KINDS.map((item) => item.kind as string));
+  let contributes: ManifestContribution[] | undefined;
+  if (raw.contributes !== undefined) {
+    if (!Array.isArray(raw.contributes) || raw.contributes.length === 0) {
+      problems.push(`${rel}：contributes 必须是非空数组（{ face: "datasource", kind, endpoint, capabilities }）`);
+    } else {
+      const cleaned: ManifestContribution[] = [];
+      for (const [index, item] of (raw.contributes as unknown[]).entries()) {
+        const where = `${rel}：contributes[${index}]`;
+        if (item === null || typeof item !== "object" || Array.isArray(item)) {
+          problems.push(`${where} 必须是对象`);
+          continue;
+        }
+        const entry = item as Record<string, unknown>;
+        const itemKnown = new Set(["face", "kind", "title", "endpoint", "capabilities"]);
+        for (const key of Object.keys(entry)) {
+          if (!itemKnown.has(key)) problems.push(`${where} 未知键 ${key}（允许 face/kind/title/endpoint/capabilities）`);
+        }
+        if (typeof entry.face !== "string" || !MANIFEST_CONTRIBUTION_FACES.includes(entry.face as ManifestContributionFace)) {
+          problems.push(`${where}.face 必须是 ${MANIFEST_CONTRIBUTION_FACES.join(" / ")} 之一（v1 只收 datasource）`);
+        }
+        const kind = typeof entry.kind === "string" ? entry.kind.trim() : "";
+        const KIND_RE = /^[a-z][a-z0-9-]{0,39}$/;
+        if (!KIND_RE.test(kind)) {
+          problems.push(`${where}.kind 非法（[a-z][a-z0-9-]{0,39}）：${String(entry.kind)}`);
+        } else if (builtinKinds.has(kind)) {
+          problems.push(`${where}.kind "${kind}" 与内置数据源 kind 冲突（内置 kind 不可被插件顶掉）`);
+        }
+        if (typeof entry.title === "string" && entry.title.trim() === "") {
+          problems.push(`${where}.title 不能为空字符串（可选字段，省略即可）`);
+        }
+        let endpoint = "";
+        if (typeof entry.endpoint !== "string" || entry.endpoint.trim() === "") {
+          problems.push(`${where}.endpoint 必填（http(s):// 进程外端点）`);
+        } else {
+          try {
+            const url = new URL(entry.endpoint.trim());
+            if (url.protocol !== "http:" && url.protocol !== "https:") {
+              problems.push(`${where}.endpoint 只允许 http(s)：${entry.endpoint}`);
+            } else if (url.username !== "" || url.password !== "") {
+              problems.push(`${where}.endpoint 不得含 userinfo（凭据只存引用：authRef / *_FILE）`);
+            } else {
+              endpoint = entry.endpoint.trim();
+            }
+          } catch {
+            problems.push(`${where}.endpoint 不是合法 URL：${entry.endpoint}`);
+          }
+        }
+        let contributionCapabilities: ManifestContributionCapability[] | undefined;
+        if (!Array.isArray(entry.capabilities) || entry.capabilities.length === 0) {
+          problems.push(`${where}.capabilities 必须是非空数组（词表：${MANIFEST_CONTRIBUTION_CAPABILITIES.join(" / ")}）`);
+        } else {
+          const caps: ManifestContributionCapability[] = [];
+          for (const capability of entry.capabilities) {
+            if (typeof capability !== "string" || !MANIFEST_CONTRIBUTION_CAPABILITIES.includes(capability as ManifestContributionCapability)) {
+              problems.push(`${where}.capabilities 里的 "${String(capability)}" 不在词表里（只读面：${MANIFEST_CONTRIBUTION_CAPABILITIES.join(" / ")}；write 需独立判据）`);
+              continue;
+            }
+            if (!caps.includes(capability as ManifestContributionCapability)) caps.push(capability as ManifestContributionCapability);
+          }
+          if (caps.length > 0) contributionCapabilities = caps;
+        }
+        if (kind && endpoint && contributionCapabilities) {
+          cleaned.push({ face: entry.face as ManifestContributionFace, kind, ...(typeof entry.title === "string" && entry.title.trim() !== "" ? { title: entry.title.trim() } : {}), endpoint, capabilities: contributionCapabilities });
+        } else {
+          problems.push(`${where} 不完整：需要 face + kind + endpoint + capabilities 全部合法才生效`);
+        }
+      }
+      const seenKinds = new Set<string>();
+      for (const item of cleaned) {
+        if (seenKinds.has(item.kind)) problems.push(`${rel}：contributes 里 kind "${item.kind}" 重复声明`);
+        seenKinds.add(item.kind);
+      }
+      if (problems.length === 0 || cleaned.length > 0) contributes = cleaned.length > 0 ? cleaned : undefined;
     }
   }
   // S1：能力声明——closed 词表；「声明 ↔ 源码使用」对账在 analyzeProjectPlugins
@@ -452,6 +560,7 @@ export function validateExtensionManifestObject(
       api,
       ...(hostApi !== undefined ? { hostApi } : {}),
       ...(trust ? { trust } : {}),
+      ...(contributes ? { contributes } : {}),
       ...(capabilities ? { capabilities } : {}),
       ...(dependencies ? { dependencies } : {}),
       ...(permissions ? { permissions } : {}),
@@ -553,6 +662,25 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
     }
   }
 
+  // S1（contribution-face.md）：贡献块跨清单一致性——同一 kind 只能由一个启用清单登记
+  // （清单内重复在结构校验里报；内置 kind 冲突也在结构校验里报——这里只判跨清单）
+  {
+    const contributed = new Map<string, string>();
+    for (const manifest of extensions.manifests) {
+      if (!manifest.enabled) continue;
+      for (const item of manifest.contributes ?? []) {
+        const owner = contributed.get(item.kind);
+        if (owner) {
+          problems.push({
+            code: "PLUGIN_CONTRIBUTION_INVALID",
+            message: `kind "${item.kind}" 同时被清单 ${owner} 与 ${manifest.id} 登记——一个 kind 只允许一个启用清单（同一端点请合并清单）`,
+          });
+          continue;
+        }
+        contributed.set(item.kind, manifest.id);
+      }
+    }
+  }
   // S1：能力声明 ↔ 源码使用 对账（文本级，词表见 MANIFEST_CAPABILITIES）。
   // 只对「文件存在且是 server」的插件做——文件缺失/非 server 已在上面单独报，别用 UNUSED 噪音叠错误。
   const capabilities = new Map<string, string[]>();

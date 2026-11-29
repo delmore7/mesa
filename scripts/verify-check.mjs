@@ -18,7 +18,7 @@
  *      非布尔值（"yes"）与「锁下自行声明 version 列」→ 非零且指名道姓。
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -526,6 +526,48 @@ function pluginPermissionProblems(analysis, covered, label) {
   manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], hostApi: 1 });
   const hostOk = run(extProject);
   check("清单 hostApi 与宿主一致 → 退出码 0", hostOk.code === 0, hostOk.out.slice(-400));
+
+  // S1（contribution-face.md）：贡献块——进程外一等公民 kind 的登记面（薄清单 + 端点 + 只读能力）
+  const CONTRIBUTION = { face: "datasource", kind: "modbus", title: "Modbus 网关", endpoint: "http://127.0.0.1:8610", capabilities: ["read", "introspect"] };
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [CONTRIBUTION] });
+  const contributionOk = run(extProject);
+  check("贡献块合法（datasource kind/endpoint/只读能力）→ 退出码 0", contributionOk.code === 0, contributionOk.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, face: "material" }] });
+  const badFace = run(extProject);
+  check("贡献块 face 未知（v1 只收 datasource）→ PLUGIN_MANIFEST_INVALID", badFace.code !== 0 && badFace.out.includes("[PLUGIN_MANIFEST_INVALID]"), badFace.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, kind: "pglite" }] });
+  const builtinClash = run(extProject);
+  check("贡献块 kind 与内置 kind 冲突 → PLUGIN_MANIFEST_INVALID（内置不可被顶掉）", builtinClash.code !== 0 && builtinClash.out.includes("PLUGIN_MANIFEST_INVALID"), builtinClash.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, endpoint: "http://user:pass@127.0.0.1:8610" }] });
+  const credEndpoint = run(extProject);
+  check("贡献块 endpoint 含 userinfo → PLUGIN_MANIFEST_INVALID（凭据只存引用）", credEndpoint.code !== 0 && credEndpoint.out.includes("PLUGIN_MANIFEST_INVALID"), credEndpoint.out.slice(-400));
+
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [{ ...CONTRIBUTION, capabilities: ["read", "write"] }] });
+  const writeCap = run(extProject);
+  check("贡献块能力含 write → PLUGIN_MANIFEST_INVALID（v1 只读面）", writeCap.code !== 0 && writeCap.out.includes("PLUGIN_MANIFEST_INVALID"), writeCap.out.slice(-400));
+
+  // 跨清单：同一 kind 只能一个启用清单登记
+  manifest({ version: 1, id: "business.probe", enabled: true, plugins: ["probe"], contributes: [CONTRIBUTION] });
+  writeExt("extensions/business/kind2.json", { version: 1, id: "business.kind2", enabled: true, contributes: [{ ...CONTRIBUTION, endpoint: "http://127.0.0.1:8611" }] });
+  const duplicateKind = run(extProject);
+  check("跨清单重复 kind → PLUGIN_CONTRIBUTION_INVALID", duplicateKind.code !== 0 && duplicateKind.out.includes("[PLUGIN_CONTRIBUTION_INVALID]"), duplicateKind.out.slice(-400));
+  rmSync(path.join(modu, "extensions", "business", "kind2.json"), { force: true });
+
+  // 纯贡献清单（plugins 为空但 contributes 非空）——v1 允许的形态。
+  // 夹具要清掉命令引用与未声明脚本（启用清单存在时它们是权威，未声明即拒）
+  writeExt("commands.json", []);
+  renameSync(path.join(modu, "scripts", "probe.js"), path.join(modu, "scripts", "probe.js.bak"));
+  manifest({ version: 1, id: "business.probe", enabled: true, contributes: [CONTRIBUTION] });
+  const contributesOnly = run(extProject);
+  check("纯贡献清单（plugins 空 + contributes 非空）→ 退出码 0", contributesOnly.code === 0, contributesOnly.out.slice(-400));
+  renameSync(path.join(modu, "scripts", "probe.js.bak"), path.join(modu, "scripts", "probe.js"));
+  writeExt("commands.json", [
+    { id: "ext.run", permission: null, idempotentBy: ["k"], slots: { compute: [{ plugin: "probe" }] }, persist: [] },
+  ]);
+
 
   writeFileSync(
     path.join(modu, "scripts", "dbprobe.js"),
