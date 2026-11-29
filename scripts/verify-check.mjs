@@ -41,7 +41,7 @@ function check(name, condition, detail) {
 
 function run(projectDir, ...extraArgs) {
   try {
-    const out = execFileSync(process.execPath, [cli, "check", "--project", projectDir, ...extraArgs], { encoding: "utf8", stdio: "pipe" });
+    const out = execFileSync(process.execPath, [cli, "check", "--project", projectDir, ...extraArgs], { encoding: "utf8", stdio: "pipe", env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" } });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };

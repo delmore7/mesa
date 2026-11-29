@@ -62,7 +62,7 @@ async function waitFor(fn, timeoutMs = 90_000) {
 }
 function spawnGateway(dir) {
   const child = spawn(process.execPath, [path.join(dir, "gateway.mjs")], {
-    env: { ...process.env, MODBUS_GATEWAY_PORT: String(GATEWAY_PORT) },
+    env: { ...process.env, MODBUS_GATEWAY_PORT: String(GATEWAY_PORT), MODU_ENTITLEMENT_TIER: "pro" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout.on("data", () => undefined);
@@ -77,6 +77,7 @@ function spawnServe(appDir, logSink) {
       MODU_APPS_FILE: path.join(sandbox, "apps.json"),
       VITE_PORT_SERVER: String(SERVE_PORT),
       MODU_AUTH_DISABLED: "1",
+      MODU_ENTITLEMENT_TIER: "pro",
       MODBUS_GATEWAY_URL: gatewayUrl,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -93,7 +94,7 @@ async function stop(child) {
 }
 function runCheck(projectDir) {
   try {
-    const out = execFileSync(process.execPath, ["--no-warnings", path.join(root, "modu-server/src/cli.ts"), "check", "--project", projectDir], { encoding: "utf8" });
+    const out = execFileSync(process.execPath, ["--no-warnings", path.join(root, "modu-server/src/cli.ts"), "check", "--project", projectDir], { encoding: "utf8", env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" } });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };

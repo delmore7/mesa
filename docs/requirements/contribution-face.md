@@ -128,3 +128,22 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
 停用即消失（null = 零存在）；门禁 `verify:flow-engine-face` 8 断言。
 **本批不改动**出站/回调/对账接线（webhook 信封、`wfOutboxBridge`、`reconcile` 维持现状）——适配器抽取是后续批次：
 把 outbox 表形状依赖收进默认适配器、reconcile 变能力项。
+
+## 7. 商业授权门（S10：机制在 base、授权在 pro）
+
+可插拔的**机制**（manifest/校验/装载/签名验证/门禁）在 base——单一判定源、可审计、开源可用；
+**授权**决定"谁能用、能用到什么程度"，由 pro 注入（license → claims）。
+
+| 能力名（claim） | 社区档（缺省） | Pro / Enterprise | 说明 |
+| --- | --- | --- | --- |
+| （T1 项目脚本） | ✅ 可用 | ✅ | 未签名脚本不受限（开放内核价值） |
+| `extension.signed` | ❌ | ✅ | signed 信任档进程内插件 |
+| `contribution.datasource` | ❌ | ✅ | 外部数据源 kind 贡献面 |
+| `contribution.flow-engine` | ❌ | ✅ | 流程引擎面 |
+
+- **seam**：`modu-server/src/entitlements.ts`（`ENTITLEMENT_CLAIMS` 词表 + `resolveEntitlements`）；
+  pro 的 license 校验器把结果注入 `MODU_ENTITLEMENT_TIER` / `MODU_ENTITLEMENT_CLAIMS`
+  （或在宿主里注入同接口实现）——base 不认识 license 文件格式；
+- **单一判定源**：授权判定只在 `analyzeProjectPlugins` 一处（check / serve / 热重载同口径）；
+  缺授权 = `PLUGIN_ENTITLEMENT_REQUIRED` fail-closed，消息直说升级路径，绝不静默降级；
+- **门禁**：`verify:entitlement`（Community 拒绝 / Pro 放行 / 细粒度 claims / serve 同一判定）。

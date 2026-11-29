@@ -44,7 +44,7 @@ function check(name, condition, detail) {
 /** 跑 CLI（绕过 dispatcher 直指 cli.ts；返回 {code, out}，out 含 stdout+stderr） */
 function run(args) {
   try {
-    const out = execFileSync(process.execPath, ["--no-warnings", cli, ...args, "--project", project], { encoding: "utf8", timeout: 120_000 });
+    const out = execFileSync(process.execPath, ["--no-warnings", cli, ...args, "--project", project], { encoding: "utf8", timeout: 120_000, env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" } });
     return { code: 0, out };
   } catch (error) {
     const info = error;

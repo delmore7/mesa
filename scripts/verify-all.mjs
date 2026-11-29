@@ -84,6 +84,7 @@ const SEQ = [
   "verify:plugins-showcase",
   "verify:kind-plugins",
   "verify:flow-engine-face",
+  "verify:entitlement",
   "verify:shell",
   "verify:theme",
   "verify:hub",

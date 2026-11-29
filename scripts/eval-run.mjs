@@ -36,6 +36,8 @@ for (const task of tasks) {
         encoding: "utf8",
         timeout: 120_000,
         stdio: ["ignore", "pipe", "pipe"],
+        // 评测语料含授权面（contributes / signed）：评测跑在 Pro 等价授权下
+        env: { ...process.env, MODU_ENTITLEMENT_TIER: "pro" },
       });
     } catch (error) {
       ok = false;

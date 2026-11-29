@@ -2232,6 +2232,18 @@
         "verify:check"
       ],
       "note": "face:flow-engine 进入清单词表（逐面能力词表 start/complete/reconcile/outbox）；每应用至多一个启用声明（check+loader 双判 fail-closed）；/api/apps.flowEngine 暴露 kind/title/endpoint/capabilities/manifestId；停用即 null（零存在）；出站/回调/对账接线未改（适配器抽取后续）。"
+    },
+    {
+      "id": "L196",
+      "kind": "delivered",
+      "title": "可插拔商业授权 S10：entitlements seam（机制 base / 授权 pro）",
+      "status": "delivered",
+      "source": "docs/requirements/contribution-face.md#7",
+      "gates": [
+        "verify:entitlement",
+        "verify:check"
+      ],
+      "note": "ENTITLEMENT_CLAIMS 词表（extension.signed / contribution.datasource / contribution.flow-engine）+ resolveEntitlements（community 缺省）；授权判定只在 analyzeProjectPlugins（check/serve/热重载同口径，PLUGIN_ENTITLEMENT_REQUIRED fail-closed）；社区档 = T1 脚本；pro license 注入 claims；verify:entitlement 11 断言。"
     }
   ]
 }

@@ -31,6 +31,7 @@ import { pathToFileURL } from "node:url";
 
 import type { SlotHandler } from "@modu/core/logic/types.ts";
 import { PROVIDER_KINDS } from "@modu/core/datasources/kinds.ts";
+import { resolveEntitlements } from "./entitlements.ts";
 
 import { resolveExtensionOrder } from "./extensionDeps.ts";
 import { readExtensionTrustKeys, verifyExtensionSignature } from "./extensionSignature.ts";
@@ -201,7 +202,8 @@ export class PluginLoadError extends Error {
     | "PLUGIN_TRUST_UNSIGNED"
     | "PLUGIN_TRUST_UNVERIFIED"
     | "PLUGIN_TRUST_INVALID"
-    | "PLUGIN_CONTRIBUTION_INVALID";
+    | "PLUGIN_CONTRIBUTION_INVALID"
+    | "PLUGIN_ENTITLEMENT_REQUIRED";
   readonly file: string;
   constructor(code: PluginLoadError["code"], file: string, message: string) {
     super(message);
@@ -746,6 +748,29 @@ export function analyzeProjectPlugins(projectDir: string): StaticPlugins {
   );
   problems.push(...depResult.problems);
 
+  // S10（edition-boundary「可插拔商业分层」）：授权判定——机制在 base、授权在 pro。
+  // 单一判定源：check / serve / precheck 都调本函数，授权错误与坏清单同一口径 fail-closed。
+  {
+    const entitlements = resolveEntitlements();
+    for (const manifest of extensions.manifests) {
+      if (!manifest.enabled) continue;
+      if (manifest.trust === "signed" && !entitlements.claims.has("extension.signed")) {
+        problems.push({
+          code: "PLUGIN_ENTITLEMENT_REQUIRED",
+          message: `清单 ${manifest.id} 使用 signed 信任档（进程内签名插件），需要授权 extension.signed（当前档位 ${entitlements.tier}；T1 未签名脚本不受限）`,
+        });
+      }
+      for (const item of manifest.contributes ?? []) {
+        const claim = item.face === "flow-engine" ? "contribution.flow-engine" : "contribution.datasource";
+        if (!entitlements.claims.has(claim)) {
+          problems.push({
+            code: "PLUGIN_ENTITLEMENT_REQUIRED",
+            message: `清单 ${manifest.id} 登记 ${item.face} 面 kind "${item.kind}"，需要授权 ${claim}（当前档位 ${entitlements.tier}）`,
+          });
+        }
+      }
+    }
+  }
   // S3c：信任档位签名校验——enabled 且 trust:"signed" 的清单必须有 <清单>.sig，
   // 且能用 project.json 的 trustKeys 验过（无钥可验 = fail-closed）。只查 enabled：
   // 关闭的清单不装载，签名不参与运行。
