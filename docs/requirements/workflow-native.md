@@ -1,0 +1,62 @@
+# 原生工作流运行时（零依赖全量内化 · N 系列）
+
+> 状态：🟡 **N1 已落地（2026-11-29）**：定义校验 + 图执行（start/approval/condition/end）+ 条件边（MBEL）
+> + any/all 审批 + approve/reject + 实例/任务/事件落 `modu_rt`；门禁 `verify:workflow-native`。
+> N2–N6 未开工（见 §4 批次表）。
+>
+> 决策（用户 2026-11-29）：**内化 = 在现有框架下零依赖、全量实现 vendored 引擎的能力**——
+> 不依赖独立进程 / 独立 Postgres / NestJS；语义住 `modu-server` 进程内，状态落平台自有库（rt 段），
+> 表达式用平台 MBEL（与引擎 wasm 对拍 34/34），发起/审批/事件与平台审计同源。
+
+## 1. 目标与边界
+
+| 内化（本系列） | 保留外部 |
+| --- | --- |
+| 定义校验与版本、图执行（条件/并行/汇合/子流程）、审批任务与动作、受派人解析（目录/角色/组织/表达式/代理）、字段级权限、定时器、消息/信号、集成节点、通知、管理 API | 流程/表单**设计器**（专有 studio，经 API 客户端对接）、工作台 UI（workbench 独立前端，消费契约） |
+
+**神谕（oracle）**：vendored 引擎的 `schemaVersion:"1.0"` 定义格式 + `conformance/` 场景 + `capabilities.md`
+A–G 清单。原版引擎树（`workflow-server/`）在 N 系列完成前**保持可运行**，作为对照与回归来源；
+完成并过 `verify:workflow` 对照后，引擎服务从部署面移除（树可留作参考/归档）。
+
+## 2. 运行形态（零依赖）
+
+```
+modu-server（单进程）
+├── wfNative.ts        定义校验 + 图执行解释器（N1 起）
+├── rt 段表            modu_rt.wf_definitions / wf_instances / wf_tasks / wf_events（N1 起）
+├── MBEL               @modu/core/mbel（同一 wasm 与引擎对拍 34/34）
+├── outbox / 定时器    平台既有（modu_outbox / Scheduler）——事件与定时不另起一套
+└── IAM/审计           平台既有（受派人解析、权限、审计同源）
+```
+
+- 存储：PGlite/PG 由 `MODU_STORAGE_LAYOUT` / `MODU_DSN` 决定（同库三段，B1 已就绪）；
+- 无外部服务与额外依赖：不加 NestJS/Kysely/新 DB；rt 表由 `RT_MIGRATIONS` 版本化；
+- 引擎树（vendored）不 import 进 modu-server 产物（边界不变）。
+
+## 3. N1 已实现（本批）
+
+| 能力 | 实现 |
+| --- | --- |
+| 定义校验 | `validateDefinition`：schemaVersion/key/version、节点 id 唯一、单 start、必经 end、边引用存在、**前向环拦截**、可达性 |
+| 图执行 | start → 条件节点按边条件（MBEL）选边，default 兜底；approval 建任务；end 完成 |
+| 审批 | `any`（第一票推进 + 取消同节点其余待办）/ `all`（全部通过才推进）；approve / reject |
+| 受派人 | 解析器注入（user/role/formField/initiator/expression 的统一入口；N2 接 IAM 目录与组织解析） |
+| 持久化 | `modu_rt.wf_definitions / wf_instances / wf_tasks / wf_events`（migration v3） |
+| 事件 | instance.started / node.entered / tasks.created / task.approved / task.rejected / completed / rejected / failed |
+| 门禁 | `verify:workflow-native`（白盒 PGlite：条件分支两路、any/all、驳回、非法定义、事件与行核验） |
+
+## 4. 批次路线（每批带退出条件与回滚）
+
+| 批次 | 内容 | 退出条件 |
+| --- | --- | --- |
+| **N1 ✅** | 定义/图执行/审批/事件（上表） | `verify:workflow-native` 绿 |
+| N2 | 受派人解析接 IAM：角色/组织（含下级）/部门负责人链/表单字段/表达式/代理委托；任务认领池 | 目录解析用例全绿（与引擎六类 source 对齐） |
+| N3 | 定义校验与引擎逐条对齐（inspectDefinition 全错误码）+ 定义发布态（draft/published/deprecated/archived）+ 实例钉版本 + 迁移 API | 引擎 conformance 场景（定义类）全绿 |
+| N4 | 并行/汇合（all/any/嵌套）、多实例、加签/减签、回退（rejectTargets）、子流程、消息/信号节点 | conformance 控制流场景全绿 |
+| N5 | 定时器（remind/escalate/autoApprove/autoReject + 业务日历 + 僵死租约）、定时/Webhook 触发、业务日历 | 定时器与触发场景全绿 |
+| N6 | 表单/字段级权限/运行时表单模型、集成节点（outbox 重试/熔断/responseMapping）、管理 API（bulk terminate/requeue/归档）、通知/抄送/评论/催办 | `capabilities.md` A–G 逐项打勾；`verify:workflow` 对照跑通后移除引擎服务依赖 |
+
+## 5. 回滚
+
+每批新增表/函数均为**加法**：回滚 = 停用新路由与流程入口，`wf_*` 表保留（数据不删）；
+原引擎服务在 N 系列完成前保持可部署，随时切回。

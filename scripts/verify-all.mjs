@@ -50,6 +50,7 @@ const SEQ = [
   "verify:logic",
   "verify:scope",
   "verify:runtime",
+  "verify:workflow-native",
   "verify:analytics",
   "verify:harness",
   "verify:embed",

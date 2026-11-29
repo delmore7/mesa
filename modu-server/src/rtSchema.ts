@@ -31,6 +31,52 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
     sql: `do $rt$ begin if to_regclass('public.modu_audit_log') is not null and exists (select 1 from information_schema.schemata where schema_name = 'modu_app') then execute 'create or replace view modu_app.v_audit_trail as select id, at, command, actor, status, trace_id, input_summary from modu_audit_log'; execute 'create or replace function modu_rt.reject_view_write() returns trigger language plpgsql as $fn$ begin raise exception ''跨段只读视图（B1 段白名单）：% 不可写'', tg_table_name; end $fn$'; execute 'drop trigger if exists v_audit_trail_readonly on modu_app.v_audit_trail'; execute 'create trigger v_audit_trail_readonly instead of insert or update or delete on modu_app.v_audit_trail for each row execute function modu_rt.reject_view_write()'; end if; end $rt$`,
   },
   {
+    version: 3,
+    // N1 原生工作流运行时（workflow-native.md）：引擎语义落 rt 段，零外部依赖
+    sql: `create table if not exists modu_rt.wf_definitions (
+      key text not null,
+      version text not null,
+      status text not null default 'published',
+      definition jsonb not null,
+      created_at timestamptz not null default now(),
+      primary key (key, version)
+    );
+    create table if not exists modu_rt.wf_instances (
+      id text primary key,
+      definition_key text not null,
+      definition_version text not null,
+      business_key text not null,
+      status text not null,
+      data jsonb not null default '{}'::jsonb,
+      current_node text,
+      initiator text not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+    create index if not exists wf_instances_business_key_idx on modu_rt.wf_instances (definition_key, business_key);
+    create table if not exists modu_rt.wf_tasks (
+      id text primary key,
+      instance_id text not null,
+      node_id text not null,
+      name text not null,
+      assignee text not null,
+      status text not null default 'pending',
+      decided_by text,
+      decided_at timestamptz,
+      comment text,
+      created_at timestamptz not null default now()
+    );
+    create index if not exists wf_tasks_instance_idx on modu_rt.wf_tasks (instance_id, status);
+    create table if not exists modu_rt.wf_events (
+      id bigserial primary key,
+      instance_id text not null,
+      type text not null,
+      payload jsonb not null default '{}'::jsonb,
+      created_at timestamptz not null default now()
+    );
+    create index if not exists wf_events_instance_idx on modu_rt.wf_events (instance_id)`,
+  },
+  {
     version: 2,
     // B4 Harness：记忆载体（rt 段第一个真实表）——只追加日志，导出/审计走 CLI
     sql: `create table if not exists modu_rt.modu_memory (

@@ -1,0 +1,386 @@
+/**
+ * 原生工作流运行时（N1，workflow-native.md）：引擎语义在 modu-server 进程内、零外部依赖。
+ *
+ * 目标（用户决策 2026-11-29）：vendored 引擎的能力**全量实现**在现有框架内——
+ * 不依赖独立进程 / 独立 Postgres / NestJS；状态落 `modu_rt.wf_*`（B1 三分事实的 rt 段），
+ * 表达式用平台 MBEL（同一 wasm，与引擎 wasm 对拍已 34/34），发起/审批/事件与平台审计同源。
+ *
+ * 定义格式与 vendored 引擎的 `schemaVersion:"1.0"` 对齐（key/name/version/nodes/edges），
+ * 因此引擎的 conformance 场景与 demo 定义可直接作为**移植神谕**（分批收窄，见文档 N1–N6）。
+ *
+ * N1 范围（已实现）：start/approval/condition/end 节点、条件边（MBEL）+ 默认边、
+ * any/all 审批（多受派人）、approve/reject、实例/任务/事件持久化、定义校验（单 start、
+ * 可达性、前向环拦截、审批人必填）。N2+：parallel/join、message/subprocess、定时器、
+ * 表单/字段权限、版本发布态、管理动作。
+ */
+import { randomUUID } from "node:crypto";
+
+import { evalMbelSync } from "@modu/core/mbel/bridge.ts";
+import type { SqlDatabase } from "./store.ts";
+
+export interface WfExpression {
+  schemaVersion: "1.0";
+  dialect?: "standard";
+  source: string;
+  resultType?: string;
+}
+
+export type WfAssignee =
+  | { source: "user"; value: string }
+  | { source: "role"; value: string }
+  | { source: "formField"; field: string }
+  | { source: "initiator" }
+  | { source: "expression"; expression: WfExpression };
+
+export interface WfNode {
+  id: string;
+  type: "start" | "approval" | "condition" | "end";
+  name: string;
+  config?: {
+    assignees?: WfAssignee[];
+    mode?: "any" | "all";
+  };
+}
+
+export interface WfEdge {
+  id: string;
+  source: string;
+  target: string;
+  condition?: WfExpression;
+  isDefault?: boolean;
+}
+
+export interface WfDefinition {
+  schemaVersion: "1.0";
+  key: string;
+  name: string;
+  version: string;
+  nodes: WfNode[];
+  edges: WfEdge[];
+}
+
+export class WfNativeError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "WfNativeError";
+    this.code = code;
+  }
+}
+
+/** 受派人解析器：把定义里的受派人声明解析成用户 id 列表（N1 由调用方注入；N2 接 IAM 目录） */
+export type AssigneeResolver = (assignee: WfAssignee, ctx: { form: Record<string, unknown>; initiator: string }) => Promise<string[]>;
+
+/** 定义校验（与引擎 inspectDefinition 对齐的最小集；N3 扩到与引擎逐条对齐） */
+export function validateDefinition(def: WfDefinition): string[] {
+  const problems: string[] = [];
+  if (!def || def.schemaVersion !== "1.0") problems.push("schemaVersion 必须是 1.0");
+  if (typeof def?.key !== "string" || def.key === "") problems.push("key 必填");
+  if (typeof def?.version !== "string" || def.version === "") problems.push("version 必填");
+  if (!Array.isArray(def?.nodes) || def.nodes.length === 0) problems.push("nodes 必须是非空数组");
+  if (!Array.isArray(def?.edges)) problems.push("edges 必须是数组");
+  const nodes = Array.isArray(def?.nodes) ? def.nodes : [];
+  const edges = Array.isArray(def?.edges) ? def.edges : [];
+  const ids = new Set<string>();
+  for (const node of nodes) {
+    if (!node || typeof node.id !== "string" || node.id === "") problems.push("节点缺 id");
+    else if (ids.has(node.id)) problems.push(`节点 id 重复：${node.id}`);
+    else ids.add(node.id);
+    if (!["start", "approval", "condition", "end"].includes(node?.type)) problems.push(`节点 ${node?.id} 类型未知：${node?.type}（N1 支持 start/approval/condition/end）`);
+    if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0)) {
+      problems.push(`审批节点 ${node.id} 必须声明 assignees`);
+    }
+  }
+  const starts = nodes.filter((node) => node.type === "start");
+  const ends = nodes.filter((node) => node.type === "end");
+  if (starts.length !== 1) problems.push(`必须恰有一个 start 节点（当前 ${starts.length}）`);
+  if (ends.length === 0) problems.push("至少一个 end 节点");
+  const edgeIds = new Set<string>();
+  for (const edge of edges) {
+    if (!edge?.id || edgeIds.has(edge.id)) problems.push(`边 id 缺失或重复：${edge?.id}`);
+    else edgeIds.add(edge.id);
+    if (!ids.has(edge?.source) || !ids.has(edge?.target)) problems.push(`边 ${edge?.id} 引用了不存在的节点（${edge?.source} → ${edge?.target}）`);
+  }
+  // 前向环拦截（与引擎同一纪律：回退只能走显式 rejectTargets，N4 引入）
+  if (starts.length === 1 && problems.length === 0) {
+    const outgoing = new Map<string, string[]>();
+    for (const edge of edges) {
+      const list = outgoing.get(edge.source) ?? [];
+      list.push(edge.target);
+      outgoing.set(edge.source, list);
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const walk = (id: string): boolean => {
+      if (visiting.has(id)) return true;
+      if (visited.has(id)) return false;
+      visiting.add(id);
+      for (const next of outgoing.get(id) ?? []) {
+        if (walk(next)) return true;
+      }
+      visiting.delete(id);
+      visited.add(id);
+      return false;
+    };
+    if (walk(starts[0]!.id)) problems.push("定义含前向环（FORWARD_CYCLE）——回退请用显式目标，不允许成环");
+    for (const node of nodes) {
+      if (!visited.has(node.id)) problems.push(`节点 ${node.id} 不可达（从 start 出发无法到达）`);
+    }
+  }
+  return problems;
+}
+
+function evalCondition(expression: WfExpression | undefined, env: { form: Record<string, unknown>; initiator: string }): boolean {
+  if (!expression) return true;
+  const value = evalMbelSync(expression.source, { form: env.form, initiator: env.initiator });
+  return value === true;
+}
+
+/** 落定义（key+version 幂等：重复导入同一定义直接返回） */
+export async function saveDefinition(db: SqlDatabase, def: WfDefinition): Promise<void> {
+  await db.query(
+    `insert into modu_rt.wf_definitions (key, version, status, definition) values ($1,$2,'published',$3::jsonb)
+     on conflict (key, version) do update set definition = excluded.definition`,
+    [def.key, def.version, JSON.stringify(def)],
+  );
+}
+
+export async function getDefinition(db: SqlDatabase, key: string, version?: string): Promise<WfDefinition | undefined> {
+  const result = version
+    ? await db.query<{ definition: WfDefinition }>(`select definition from modu_rt.wf_definitions where key = $1 and version = $2`, [key, version])
+    : await db.query<{ definition: WfDefinition }>(`select definition from modu_rt.wf_definitions where key = $1 order by created_at desc limit 1`, [key]);
+  return result.rows[0]?.definition;
+}
+
+async function recordEvent(db: SqlDatabase, instanceId: string, type: string, payload: Record<string, unknown> = {}): Promise<void> {
+  await db.query(`insert into modu_rt.wf_events (instance_id, type, payload) values ($1,$2,$3::jsonb)`, [instanceId, type, JSON.stringify(payload)]);
+}
+
+async function setInstance(db: SqlDatabase, id: string, patch: { status?: string; current_node?: string | null; data?: Record<string, unknown> }): Promise<void> {
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (patch.status !== undefined) {
+    params.push(patch.status);
+    sets.push(`status = $${params.length}`);
+  }
+  if (patch.current_node !== undefined) {
+    params.push(patch.current_node);
+    sets.push(`current_node = $${params.length}`);
+  }
+  if (patch.data !== undefined) {
+    params.push(JSON.stringify(patch.data));
+    sets.push(`data = $${params.length}::jsonb`);
+  }
+  params.push(id);
+  await db.query(`update modu_rt.wf_instances set ${sets.join(", ")}, updated_at = now() where id = $${params.length}`, params);
+}
+
+interface InstanceRow {
+  id: string;
+  status: string;
+  current_node: string | null;
+  data: Record<string, unknown>;
+  definition_key: string;
+  definition_version: string;
+  initiator: string;
+}
+
+/** 从某节点推进：start/condition 选边，approval 建任务，end 完成。返回「已进入」的节点。 */
+async function advanceFrom(
+  db: SqlDatabase,
+  instance: InstanceRow,
+  def: WfDefinition,
+  fromNodeId: string,
+  resolver: AssigneeResolver,
+  mode: "forward" | "reject",
+): Promise<void> {
+  const nodeById = new Map(def.nodes.map((node) => [node.id, node]));
+  const outgoing = def.edges.filter((edge) => edge.source === fromNodeId);
+  if (mode === "reject" || nodeById.get(fromNodeId)?.type === "end") {
+    await recordEvent(db, instance.id, "instance.completed", { node: fromNodeId });
+    await setInstance(db, instance.id, { status: "completed", current_node: null });
+    return;
+  }
+  let nextEdge: WfEdge | undefined;
+  for (const edge of outgoing) {
+    if (edge.isDefault) continue;
+    if (edge.condition && !evalCondition(edge.condition, { form: instance.data, initiator: instance.initiator })) continue;
+    nextEdge = edge;
+    break;
+  }
+  nextEdge ??= outgoing.find((edge) => edge.isDefault);
+  if (!nextEdge) {
+    throw new WfNativeError("WF_NODE_DEAD_END", `节点 ${fromNodeId} 没有可走的出边（条件不满足且无 default）`);
+  }
+  const next = nodeById.get(nextEdge.target);
+  if (!next) throw new WfNativeError("WF_EDGE_TARGET", `边 ${nextEdge.id} 指向不存在的节点 ${nextEdge.target}`);
+  await recordEvent(db, instance.id, "instance.node.entered", { node: next.id, type: next.type });
+  if (next.type === "approval") {
+    const assignees = next.config?.assignees ?? [];
+    const resolved: string[] = [];
+    for (const assignee of assignees) resolved.push(...(await resolver(assignee, { form: instance.data, initiator: instance.initiator })));
+    if (resolved.length === 0) throw new WfNativeError("WF_NO_ASSIGNEE", `审批节点 ${next.id} 没有解析出任何审批人`);
+    const mode = next.config?.mode ?? "any";
+    for (const assignee of resolved) {
+      await db.query(
+        `insert into modu_rt.wf_tasks (id, instance_id, node_id, name, assignee, status) values ($1,$2,$3,$4,$5,'pending')`,
+        [randomUUID(), instance.id, next.id, next.name, assignee],
+      );
+    }
+    await recordEvent(db, instance.id, "instance.tasks.created", { node: next.id, mode, assignees: resolved });
+    await setInstance(db, instance.id, { current_node: next.id });
+    return;
+  }
+  if (next.type === "end") {
+    await recordEvent(db, instance.id, "instance.completed", { node: next.id });
+    await setInstance(db, instance.id, { status: "completed", current_node: null });
+    return;
+  }
+  // start / condition：继续推进
+  await setInstance(db, instance.id, { current_node: next.id });
+  await advanceFrom(db, { ...instance, current_node: next.id }, def, next.id, resolver, "forward");
+}
+
+export interface StartedInstance {
+  id: string;
+}
+
+export async function startInstance(
+  db: SqlDatabase,
+  def: WfDefinition,
+  options: { businessKey: string; data: Record<string, unknown>; initiator: string; resolver: AssigneeResolver },
+): Promise<StartedInstance> {
+  const problems = validateDefinition(def);
+  if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.join("；"));
+  const id = randomUUID();
+  const start = def.nodes.find((node) => node.type === "start")!;
+  await db.query(
+    `insert into modu_rt.wf_instances (id, definition_key, definition_version, business_key, status, data, current_node, initiator)
+     values ($1,$2,$3,$4,'running',$5::jsonb,$6,$7)`,
+    [id, def.key, def.version, options.businessKey, JSON.stringify(options.data), start.id, options.initiator],
+  );
+  await recordEvent(db, id, "instance.started", { definition: def.key, version: def.version, businessKey: options.businessKey });
+  const instance: InstanceRow = {
+    id,
+    status: "running",
+    current_node: start.id,
+    data: options.data,
+    definition_key: def.key,
+    definition_version: def.version,
+    initiator: options.initiator,
+  };
+  try {
+    await advanceFrom(db, instance, def, start.id, options.resolver, "forward");
+  } catch (error) {
+    await setInstance(db, id, { status: "failed" });
+    await recordEvent(db, id, "instance.failed", { error: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
+  return { id };
+}
+
+export interface TaskRow {
+  id: string;
+  instance_id: string;
+  node_id: string;
+  name: string;
+  assignee: string;
+  status: string;
+}
+
+export async function listPendingTasks(db: SqlDatabase, instanceId: string): Promise<TaskRow[]> {
+  const result = await db.query<TaskRow>(
+    `select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where instance_id = $1 and status = 'pending' order by created_at`,
+    [instanceId],
+  );
+  return result.rows;
+}
+
+export interface InstanceView {
+  id: string;
+  status: string;
+  current_node: string | null;
+  data: Record<string, unknown>;
+  business_key: string;
+}
+
+export async function getInstance(db: SqlDatabase, instanceId: string): Promise<InstanceView | undefined> {
+  const result = await db.query<InstanceView>(
+    `select id, status, current_node, data, business_key from modu_rt.wf_instances where id = $1`,
+    [instanceId],
+  );
+  return result.rows[0];
+}
+
+export async function listEvents(db: SqlDatabase, instanceId: string): Promise<Array<{ type: string; payload: Record<string, unknown> }>> {
+  const result = await db.query<{ type: string; payload: Record<string, unknown> }>(
+    `select type, payload from modu_rt.wf_events where instance_id = $1 order by created_at, id`,
+    [instanceId],
+  );
+  return result.rows;
+}
+
+async function loadInstance(db: SqlDatabase, instanceId: string): Promise<InstanceRow> {
+  const result = await db.query<InstanceRow>(
+    `select id, status, current_node, data, definition_key, definition_version, initiator from modu_rt.wf_instances where id = $1`,
+    [instanceId],
+  );
+  const row = result.rows[0];
+  if (!row) throw new WfNativeError("WF_INSTANCE_MISSING", `实例不存在：${instanceId}`);
+  return row;
+}
+
+async function loadDefinitionFor(db: SqlDatabase, instance: InstanceRow): Promise<WfDefinition> {
+  const def = await getDefinition(db, instance.definition_key, instance.definition_version);
+  if (!def) throw new WfNativeError("WF_DEFINITION_MISSING", `实例的定义不存在：${instance.definition_key}@${instance.definition_version}`);
+  return def;
+}
+
+/** 审批通过：any → 第一票推进（取消同节点其余待办）；all → 全部通过才推进 */
+export async function approveTask(
+  db: SqlDatabase,
+  options: { instanceId: string; taskId: string; actor: string; comment?: string; resolver: AssigneeResolver },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
+  const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
+  const row = task.rows[0];
+  if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
+  if (row.status !== "pending") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
+  const def = await loadDefinitionFor(db, instance);
+  const node = def.nodes.find((item) => item.id === row.node_id);
+  const mode = node?.config?.mode ?? "any";
+
+  await db.query(`update modu_rt.wf_tasks set status = 'approved', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
+  await recordEvent(db, instance.id, "instance.task.approved", { task: row.id, node: row.node_id, actor: options.actor });
+
+  if (mode === "all") {
+    const remaining = await listPendingTasks(db, instance.id);
+    if (remaining.length > 0) return { status: instance.status };
+  } else {
+    await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and node_id = $2 and status = 'pending'`, [instance.id, row.node_id]);
+  }
+  await advanceFrom(db, instance, def, row.node_id, options.resolver, "forward");
+  const after = await loadInstance(db, instance.id);
+  return { status: after.status };
+}
+
+/** 审批驳回：实例 rejected，取消全部待办 */
+export async function rejectTask(
+  db: SqlDatabase,
+  options: { instanceId: string; taskId: string; actor: string; comment?: string; resolver: AssigneeResolver },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可审批`);
+  const task = await db.query<TaskRow>(`select id, instance_id, node_id, name, assignee, status from modu_rt.wf_tasks where id = $1 and instance_id = $2`, [options.taskId, options.instanceId]);
+  const row = task.rows[0];
+  if (!row) throw new WfNativeError("WF_TASK_MISSING", `任务不存在：${options.taskId}`);
+  if (row.status !== "pending") throw new WfNativeError("WF_TASK_DECIDED", `任务已处理：${options.taskId}`);
+  await db.query(`update modu_rt.wf_tasks set status = 'rejected', decided_by = $2, decided_at = now(), comment = $3 where id = $1`, [row.id, options.actor, options.comment ?? ""]);
+  await db.query(`update modu_rt.wf_tasks set status = 'cancelled' where instance_id = $1 and status = 'pending'`, [instance.id]);
+  await recordEvent(db, instance.id, "instance.task.rejected", { task: row.id, node: row.node_id, actor: options.actor });
+  await recordEvent(db, instance.id, "instance.rejected", { node: row.node_id, actor: options.actor });
+  await setInstance(db, instance.id, { status: "rejected", current_node: null });
+  void options.resolver;
+  return { status: "rejected" };
+}

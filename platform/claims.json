@@ -2285,6 +2285,18 @@
         "verify:check"
       ],
       "note": "项目四键（hooks/HMAC + reconcile 兜底 + integrations + wf_events/wf_approvals 模型）+ README（手动步骤/环境/curl/Pro 启动器跑法）+ scripts/run-workflow-approval-example.mjs（dev-pg → 引擎 → modu serve → 两级审批 completed → HMAC 回调落真表；实测 4 事件）。本地审批对照 examples/approval。"
+    },
+    {
+      "id": "L201",
+      "kind": "delivered",
+      "title": "原生工作流运行时 N1：零依赖引擎语义（定义/图执行/审批/事件）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "modu-server/src/wfNative.ts（validateDefinition 前向环拦截 + start/approval/condition/end 解释器 + MBEL 条件边 + any/all + approve/reject）+ rt v3 表 modu_rt.wf_*（平台自有库）+ verify:workflow-native 15 断言；N2–N6 批次见文档；引擎树留作神谕。"
     }
   ]
 }
