@@ -119,6 +119,9 @@ modu-server（单进程）
   设计器页面支持 `?def=<key>`（从服务端载入定义）与 `?readonly=1`（只读嵌入），作为物料嵌入时上报
   `oct-modu-embed:ready` / `oct-modu-embed:height`。`verify:authoring` 6b 段断言：物料注册、
   合法 spec、缺 src / 通配 origin / 越界高度拒绝、未声明事件告警。
+- **条件构建器**：`designer/condition-builder.js`（纯函数：`buildCondition` / `parseCondition` / `listFormFields`，
+  字段名与算子白名单校验、字符串 MBEL 转义、数字/布尔字面量）；边检查器提供"字段 + 算子 + 值（文本/数字/布尔）→ 生成条件"，
+  已有简单比较式可回填编辑；复杂表达式仍走 MBEL 手写。`verify:workflow-native` 7r 段 6 断言（生成/转义/非法拒绝/回填/复杂式不硬解析）。
 - **表单约束（v2）**：`WfFormField` 增加 `min/max/maxLength/options/placeholder`；`validateFormData` 在发起/提交草稿时校验
   数字范围、字符串长度、select 选项；formSpec 结构校验拒绝 select 缺 options、min>max、maxLength 非正整数。
   `verify:workflow-native` 7q 段 9 断言覆盖（含"违反 min 的发起 → WF_FORM_INVALID"运行时同源）。

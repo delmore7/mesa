@@ -133,6 +133,7 @@
 <div id="modal"><div class="card"><div class="head"><strong>定义 JSON</strong><button class="mini" id="modalClose">关闭</button></div><pre id="modalBody"></pre></div></div>
 <script type="module">
 import { NODE_INSERT_MENU, appendBranch, collapseParallel, genId, insertExclusive, insertInline, insertParallel, layeredLayout } from "./graph-ops.js";
+import { CONDITION_OPS, buildCondition, listFormFields, parseCondition } from "./condition-builder.js";
 
 const params = new URLSearchParams(location.search);
 const appId = params.get("app") || "";
@@ -412,6 +413,90 @@ function renderEdgeInspector(holder) {
   info.className = "hint";
   info.textContent = `${edge.source} → ${edge.target}`;
   wrap.append(info);
+  // 条件构建器（字段/算子/值 → MBEL）；复杂组合仍可在下方 textarea 手写
+  const fields = listFormFields(state.def.formSpec);
+  const parsed = parseCondition(edge.condition?.source);
+  const builder = document.createElement("div");
+  builder.style.cssText = "display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe";
+  const fieldSelect = document.createElement("select");
+  const custom = document.createElement("option");
+  custom.value = "__custom"; custom.textContent = fields.length ? "（自定义字段）" : "（无 formSpec 字段，手动输入）";
+  fieldSelect.append(custom);
+  for (const field of fields) {
+    const option = document.createElement("option");
+    option.value = field.name; option.textContent = `${field.label}（${field.type}）`;
+    if (parsed?.field === field.name) option.selected = true;
+    fieldSelect.append(option);
+  }
+  const opSelect = document.createElement("select");
+  for (const item of CONDITION_OPS) {
+    const option = document.createElement("option");
+    option.value = item.op; option.textContent = item.label;
+    if ((parsed?.op ?? ">=") === item.op) option.selected = true;
+    opSelect.append(option);
+  }
+  const valueInput = document.createElement("input");
+  valueInput.placeholder = "比较值";
+  valueInput.value = parsed?.value ?? "";
+  const customFieldInput = document.createElement("input");
+  customFieldInput.placeholder = "字段名（如 amount）";
+  customFieldInput.style.display = "none";
+  customFieldInput.style.gridColumn = "1 / -1";
+  if (parsed?.field) customFieldInput.value = parsed.field;
+  const syncCustomField = () => { customFieldInput.style.display = fieldSelect.value === "__custom" ? "block" : "none"; };
+  fieldSelect.addEventListener("change", syncCustomField);
+  syncCustomField();
+  builder.append(fieldSelect, opSelect, customFieldInput);
+  const valueRow = document.createElement("div");
+  valueRow.style.cssText = "display:flex;gap:6px;grid-column:1 / -1";
+  valueInput.style.flex = "1";
+  const valueType = document.createElement("select");
+  valueType.style.width = "84px";
+  for (const [value, label] of [["text", "文本"], ["number", "数字"], ["boolean", "布尔"]]) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = label;
+    valueType.append(option);
+  }
+  const specType = () => fields.find((item) => item.name === (fieldSelect.value === "__custom" ? customFieldInput.value.trim() : fieldSelect.value))?.type;
+  const syncValueType = () => {
+    const fromSpec = specType();
+    if (fromSpec === "number") valueType.value = "number";
+    else if (fromSpec === "select" || fromSpec === "text" || fromSpec === "textarea") valueType.value = "text";
+    else if (parsed?.type) valueType.value = parsed.type;
+  };
+  syncValueType();
+  fieldSelect.addEventListener("change", syncValueType);
+  const applyButton = document.createElement("button");
+  applyButton.className = "mini primary";
+  applyButton.textContent = "生成条件";
+  const previewLine = document.createElement("div");
+  previewLine.className = "hint";
+  previewLine.style.gridColumn = "1 / -1";
+  const fieldName = () => (fieldSelect.value === "__custom" ? customFieldInput.value.trim() : fieldSelect.value);
+  const fieldType = () => valueType.value;
+  const refreshPreview = () => {
+    const generated = buildCondition(fieldName(), opSelect.value, valueInput.value, fieldType());
+    previewLine.textContent = generated ? `→ ${generated}` : "（选择字段并输入合法值后生成；数字字段只能是数字）";
+    return generated;
+  };
+  applyButton.onclick = () => {
+    const generated = refreshPreview();
+    if (!generated) return;
+    beginEdit();
+    edge.condition = { schemaVersion: "1.0", dialect: "standard", source: generated };
+    edge.isDefault = false;
+    persist(); render(); renderInspector();
+  };
+  fieldSelect.addEventListener("change", refreshPreview);
+  customFieldInput.addEventListener("input", refreshPreview);
+  opSelect.addEventListener("change", refreshPreview);
+  valueType.addEventListener("change", refreshPreview);
+  valueInput.addEventListener("input", refreshPreview);
+  valueRow.append(valueInput, valueType, applyButton);
+  builder.append(valueRow, previewLine);
+  refreshPreview();
+  wrap.append(builder);
+
   const condition = document.createElement("textarea");
   condition.rows = 3;
   condition.style.cssText = "width:100%;font:12px/1.5 ui-monospace,Menlo,monospace";
@@ -457,7 +542,7 @@ function renderInspector() {
   const holder = $("inspector");
   if (!state.selNode && state.selEdge) { renderEdgeInspector(holder); return; }
   const node = state.selNode ? nodeById(state.selNode) : null;
-  if (!node) { holder.innerHTML = '<span class="hint">未选中节点。点画布节点编辑属性；点边编辑条件。</span>'; return; }
+  if (!node) { holder.innerHTML = '<span class="hint">未选中节点。点画布节点编辑属性；点边编辑条件（构建器或 MBEL）。</span>'; return; }
   holder.innerHTML = "";
   const fields = document.createElement("div");
   fields.style.cssText = "display:flex;flex-direction:column;gap:6px";

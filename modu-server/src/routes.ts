@@ -761,7 +761,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; type: (value: string) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => unknown },
   ) => {
     void service;
-    const allowlist = new Set(["graph-ops.js"]);
+    const allowlist = new Set(["graph-ops.js", "condition-builder.js"]);
     if (!allowlist.has(request.params.asset)) {
       return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_ASSET_MISSING", message: `未知设计器资源：${request.params.asset}` } });
     }

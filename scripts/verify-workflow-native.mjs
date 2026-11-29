@@ -1057,6 +1057,22 @@ try {
     check("发起实例：违反 min 约束 → WF_FORM_INVALID（运行时执行器同源）", boundary?.code === "WF_FORM_INVALID", String(boundary));
   }
 
+  console.log("=== 7r. 条件构建器（字段/算子/值 → MBEL） ===");
+  {
+    const builder = await import("../designer/condition-builder.js");
+    check("buildCondition：数字字段生成不带引号的字面量", builder.buildCondition("amount", ">=", "1000", "number") === "form.amount >= 1000", builder.buildCondition("amount", ">=", "1000", "number"));
+    check("buildCondition：字符串字段双引号 + 转义（引号/反斜杠）", builder.buildCondition("reason", "==", 'a"b\\c', "text") === 'form.reason == "a\\"b\\\\c"', builder.buildCondition("reason", "==", 'a"b\\c', "text"));
+    check("buildCondition：字段名/算子非法或数字值非法 → null（不写入 spec）",
+      builder.buildCondition("form.amount; drop", ">=", "1", "number") === null
+      && builder.buildCondition("amount", "in", "1", "number") === null
+      && builder.buildCondition("amount", ">=", "abc", "number") === null,
+      [builder.buildCondition("form.amount; drop", ">=", "1"), builder.buildCondition("amount", "in", "1"), builder.buildCondition("amount", ">=", "abc", "number")]);
+    const roundTrip = builder.parseCondition(builder.buildCondition("reason", "!=", "带\"引号\"的值", "text"));
+    check("parseCondition：生成再解析回填一致（引号/转义还原）", roundTrip?.field === "reason" && roundTrip?.op === "!=" && roundTrip?.value === '带"引号"的值', roundTrip);
+    check("parseCondition：复杂表达式（and/函数）不强行解析（返回 null，交给手写 MBEL）", builder.parseCondition("form.amount > 5 && form.kind == \"a\"") === null);
+    check("listFormFields：从 formSpec 取字段（name/label/type）", JSON.stringify(builder.listFormFields({ fields: [{ name: "amount", label: "金额", type: "number" }, { name: "" }] })) === '[{"name":"amount","label":"金额","type":"number"}]');
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1163,10 +1179,12 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
+      const designerCondition = await call("GET", "/api/app/wf-native/workflow/designers/condition-builder.js");
+      check("GET designers/condition-builder.js：条件构建器模块可加载（白名单）", designerCondition.status === 200 && String(designerCondition.body).includes("buildCondition"), designerCondition.status);
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
         designerForm.status === 200
