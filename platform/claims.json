@@ -2657,6 +2657,18 @@
         "verify:docs"
       ],
       "note": "实例面板加状态过滤下拉（复传 GET instances?status）与行复选框；「批量终止」调用 terminate-bulk 并显示成功数、刷新列表；E2E 扩到 20 断言（起新实例→勾 running 行→1/1 成功→列表变 cancelled）；页面标记含 bulkTerminate。"
+    },
+    {
+      "id": "L232",
+      "kind": "delivered",
+      "title": "formSpec 分区（sections）+ 表单设计器分区编辑/分組预览",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "WfFormSpec 增加 sections（id/title/fields），validateDefinition 拒绝重复分区 id、引用不存在字段、字段跨多个分区；表单设计器分区编辑（标题/字段列表/增删）与预览分组（未分组落'其他'）；门禁 187 断言（7t 四项 + 页面标记）；E2E 21 断言（分区保存后 API 校验）。"
     }
   ]
 }

@@ -213,6 +213,17 @@ try {
   check("表单设计器：保存 formSpec 到定义", saveIssues.includes("已保存 formSpec"), saveIssues);
   const defWithForm = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval");
   check("formSpec 已随定义持久化（4 个字段）", (defWithForm.body?.definition?.formSpec?.fields ?? []).length === 4, defWithForm.body?.definition?.formSpec);
+  // 分区：加一个分区并保存
+  await formPage.locator("#addSection").click();
+  await formPage.waitForTimeout(200);
+  await formPage.locator("#sectionRows input").first().fill("基本信息");
+  await formPage.locator("#sectionRows input").nth(1).fill("reason,amount");
+  await formPage.waitForTimeout(200);
+  await formPage.locator("#save").click();
+  await formPage.waitForTimeout(700);
+  const defWithSections = await call("GET", "/api/app/wf-native/workflow/definitions/expense-approval");
+  const section = defWithSections.body?.definition?.formSpec?.sections?.[0];
+  check("formSpec 分区：保存后随定义持久化", section?.title === "基本信息" && JSON.stringify(section?.fields) === '["reason","amount"]', section);
   await formPage.screenshot({ path: path.join(root, "design/designer-screenshots/form-designer-v2.png") });
   await formPage.close();
 

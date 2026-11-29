@@ -145,9 +145,18 @@ export interface WfFormField {
   maxLength?: number;
 }
 
+export interface WfFormSection {
+  id: string;
+  title: string;
+  /** 该分区包含的字段名（渲染顺序按 fields 原顺序） */
+  fields: string[];
+}
+
 export interface WfFormSpec {
   version: 1;
   fields: WfFormField[];
+  /** 分组（可选）：未列出的字段渲染在最后；运行时校验不受影响 */
+  sections?: WfFormSection[];
 }
 
 /** 字段级权限（N6）：审批节点上对该节点表单字段的读写/隐藏约束 */
@@ -256,6 +265,18 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
         }
         if (field?.type === "select" && (!Array.isArray(field.options) || field.options.length === 0)) {
           push("INVALID_FORM_SPEC", `formSpec 字段 ${field.name} 类型为 select 时必须给 options`);
+        }
+      }
+      const sectionIds = new Set<string>();
+      const seenFields = new Set<string>();
+      for (const section of (formSpec as { sections?: Array<{ id?: string; title?: string; fields?: unknown[] }> }).sections ?? []) {
+        if (!section || typeof section.id !== "string" || section.id === "") push("INVALID_FORM_SPEC", "formSpec 分区缺 id");
+        else if (sectionIds.has(section.id)) push("INVALID_FORM_SPEC", `formSpec 分区 id 重复：${section.id}`);
+        else sectionIds.add(section.id);
+        for (const fieldName of section?.fields ?? []) {
+          if (!names.has(String(fieldName))) push("INVALID_FORM_SPEC", `formSpec 分区 ${section.id} 引用了不存在的字段：${String(fieldName)}`);
+          else if (seenFields.has(String(fieldName))) push("INVALID_FORM_SPEC", `formSpec 字段 ${String(fieldName)} 出现在多个分区`);
+          else seenFields.add(String(fieldName));
         }
       }
     }

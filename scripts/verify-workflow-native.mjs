@@ -1090,6 +1090,16 @@ try {
 
   }
 
+  console.log("=== 7t. formSpec 分区（sections） ===");
+  {
+    const baseForm = { version: 1, fields: [{ name: "a", type: "text" }, { name: "b", type: "number" }] };
+    const withSections = (sections) => validateDefinition({ ...baseDefinition, key: "form-sections", formSpec: { ...baseForm, sections } }).map((p) => p.code);
+    check("合法分区 → 通过", withSections([{ id: "s1", title: "基本信息", fields: ["a", "b"] }]).length === 0, withSections([{ id: "s1", title: "基本信息", fields: ["a"] }]));
+    check("分区 id 重复 → INVALID_FORM_SPEC", withSections([{ id: "s1", title: "A", fields: ["a"] }, { id: "s1", title: "B", fields: ["b"] }]).includes("INVALID_FORM_SPEC"));
+    check("分区引用不存在字段 → INVALID_FORM_SPEC", withSections([{ id: "s1", title: "A", fields: ["ghost"] }]).includes("INVALID_FORM_SPEC"));
+    check("字段跨多个分区 → INVALID_FORM_SPEC", withSections([{ id: "s1", title: "A", fields: ["a"] }, { id: "s2", title: "B", fields: ["a"] }]).includes("INVALID_FORM_SPEC"));
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -1207,7 +1217,7 @@ try {
       const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
       check("GET designers/form：表单设计器 v2（约束编辑 + 节点字段权限预览 + 落定义）",
         designerForm.status === 200
-        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event", 'draggable = true'].every((marker) => String(designerForm.body).includes(marker)),
+        && ["保存到定义", "formSpec", "maxLength", "fieldPermissions", "oct-modu-embed:event", 'draggable = true', "addSection", "renderSections"].every((marker) => String(designerForm.body).includes(marker)),
         designerForm.status);
       // 设计器产物落定义：layout 往返 + formSpec 运行时校验
       const layoutDef = {

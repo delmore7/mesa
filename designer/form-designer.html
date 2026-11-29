@@ -37,6 +37,11 @@
   #issues{font:11px/1.6 ui-monospace,Menlo,monospace;color:var(--bad);padding:0 14px 10px;white-space:pre-wrap}
   pre{margin:0;padding:12px 14px;background:#fff;border-top:1px solid var(--line);font:12px/1.6 ui-monospace,Menlo,monospace;max-height:220px;overflow:auto}
   .hint{color:var(--muted);font-size:11px}
+  #sections{border-top:1px dashed var(--line);padding:10px;display:flex;flex-direction:column;gap:6px}
+  #sections h5{margin:0;font-size:12px;color:var(--muted);font-weight:500}
+  .sectionRow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center}
+  .sectionRow input{padding:4px 7px}
+  #preview h5{margin:14px 0 6px;font-size:12px;color:var(--muted);border-bottom:1px dashed var(--line);padding-bottom:4px}
 </style>
 </head>
 <body>
@@ -45,6 +50,10 @@
   <div id="fields"></div>
   <div style="padding:10px;display:flex;gap:6px;border-top:1px solid var(--line)">
     <button id="add">+ 字段</button><button id="reset">恢复示例</button>
+  </div>
+  <div id="sections">
+    <h5 style="display:flex;align-items:center;gap:8px">分区（可选）<button class="mini" id="addSection" style="margin-left:auto">+ 分区</button></h5>
+    <div id="sectionRows" style="display:flex;flex-direction:column;gap:6px"></div>
   </div>
 </aside>
 <main>
@@ -175,10 +184,38 @@ function render() {
     button.addEventListener("click", () => moveField(Number(button.dataset.down), Number(button.dataset.down) + 1));
   });
   document.getElementById("count").textContent = `${spec.fields.length} 个字段`;
+  renderSections();
   renderPreview();
   jsonEl.textContent = JSON.stringify(spec, null, 2);
 }
 
+function renderSections() {
+  spec.sections ??= [];
+  const holder = document.getElementById("sectionRows");
+  holder.innerHTML = "";
+  spec.sections.forEach((section, index) => {
+    const row = document.createElement("div");
+    row.className = "sectionRow";
+    const title = document.createElement("input");
+    title.value = section.title ?? "";
+    title.placeholder = "分区标题";
+    title.oninput = () => { section.title = title.value; persist(); renderPreview(); };
+    const fieldsInput = document.createElement("input");
+    fieldsInput.value = (section.fields ?? []).join(",");
+    fieldsInput.placeholder = "字段名，逗号分隔";
+    fieldsInput.oninput = () => {
+      section.fields = fieldsInput.value.split(",").map((item) => item.trim()).filter(Boolean);
+      persist(); renderPreview();
+    };
+    const del = document.createElement("button");
+    del.className = "mini danger";
+    del.textContent = "删除";
+    del.onclick = () => { spec.sections.splice(index, 1); persist(); renderSections(); renderPreview(); };
+    row.append(title, fieldsInput, del);
+    holder.append(row);
+  });
+  if (spec.sections.length === 0) holder.innerHTML = '<span class="hint">未分组：字段按当前顺序平铺渲染。</span>';
+}
 function renderNodeView() {
   nodeView.innerHTML = '<option value="">默认（无约束）</option>';
   nodePermissions = {};
@@ -201,9 +238,11 @@ function renderPreview() {
   const permissions = nodeId ? nodePermissions[nodeId] ?? {} : {};
   const card = document.createElement("div");
   card.className = "card";
-  for (const field of spec.fields) {
+  const sections = (spec.sections ?? []).filter((section) => Array.isArray(section.fields) && section.fields.length > 0);
+  const grouped = new Set(sections.flatMap((section) => section.fields));
+  const renderField = (field) => {
     const access = permissions[field.name];
-    if (access === "hidden") continue;
+    if (access === "hidden") return null;
     const row = document.createElement("div");
     row.className = `row${access === "read" ? " readonly" : ""}`;
     const label = document.createElement("label");
@@ -227,7 +266,36 @@ function renderPreview() {
     if (field.maxLength !== undefined && input.tagName !== "SELECT") input.maxLength = field.maxLength;
     if (access === "read") input.disabled = true;
     row.append(input);
-    card.append(row);
+    return row;
+  };
+  if (sections.length > 0) {
+    for (const section of sections) {
+      const heading = document.createElement("h5");
+      heading.textContent = section.title || section.id;
+      card.append(heading);
+      for (const field of spec.fields.filter((item) => section.fields.includes(item.name))) {
+        const access = permissions[field.name];
+        if (access === "hidden") continue;
+        card.append(renderField(field));
+      }
+    }
+    const rest = spec.fields.filter((field) => !grouped.has(field.name));
+    if (rest.length > 0) {
+      const heading = document.createElement("h5");
+      heading.textContent = "其他";
+      card.append(heading);
+      for (const field of rest) {
+        const access = permissions[field.name];
+        if (access === "hidden") continue;
+        card.append(renderField(field));
+      }
+    }
+  } else {
+    for (const field of spec.fields) {
+      const access = permissions[field.name];
+      if (access === "hidden") continue;
+      card.append(renderField(field));
+    }
   }
   const hidden = spec.fields.filter((field) => permissions[field.name] === "hidden");
   if (hidden.length > 0) {
@@ -246,6 +314,11 @@ function renderPreview() {
 }
 nodeView.addEventListener("change", renderPreview);
 
+document.getElementById("addSection").addEventListener("click", () => {
+  spec.sections ??= [];
+  spec.sections.push({ id: `section-${spec.sections.length + 1}`, title: "基本信息", fields: [] });
+  persist(); renderSections(); renderPreview();
+});
 document.getElementById("add").addEventListener("click", () => {
   const name = prompt("字段名（英文标识）", `field${spec.fields.length + 1}`);
   if (!name) return;

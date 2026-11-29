@@ -119,6 +119,9 @@ modu-server（单进程）
   设计器页面支持 `?def=<key>`（从服务端载入定义）与 `?readonly=1`（只读嵌入），作为物料嵌入时上报
   `oct-modu-embed:ready` / `oct-modu-embed:height`。`verify:authoring` 6b 段断言：物料注册、
   合法 spec、缺 src / 通配 origin / 越界高度拒绝、未声明事件告警。
+- **表单分区（sections）**：`WfFormSpec` 新增 `sections`（id/title/fields），运行时校验拒绝重复分区 id / 引用不存在字段 /
+  字段跨多个分区；表单设计器可增删分区并编辑标题与字段列表，预览按分区渲染、未分组字段落到"其他"；
+  分区不影响 `validateFormData`（表单数据校验与分区正交）。
 - **实例面板（按定义反查 + 批量终止）**：`GET workflow/instances?definitionKey=...&status=...` 列表（状态 + businessKey），
   设计器「实例列表」点击任一行切换当前实例并加载运行态着色 + 回放；状态过滤下拉；勾选行后「批量终止」
   （`POST terminate-bulk`，显示成功数并刷新列表）。`listInstances` 新增 definitionKey 过滤。
