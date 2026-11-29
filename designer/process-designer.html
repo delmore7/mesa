@@ -439,7 +439,46 @@ const WF_TEMPLATES = [
     }),
   },
 ];
-function renderTemplates() {
+async function loadProjectTemplates() {
+  const result = await api("/workflow/templates");
+  return result.status === 200 ? (result.body?.templates ?? []) : [];
+}
+function renderTemplateCard(list, template, definition) {
+  const card = document.createElement("button");
+  card.className = "mini";
+  card.style.cssText = "text-align:left;padding:12px;border-color:var(--line)";
+  const title = document.createElement("div");
+  title.style.cssText = "font-weight:600;margin-bottom:4px";
+  title.textContent = template.title;
+  const desc = document.createElement("div");
+  desc.className = "hint";
+  desc.textContent = template.description;
+  card.append(title, desc);
+  card.onclick = async () => {
+    const def = JSON.parse(JSON.stringify(definition));
+    const key = prompt("新流程 key", def.key);
+    if (!key || key.trim() === "") return;
+    def.key = key.trim();
+    def.layout = { nodes: layeredLayout(def) };
+    $("templateModal").style.display = "none";
+    const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: def }) });
+    if (result.status !== 200) {
+      log(`从模板新建失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
+      return;
+    }
+    state.def = def;
+    state.versionLocked = false;
+    for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
+    $("defMeta").textContent = `${def.name} · ${def.key}@${def.version}`;
+    state.selNode = null; state.selEdge = null; state.selNodes.clear();
+    state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
+    persist(); render(); renderInspector(); fitView();
+    void loadDefinitionOptions(); void loadVersionOptions();
+    log(`已从模板「${template.title}」创建 ${def.key}@${def.version}`, true);
+  };
+  list.append(card);
+}
+async function renderTemplates() {
   const list = $("templateList");
   list.innerHTML = "";
   for (const template of WF_TEMPLATES) {
@@ -452,33 +491,33 @@ function renderTemplates() {
     const desc = document.createElement("div");
     desc.className = "hint";
     desc.textContent = template.description;
-    card.append(title, desc);
-    card.onclick = async () => {
-      const def = template.build();
-      const key = prompt("新流程 key", def.key);
-      if (!key || key.trim() === "") return;
-      def.key = key.trim();
-      def.layout = { nodes: layeredLayout(def) };
-      $("templateModal").style.display = "none";
-      const result = await api("/workflow/definitions", { method: "POST", body: JSON.stringify({ definition: def }) });
-      if (result.status !== 200) {
-        log(`从模板新建失败：${JSON.stringify(result.body?.error ?? result.body)}`, false);
-        return;
+    renderTemplateCard(list, template, template.build());
+  }
+  // 项目模板（.modu/workflow-templates/*.json，团队共享）
+  const projectTemplates = await loadProjectTemplates();
+  if (projectTemplates.length > 0) {
+    const heading = document.createElement("div");
+    heading.className = "hint";
+    heading.style.cssText = "grid-column:1 / -1;margin-top:6px";
+    heading.textContent = "项目模板（.modu/workflow-templates）";
+    list.append(heading);
+    for (const item of projectTemplates) {
+      if (!item.definition) {
+        const broken = document.createElement("div");
+        broken.className = "hint";
+        broken.style.cssText = "grid-column:1 / -1;color:var(--bad)";
+        broken.textContent = `${item.file}：${item.error ?? "无法解析"}`;
+        list.append(broken);
+        continue;
       }
-      state.def = def;
-      state.versionLocked = false;
-      for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
-      $("defMeta").textContent = `${def.name} · ${def.key}@${def.version}`;
-      state.selNode = null; state.selEdge = null; state.selNodes.clear();
-      state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
-      persist(); render(); renderInspector(); fitView();
-      void loadDefinitionOptions(); void loadVersionOptions();
-      log(`已从模板「${template.title}」创建 ${def.key}@${def.version}`, true);
-    };
-    list.append(card);
+      renderTemplateCard(list, {
+        title: item.name || item.key || item.file,
+        description: `项目模板 · ${item.file}（${item.key ?? "?"}@${item.version ?? "?"}）`,
+      }, item.definition);
+    }
   }
 }
-$("newFromTemplate").onclick = () => { renderTemplates(); $("templateModal").style.display = "flex"; };
+$("newFromTemplate").onclick = async () => { $("templateModal").style.display = "flex"; await renderTemplates(); };
 $("openFormDesigner").onclick = () => {
   const url = new URL(location.href);
   url.pathname = url.pathname.replace(/process$/, "form");

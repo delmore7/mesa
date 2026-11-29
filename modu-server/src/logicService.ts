@@ -571,6 +571,9 @@ export class CommandService {
   charts: ChartSpec[] = [];
   /** 扩展宿主标识（S11 接缝：builtin / pro / none；基础版 = none） */
   extensionHostId = "builtin";
+  /** 项目目录（工作流模板等工程文件读取用；无项目库时 undefined） */
+  projectDir: string | undefined = undefined;
+
   /** 原生工作流集成执行器（N6b；与命令插槽同一 HTTP runner） */
   private wfIntegrationRunner: ((spec: never, args: Record<string, unknown>, timeoutMs: number) => Promise<{ ok: boolean; status?: string; response?: unknown }>) | null = null;
 
@@ -824,6 +827,24 @@ export class CommandService {
    * 原生工作流（N2，workflow-native.md）：定义导入/发起/待办/审批——状态落 `modu_rt.wf_*`（rt 段），
    * 受派人解析与平台 IAM 同源（createIamAssigneeResolver）。零外部依赖。
    */
+  /** 项目级流程模板（N9：.modu/workflow-templates/*.json；团队共享，只读） */
+  async wfListTemplates(): Promise<Array<{ file: string; key?: string; name?: string; version?: string; definition?: unknown; error?: string }>> {
+    if (!this.projectDir) return [];
+    const dir = path.join(this.projectDir, ".modu", "workflow-templates");
+    if (!existsSync(dir)) return [];
+    const files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort().slice(0, 50);
+    const out: Array<{ file: string; key?: string; name?: string; version?: string; definition?: unknown; error?: string }> = [];
+    for (const file of files) {
+      try {
+        const definition = JSON.parse(readFileSync(path.join(dir, file), "utf8")) as { key?: string; name?: string; version?: string };
+        out.push({ file, key: definition.key, name: definition.name, version: definition.version, definition });
+      } catch (error) {
+        out.push({ file, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return out;
+  }
+
   /** 纯校验（N9：POST definitions/validate，不落库；CI/工具链/设计器「验证」共用） */
   async wfValidateDefinition(definition: unknown): Promise<{ ok: boolean; problems: Array<{ code: string; message: string }> }> {
     const problems = validateDefinition(definition as WfDefinition);
@@ -1853,6 +1874,7 @@ export class CommandService {
     service.flowEngine = externalKindTable.flowEngine ?? null;
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
+    service.projectDir = options.projectDir;
     service.wfIntegrationRunner = workflowIntegrationRunner as never;
     // 单活：定时器/触发 worker 跟随平台调度 leader（与 outbox/对账同门，多实例部署不重复处理）
     if (process.env.MODU_WORKFLOW_NATIVE === "1" && options.projectDir && schedulerLeaderHandle?.leader) {

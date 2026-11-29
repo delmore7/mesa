@@ -23,6 +23,19 @@ mkdirSync(modu, { recursive: true });
 writeFileSync(path.join(modu, "project.json"), JSON.stringify({ version: 1, id: "wf-native", title: "设计器 E2E", defaultRoute: "/" }));
 writeFileSync(path.join(modu, "commands.json"), "[]\n");
 for (const file of ["rules.json", "integrations.json", "machines.json", "schedules.json", "menus.json"]) writeFileSync(path.join(modu, file), "[]\n");
+mkdirSync(path.join(modu, "workflow-templates"), { recursive: true });
+writeFileSync(path.join(modu, "workflow-templates", "e2e-template.json"), JSON.stringify({
+  schemaVersion: "1.0", key: "e2e-template", name: "E2E 项目模板", version: "1.0.0",
+  nodes: [
+    { id: "start", type: "start", name: "发起" },
+    { id: "appr", type: "approval", name: "模板审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+    { id: "end", type: "end", name: "结束" },
+  ],
+  edges: [
+    { id: "t1", source: "start", target: "appr" },
+    { id: "t2", source: "appr", target: "end" },
+  ],
+}, null, 2));
 writeFileSync(path.join(modu, "iam.json"), JSON.stringify({
   version: 1,
   users: [
@@ -257,6 +270,8 @@ try {
   await page.locator("#newFromTemplate").click();
   await page.waitForTimeout(200);
   const templateCards = await page.locator("#templateList button").count();
+  const templateText = await page.locator("#templateList").innerText();
+  check("模板弹窗：内置模板 + 项目模板分组", templateCards >= 4 && templateText.includes("项目模板（.modu/workflow-templates）") && templateText.includes("E2E 项目模板"), { templateCards, templateText: templateText.slice(0, 200) });
   const templateAnswers = ["contract-e2e"];
   const onTemplateDialog = async (dialog) => { await dialog.accept(templateAnswers.shift() ?? ""); };
   page.on("dialog", onTemplateDialog);
@@ -265,7 +280,7 @@ try {
   page.off("dialog", onTemplateDialog);
   const templateDef = await call("GET", "/api/app/wf-native/workflow/definitions/contract-e2e");
   const templateNodes = (templateDef.body?.definition?.nodes ?? []).map((node) => node.type);
-  check("从模板新建：合同会签模板含并行/汇合节点并落库", templateCards === 3 && templateNodes.includes("parallel") && templateNodes.includes("join") && templateDef.status === 200, { templateCards, templateNodes });
+  check("从模板新建：合同会签模板含并行/汇合节点并落库", templateCards >= 3 && templateNodes.includes("parallel") && templateNodes.includes("join") && templateDef.status === 200, { templateCards, templateNodes });
 
   // ---- 表单设计器跳转（携带 def 上下文并自动载入） ----
   const [formPopup] = await Promise.all([

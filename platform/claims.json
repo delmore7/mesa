@@ -2886,6 +2886,18 @@
         "verify:docs"
       ],
       "note": "表单设计器加「流程设计」按钮：以当前 defKey/defVersion 打开 process 设计器（pathname form→process + def/version），缺 key 时提示先载入；门禁 form 页面标记 openProcessDesigner；E2E 42 断言（反向 popup URL 含 /designers/process 与 def=contract-e2e）。"
+    },
+    {
+      "id": "L251",
+      "kind": "delivered",
+      "title": "项目级流程模板（.modu/workflow-templates/*.json）+ 设计器模板分组",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "service.wfListTemplates 读取项目 .modu/workflow-templates/*.json（≤50，坏文件带 error）；GET workflow/templates（read 权限）；设计器「新建流程」在 3 个内置模板后追加'项目模板'分组卡片；门禁 200 断言（demo-template 读取）；E2E 43 断言（4 卡、分组标题、E2E 项目模板）。"
     }
   ]
 }

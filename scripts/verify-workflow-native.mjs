@@ -1168,6 +1168,15 @@ try {
       ],
     }));
     writeFileSync(path.join(modu, "delegations.json"), JSON.stringify({ delegations: [{ version: 1, id: "d-deleg", from: "u-deleg", to: "u-extra" }] }, null, 2));
+    mkdirSync(path.join(modu, "workflow-templates"), { recursive: true });
+    writeFileSync(path.join(modu, "workflow-templates", "demo-template.json"), JSON.stringify({
+      schemaVersion: "1.0", key: "demo-template", name: "项目模板示例", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [{ id: "dt1", source: "start", target: "end" }],
+    }, null, 2));
     writeFileSync(path.join(tmp, "apps.json"), JSON.stringify({ apps: [{ app: "wf-native", dir: project }] }, null, 2));
     const port = 38300 + (process.pid % 120);
     const child = spawn(process.execPath, ["--no-warnings", path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "modu-server", "src", "cli.ts"), "serve"], {
@@ -1206,7 +1215,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1255,6 +1264,10 @@ try {
       check("POST definitions/validate：节点级问题带 nodeId（设计器可定位）",
         validateNodeIssue.status === 422 && (validateNodeIssue.body?.problems ?? []).some((problem) => problem.code === "MISSING_ASSIGNEES" && problem.nodeId === "mgr"),
         validateNodeIssue.body);
+      const templatesHttp = await call("GET", "/api/app/wf-native/workflow/templates");
+      check("GET templates：读取项目模板目录（.modu/workflow-templates）",
+        templatesHttp.status === 200 && (templatesHttp.body?.templates ?? []).some((item) => item.key === "demo-template" && item.definition?.nodes?.length === 2),
+        templatesHttp.body?.templates);
       const definitionsHttp = await call("GET", "/api/app/wf-native/workflow/definitions");
       const definedKeys = (definitionsHttp.body?.definitions ?? []).map((item) => item.key);
       check("GET definitions：定义清单（key/version/status/name）供设计器打开", definitionsHttp.status === 200 && definedKeys.includes("expense-approval") && (definitionsHttp.body?.definitions ?? []).every((item) => typeof item.version === "string" && typeof item.status === "string"), definitionsHttp.body?.definitions);
