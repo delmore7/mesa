@@ -903,6 +903,19 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfArchive = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { before?: string; limit?: number } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfArchive({ before: request.body?.before, limit: request.body?.limit })) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfMessage = (service: CommandService): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { message?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1025,7 +1038,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
     wfDefinitionLifecycle, wfMigrate,
-    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk,
+    wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfAddSignatory: (s: CommandService) => wfSignatory(s, "add"),
     wfRemoveSignatory: (s: CommandService) => wfSignatory(s, "remove"),
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),

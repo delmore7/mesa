@@ -2405,6 +2405,18 @@
         "verify:docs"
       ],
       "note": "node type subprocess（config.definitionKey/version/outputField，校验 INVALID_SUBPROCESS）；rt v7 父子字段；子实例创建+深度护栏 8 层；子完成回写 outputField 并唤醒父分支继续；子驳回/终止传导父终态（instance.subprocess.failed）；门禁 99 断言。嵌套并行暂列已知边界。"
+    },
+    {
+      "id": "L211",
+      "kind": "delivered",
+      "title": "原生工作流 N7 收尾：归档 + 能力对照清单（A–G）+ 下线判定",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "归档：rt v8 镜像表（instances/tasks/events）+ archiveInstances 原子迁移 + POST workflow/admin/archive；能力对照：workflow-native-matrix.md 按引擎 capabilities A–G 逐项标注 ✅/❌（❌ 归入 N8：嵌套并行/负责人链/代理委托/认领池/挂起/草稿/租约/触发/DMN/businessKey 唯一性）；下线判定：原生覆盖审批主路径，引擎服务可不部署、vended 树留神谕；门禁 102 断言。"
     }
   ]
 }

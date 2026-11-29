@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { addComment, addSignatory, applyDataPatch, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, terminateInstance, validateDefinition, visibleData, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
+import { addComment, addSignatory, applyDataPatch, archiveInstances, approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listInstances, listPendingTasks, migrateInstance, rejectTask, removeSignatory, resumeMessage, runTimers, saveDefinition, setDefinitionStatus, startInstance, terminateInstance, validateDefinition, visibleData, WfNativeError, WF_DEFINITION_STATUSES, type TimerRunResult, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -871,6 +871,13 @@ export class CommandService {
 
   async wfList(options: { businessKey?: string; status?: string; limit?: number } = {}): Promise<Array<Record<string, unknown>>> {
     return listInstances(this.db, options);
+  }
+
+  /** 归档（N7）：终态实例连同任务/事件迁入归档表 */
+  async wfArchive(options: { before?: string; limit?: number } = {}): Promise<{ archived: number }> {
+    const before = options.before ? new Date(options.before) : undefined;
+    if (before && Number.isNaN(before.getTime())) throw new WfNativeError("WF_INPUT_INVALID", "before 必须是 RFC3339 时间");
+    return archiveInstances(this.db, { before, limit: options.limit });
   }
 
   /** 催办（N6b）：记录事件并站内通知当前待办人 */

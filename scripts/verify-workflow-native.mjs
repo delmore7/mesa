@@ -32,6 +32,7 @@ import {
   saveDefinition,
   addBusinessHours,
   addComment,
+  archiveInstances,
   applyDataPatch,
   listInstances,
   resumeMessage,
@@ -562,6 +563,35 @@ try {
     check("子驳回 → 父实例 rejected（传导）", parent2State?.status === "rejected", parent2State);
   }
 
+  console.log("=== 7h. N7 归档（终态实例迁入归档表） ===");
+  {
+    const archiveDef = {
+      schemaVersion: "1.0",
+      key: "archive-flow",
+      name: "归档流程",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "ar1", source: "start", target: "appr" },
+        { id: "ar2", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, archiveDef);
+    const archiveRun = await startInstance(db, archiveDef, { businessKey: "WF-N7-ARCHIVE", data: { amount: 1 }, initiator: "u1", resolver });
+    await approveTask(db, { instanceId: archiveRun.id, taskId: (await listPendingTasks(db, archiveRun.id))[0].id, actor: "u-mgr", resolver });
+    const beforeArchive = await getInstance(db, archiveRun.id);
+    check("归档前：实例 completed", beforeArchive?.status === "completed", beforeArchive);
+    const archived = await archiveInstances(db, { before: new Date(Date.now() + 86_400_000), limit: 100 });
+    const afterArchive = await getInstance(db, archiveRun.id);
+    const archivedRow = await db.query("select id from modu_rt.wf_instances_archive where id = $1", [archiveRun.id]);
+    const archivedTasks = await db.query("select id from modu_rt.wf_tasks_archive where instance_id = $1", [archiveRun.id]);
+    check("归档：终态实例迁入归档表（主表删除、任务随迁）", archived.archived >= 1 && afterArchive === undefined && archivedRow.rows.length === 1 && archivedTasks.rows.length >= 1, { archived, afterArchive });
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -729,6 +759,10 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N7：归档端点 ----
+      const archiveHttp = await call("POST", "/api/app/wf-native/workflow/admin/archive", { before: new Date(Date.now() + 86_400_000).toISOString(), limit: 50 });
+      check("POST admin/archive：归档端点可用（≥0 条）", archiveHttp.status === 200 && typeof archiveHttp.body?.archived === "number", archiveHttp.body);
 
       // ---- N4c：子流程 HTTP 发起 ----
       const childHttpDef = {

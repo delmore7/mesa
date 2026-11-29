@@ -1200,3 +1200,40 @@ export async function listInstances(
   );
   return result.rows;
 }
+
+
+/** 归档（N7）：终态实例（早于 before，按批 ≤limit）连同任务/事件原子迁入归档表 */
+export async function archiveInstances(
+  db: SqlDatabase,
+  options: { before?: Date; limit?: number } = {},
+): Promise<{ archived: number }> {
+  const before = (options.before ?? new Date(Date.now() - 365 * 24 * 3600_000)).toISOString();
+  const limit = Math.min(Math.max(options.limit ?? 500, 1), 1000);
+  const picked = await db.query<{ id: string }>(
+    `select id from modu_rt.wf_instances where status in ('completed','rejected','cancelled','failed') and updated_at < $1 order by updated_at limit $2`,
+    [before, limit],
+  );
+  const ids = picked.rows.map((row) => row.id);
+  if (ids.length === 0) return { archived: 0 };
+  await db.transaction(async (tx) => {
+    await tx.query(`insert into modu_rt.wf_instances_archive select * from modu_rt.wf_instances where id = any($1::text[])`, [ids]);
+    await tx.query(`insert into modu_rt.wf_tasks_archive select * from modu_rt.wf_tasks where instance_id = any($1::text[])`, [ids]);
+    await tx.query(`insert into modu_rt.wf_events_archive select * from modu_rt.wf_events where instance_id = any($1::text[])`, [ids]);
+    await tx.query(`delete from modu_rt.wf_tasks where instance_id = any($1::text[])`, [ids]);
+    await tx.query(`delete from modu_rt.wf_events where instance_id = any($1::text[])`, [ids]);
+    await tx.query(`delete from modu_rt.wf_active_nodes where instance_id = any($1::text[])`, [ids]);
+    await tx.query(`delete from modu_rt.wf_instances where id = any($1::text[])`, [ids]);
+  });
+  return { archived: ids.length };
+}
+
+/** 归档查询（N7）：按实例 id 查归档行 */
+export async function getArchivedInstance(
+  db: SqlDatabase,
+  instanceId: string,
+): Promise<{ instance?: Record<string, unknown>; tasks: Array<Record<string, unknown>> }> {
+  const instance = await db.query<Record<string, unknown>>(`select * from modu_rt.wf_instances_archive where id = $1`, [instanceId]);
+  if (instance.rows.length === 0) return { tasks: [] };
+  const tasks = await db.query<Record<string, unknown>>(`select * from modu_rt.wf_tasks_archive where instance_id = $1`, [instanceId]);
+  return { instance: instance.rows[0], tasks: tasks.rows };
+}
