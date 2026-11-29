@@ -3114,6 +3114,18 @@
         "verify:docs"
       ],
       "note": "实例面板「加签」prompt 用户 id → POST add-signatory；「减签」从 state.instanceTasks pending 列表提示并 POST remove-signatory；成功日志 + refreshInstance；门禁页面标记 addSignatory/removeSignatory；E2E 55 断言（加签 u-op 任务出现、减签后 cancelled）。"
+    },
+    {
+      "id": "L270",
+      "kind": "delivered",
+      "title": "设计器事件时间线（实例事件列表）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "refreshInstance 保存 state.instanceEvents；「事件」按钮在实例面板渲染时间/类型/操作者列表（审计排障）；门禁页面标记 showEvents；E2E 56 断言（含 instance.comment/instance.started）。"
     }
   ]
 }

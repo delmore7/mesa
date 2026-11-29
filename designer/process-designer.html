@@ -171,6 +171,7 @@
           <button class="mini" id="addComment" title="给当前实例加评论">加评论</button>
           <button class="mini" id="addSignatory" title="给当前待办加签">加签</button>
           <button class="mini" id="removeSignatory" title="撤回加签任务">减签</button>
+          <button class="mini" id="showEvents" title="事件时间线（审计/排障）">事件</button>
           <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
           <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
           <select class="mini" id="tasksStatus" title="待办状态" style="width:110px">
@@ -1738,6 +1739,7 @@ async function refreshInstance() {
   state.instanceTasks = tasks;
   const tasksAll = detail.body.tasksAll ?? [];
   const events = detail.body.events ?? [];
+  state.instanceEvents = events;
   const runState = {};
   for (const task of tasksAll) {
     if (task.status === "approved") runState[task.node_id] = "done";
@@ -1855,6 +1857,22 @@ function applyWithdrawable(withdrawable) {
   button.title = allowed ? "发起人撤回当前实例" : (withdrawable?.reason ?? "撤回不可用");
   button.style.opacity = allowed ? "" : "0.5";
 }
+$("showEvents").onclick = () => {
+  if (!state.running) { log("先打开一个实例再看事件", false); return; }
+  const holder = $("instanceList");
+  holder.innerHTML = "";
+  const events = state.instanceEvents ?? [];
+  if (events.length === 0) { holder.innerHTML = '<div class="hint">该实例没有事件。</div>'; return; }
+  for (const event of events) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;font:11px/1.5 ui-monospace,Menlo,monospace;padding:2px 0;border-bottom:1px dashed var(--line)";
+    const time = String(event.created_at ?? event.createdAt ?? "").replace("T", " ").slice(0, 19);
+    const actor = event.actor ? ` · ${event.actor}` : "";
+    row.innerHTML = `<span style="color:var(--muted);white-space:nowrap">${time}</span><span style="flex:1">${event.type}${actor}</span>`;
+    holder.append(row);
+  }
+  log(`事件时间线：${events.length} 条`, true);
+};
 $("addSignatory").onclick = async () => {
   if (!state.running) { log("先发起或打开一个实例再加签", false); return; }
   const userId = prompt("加签给用户 id（如 u-mgr）", "u-op");

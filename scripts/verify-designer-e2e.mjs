@@ -265,6 +265,10 @@ try {
     const removedTask = (afterRemove.body?.tasksAll ?? []).find((task) => task.id === signedTask.id);
     check("减签：加签任务被取消", removedTask?.status === "cancelled", removedTask);
   }
+  await page.locator("#showEvents").click();
+  await page.waitForTimeout(400);
+  const eventsText = await page.locator("#instanceList").innerText();
+  check("事件时间线：展示实例事件（含评论）", eventsText.includes("instance.comment") && eventsText.includes("instance.started"), eventsText.slice(0, 200));
   check("实例评论：添加后事件可见", commentLog.includes("评论已添加") && commentEvents.some((event) => JSON.stringify(event).includes("金额由主管确认")), commentEvents);
 
   // ---- 撤回实例：发起 → 撤回 → 状态 cancelled ----
