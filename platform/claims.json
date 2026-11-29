@@ -2441,6 +2441,18 @@
         "verify:docs"
       ],
       "note": "代理委托：wfResolver 按 .modu/delegations.json 的 from + 时间窗把任务改派给代理人（所有原生工作流入口共用）；认领池：节点 claimGroup{role|orgUnit} 生成未指派待办，claimTask 校验候选人成员（WF_CLAIM_FORBIDDEN）与重复认领（WF_TASK_ALREADY_ASSIGNED），HTTP POST instances/:id/claim；门禁 117 断言；矩阵同步 ✅。"
+    },
+    {
+      "id": "L214",
+      "kind": "delivered",
+      "title": "原生工作流 N8c：实例草稿 + 中间定时等待",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native-matrix.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "草稿：createDraft（status=draft 不启动）、submitDraft（仅发起人、formSpec 校验、businessKey 在途唯一、进入 start）、deleteDraft（仅发起人）；timer 节点（config.hours，分支 payload.deadlineAt），runTimers 扫到期 active_nodes 唤醒继续；HTTP workflow/drafts + instances/:id/submit|draft-delete；门禁 125 断言；矩阵同步 ✅。"
     }
   ]
 }

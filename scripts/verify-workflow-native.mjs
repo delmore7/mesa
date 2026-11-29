@@ -25,6 +25,9 @@ import {
   addSignatory,
   approveTask,
   claimTask,
+  createDraft,
+  deleteDraft,
+  submitDraft,
   getInstance,
   listEvents,
   listPendingTasks,
@@ -694,6 +697,65 @@ try {
     check("认领后审批 → completed", claimDone.status === "completed", claimDone);
   }
 
+  console.log("=== 7k. N8c 草稿 + 中间定时等待 ===");
+  {
+    const draftDef = {
+      schemaVersion: "1.0",
+      key: "draft-flow",
+      name: "草稿流程",
+      version: "1.0.0",
+      formSpec: { version: 1, fields: [{ name: "reason", label: "事由", type: "text", required: true }] },
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "appr", type: "approval", name: "审批", config: { assignees: [{ source: "user", value: "u-mgr" }], mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "df1", source: "start", target: "appr" },
+        { id: "df2", source: "appr", target: "end" },
+      ],
+    };
+    await saveDefinition(db, draftDef);
+    const draft = await createDraft(db, { definitionKey: "draft-flow", businessKey: "WF-N8C-DRAFT", data: { reason: "" }, initiator: "u-draft" });
+    const draftState = await getInstance(db, draft.id);
+    check("草稿：只落数据不启动（status=draft、无待办）", draftState?.status === "draft" && (await listPendingTasks(db, draft.id)).length === 0, draftState);
+    const submitInvalid = await submitDraft(db, { instanceId: draft.id, actor: "u-draft", resolver }).catch((error) => error);
+    check("草稿提交：表单必填校验失败 → WF_FORM_INVALID", submitInvalid?.code === "WF_FORM_INVALID", String(submitInvalid));
+    await db.query(`update modu_rt.wf_instances set data = $2::jsonb where id = $1`, [draft.id, JSON.stringify({ reason: "补全" })]);
+    const submitted = await submitDraft(db, { instanceId: draft.id, actor: "u-draft", resolver });
+    check("草稿提交：进入流程并生成待办", submitted.status === "running" && (await listPendingTasks(db, draft.id)).length === 1, submitted);
+    const draft2 = await createDraft(db, { definitionKey: "draft-flow", businessKey: "WF-N8C-DRAFT2", data: { reason: "x" }, initiator: "u-draft" });
+    const deleted = await deleteDraft(db, { instanceId: draft2.id, actor: "u-draft" });
+    check("草稿删除：仅发起人可删，删除后不可见", deleted.deleted && (await getInstance(db, draft2.id)) === undefined);
+
+    const timerDef = {
+      schemaVersion: "1.0",
+      key: "timer-flow",
+      name: "定时等待",
+      version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "wait", type: "timer", name: "等待 1 小时", config: { hours: 1 } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "tm1", source: "start", target: "wait" },
+        { id: "tm2", source: "wait", target: "end" },
+      ],
+    };
+    await saveDefinition(db, timerDef);
+    const timerRun = await startInstance(db, timerDef, { businessKey: "WF-N8C-TIMER", data: {}, initiator: "u1", resolver });
+    const timerState = await getInstance(db, timerRun.id);
+    check("中间定时等待：进入节点后实例在途等待（无待办）", timerState?.status === "running" && (await listPendingTasks(db, timerRun.id)).length === 0, timerState);
+    const early = await runTimers(db, { now: new Date(Date.now() + 10_000), resolver });
+    void early;
+    const stillWaiting = await getInstance(db, timerRun.id);
+    check("中间定时等待：未到期不触发", stillWaiting?.status === "running", stillWaiting);
+    await runTimers(db, { now: new Date(Date.now() + 2 * 3600_000), resolver });
+    const fired = await getInstance(db, timerRun.id);
+    check("中间定时等待：到期唤醒并继续 → completed", fired?.status === "completed", fired);
+  }
+
   console.log("=== 8. IAM 受派人解析（N2） ===");
   {
     const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
@@ -866,6 +928,11 @@ try {
       check("POST terminate：实例 cancelled", terminateHttp.status === 200 && terminateHttp.body?.status === "cancelled", terminateHttp.body);
       const listHttp = await call("GET", "/api/app/wf-native/workflow/instances?businessKey=WF-HTTP-N6");
       check("GET instances：按 businessKey 列表", listHttp.status === 200 && (listHttp.body?.instances ?? []).some((item) => item.business_key === "WF-HTTP-N6"), listHttp.body);
+
+      // ---- N8c：草稿 ----
+      const draftHttp = await call("POST", "/api/app/wf-native/workflow/drafts", { definitionKey: "expense-approval", businessKey: "WF-HTTP-DRAFT", data: { amount: 5 } });
+      const draftSubmitHttp = await call("POST", `/api/app/wf-native/workflow/instances/${draftHttp.body?.id}/submit`, {});
+      check("草稿 HTTP：创建 draft → 提交进入流程（生成待办）", draftHttp.status === 200 && draftSubmitHttp.status === 200 && (draftSubmitHttp.body?.status === "running" || draftSubmitHttp.body?.status === "completed"), { draftHttp: draftHttp.body, draftSubmitHttp: draftSubmitHttp.body });
 
       // ---- N8b：代理委托 + 认领池 ----
       const delegDef = {

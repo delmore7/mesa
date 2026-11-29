@@ -37,7 +37,7 @@ export type WfAssignee =
 
 export interface WfNode {
   id: string;
-  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "subprocess" | "end";
+  type: "start" | "approval" | "condition" | "parallel" | "join" | "message" | "integration" | "subprocess" | "timer" | "end";
   name: string;
   config?: {
     assignees?: WfAssignee[];
@@ -73,6 +73,8 @@ export interface WfNode {
     version?: string;
     /** 子流程完成时把子实例 data 写入父实例 data[outputField]（缺省 subprocessOutput） */
     outputField?: string;
+    /** 中间定时等待（N8c）：小时数（可为小数） */
+    hours?: number;
   };
 }
 
@@ -150,7 +152,7 @@ export interface WfProblem {
 /** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
 export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
 export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
-const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "subprocess", "end"]);
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "parallel", "join", "message", "integration", "subprocess", "timer", "end"]);
 
 /** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
  *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
@@ -212,6 +214,9 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
       if (node.config?.onError !== undefined && !["fail", "skip"].includes(node.config.onError)) {
         push("INVALID_INTEGRATION", `集成节点 ${node.id} 的 onError 必须是 fail/skip`);
       }
+    }
+    if (node?.type === "timer" && (!Number.isFinite(node.config?.hours) || (node.config?.hours as number) <= 0)) {
+      push("INVALID_TIMER", `定时等待节点 ${node.id} 必须声明正数 config.hours`);
     }
     if (node?.type === "subprocess" && (typeof node.config?.definitionKey !== "string" || node.config.definitionKey === "")) {
       push("INVALID_SUBPROCESS", `子流程节点 ${node.id} 必须声明 config.definitionKey`);
@@ -675,6 +680,16 @@ async function enterNode(
       }
       return;
     }
+    case "timer": {
+      const owner = branch ?? { branchId: randomUUID(), parentBranchId: null, siblings: 1 };
+      const deadlineAt = new Date(Date.now() + (node.config?.hours ?? 0) * 3600_000).toISOString();
+      if (branch) await updateBranch(db, instance.id, owner.branchId, { nodeId: node.id, status: "waiting" });
+      else await insertBranch(db, instance.id, { nodeId: node.id, branch: owner, status: "waiting" });
+      await db.query(`update modu_rt.wf_active_nodes set payload = $3::jsonb where instance_id = $1 and branch_id = $2`, [instance.id, owner.branchId, JSON.stringify({ deadlineAt })]);
+      await setInstance(db, instance.id, { current_node: node.id });
+      await recordEvent(db, instance.id, "instance.timer.waiting", { node: node.id, deadlineAt });
+      return;
+    }
     case "integration": {
       if (!opts.runtime?.runIntegration) {
         throw new WfNativeError("WF_INTEGRATION_RUNNER_MISSING", "集成节点需要运行时注入 runIntegration（宿主未提供）");
@@ -1066,6 +1081,27 @@ export async function runTimers(
   const now = options.now ?? new Date();
   const actor = options.actor ?? "system:timer";
   const result: TimerRunResult = { reminded: 0, escalated: 0, autoApproved: 0, autoRejected: 0, errors: [] };
+  // 中间定时等待（N8c）：active_nodes payload.deadlineAt 到期即唤醒分支
+  const dueTimers = await db.query<{ instance_id: string; node_id: string; branch_id: string; parent_branch_id: string | null; siblings: number }>(
+    `select instance_id, node_id, branch_id, parent_branch_id, siblings from modu_rt.wf_active_nodes
+     where status = 'waiting' and payload ? 'deadlineAt' and (payload->>'deadlineAt')::timestamptz <= $1`,
+    [now.toISOString()],
+  );
+  for (const row of dueTimers.rows) {
+    try {
+      const instance = await loadInstance(db, row.instance_id);
+      if (instance.status !== "running") continue;
+      const def = await loadDefinitionFor(db, instance);
+      const node = def.nodes.find((item) => item.id === row.node_id);
+      if (!node || node.type !== "timer") continue;
+      await updateBranch(db, instance.id, row.branch_id, { status: "active" });
+      await recordEvent(db, instance.id, "instance.timer.fired", { node: row.node_id });
+      const branch: BranchState = { branchId: row.branch_id, parentBranchId: row.parent_branch_id, siblings: row.siblings };
+      await moveNext(db, instance, def, row.node_id, options.resolver, branch, options.runtime);
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
   const due = await db.query<{ id: string; instance_id: string; node_id: string; status: string }>(
     `select id, instance_id, node_id, status from modu_rt.wf_tasks where status = 'pending' and deadline_at is not null and deadline_at <= $1 order by deadline_at`,
     [now.toISOString()],
@@ -1334,4 +1370,58 @@ export async function claimTask(
   await db.query(`update modu_rt.wf_tasks set assignee = $2 where id = $1`, [row.id, options.actor]);
   await recordEvent(db, instance.id, "instance.task.claimed", { task: row.id, node: row.node_id, actor: options.actor });
   return { assignee: options.actor, taskId: row.id };
+}
+
+
+/** 创建草稿（N8c）：只落数据，不启动流程 */
+export async function createDraft(
+  db: SqlDatabase,
+  options: { definitionKey: string; version?: string; businessKey: string; data?: Record<string, unknown>; initiator: string },
+): Promise<{ id: string }> {
+  const record = await getDefinitionRecord(db, options.definitionKey, options.version);
+  if (!record) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${options.definitionKey}`);
+  if (record.status !== "published") throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `只有 published 版本可创建草稿`);
+  const id = randomUUID();
+  await db.query(
+    `insert into modu_rt.wf_instances (id, definition_key, definition_version, business_key, status, data, current_node, initiator)
+     values ($1,$2,$3,$4,'draft',$5::jsonb,null,$6)`,
+    [id, record.key, record.version, options.businessKey, JSON.stringify(options.data ?? {}), options.initiator],
+  );
+  await recordEvent(db, id, "instance.draft.created", { definition: record.key, version: record.version, businessKey: options.businessKey });
+  return { id };
+}
+
+/** 提交草稿（N8c）：表单校验 + businessKey 在途唯一 → 进入 start 节点 */
+export async function submitDraft(
+  db: SqlDatabase,
+  options: { instanceId: string; actor: string; resolver: AssigneeResolver; runtime?: WfRuntime },
+): Promise<{ status: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "draft") throw new WfNativeError("WF_NOT_DRAFT", `实例状态 ${instance.status}，不是草稿`);
+  if (instance.initiator !== options.actor) throw new WfNativeError("WF_FORBIDDEN", "只有草稿发起人可以提交");
+  const record = await getDefinitionRecord(db, instance.definition_key, instance.definition_version);
+  if (!record) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${instance.definition_key}@${instance.definition_version}`);
+  const formProblems = validateFormData(record.definition.formSpec, instance.data ?? {});
+  if (formProblems.length > 0) throw new WfNativeError("WF_FORM_INVALID", formProblems.join("；"));
+  const duplicate = await db.query<{ id: string }>(
+    `select id from modu_rt.wf_instances where definition_key = $1 and business_key = $2 and status in ('running','suspended') limit 1`,
+    [instance.definition_key, instance.business_key ?? ""],
+  );
+  if (duplicate.rows[0]) throw new WfNativeError("WF_BUSINESS_KEY_DUPLICATE", `业务键已在途：${instance.business_key}`);
+  await recordEvent(db, instance.id, "instance.draft.submitted", { actor: options.actor });
+  await setInstance(db, instance.id, { status: "running" });
+  const start = record.definition.nodes.find((node) => node.type === "start")!;
+  await enterNode(db, { ...instance, status: "running" }, record.definition, start.id, options.resolver, undefined, { runtime: options.runtime });
+  const after = await getInstance(db, instance.id);
+  return { status: after?.status ?? "running" };
+}
+
+/** 删除草稿（N8c）：仅发起人 */
+export async function deleteDraft(db: SqlDatabase, options: { instanceId: string; actor: string }): Promise<{ deleted: boolean }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "draft") throw new WfNativeError("WF_NOT_DRAFT", `实例状态 ${instance.status}，不是草稿`);
+  if (instance.initiator !== options.actor) throw new WfNativeError("WF_FORBIDDEN", "只有草稿发起人可以删除");
+  await db.query(`delete from modu_rt.wf_events where instance_id = $1`, [options.instanceId]);
+  await db.query(`delete from modu_rt.wf_instances where id = $1`, [options.instanceId]);
+  return { deleted: true };
 }

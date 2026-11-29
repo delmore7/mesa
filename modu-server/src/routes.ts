@@ -903,6 +903,31 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
       throw error;
     }
   });
+  const wfDraft = (service: CommandService, action: "create" | "submit" | "delete"): any => (async (
+    request: { params: { id?: string }; headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.start");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      if (action === "create") {
+        if (!request.body?.definitionKey || !request.body?.businessKey) {
+          return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "definitionKey/businessKey 必填" } });
+        }
+        return reply.send({ ok: true, ...(await service.wfCreateDraft(guard.actor!, {
+          definitionKey: request.body.definitionKey,
+          ...(request.body.version ? { version: request.body.version } : {}),
+          businessKey: request.body.businessKey,
+          data: request.body.data ?? {},
+        })) });
+      }
+      const id = request.params.id!;
+      return reply.send({ ok: true, ...(action === "submit" ? await service.wfSubmitDraft(guard.actor!, id) : await service.wfDeleteDraft(guard.actor!, id)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
   const wfClaim = (service: CommandService): any => (async (
     request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -1073,6 +1098,9 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     wfDefinitionLifecycle, wfMigrate,
     wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfClaim,
+    wfDraftCreate: (s: CommandService) => wfDraft(s, "create"),
+    wfDraftSubmit: (s: CommandService) => wfDraft(s, "submit"),
+    wfDraftDelete: (s: CommandService) => wfDraft(s, "delete"),
     wfSuspend: (s: CommandService) => wfLifecycle(s, "suspend"),
     wfResume: (s: CommandService) => wfLifecycle(s, "resume"),
     wfWithdraw: (s: CommandService) => wfLifecycle(s, "withdraw"),
