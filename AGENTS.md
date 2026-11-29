@@ -111,7 +111,7 @@ BI / 工作流默认集成（界面 / 数据 / 事件），不重造；例外必
 ## 六、现状与门禁（指路，不复制）
 
 - 部署形态 / 目录 / 端口 / 命令 / 启动器：`docs/README.md` · `docs/deploy.md`。
-- 强制验证（verify:* 全表，改完跑全绿）：`package.json` scripts。
+- 强制验证（verify:* 全表，改完跑全绿）：`package.json` scripts；全量入口 `verify:all`（含 `verify:migrate-pg` 数据搬运门禁）。
 - 决策史（v2.x 口径、案例号、回滚方式）：`docs/archive/AGENTS-v1-2026-11.md`。
 
 ---

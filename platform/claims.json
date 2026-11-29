@@ -2825,6 +2825,19 @@
         "verify:docs"
       ],
       "note": "问题面板加筛选下拉（全部/节点/连线/其他），基于 state.problems 过滤并在筛选变化时重渲染；无匹配显示提示；E2E 37 断言（重复边问题定位+连线问题红色虚线+筛选节点/连线）；页面标记含 problemFilter。"
+    },
+    {
+      "id": "L246",
+      "kind": "delivered",
+      "title": "全量门禁体检：71/71 绿（修复 R6b/登记/定位矩阵/zcr/密钥扫描/绑定/指标）",
+      "status": "delivered",
+      "source": "docs/requirements/platform-capability-matrix.md",
+      "gates": [
+        "verify:all",
+        "verify:positioning",
+        "verify:docs"
+      ],
+      "note": "verify:all 首跑 8 道红：R6b（flowDesigner 契约 zod 例外未登记）、AGENTS 缺 verify:migrate-pg 登记行、定位矩阵 L2.plugin/M.apps 证据指向已迁 pro 的 pluginFiles/verify:plugin、zcr 对缺 .modu/specs 的示例目录崩溃、secrets 误报（.env.example 模板 + 本地固定 HMAC 示例）、bindings 因 FlowDesigner 物料漂移、metrics claims.total 漂移、contracts 受本机 npm 缓存 EPERM（环境，非代码）。修复后 71/71 全绿；pro 133 pass。"
     }
   ]
 }

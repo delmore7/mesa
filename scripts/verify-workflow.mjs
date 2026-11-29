@@ -175,7 +175,7 @@ console.log("=== 2. 回路：modu IdP ↔ engine ↔ HMAC 回调 ===");
 const enginePort = 37700 + (process.pid % 100);
 const moduPort = enginePort + 1;
 const pgPort = enginePort + 2;
-const secret = "verify-workflow-hmac-secret";
+const secret = "verify-workflow-hmac-secret"; // secret-scan: allow（门禁固定 HMAC，非真实凭据）
 const issuer = "mesa-verify";
 const tenantId = "11111111-1111-7111-8111-111111111111";
 const users = {

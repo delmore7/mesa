@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "modu",
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-29",
   "capabilities": [
     {
       "id": "L1.iam",
@@ -104,24 +104,20 @@
     {
       "id": "L2.plugin",
       "area": "L2 逻辑运行时",
-      "claim": "项目插件与启用清单（.modu/scripts SlotHandler + .modu/extensions/<scope>/ allowlist）",
+      "claim": "项目插件与启用清单：机制已迁 Mesa Pro（base 只保留扩展宿主接缝 extensionHost，缺省 none）",
       "status": "implemented",
       "phase": "done",
       "evidence": {
         "gates": [
           "verify:logic",
-          "verify:programmability",
-          "verify:plugin",
           "verify:check"
         ],
         "files": [
-          "modu-server/src/pluginFiles.ts#analyzeProjectPlugins",
-          "packages/core/src/logic/command.ts#plugins",
-          "modu-server/src/pluginFiles.ts#permissions",
-          "scripts/verify-check.mjs#pluginPermissionProblems"
+          "modu-server/src/extensionHost.ts#resolveExtensionHost",
+          "docs/requirements/edition-split.md#S11"
         ]
       },
-      "gap": "T1 是进程内可信代码（非沙箱：可读 env/fs）；多租户共进程禁用（一应用一进程或进程外适配器）；脚本与清单不热更新（L162 重新评估后维持）；pack v1 不携带插件/清单（PACK_PLUGIN_UNSUPPORTED）；清单 permissions 声明≠授权（verify:check 与 iam 对账，L179）；UI 组件脚本不受启用清单管理。",
+      "gap": "插件加载/签名/权限清单在 Mesa Pro（S11 版次拆分）；base 未声明扩展宿主时 PLUGIN_UNSUPPORTED_IN_EDITION；T1 属进程内可信代码（非沙箱）；清单 permissions ≠ 授权。",
       "rules": [
         5,
         10
@@ -419,8 +415,7 @@
         ],
         "files": [
           "modu-server/src/apps.ts#validateAppEntry",
-          "scripts/verify-multi-app.mjs#pluginIsolation",
-          "modu-server/src/pluginFiles.ts#loadProjectPlugins"
+          "scripts/verify-multi-app.mjs#makeApp"
         ]
       },
       "gap": "无",

@@ -476,6 +476,8 @@ const R6B_ALLOWED_DEPS = {
   "packages/core/src/spec/contracts/business.ts": ["zod"],
   "packages/core/src/spec/contracts/chart.ts": ["zod"],
   "packages/core/src/spec/contracts/embed.ts": ["zod"],
+  // FlowDesigner 物料契约（设计器作为可编排元素）：与 Embed 同形态，props 用 zod 词汇。
+  "packages/core/src/spec/contracts/flowDesigner.ts": ["zod"],
   "packages/core/src/spec/contracts/kit.ts": ["zod"],
   "packages/core/src/spec/contracts/action.ts": ["zod"],
   "packages/core/src/spec/contracts/layout.ts": ["zod"],

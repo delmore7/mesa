@@ -50,7 +50,8 @@ function appMetrics(appDir) {
   const modu = path.join(appDir, ".modu");
   const packsLock = path.join(modu, "packs.lock.json");
   const packs = isFile(packsLock) ? Object.keys(readJson(packsLock).packs ?? {}) : [];
-  const specs = readdirSync(path.join(modu, "specs")).filter((file) => file.endsWith(".json")).length;
+  const specsDir = path.join(modu, "specs");
+  const specs = existsSync(specsDir) && statSync(specsDir).isDirectory() ? readdirSync(specsDir).filter((file) => file.endsWith(".json")).length : 0;
   const metricsFile = path.join(modu, "metrics.json");
   if (!isFile(metricsFile)) return { name, declared: false, packs, specs, N: 0, counts: { C0: 0, C1: 0, C2: 0, C3: 0 } };
 

@@ -412,6 +412,12 @@
     },
     {
       "slot": "material",
+      "id": "FlowDesigner",
+      "title": "流程设计器",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
       "id": "Gantt",
       "title": "甘特图",
       "source": "catalog.listMaterials"

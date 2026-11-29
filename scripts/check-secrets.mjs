@@ -31,6 +31,8 @@ const allowLine = /secret-scan:\s*allow/;
 const findings = [];
 for (const file of files) {
   if (skip.test(file) || binary.test(file)) continue;
+  // 模板文件（.env.example）不是凭据：只保留真正的 .env 检出（vendored 上游模板同理）
+  if (/(^|\/)\.env\.example$/.test(file)) continue;
   if (/(^|\/)\.env(\.|$)/.test(file)) {
     findings.push({ file, line: 1, rule: "env-file", excerpt: file });
     continue;

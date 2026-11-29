@@ -32,7 +32,7 @@
 | 项目自带系统管理骨架（用户/角色/菜单/字典） | ✅ | `verify:system`<br>`verify:system:browser` | 无 | done |
 | **L2 逻辑运行时** | | | | |
 | 规则/状态机/命令/集成 + 三态 MBEL | ✅ | `packages/core/src/logic/command.ts`<br>`verify:logic` | 无 | done |
-| 项目插件与启用清单（.modu/scripts SlotHandler + .modu/extensions/<scope>/ allowlist） | ✅ | `modu-server/src/pluginFiles.ts`<br>`packages/core/src/logic/command.ts`<br>`verify:logic`<br>`verify:programmability`<br>`verify:plugin`<br>`verify:check` | T1 是进程内可信代码（非沙箱）；多租户共进程禁用；脚本/清单不热更新；pack v1 不携带插件；UI 组件脚本不受清单管理 | done |
+| 项目插件与启用清单：机制已迁 Mesa Pro（base 只保留扩展宿主接缝 extensionHost，缺省 none） | ✅ | `modu-server/src/extensionHost.ts`<br>`docs/requirements/edition-split.md`<br>`verify:logic`<br>`verify:check` | 插件加载/签名/权限清单在 Mesa Pro（S11 版次拆分）；base 未声明扩展宿主时 PLUGIN_UNSUPPORTED_IN_EDITION；T1 属进程内可信代码（非沙箱）；清单 permissions ≠ 授权 | done |
 | 命令批量求值（读表→逐行→写，同事务） | ✅ | `docs/requirements/batch-steps.md`<br>`verify:logic` | prev 已支持（`batch.prev`：按 matchBy 键各取上一份历史 → `$prev`，单次查询、`shapeKey` 投影与当日行同源）；无 join/分块进度 | done |
 | 调度（cron/时区/连续失败停摆/错过窗口补跑/外部告警） | ✅ | `modu-server/src/runtime.ts`<br>`modu-server/src/logicService.ts`<br>`modu-server/src/runLock.ts`<br>`verify:runtime`<br>`verify:instance-lock` | 无（cron 5 段 + IANA 时区 + 连续失败停摆 + `catchUp` 补跑（默认关、上限 60）+ `MODU_ALERT_WEBHOOK` 外部告警；**单机多进程/共享卷单活**：调度文件锁 `MODU_SCHEDULER_LOCK`（原子创建 + 心跳租约 `MODU_LOCK_TTL_MS` + 陈旧接管 + 失锁即停调度；`/health.observability.schedulerLeader` 可见）；**跨主机**多实例仍需外部编排单活或真分布式锁（Redis / PG advisory lock）） | P1 |
 | outbox 至少一次投递（退避/死信） | ✅ | `modu-server/src/runtime.ts`<br>`modu-server/src/logicService.ts`<br>`verify:runtime` | 无（消费者按需配 MODU_OUTBOX_WEBHOOK；afterCommit 产生的事件不进 outbox——执行器既有语义；死信推 `outbox.dead_letter` 告警到 `MODU_ALERT_WEBHOOK`，推送失败不影响投递/死信标记，普通失败与 `skipped_no_consumer` 不告警） | P0 |
