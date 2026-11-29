@@ -343,6 +343,29 @@ try {
   const processUrl = processPopup.url();
   check("表单设计器反向跳转：URL 携带 def 回到流程设计器", processUrl.includes("/designers/process") && processUrl.includes("def=contract-e2e"), processUrl);
   await processPopup.close();
+  // ---- 导入引擎定义（JSON 文件 → import-engine → 载入画布） ----
+  const engineFile = path.join(tmp, "engine-definition.json");
+  writeFileSync(engineFile, JSON.stringify({
+    definition: {
+      schemaVersion: "1.0", key: "engine-imported", name: "引擎导入流程", version: "1.0.0",
+      nodes: [
+        { id: "start", type: "start", name: "开始" },
+        { id: "appr", type: "approval", name: "主管审批", config: { assignee: { source: "role", value: "manager" }, mode: "any" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { id: "e1", source: "start", target: "appr" },
+        { id: "e2", source: "appr", target: "end" },
+      ],
+    },
+  }, null, 2));
+  await page.locator("#engineFileInput").setInputFiles(engineFile);
+  await page.waitForTimeout(1200);
+  const engineLog = await page.locator("#log").innerText();
+  const engineNodeCount = await page.locator("[data-node]").count();
+  const engineMeta = await page.locator("#defMeta").innerText();
+  check("导入引擎定义：映射并载入画布（未保存提示）", engineLog.includes("已导入引擎定义 engine-imported@1.0.0") && engineNodeCount === 3 && engineMeta.includes("未保存"), { engineLog: engineLog.slice(0, 200), engineNodeCount, engineMeta });
+
   await formPopup.close();
 
   // ---- 导出 JSON / 另存为新定义 ----

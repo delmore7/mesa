@@ -2994,6 +2994,18 @@
         "verify:docs"
       ],
       "note": "wfEngineImport.importEngineDefinition：assignee→assignees、claimPool→claimGroup、cc 节点合并前驱 config.cc+重连、rejectTargets 过滤非审批目标、subprocess definitionKey、form/settings warning，末尾 validateDefinition；POST definitions/import-engine；门禁 213 断言（7u：12 份 conformance 全导入 + expense/claimpool/inclusive/subprocess 具体映射 + HTTP 端点）。"
+    },
+    {
+      "id": "L260",
+      "kind": "delivered",
+      "title": "设计器「导入引擎定义」（JSON → import-engine → 载入画布）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "头部按钮 + 文件输入：读 JSON → POST definitions/import-engine → 映射定义载入画布（自动分层布局、'未保存'标注、warnings 逐条入日志）；422 时渲染 problems 并标画布；页面标记 importEngine；E2E 49 断言（engine-imported 3 节点载入+未保存提示）。"
     }
   ]
 }

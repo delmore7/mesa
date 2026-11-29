@@ -112,7 +112,9 @@
   <button class="primary" id="newFromTemplate">新建流程</button>
   <button id="openFormDesigner" title="打开该定义的表单设计器">表单设计</button>
   <button id="loadJson">加载 JSON</button>
+  <button id="importEngine" title="导入 vendored 引擎定义（自动映射为原生定义）">导入引擎定义</button>
   <input id="fileInput" type="file" accept=".json,application/json" hidden>
+  <input id="engineFileInput" type="file" accept=".json,application/json" hidden>
   <button id="validate">验证</button>
   <button class="primary" id="save">保存</button>
   <button id="forkVersion" title="从当前（历史）版本另存为新版本" style="display:none">另存新版本</button>
@@ -1511,6 +1513,42 @@ $("saveAsNew").onclick = async () => {
 $("modalClose").onclick = () => { $("modal").style.display = "none"; };
 $("modal").addEventListener("click", (event) => { if (event.target === $("modal")) $("modal").style.display = "none"; });
 $("loadJson").onclick = () => $("fileInput").click();
+$("importEngine").onclick = () => $("engineFileInput").click();
+$("engineFileInput").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  let raw;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch (error) {
+    log(`引擎定义 JSON 解析失败：${error.message}`, false);
+    return;
+  }
+  const engineDefinition = raw?.definition ?? raw;
+  const result = await api("/workflow/definitions/import-engine", { method: "POST", body: JSON.stringify({ definition: engineDefinition }) });
+  if (result.status !== 200 || !result.body?.definition) {
+    const problems = result.body?.problems ?? [];
+    renderProblemList($("issues"), problems, String(result.body?.error?.message ?? "引擎定义导入失败"));
+    state.problems = problems;
+    render();
+    log(`引擎定义导入失败（${problems.length || 1} 处）`, false);
+    return;
+  }
+  state.def = result.body.definition;
+  state.def.layout = { nodes: layeredLayout(state.def) };
+  state.def.decisionTables ??= [];
+  state.versionLocked = false;
+  for (const id of ["save", "publish", "deprecate", "archive", "run"]) $(id).disabled = false;
+  state.selNode = null; state.selEdge = null; state.selNodes.clear();
+  state.runState = {}; state.replay = []; $("replayBar").style.display = "none";
+  $("defMeta").textContent = `${state.def.name} · ${state.def.key}@${state.def.version}（引擎导入，未保存）`;
+  state.problems = [];
+  persist(); render(); renderInspector(); fitView();
+  const warnings = result.body?.warnings ?? [];
+  for (const warning of warnings) log(`导入提示：${warning}`);
+  log(`已导入引擎定义 ${state.def.key}@${state.def.version}（${state.def.nodes.length} 节点，${warnings.length} 条提示；保存后落库）`, true);
+});
 $("fileInput").addEventListener("change", async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
