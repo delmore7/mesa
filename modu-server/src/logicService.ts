@@ -50,6 +50,8 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 // 四键的物理布局判定只有一份（单文件 / 目录），serve、`modu check`、MCP 写通道共用
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
+import { createIamAssigneeResolver } from "./wfResolvers.ts";
+import { approveTask, getDefinition, getInstance, listEvents, listPendingTasks, rejectTask, saveDefinition, startInstance, validateDefinition, WfNativeError, type WfDefinition } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -571,6 +573,8 @@ export class CommandService {
   extensionHostId = "builtin";
   /** 流程引擎面（contribution-face §6）：清单 contributes 声明；未声明 = null（零存在） */
   flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null = null;
+  /** 设计器面（kind 插件声明；N2）：流程/表单设计器端点，未声明 = 空 */
+  workflowDesigners: Array<{ kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string }> = [];
   /** 站内通知模板（P3）：.modu/notification-templates.json；create 后赋值 */
   notificationTemplates: Array<{ id: string; title: string; body?: string; link?: string }> = [];
   /** 审批 SLA 扫描定时器（仅 leader；无 timeoutHours 时不启动） */
@@ -794,6 +798,8 @@ export class CommandService {
     wfOutbox: { started: boolean; lastTickAt: string | null; lastClaimed: number; lastDelivered: number; lastError: string | null } | null;
     /** 流程引擎面（contributes 声明）：未声明 = null（按需加载的存在性面） */
     flowEngine: { kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string } | null;
+    /** 设计器面（kind 插件声明；N2） */
+    workflowDesigners: Array<{ kind: string; title?: string; endpoint: string; capabilities: string[]; manifestId: string }>;
   } {
     return {
       commands: this.executor.commands(),
@@ -805,7 +811,50 @@ export class CommandService {
       outboxDelivering: this.outbox.started,
       wfOutbox: this.wfOutboxBridge ? this.wfOutboxBridge.stats() : null,
       flowEngine: this.flowEngine,
+      workflowDesigners: this.workflowDesigners,
     };
+  }
+
+  /**
+   * 原生工作流（N2，workflow-native.md）：定义导入/发起/待办/审批——状态落 `modu_rt.wf_*`（rt 段），
+   * 受派人解析与平台 IAM 同源（createIamAssigneeResolver）。零外部依赖。
+   */
+  async wfImportDefinition(definition: unknown): Promise<{ key: string; version: string }> {
+    const problems = validateDefinition(definition as WfDefinition);
+    if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.join("；"));
+    const def = definition as WfDefinition;
+    await saveDefinition(this.db, def);
+    return { key: def.key, version: def.version };
+  }
+
+  async wfGetDefinition(key: string, version?: string): Promise<WfDefinition | undefined> {
+    return getDefinition(this.db, key, version);
+  }
+
+  async wfStart(actor: string, input: { definitionKey: string; version?: string; businessKey: string; data?: Record<string, unknown> }): Promise<{ id: string }> {
+    const def = await getDefinition(this.db, input.definitionKey, input.version);
+    if (!def) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${input.definitionKey}${input.version ? `@${input.version}` : ""}`);
+    const iamLoader = this.iam;
+    return startInstance(this.db, def, {
+      businessKey: input.businessKey,
+      data: input.data ?? {},
+      initiator: actor,
+      resolver: createIamAssigneeResolver(iamLoader),
+    });
+  }
+
+  async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
+    const instance = await getInstance(this.db, instanceId);
+    if (!instance) throw new WfNativeError("WF_INSTANCE_MISSING", `实例不存在：${instanceId}`);
+    const [tasks, events] = await Promise.all([listPendingTasks(this.db, instanceId), listEvents(this.db, instanceId)]);
+    return { instance, tasks, events };
+  }
+
+  async wfDecide(actor: string, action: "approve" | "reject", input: { instanceId: string; taskId: string; comment?: string }): Promise<{ status: string }> {
+    const resolver = createIamAssigneeResolver(this.iam);
+    return action === "approve"
+      ? approveTask(this.db, { ...input, actor, resolver })
+      : rejectTask(this.db, { ...input, actor, resolver });
   }
 
   /**
@@ -1615,6 +1664,7 @@ export class CommandService {
     service.metrics = loadedMetrics;
     service.charts = loadedCharts;
     service.flowEngine = externalKindTable.flowEngine ?? null;
+    service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
     proxy.setWriteObserver((events) => service.runRecordAutomations(events));
     service.delegations = delegations;

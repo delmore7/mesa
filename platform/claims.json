@@ -2297,6 +2297,18 @@
         "verify:docs"
       ],
       "note": "modu-server/src/wfNative.ts（validateDefinition 前向环拦截 + start/approval/condition/end 解释器 + MBEL 条件边 + any/all + approve/reject）+ rt v3 表 modu_rt.wf_*（平台自有库）+ verify:workflow-native 15 断言；N2–N6 批次见文档；引擎树留作神谕。"
+    },
+    {
+      "id": "L202",
+      "kind": "delivered",
+      "title": "原生工作流 N2 + 原生设计器 + kind 插件形式（通用性/简洁性验收）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "N2：IAM 受派人解析（role/orgUnit/formField/expression）+ HTTP 路由（定义/发起/实例/待办/审批，MODU_WORKFLOW_NATIVE 按需加载）+ 原生零依赖流程/表单设计器页（designer/*.html）；kind 插件形式：同一清单 contributes 承载 datasource/flow-engine(native)/designer 三面，Pro 启动器按 flow-engine/native 声明注入开关（不声明=路由 404 零存在）；base 门禁 29 断言；pro kind-plugins 测试 9 断言（三面装载/端点可达/启停）；pro 全量 133 绿。"
     }
   ]
 }

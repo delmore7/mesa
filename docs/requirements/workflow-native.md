@@ -1,8 +1,10 @@
 # 原生工作流运行时（零依赖全量内化 · N 系列）
 
-> 状态：🟡 **N1 已落地（2026-11-29）**：定义校验 + 图执行（start/approval/condition/end）+ 条件边（MBEL）
-> + any/all 审批 + approve/reject + 实例/任务/事件落 `modu_rt`；门禁 `verify:workflow-native`。
-> N2–N6 未开工（见 §4 批次表）。
+> 状态：🟡 **N1/N2 已落地（2026-11-29）**：N1 = 定义校验 + 图执行 + 条件边(MBEL) + any/all + approve/reject + 事件落 `modu_rt`；
+> N2 = IAM 受派人解析（role/orgUnit/formField/expression）+ HTTP 路由（定义/发起/实例/待办/审批）+ 按需加载开关
+> （`MODU_WORKFLOW_NATIVE`）+ **原生零依赖设计器页**（流程/表单）；**以 kind 插件形式交付**（清单 `contributes` 声明
+> flow-engine/native + designer，Pro 启动器据此注入开关；不声明 = 零存在）。门禁 `verify:workflow-native`（29 断言）。
+> N3–N6 未开工（见 §4 批次表）。
 >
 > 决策（用户 2026-11-29）：**内化 = 在现有框架下零依赖、全量实现 vendored 引擎的能力**——
 > 不依赖独立进程 / 独立 Postgres / NestJS；语义住 `modu-server` 进程内，状态落平台自有库（rt 段），
@@ -43,7 +45,7 @@ modu-server（单进程）
 | 受派人 | 解析器注入（user/role/formField/initiator/expression 的统一入口；N2 接 IAM 目录与组织解析） |
 | 持久化 | `modu_rt.wf_definitions / wf_instances / wf_tasks / wf_events`（migration v3） |
 | 事件 | instance.started / node.entered / tasks.created / task.approved / task.rejected / completed / rejected / failed |
-| 门禁 | `verify:workflow-native`（白盒 PGlite：条件分支两路、any/all、驳回、非法定义、事件与行核验） |
+| 门禁 | `verify:workflow-native`（29 断言：条件分支两路、any/all、驳回、非法定义、事件与行核验、IAM 解析、HTTP 路由 e2e、设计器页） |
 
 ## 4. 批次路线（每批带退出条件与回滚）
 
@@ -60,3 +62,24 @@ modu-server（单进程）
 
 每批新增表/函数均为**加法**：回滚 = 停用新路由与流程入口，`wf_*` 表保留（数据不删）；
 原引擎服务在 N 系列完成前保持可部署，随时切回。
+
+
+## 6. 设计器迁移（N2 附带）
+
+专有 studio（workflow-studio，all rights reserved）**不进仓**；设计器改为**原生零依赖实现**：
+`designer/process-designer.html`（定义 JSON 编辑 → 校验/保存 → 发起/审批操作台）与
+`designer/form-designer.html`（表单 schema 编辑 + 预览），随原生引擎按需挂出：
+`GET /api/workflow/designers/process|form`（`MODU_WORKFLOW_NATIVE=1` 时）。
+
+**以 kind 插件形式交付**（验证 kind 通用性/简洁性）：
+```json
+{ "contributes": [
+  { "face": "flow-engine", "kind": "native", "capabilities": ["start","complete"] },
+  { "face": "designer", "kind": "process", "title": "流程设计器",
+    "endpoint": "http://<modu>/api/app/<id>/workflow/designers/process", "capabilities": ["process"] },
+  { "face": "designer", "kind": "form", "endpoint": "http://<modu>/api/app/<id>/workflow/designers/form", "capabilities": ["form"] }
+] }
+```
+同一份清单、同一套校验/装载/生命周期，同时承载数据源 kind、流程引擎面、设计器面——这就是
+kind 插件的通用性；声明里只写"端点/能力"，无专用接线代码——这就是简洁性。Pro 启动器据
+`flow-engine/native` 声明注入 `MODU_WORKFLOW_NATIVE=1`；不声明 → 路由 404（零存在）。

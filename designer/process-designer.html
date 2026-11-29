@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程设计器（原生 · 零依赖）</title>
+<style>
+  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;display:flex;height:100vh;background:#f6f7f9;color:#1f2329}
+  header{padding:10px 16px;border-bottom:1px solid #e5e6eb;background:#fff;display:flex;gap:8px;align-items:center}
+  header b{font-size:14px}
+  main{display:grid;grid-template-columns:380px 1fr;flex:1;min-height:0}
+  textarea{width:100%;height:100%;box-sizing:border-box;border:0;border-right:1px solid #e5e6eb;padding:12px;font:12px/1.6 ui-monospace,Menlo,monospace;resize:none;outline:none}
+  #right{display:flex;flex-direction:column;min-height:0}
+  #graph{padding:12px;font:12px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow:auto;max-height:45%;border-bottom:1px solid #e5e6eb}
+  #log{padding:12px;overflow:auto;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:#fff;flex:1}
+  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer}
+  button.primary{background:#1f2329;color:#fff;border-color:#1f2329}
+  input,select{padding:4px 8px;border:1px solid #c9cdd4;border-radius:6px}
+  .ok{color:#00a870}.bad{color:#f54a45}
+</style>
+</head>
+<body>
+<header><b>流程设计器</b>
+  <span style="color:#8a919f">定义 JSON → 校验 → 保存 → 发起/审批（原生运行时，零依赖）</span>
+  <span style="flex:1"></span>
+  <button onclick="validateDef()">校验</button>
+  <button class="primary" onclick="saveDef()">保存定义</button>
+</header>
+<main>
+  <textarea id="def" spellcheck="false"></textarea>
+  <section id="right">
+    <div id="graph"></div>
+    <div id="log">就绪。左侧编辑定义，右上为节点/边摘要，右下为操作日志。</div>
+  </section>
+</main>
+<script>
+const appId = new URLSearchParams(location.search).get("app") || window.__MODU_APP__ || "";
+const base = appId ? `/api/app/${encodeURIComponent(appId)}` : "/api";
+const logEl = document.getElementById("log");
+const defEl = document.getElementById("def");
+const graphEl = document.getElementById("graph");
+const DEFAULT_DEF = {
+  schemaVersion: "1.0", key: "expense-approval", name: "费用审批", version: "1.0.0",
+  nodes: [
+    { id: "start", type: "start", name: "发起" },
+    { id: "mgr", type: "approval", name: "主管审批", config: { assignees: [{ source: "role", value: "manager" }], mode: "any" } },
+    { id: "cond", type: "condition", name: "金额条件" },
+    { id: "fin", type: "approval", name: "财务审批", config: { assignees: [{ source: "role", value: "finance" }], mode: "any" } },
+    { id: "end", type: "end", name: "结束" }
+  ],
+  edges: [
+    { id: "e1", source: "start", target: "mgr" },
+    { id: "e2", source: "mgr", target: "cond" },
+    { id: "e3", source: "cond", target: "fin", condition: { schemaVersion: "1.0", dialect: "standard", source: "form.amount >= 1000" } },
+    { id: "e4", source: "cond", target: "end", isDefault: true },
+    { id: "e5", source: "fin", target: "end" }
+  ]
+};
+defEl.value = localStorage.getItem("wf-designer-def") || JSON.stringify(DEFAULT_DEF, null, 2);
+function log(message, ok) { logEl.textContent = `${new Date().toLocaleTimeString()} ${ok === undefined ? "" : ok ? "✓ " : "✗ "}${message}\n` + logEl.textContent; }
+function draw() {
+  try {
+    const def = JSON.parse(defEl.value);
+    graphEl.textContent = (def.nodes || []).map((n) => `${n.type === "approval" ? "◇" : n.type === "start" ? "▶" : n.type === "end" ? "■" : "◆"} ${n.id} ${n.name || ""} ${n.config?.assignees ? `(${n.config.assignees.map((a) => a.source + ":" + (a.value || a.field || a.expression?.source || "")).join(",")})` : ""}`).join("\n")
+      + "\n\n" + (def.edges || []).map((e) => `${e.source} → ${e.target}${e.condition ? "  [when: " + e.condition.source + "]" : ""}${e.isDefault ? "  [default]" : ""}`).join("\n");
+  } catch (error) { graphEl.textContent = "定义 JSON 解析失败：" + error.message; }
+}
+defEl.addEventListener("input", () => { localStorage.setItem("wf-designer-def", defEl.value); draw(); });
+async function api(path, options) {
+  const response = await fetch(base + path, { headers: { "content-type": "application/json" }, ...options });
+  const text = await response.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: response.status, body };
+}
+async function validateDef() {
+  try { JSON.parse(defEl.value); } catch (error) { log("JSON 解析失败：" + error.message, false); return; }
+  const result = await api("/workflow/definitions", { method: "POST", body: defEl.value });
+  log(result.status === 200 ? `定义校验并保存：${result.body.key}@${result.body.version}` : `校验失败：${JSON.stringify(result.body?.error ?? result.body)}`, result.status === 200);
+}
+async function saveDef() { await validateDef(); }
+draw();
+</script>
+</body>
+</html>

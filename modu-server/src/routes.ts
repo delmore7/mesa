@@ -11,6 +11,8 @@
  */
 import path from "node:path";
 import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import type { CommandAuditEntry } from "@modu/core/logic/types.ts";
 import { resourcePermission } from "@modu/core/iam/model.ts";
@@ -21,6 +23,7 @@ import { asSqlDatabase } from "./projectDb.ts";
 import { buildTableIndex } from "./businessTables.ts";
 import { readProjectAuthTier } from "./projectConfig.ts";
 import { AnalyticsError, loadProjectModels, type CommandService } from "./logicService.ts";
+import { WfNativeError } from "./wfNative.ts";
 import type { AppHandle } from "./apps.ts";
 
 export interface BusinessHandlerDeps {
@@ -724,6 +727,104 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
    * - POST query：权限/数据范围/聚合下推全在 service.runMetricQuery（单一判定源），
    *   错误码按 AnalyticsError 映射：FORBIDDEN→403，其余→422（显式降级，绝不静默）。
    */
+  /*
+   * 原生工作流（N2 / workflow-native.md）：定义导入、发起、实例/待办、审批/驳回。
+   * 授权：`modu.workflow.*`（define/read/start/decide）走平台同一 authorizer；数据落 rt 段。
+   */
+  const wfGuard = async (request: { headers: Record<string, unknown>; body?: unknown }, service: CommandService, permission: string): Promise<{ actor?: string; deny?: any }> => {
+    const actor = await resolveActorOrAnonymous(request, service);
+    if (!actor) return { deny: { status: 401, body: { ok: false, error: { code: "UNAUTHENTICATED", message: "工作流需要认证" } } } };
+    if (!(await service.authorizer.allow(permission, actor))) {
+      return { deny: { status: 403, body: { ok: false, error: { code: "FORBIDDEN", message: `缺少权限码：${permission}` } } } };
+    }
+    return { actor };
+  };
+  /** 设计器静态页（零依赖原生设计器；随 MODU_WORKFLOW_NATIVE 按需挂出） */
+  const DESIGNER_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "designer");
+  const wfDesignerPage = (service: CommandService, name: "process-designer" | "form-designer"): any => (async (
+    request: { headers: Record<string, unknown>; query?: Record<string, string> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; type: (value: string) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => unknown },
+  ) => {
+    const actor = await resolveActorOrAnonymous(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "设计器需要认证" } });
+    const file = path.join(DESIGNER_DIR, `${name}.html`);
+    if (!existsSync(file)) return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_MISSING", message: `设计器资源缺失：${name}` } });
+    reply.header("content-type", "text/html; charset=utf-8");
+    return reply.type("text/html").send(readFileSync(file, "utf8"));
+  });
+
+  const wfDefinitionImport = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      const saved = await service.wfImportDefinition(request.body?.definition);
+      return reply.send({ ok: true, ...saved });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfDefinitionGet = (service: CommandService): any => (async (
+    request: { params: { key: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.read");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const definition = await service.wfGetDefinition(request.params.key);
+    if (!definition) return reply.code(404).send({ ok: false, error: { code: "WF_DEFINITION_MISSING", message: `定义不存在：${request.params.key}` } });
+    return reply.send({ ok: true, definition });
+  });
+  const wfStart = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.start");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const body = request.body ?? {};
+    if (!body.definitionKey || !body.businessKey) {
+      return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "definitionKey 与 businessKey 必填" } });
+    }
+    try {
+      const started = await service.wfStart(guard.actor!, { definitionKey: body.definitionKey, version: body.version, businessKey: body.businessKey, data: body.data });
+      return reply.send({ ok: true, ...started });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfInstanceGet = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.read");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    try {
+      return reply.send({ ok: true, ...(await service.wfInstance(request.params.id)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(404).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfDecide = (service: CommandService, action: "approve" | "reject"): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { taskId?: string; comment?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.decide");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const taskId = request.body?.taskId;
+    if (!taskId) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "taskId 必填" } });
+    try {
+      const result = await service.wfDecide(guard.actor!, action, { instanceId: request.params.id, taskId, comment: request.body?.comment });
+      return reply.send({ ok: true, ...result });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+
   const analyticsMetrics = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown> },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -778,6 +879,11 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationsGet, notificationSend, notificationRead, notificationReadAll,
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
+    wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
+    wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
+    wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,
+    wfApprove: (s: CommandService) => wfDecide(s, "approve"),
+    wfReject: (s: CommandService) => wfDecide(s, "reject"),
     automationRun, prefGet, prefPut, cmdPost, hookPost, replayPost, importPost, scheduleRun,
   };
 }

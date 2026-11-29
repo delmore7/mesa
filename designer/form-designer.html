@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>表单设计器（原生 · 零依赖）</title>
+<style>
+  body{font:13px/1.5 -apple-system,system-ui,sans-serif;margin:0;height:100vh;display:grid;grid-template-columns:320px 1fr;background:#f6f7f9;color:#1f2329}
+  aside{padding:12px;border-right:1px solid #e5e6eb;background:#fff}
+  h3{font-size:13px;margin:0 0 10px}
+  .field{padding:6px 8px;border:1px solid #e5e6eb;border-radius:6px;margin-bottom:6px;display:flex;gap:6px;align-items:center}
+  .field b{flex:1;font-weight:500}
+  main{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+  textarea{flex:1;width:100%;box-sizing:border-box;border:1px solid #e5e6eb;border-radius:8px;padding:10px;font:12px/1.6 ui-monospace,Menlo,monospace;resize:none;outline:none}
+  button{padding:4px 10px;border:1px solid #c9cdd4;border-radius:6px;background:#fff;cursor:pointer}
+  button.primary{background:#1f2329;color:#fff;border-color:#1f2329}
+  #preview{background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:10px;min-height:120px}
+  label{display:block;margin:8px 0}
+  input[type=text],input[type=number],select{width:100%;padding:5px 8px;border:1px solid #c9cdd4;border-radius:6px;box-sizing:border-box}
+</style>
+</head>
+<body>
+<aside>
+  <h3>字段（表单 schema）</h3>
+  <div id="fields"></div>
+  <div style="display:flex;gap:6px;margin-top:8px">
+    <button onclick="addField()">+ 字段</button>
+    <button class="primary" onclick="copySchema()">复制 JSON</button>
+  </div>
+  <p style="color:#8a919f;font-size:12px">产物是表单 schema（N6 运行时表单的输入）；当前可随定义 `formSpec` 一起保存。</p>
+</aside>
+<main>
+  <div id="preview"></div>
+  <textarea id="schema" spellcheck="false"></textarea>
+</main>
+<script>
+const state = JSON.parse(localStorage.getItem("wf-form-schema") || "null") || {
+  version: 1,
+  fields: [
+    { name: "reason", label: "事由", type: "text", required: true },
+    { name: "amount", label: "金额", type: "number", required: true }
+  ]
+};
+const fieldsEl = document.getElementById("fields");
+const schemaEl = document.getElementById("schema");
+const previewEl = document.getElementById("preview");
+function render() {
+  fieldsEl.innerHTML = "";
+  for (const [index, field] of state.fields.entries()) {
+    const row = document.createElement("div");
+    row.className = "field";
+    row.innerHTML = `<b>${field.name || "?"}</b><span style="color:#8a919f">${field.type}${field.required ? " · 必填" : ""}</span>`;
+    const remove = document.createElement("button");
+    remove.textContent = "删除";
+    remove.onclick = () => { state.fields.splice(index, 1); render(); };
+    row.append(remove);
+    fieldsEl.append(row);
+  }
+  schemaEl.value = JSON.stringify(state, null, 2);
+  localStorage.setItem("wf-form-schema", JSON.stringify(state));
+  previewEl.innerHTML = "";
+  for (const field of state.fields) {
+    const label = document.createElement("label");
+    label.textContent = field.label + (field.required ? " *" : "");
+    const input = document.createElement(field.type === "textarea" ? "textarea" : "input");
+    input.type = field.type === "number" ? "number" : "text";
+    label.append(input);
+    previewEl.append(label);
+  }
+}
+function addField() {
+  const name = prompt("字段名（英文标识）", `field${state.fields.length + 1}`);
+  if (!name) return;
+  state.fields.push({ name, label: prompt("显示名", name) || name, type: "text", required: false });
+  render();
+}
+async function copySchema() {
+  await navigator.clipboard.writeText(schemaEl.value);
+  document.title = "已复制表单 schema";
+}
+render();
+</script>
+</body>
+</html>

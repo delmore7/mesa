@@ -28,6 +28,7 @@ export interface WfExpression {
 export type WfAssignee =
   | { source: "user"; value: string }
   | { source: "role"; value: string }
+  | { source: "orgUnit"; value: string }
   | { source: "formField"; field: string }
   | { source: "initiator" }
   | { source: "expression"; expression: WfExpression };
@@ -57,6 +58,8 @@ export interface WfDefinition {
   version: string;
   nodes: WfNode[];
   edges: WfEdge[];
+  /** 表单 schema（设计器产物；N6 运行时表单的输入，N1/N2 只透传保存） */
+  formSpec?: unknown;
 }
 
 export class WfNativeError extends Error {

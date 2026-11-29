@@ -61,9 +61,20 @@ export interface ExternalFlowEngine {
   manifestId: string;
 }
 
+/** 设计器面（contribution-face）：流程/表单设计器以 kind 插件声明（iframe/端点），宿主暴露给 appSummary */
+export interface DesignerContribution {
+  kind: string;
+  title?: string;
+  endpoint: string;
+  capabilities: string[];
+  manifestId: string;
+}
+
 export interface LoadedContributions {
   kinds: Map<string, ExternalKind>;
   flowEngine?: ExternalFlowEngine;
+  /** N2：设计器（流程/表单）——kind 插件声明，UI 以 embed/iframe 消费 */
+  designers?: DesignerContribution[];
   problems: string[];
 }
 

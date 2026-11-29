@@ -1846,6 +1846,20 @@ async function main(): Promise<void> {
     { suffix: "notifications/:id/read", method: "post", make: (s) => H.notificationRead(s) },
     { suffix: "automations/:id/run", method: "post", make: (s) => H.automationRun(s) },
     { suffix: "analytics/metrics", method: "get", make: (s) => H.analyticsMetrics(s) },
+    // 原生工作流（N2）：按需加载——清单声明（kind 插件）经 Pro 启动器注入 MODU_WORKFLOW_NATIVE=1 才挂出；
+    // 不启用 = 零存在（workflow-native.md「零依赖、按需」）
+    ...(process.env.MODU_WORKFLOW_NATIVE === "1"
+      ? [
+          { suffix: "workflow/designers/process", method: "get" as const, make: (s: CommandService) => H.wfDesignerProcess(s) },
+          { suffix: "workflow/designers/form", method: "get" as const, make: (s: CommandService) => H.wfDesignerForm(s) },
+          { suffix: "workflow/definitions", method: "post" as const, make: (s: CommandService) => H.wfDefinitionImport(s) },
+          { suffix: "workflow/definitions/:key", method: "get" as const, make: (s: CommandService) => H.wfDefinitionGet(s) },
+          { suffix: "workflow/instances", method: "post" as const, make: (s: CommandService) => H.wfStart(s) },
+          { suffix: "workflow/instances/:id", method: "get" as const, make: (s: CommandService) => H.wfInstanceGet(s) },
+          { suffix: "workflow/instances/:id/approve", method: "post" as const, make: (s: CommandService) => H.wfApprove(s) },
+          { suffix: "workflow/instances/:id/reject", method: "post" as const, make: (s: CommandService) => H.wfReject(s) },
+        ]
+      : []),
     { suffix: "analytics/query", method: "post", make: (s) => H.analyticsQuery(s) },
     { suffix: "cmd/:command", method: "post", make: (s) => H.cmdPost(s) },
     { suffix: "hooks/:hook", method: "post", make: (s) => H.hookPost(s) },

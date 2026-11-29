@@ -47,9 +47,9 @@
 
 | 字段 | 约束 |
 | --- | --- |
-| `face` | 闭词表 v1：`datasource`（后续面：`material` / `flow-engine` / `analysis` / `tool` / `policy` / `ir-kind`，每个面独立立项） |
+| `face` | 闭词表：`datasource` / `flow-engine` / `designer`（后续面：`material` / `analysis` / `tool` / `policy` / `ir-kind`，每个面独立立项） |
 | `kind` | `^[a-z][a-z0-9-]{0,39}$`；**不得与内置 kind 冲突**（`packages/core/src/datasources/kinds.ts#PROVIDER_KINDS`；冲突 fail-closed，不允许插件顶掉内置 kind） |
-| `endpoint` | `http(s)://` URL；**不得含 userinfo**（凭据只存引用 `authRef` / `*_FILE`） |
+| `endpoint` | `http(s)://` URL；**不得含 userinfo**；`flow-engine` 的 `kind:"native"`（原生引擎内置于 base）可省 |
 | `capabilities` | 非空数组，v1 词表 `read` / `introspect` / `test`（`write` 不收） |
 | `title` | 可选展示名 |
 | `trust` | 不单独声明：贡献面是**进程外**形态，等价 external 档；`trust` 仍只约束 `plugins`（进程内部分） |
@@ -123,7 +123,7 @@ S1 的现有门禁：`verify:check` 扩展段断言贡献块校验（合法接�
   表形状依赖收进默认适配器、`reconcile` 变成能力项；
 - **门禁**：mock engine（HTTP 信封 + 对账端点）→ 登记 → 实例推进 → 回调落 modu → 停用 → 引擎能力关闭。
 
-**v1 已落地（2026-11-29）**：`face:"flow-engine"` 进入清单校验词表（能力词表按面：start/complete/reconcile/outbox），
+**v1 已落地（2026-11-29）**：`face:"flow-engine"` 进入清单校验词表（能力词表按面：start/complete/reconcile/outbox；`kind:"native"` 不要求端点），`face:"designer"`（能力词表 process/form）承载流程/表单设计器；
 每应用至多一个启用声明（重复 fail-closed），装载进 `/api/apps` 的 `flowEngine`（kind/title/endpoint/capabilities/manifestId），
 停用即消失（null = 零存在）；门禁 `verify:flow-engine-face` 8 断言。
 **本批不改动**出站/回调/对账接线（webhook 信封、`wfOutboxBridge`、`reconcile` 维持现状）——适配器抽取是后续批次：

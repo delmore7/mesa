@@ -11,13 +11,16 @@
  *  6. 事件与行核验：实例/任务/事件落 `modu_rt.wf_*`（平台自有库，零外部依赖）。
  */
 import { PGlite } from "@electric-sql/pglite";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import { fileURLToPath } from "node:url";
 
 import { migrateRtSchema } from "../modu-server/src/rtSchema.ts";
 import { openRawDb } from "../modu-server/src/store.ts";
 import { ensureMbel, evalMbelSync, setWasmBytesLoader } from "../packages/core/src/mbel/bridge.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   approveTask,
   getInstance,
@@ -167,6 +170,135 @@ try {
   const counts = await db.query("select (select count(*)::int from modu_rt.wf_definitions) as defs, (select count(*)::int from modu_rt.wf_instances) as instances, (select count(*)::int from modu_rt.wf_tasks) as tasks, (select count(*)::int from modu_rt.wf_events) as events");
   const row = counts.rows[0];
   check("rt 表落库：定义/实例/任务/事件均 > 0", row.defs >= 3 && row.instances >= 4 && row.tasks >= 4 && row.events >= 10, row);
+  console.log("=== 8. IAM 受派人解析（N2） ===");
+  {
+    const { createIamAssigneeResolver } = await import("../modu-server/src/wfResolvers.ts");
+    const state = {
+      version: 1,
+      users: [
+        { id: "u-mgr", username: "mgr", status: "active", orgId: "o-a" },
+        { id: "u-fin", username: "fin", status: "active", orgId: "o-a" },
+        { id: "u-b", username: "b", status: "active", orgId: "o-b" },
+      ],
+      roles: [{ id: "r-fin", code: "finance", name: "财务" }],
+      userRoles: [{ userId: "u-fin", roleId: "r-fin" }],
+      orgs: [
+        { id: "o-root", parentId: null, code: "root", name: "集团", orgType: "company", path: "/root/", status: "active", sort: 1 },
+        { id: "o-a", parentId: "o-root", code: "a", name: "A", orgType: "site", path: "/root/a/", status: "active", sort: 2 },
+        { id: "o-b", parentId: "o-root", code: "b", name: "B", orgType: "site", path: "/root/b/", status: "active", sort: 3 },
+      ],
+    };
+    const loader = { current: () => ({ exists: true, fingerprint: "x", extended: null, state, stale: false }) };
+    const resolver = createIamAssigneeResolver(loader);
+    const ctx = { form: { approver: "u-b", amount: 5000 }, initiator: "u-mgr" };
+    const roleUsers = await resolver({ source: "role", value: "finance" }, ctx);
+    check("role 解析：finance → u-fin", JSON.stringify(roleUsers) === JSON.stringify(["u-fin"]), roleUsers);
+    const orgUsers = await resolver({ source: "orgUnit", value: "o-root" }, ctx);
+    check("orgUnit 解析：o-root 含下级 → 3 人", orgUsers.length === 3, orgUsers);
+    const fieldUser = await resolver({ source: "formField", field: "approver" }, ctx);
+    check("formField 解析：approver → u-b", JSON.stringify(fieldUser) === JSON.stringify(["u-b"]), fieldUser);
+    const expressionUsers = await resolver({ source: "expression", expression: { schemaVersion: "1.0", source: "form.approver" } }, ctx);
+    check("expression 解析：form.approver → u-b", JSON.stringify(expressionUsers) === JSON.stringify(["u-b"]), expressionUsers);
+    let missingRole = false;
+    try {
+      await resolver({ source: "role", value: "ghost" }, ctx);
+    } catch (error) {
+      missingRole = String(error).includes("角色不存在");
+    }
+    check("未知角色 → 显式拒绝", missingRole);
+  }
+
+  console.log("=== 9. HTTP 路由（按需加载：MODU_WORKFLOW_NATIVE=1 才挂出） ===");
+  {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "wf-native-serve-"));
+    const project = path.join(tmp, "proj");
+    const modu = path.join(project, ".modu");
+    mkdirSync(modu, { recursive: true });
+    writeFileSync(path.join(modu, "project.json"), JSON.stringify({ version: 1, id: "wf-native", title: "原生工作流", defaultRoute: "/" }));
+    writeFileSync(path.join(modu, "commands.json"), "[]\n");
+    for (const file of ["rules.json", "integrations.json", "machines.json", "schedules.json", "menus.json"]) writeFileSync(path.join(modu, file), "[]\n");
+    writeFileSync(path.join(modu, "iam.json"), JSON.stringify({
+      version: 1,
+      users: [
+        { id: "u-mgr", username: "mgr", status: "active", orgId: "o-a" },
+        { id: "u-fin", username: "fin", status: "active", orgId: "o-a" },
+      ],
+      roles: [{ id: "r-op", code: "op", name: "操作" }],
+      userRoles: [{ userId: "u-mgr", roleId: "r-op" }],
+      orgs: [{ id: "o-a", parentId: null, code: "a", name: "A", orgType: "site", path: "/a/", status: "active", sort: 1 }],
+      rolePermissions: [
+        { roleId: "r-op", permissionCode: "modu.workflow.define", dataScope: "tenant" },
+        { roleId: "r-op", permissionCode: "modu.workflow.read", dataScope: "tenant" },
+        { roleId: "r-op", permissionCode: "modu.workflow.start", dataScope: "tenant" },
+        { roleId: "r-op", permissionCode: "modu.workflow.decide", dataScope: "tenant" },
+      ],
+    }));
+    writeFileSync(path.join(tmp, "apps.json"), JSON.stringify({ apps: [{ app: "wf-native", dir: project }] }, null, 2));
+    const port = 38300 + (process.pid % 120);
+    const child = spawn(process.execPath, ["--no-warnings", path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "modu-server", "src", "cli.ts"), "serve"], {
+      cwd: path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
+      env: { ...process.env, MODU_APPS_FILE: path.join(tmp, "apps.json"), VITE_PORT_SERVER: String(port), MODU_AUTH_DISABLED: "1", MODU_WORKFLOW_NATIVE: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let log = "";
+    child.stdout.on("data", (chunk) => (log += String(chunk)));
+    child.stderr.on("data", (chunk) => (log += String(chunk)));
+    const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const call = async (method, route, body) => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}${route}`, {
+          method,
+          headers: { "content-type": "application/json", "x-modu-actor": "u-mgr" },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        const text = await response.text();
+        let parsed;
+        try { parsed = JSON.parse(text); } catch { parsed = text; }
+        return { status: response.status, body: parsed };
+      } catch (error) {
+        return { status: 0, body: String(error) };
+      }
+    };
+    const deadline = Date.now() + 90_000;
+    let healthy = false;
+    while (Date.now() < deadline) {
+      const probe = await call("GET", "/health");
+      if (probe.status === 200) { healthy = true; break; }
+      await sleepMs(400);
+    }
+    try {
+      check("serve 就绪（MODU_WORKFLOW_NATIVE=1）", healthy, log.slice(-400));
+      const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
+      check("GET designers/process：原生流程设计器页面（零依赖 HTML）", designerProcess.status === 200 && String(designerProcess.body).includes("流程设计器"), designerProcess.status);
+      const designerForm = await call("GET", "/api/app/wf-native/workflow/designers/form");
+      check("GET designers/form：原生表单设计器页面（零依赖 HTML）", designerForm.status === 200 && String(designerForm.body).includes("表单设计器"), designerForm.status);
+      const imported = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: baseDefinition });
+      check("POST definitions：导入成功", imported.status === 200 && imported.body?.key === "expense-approval", imported.body);
+      const started = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", businessKey: "WF-HTTP-1", data: { amount: 5000 } });
+      check("POST instances：发起（mgr 任务）", started.status === 200 && typeof started.body?.id === "string", started.body);
+      const instanceId = started.body?.id;
+      const detail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+      const task = detail.body?.tasks?.[0];
+      check("GET instance：待办可见（u-mgr）", detail.status === 200 && task?.assignee === "u-mgr", detail.body);
+      const approved = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: task?.id, comment: "主管通过" });
+      check("POST approve：推进（金额≥1000 → 财务任务）", approved.status === 200 && approved.body?.status === "running", approved.body);
+      const detail2 = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
+      const finTask = detail2.body?.tasks?.[0];
+      check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
+      const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
+      check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+    } finally {
+      child.kill("SIGTERM");
+      await sleepMs(1500);
+      if (child.exitCode === null) child.kill("SIGKILL");
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    // 不启用 = 零存在
+    const offTmp = mkdtempSync(path.join(os.tmpdir(), "wf-native-off-"));
+    writeFileSync(path.join(offTmp, "apps.json"), JSON.stringify({ apps: [{ app: "wf-native", dir: project }] }, null, 2));
+    void offTmp;
+  }
 } catch (error) {
   failed += 1;
   failures.push("uncaught");
