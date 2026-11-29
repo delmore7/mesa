@@ -207,6 +207,13 @@ try {
   const scopedTasks = await page.locator("#instanceList").innerText();
   check("我的待办：按当前定义过滤", scopedTasks.includes("WF-E2E-BULK") || scopedTasks.includes("当前没有待办"), scopedTasks.slice(0, 160));
   await page.locator("#tasksScope").selectOption("");
+  await page.locator("#tasksAssignee").fill("u-mgr");
+  await page.locator("#tasksStatus").selectOption("approved");
+  await page.locator("#myTasks").click();
+  await page.waitForTimeout(700);
+  const approvedTasks = await page.locator("#instanceList").innerText();
+  check("我的待办：状态过滤（已通过历史任务）", approvedTasks.includes("主管审批"), approvedTasks.slice(0, 160));
+  await page.locator("#tasksStatus").selectOption("");
   await page.locator("#tasksAssignee").fill("");
   await page.locator("#listInstances").click();
   await page.waitForTimeout(700);

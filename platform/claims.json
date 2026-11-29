@@ -2958,6 +2958,18 @@
         "verify:docs"
       ],
       "note": "listTasks/wfTasks/GET tasks 新增 definitionKey 过滤（join 实例定义）；设计器「我的待办」加范围下拉（全部定义/当前定义）；门禁 205 断言（按定义过滤与无关定义为空）；E2E 47 断言（当前定义范围）。"
+    },
+    {
+      "id": "L257",
+      "kind": "delivered",
+      "title": "待办状态过滤（pending/approved/rejected/all）+ 设计器状态下拉",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "listTasks 支持 status=all（不过滤）；GET tasks 透传；设计器「我的待办」加状态下拉（待办/已通过/已驳回/全部）；门禁 206 断言（approved 全为 approved、all 含历史）；E2E 48 断言（u-mgr 已通过历史任务）。"
     }
   ]
 }

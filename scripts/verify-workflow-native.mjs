@@ -1215,7 +1215,7 @@ try {
       const designerProcess = await call("GET", "/api/app/wf-native/workflow/designers/process");
       check("GET designers/process：原生流程设计器（画布 + 边插入 + 检查器 + 自动布局，零依赖）",
         designerProcess.status === 200
-        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks", "tasksScope"].every((marker) => String(designerProcess.body).includes(marker)),
+        && ["edge-plus", "insertMenu", "autoLayout", "节点配置", "graph-ops.js", "renderMinimap", "pasteClipboard", "undo()", "condition-builder.js", "生成条件", "decision-table-ops.js", "openTables", "applyReplay", "replayDetail", "listInstances", "bulkTerminate", "loadVersionOptions", "forkVersion", "undoBtn", "definitions/validate", "scheduleValidate", "focusEdge", "has-problem", "problemFilter", "exportJson", "saveAsNew", "newFromTemplate", "WF_TEMPLATES", "openFormDesigner", "loadProjectTemplates", "saveTemplate", "删除项目模板", "myTasks", "tasksScope", "tasksStatus"].every((marker) => String(designerProcess.body).includes(marker)),
         designerProcess.status);
       const designerOps = await call("GET", "/api/app/wf-native/workflow/designers/graph-ops.js");
       check("GET designers/graph-ops.js：画布图操作模块可加载（零依赖 ESM）", designerOps.status === 200 && String(designerOps.body).includes("insertInline"), designerOps.status);
@@ -1308,6 +1308,11 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+      const tasksAllStatusHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=all");
+      const tasksApprovedHttp = await call("GET", "/api/app/wf-native/workflow/tasks?assignee=u-mgr&status=approved");
+      check("GET tasks?status=：approved/all 过滤（历史任务可见）",
+        tasksAllStatusHttp.status === 200 && (tasksAllStatusHttp.body?.tasks ?? []).some((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).every((task) => task.status === "approved") && (tasksApprovedHttp.body?.tasks ?? []).length >= 1,
+        { all: (tasksAllStatusHttp.body?.tasks ?? []).map((task) => task.status), approved: (tasksApprovedHttp.body?.tasks ?? []).length });
       const detailAfterDone = await call("GET", `/api/app/wf-native/workflow/instances/${instanceId}`);
       const tasksAll = detailAfterDone.body?.tasksAll ?? [];
       check("GET instance：tasksAll 返回全量任务（含已通过，供设计器运行态着色）",

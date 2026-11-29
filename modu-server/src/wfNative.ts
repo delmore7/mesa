@@ -1516,7 +1516,9 @@ export async function listTasks(
     params.push(options.definitionKey);
     conditions.push(`i.definition_key = $${params.length}`);
   }
-  if (options.status) {
+  if (options.status === "all") {
+    // 不过滤状态
+  } else if (options.status) {
     params.push(options.status);
     conditions.push(`t.status = $${params.length}`);
   } else {
