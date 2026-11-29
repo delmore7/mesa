@@ -194,6 +194,13 @@ try {
   await page.locator("#bizKey").fill("WF-E2E-BULK");
   await page.locator("#run").click();
   await page.waitForTimeout(900);
+  // 我的待办：新实例在途（u-mgr 待办）
+  await page.locator("#tasksAssignee").fill("u-mgr");
+  await page.locator("#myTasks").click();
+  await page.waitForTimeout(700);
+  const myTasksText = await page.locator("#instanceList").innerText();
+  check("我的待办：按待办人聚合待办列表", myTasksText.includes("主管审批") && myTasksText.includes("WF-E2E-BULK"), myTasksText.slice(0, 160));
+  await page.locator("#tasksAssignee").fill("");
   await page.locator("#listInstances").click();
   await page.waitForTimeout(700);
   const runningRow = page.locator("#instanceList div").filter({ hasText: "running" }).first();

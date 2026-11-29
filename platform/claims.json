@@ -2934,6 +2934,18 @@
         "verify:docs"
       ],
       "note": "listTasks join wf_tasks+wf_instances（assignee/status/limit，默认 pending），返回 task+businessKey+definitionKey；GET workflow/tasks（read 权限；缺省 assignee=actor）；供应用侧待办中心；矩阵补行；门禁 204 断言（指定 assignee 与缺省 actor 两路）。"
+    },
+    {
+      "id": "L255",
+      "kind": "delivered",
+      "title": "设计器「我的待办」（消费 tasks 聚合 API，可查他人待办）",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md#6",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "实例面板加「我的待办」按钮 + 待办人输入框（缺省当前 actor）：GET workflow/tasks 渲染任务行（名称/businessKey/节点），点击打开对应实例并加载运行态/回放；门禁页面标记 myTasks；E2E 46 断言（新实例在途后按 u-mgr 聚合，含 WF-E2E-BULK）。"
     }
   ]
 }

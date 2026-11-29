@@ -158,7 +158,8 @@ modu-server（单进程）
 - **打开定义（清单选择）**：`GET workflow/definitions`（key/version/status/name）供设计器头部「打开定义」下拉；
   `GET workflow/definitions/:key?version=` 支持按版本读取；切换后清空选中/运行态/回放并 fitView。
 - **待办聚合 API**：`GET workflow/tasks?assignee=&status=&limit=`（跨实例 join，返回 businessKey/definitionKey；
-  缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费。
+  缺省 assignee = 当前 actor，缺省 status = pending），供应用侧"我的待办"中心消费；设计器实例面板「我的待办」
+  按钮消费该端点（可填待办人查看他人待办；点击行打开对应实例并加载运行态/回放）。
 - **实例面板（按定义反查 + 批量终止）**：`GET workflow/instances?definitionKey=...&status=...` 列表（状态 + businessKey），
   设计器「实例列表」点击任一行切换当前实例并加载运行态着色 + 回放；状态过滤下拉；勾选行后「批量终止」
   （`POST terminate-bulk`，显示成功数并刷新列表）。`listInstances` 新增 definitionKey 过滤。

@@ -164,6 +164,8 @@
         <div class="field"><label>businessKey</label><input id="bizKey" value="WF-DESIGNER-1"></div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="mini" id="listInstances">实例列表</button>
+          <button class="mini" id="myTasks" title="跨实例待办（GET workflow/tasks）">我的待办</button>
+          <input class="mini" id="tasksAssignee" placeholder="待办人（缺省我）" style="width:120px">
           <select class="mini" id="instanceStatusFilter" style="width:110px">
             <option value="">全部状态</option>
             <option value="running">running</option>
@@ -1748,6 +1750,32 @@ $("listInstances").onclick = async () => {
     holder.append(item);
   }
   log(`实例列表：${rows.length} 条（${key}）`, true);
+};
+$("myTasks").onclick = async () => {
+  const assignee = $("tasksAssignee").value.trim();
+  const result = await api(`/workflow/tasks${assignee ? `?assignee=${encodeURIComponent(assignee)}` : ""}`);
+  const holder = $("instanceList");
+  holder.innerHTML = "";
+  if (result.status !== 200) {
+    holder.textContent = `待办读取失败：${JSON.stringify(result.body?.error ?? result.body)}`;
+    return;
+  }
+  const rows = result.body?.tasks ?? [];
+  if (rows.length === 0) { holder.innerHTML = '<div class="hint">当前没有待办。</div>'; return; }
+  for (const row of rows) {
+    const button = document.createElement("button");
+    button.className = "mini";
+    button.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:4px";
+    button.innerHTML = `<span>${row.name}</span><span class="hint">${row.business_key} · ${row.node_id}</span>`;
+    button.onclick = async () => {
+      state.running = row.instance_id;
+      $("bizKey").value = row.business_key;
+      await refreshInstance();
+      log(`已打开待办实例 ${row.instance_id}`, true);
+    };
+    holder.append(button);
+  }
+  log(`我的待办：${rows.length} 条`, true);
 };
 $("instanceStatusFilter").onchange = () => $("listInstances").click();
 $("bulkTerminate").onclick = async () => {
