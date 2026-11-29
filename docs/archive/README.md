@@ -3,7 +3,7 @@
 > 本目录存放**已明确过时**的文档：头部标有 📦「历史快照 / 已被 X 取代」、且正文的「现状」描述已失效。
 > 归档只保留考古与决策溯源价值，**不是现行口径**；引用前先看每行的「现行替代」。
 >
-> 归档日期：2026-11-02　｜　登记规则见 [../README.md](../README.md) §6。
+> 归档日期：2026-11-29　｜　登记规则见 [../README.md](../README.md) §6。
 
 ## 归档清单
 
@@ -17,6 +17,7 @@
 | [lowcode-benchmarks.md](lowcode-benchmarks.md) | `docs/lowcode-benchmarks.md` | 2026-10 低码对标快照：文中「modu 现状」列已大面积过期（对标结论仍可参考） | [requirements/platform-capability-matrix.md](../requirements/platform-capability-matrix.md) |
 | [retool-research.md](retool-research.md) | `docs/retool-research.md` | 2026-10 调研快照：文中「modu 现状」描述已大面积失效（Retool 信号仍可参考） | [requirements/platform-capability-matrix.md](../requirements/platform-capability-matrix.md) |
 | [2026-10-29-business-logic-design.md](sessions/2026-10-29-business-logic-design.md) | `docs/sessions/2026-10-29-business-logic-design.md` | 设计会话记录：§7.5.2 是修正前时序，不是规范 | [requirements/business-logic.md](../requirements/business-logic.md) |
+| [AGENTS-v1-2026-11.md](AGENTS-v1-2026-11.md) | `AGENTS.md`（仓库根） | 2026-11-29 重写为「内核版」：定位→公理→铁律→边界；v2.x 口径与详细实现（窄例外 / 配置存储键表 / 门禁清单）迁出 | [AGENTS.md](../../AGENTS.md) |
 
 ## 归档纪律
 

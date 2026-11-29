@@ -53,7 +53,7 @@
 
 | 文档 | 内容 | 状态 |
 | --- | --- | --- |
-| [AGENTS.md](../AGENTS.md) | **唯一规范文档**:十条铁律 · 三层三端 · 架构边界 · 强制验证 · 配置存储约定 · 文档地图 | ✅(随修订持续更新) |
+| [AGENTS.md](../AGENTS.md) | **唯一规范文档（内核）**:一条定位 · 三条公理 · 十条铁律 · 边界 · agent 纪律 · 现状/决策史指路 | ✅ |
 
 ### 1.2 架构与审查
 
@@ -164,6 +164,7 @@
 | [archive/lowcode-benchmarks.md](archive/lowcode-benchmarks.md) | `docs/lowcode-benchmarks.md` | [requirements/platform-capability-matrix.md](requirements/platform-capability-matrix.md) |
 | [archive/retool-research.md](archive/retool-research.md) | `docs/retool-research.md` | [requirements/platform-capability-matrix.md](requirements/platform-capability-matrix.md) |
 | [archive/sessions/2026-10-29-business-logic-design.md](archive/sessions/2026-10-29-business-logic-design.md) | `docs/sessions/…` | [requirements/business-logic.md](requirements/business-logic.md) |
+| [archive/AGENTS-v1-2026-11.md](archive/AGENTS-v1-2026-11.md) | `AGENTS.md`（仓库根） | [AGENTS.md](../AGENTS.md) |
 
 ## 2. 任务索引(「我要……」)
 
