@@ -2309,6 +2309,18 @@
         "verify:docs"
       ],
       "note": "N2：IAM 受派人解析（role/orgUnit/formField/expression）+ HTTP 路由（定义/发起/实例/待办/审批，MODU_WORKFLOW_NATIVE 按需加载）+ 原生零依赖流程/表单设计器页（designer/*.html）；kind 插件形式：同一清单 contributes 承载 datasource/flow-engine(native)/designer 三面，Pro 启动器按 flow-engine/native 声明注入开关（不声明=路由 404 零存在）；base 门禁 29 断言；pro kind-plugins 测试 9 断言（三面装载/端点可达/启停）；pro 全量 133 绿。"
+    },
+    {
+      "id": "L203",
+      "kind": "delivered",
+      "title": "原生工作流 N3：引擎对齐校验 / 发布态状态机 / 实例钉版本 / 迁移 API",
+      "status": "delivered",
+      "source": "docs/requirements/workflow-native.md",
+      "gates": [
+        "verify:workflow-native",
+        "verify:docs"
+      ],
+      "note": "校验错误码与引擎 inspectDefinition 对齐（MISSING_START/MULTIPLE_START/MISSING_END/DUPLICATE_*/UNKNOWN_EDGE_NODE/DEAD_END/UNREACHABLE_NODE/FORWARD_CYCLE + NODE_TYPE_NOT_SUPPORTED）；定义状态机 draft→published→deprecated→archived（非法流转拒）；发起只允许 published、实例钉版本、迁移 API 校验待办节点兼容；设计器加发布/弃用/归档按钮；门禁 42 断言。"
     }
   ]
 }

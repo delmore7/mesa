@@ -754,13 +754,13 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   });
 
   const wfDefinitionImport = (service: CommandService): any => (async (
-    request: { headers: Record<string, unknown>; body?: { definition?: unknown } },
+    request: { headers: Record<string, unknown>; body?: { definition?: unknown; status?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const guard = await wfGuard(request, service, "modu.workflow.define");
     if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
     try {
-      const saved = await service.wfImportDefinition(request.body?.definition);
+      const saved = await service.wfImportDefinition(request.body?.definition, request.body?.status as never);
       return reply.send({ ok: true, ...saved });
     } catch (error) {
       if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
@@ -776,6 +776,37 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     const definition = await service.wfGetDefinition(request.params.key);
     if (!definition) return reply.code(404).send({ ok: false, error: { code: "WF_DEFINITION_MISSING", message: `定义不存在：${request.params.key}` } });
     return reply.send({ ok: true, definition });
+  });
+  const wfDefinitionLifecycle = (service: CommandService): any => (async (
+    request: { params: { key: string; version: string; action: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    const map: Record<string, "published" | "deprecated" | "archived"> = { publish: "published", deprecate: "deprecated", archive: "archived" };
+    const next = map[request.params.action];
+    if (!next) return reply.code(422).send({ ok: false, error: { code: "WF_STATUS_INVALID", message: `未知动作：${request.params.action}（publish/deprecate/archive）` } });
+    try {
+      const result = await service.wfSetDefinitionStatus(request.params.key, request.params.version, next);
+      return reply.send({ ok: true, key: request.params.key, version: request.params.version, ...result });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
+  });
+  const wfMigrate = (service: CommandService): any => (async (
+    request: { params: { id: string }; headers: Record<string, unknown>; body?: { version?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const guard = await wfGuard(request, service, "modu.workflow.define");
+    if (guard.deny) return reply.code(guard.deny.status).send(guard.deny.body);
+    if (!request.body?.version) return reply.code(422).send({ ok: false, error: { code: "WF_INPUT_INVALID", message: "version 必填" } });
+    try {
+      return reply.send({ ok: true, ...(await service.wfMigrate(request.params.id, request.body.version)) });
+    } catch (error) {
+      if (error instanceof WfNativeError) return reply.code(422).send({ ok: false, error: { code: error.code, message: error.message } });
+      throw error;
+    }
   });
   const wfStart = (service: CommandService): any => (async (
     request: { headers: Record<string, unknown>; body?: { definitionKey?: string; version?: string; businessKey?: string; data?: Record<string, unknown> } },
@@ -879,6 +910,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     notificationsGet, notificationSend, notificationRead, notificationReadAll,
     notificationPrefsGet, notificationPrefsPut,
     analyticsMetrics, analyticsQuery,
+    wfDefinitionLifecycle, wfMigrate,
     wfDesignerProcess: (s: CommandService) => wfDesignerPage(s, "process-designer"),
     wfDesignerForm: (s: CommandService) => wfDesignerPage(s, "form-designer"),
     wfDefinitionImport, wfDefinitionGet, wfStart, wfInstanceGet,

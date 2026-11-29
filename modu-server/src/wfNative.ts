@@ -74,35 +74,54 @@ export class WfNativeError extends Error {
 /** 受派人解析器：把定义里的受派人声明解析成用户 id 列表（N1 由调用方注入；N2 接 IAM 目录） */
 export type AssigneeResolver = (assignee: WfAssignee, ctx: { form: Record<string, unknown>; initiator: string }) => Promise<string[]>;
 
-/** 定义校验（与引擎 inspectDefinition 对齐的最小集；N3 扩到与引擎逐条对齐） */
-export function validateDefinition(def: WfDefinition): string[] {
-  const problems: string[] = [];
-  if (!def || def.schemaVersion !== "1.0") problems.push("schemaVersion 必须是 1.0");
-  if (typeof def?.key !== "string" || def.key === "") problems.push("key 必填");
-  if (typeof def?.version !== "string" || def.version === "") problems.push("version 必填");
-  if (!Array.isArray(def?.nodes) || def.nodes.length === 0) problems.push("nodes 必须是非空数组");
-  if (!Array.isArray(def?.edges)) problems.push("edges 必须是数组");
+/** 定义问题（错误码与 vendored 引擎 inspectDefinition 对齐；N3 起逐条对齐） */
+export interface WfProblem {
+  code: string;
+  message: string;
+}
+
+/** 定义生命周期（与引擎发布状态机对齐：draft → published → deprecated → archived） */
+export type WfDefinitionStatus = "draft" | "published" | "deprecated" | "archived";
+export const WF_DEFINITION_STATUSES: readonly WfDefinitionStatus[] = ["draft", "published", "deprecated", "archived"];
+const WF_SUPPORTED_NODE_TYPES = new Set(["start", "approval", "condition", "end"]);
+
+/** 定义校验（与引擎 inspectDefinition 对齐：MISSING_START / MULTIPLE_START / MISSING_END /
+ *  DUPLICATE_NODE / DUPLICATE_EDGE / UNKNOWN_EDGE_NODE / DEAD_END / UNREACHABLE_NODE / FORWARD_CYCLE；
+ *  N1/N2 未实现的节点类型显式报 NODE_TYPE_NOT_SUPPORTED，绝不静默跳过） */
+export function validateDefinition(def: WfDefinition): WfProblem[] {
+  const problems: WfProblem[] = [];
+  const push = (code: string, message: string): void => {
+    problems.push({ code, message });
+  };
+  if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
+  if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
+  if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  if (!Array.isArray(def?.nodes) || def.nodes.length === 0) push("MISSING_NODES", "nodes 必须是非空数组");
+  if (!Array.isArray(def?.edges)) push("INVALID_EDGES", "edges 必须是数组");
   const nodes = Array.isArray(def?.nodes) ? def.nodes : [];
   const edges = Array.isArray(def?.edges) ? def.edges : [];
   const ids = new Set<string>();
   for (const node of nodes) {
-    if (!node || typeof node.id !== "string" || node.id === "") problems.push("节点缺 id");
-    else if (ids.has(node.id)) problems.push(`节点 id 重复：${node.id}`);
+    if (!node || typeof node.id !== "string" || node.id === "") push("DUPLICATE_NODE", "节点缺 id");
+    else if (ids.has(node.id)) push("DUPLICATE_NODE", `节点 id 重复：${node.id}`);
     else ids.add(node.id);
-    if (!["start", "approval", "condition", "end"].includes(node?.type)) problems.push(`节点 ${node?.id} 类型未知：${node?.type}（N1 支持 start/approval/condition/end）`);
+    if (!node?.type || !WF_SUPPORTED_NODE_TYPES.has(node.type)) {
+      push("NODE_TYPE_NOT_SUPPORTED", `节点 ${node?.id} 类型 ${node?.type} 在 N1/N2 未实现（支持 start/approval/condition/end；并行/汇合/消息/子流程见 N4）`);
+    }
     if (node?.type === "approval" && (!Array.isArray(node.config?.assignees) || node.config!.assignees!.length === 0)) {
-      problems.push(`审批节点 ${node.id} 必须声明 assignees`);
+      push("MISSING_ASSIGNEES", `审批节点 ${node.id} 必须声明 assignees`);
     }
   }
   const starts = nodes.filter((node) => node.type === "start");
   const ends = nodes.filter((node) => node.type === "end");
-  if (starts.length !== 1) problems.push(`必须恰有一个 start 节点（当前 ${starts.length}）`);
-  if (ends.length === 0) problems.push("至少一个 end 节点");
+  if (starts.length === 0) push("MISSING_START", "必须恰有一个 start 节点（当前 0）");
+  else if (starts.length > 1) push("MULTIPLE_START", `必须恰有一个 start 节点（当前 ${starts.length}）`);
+  if (ends.length === 0) push("MISSING_END", "至少一个 end 节点");
   const edgeIds = new Set<string>();
   for (const edge of edges) {
-    if (!edge?.id || edgeIds.has(edge.id)) problems.push(`边 id 缺失或重复：${edge?.id}`);
+    if (!edge?.id || edgeIds.has(edge.id)) push("DUPLICATE_EDGE", `边 id 缺失或重复：${edge?.id}`);
     else edgeIds.add(edge.id);
-    if (!ids.has(edge?.source) || !ids.has(edge?.target)) problems.push(`边 ${edge?.id} 引用了不存在的节点（${edge?.source} → ${edge?.target}）`);
+    if (!ids.has(edge?.source) || !ids.has(edge?.target)) push("UNKNOWN_EDGE_NODE", `边 ${edge?.id} 引用了不存在的节点（${edge?.source} → ${edge?.target}）`);
   }
   // 前向环拦截（与引擎同一纪律：回退只能走显式 rejectTargets，N4 引入）
   if (starts.length === 1 && problems.length === 0) {
@@ -125,9 +144,14 @@ export function validateDefinition(def: WfDefinition): string[] {
       visited.add(id);
       return false;
     };
-    if (walk(starts[0]!.id)) problems.push("定义含前向环（FORWARD_CYCLE）——回退请用显式目标，不允许成环");
+    if (walk(starts[0]!.id)) push("FORWARD_CYCLE", "定义含前向环（FORWARD_CYCLE）——回退请用显式目标，不允许成环");
     for (const node of nodes) {
-      if (!visited.has(node.id)) problems.push(`节点 ${node.id} 不可达（从 start 出发无法到达）`);
+      if (!visited.has(node.id)) push("UNREACHABLE_NODE", `节点 ${node.id} 不可达（从 start 出发无法到达）`);
+    }
+    const outDegree = new Map<string, number>();
+    for (const edge of edges) outDegree.set(edge.source, (outDegree.get(edge.source) ?? 0) + 1);
+    for (const node of nodes) {
+      if (node.type !== "end" && (outDegree.get(node.id) ?? 0) === 0) push("DEAD_END", `节点 ${node.id} 是死端（非 end 但没有出边）`);
     }
   }
   return problems;
@@ -139,20 +163,84 @@ function evalCondition(expression: WfExpression | undefined, env: { form: Record
   return value === true;
 }
 
-/** 落定义（key+version 幂等：重复导入同一定义直接返回） */
-export async function saveDefinition(db: SqlDatabase, def: WfDefinition): Promise<void> {
+/** 落定义（key+version 幂等：重复导入只更新定义体，不改状态；status 只在首次插入生效） */
+export async function saveDefinition(db: SqlDatabase, def: WfDefinition, status: WfDefinitionStatus = "published"): Promise<void> {
   await db.query(
-    `insert into modu_rt.wf_definitions (key, version, status, definition) values ($1,$2,'published',$3::jsonb)
+    `insert into modu_rt.wf_definitions (key, version, status, definition) values ($1,$2,$3,$4::jsonb)
      on conflict (key, version) do update set definition = excluded.definition`,
-    [def.key, def.version, JSON.stringify(def)],
+    [def.key, def.version, status, JSON.stringify(def)],
   );
 }
 
-export async function getDefinition(db: SqlDatabase, key: string, version?: string): Promise<WfDefinition | undefined> {
+export interface WfDefinitionRecord {
+  key: string;
+  version: string;
+  status: WfDefinitionStatus;
+  definition: WfDefinition;
+}
+
+/** 读定义（缺 version = 最新**已发布**版本，与引擎发布态语义一致） */
+export async function getDefinitionRecord(db: SqlDatabase, key: string, version?: string): Promise<WfDefinitionRecord | undefined> {
   const result = version
-    ? await db.query<{ definition: WfDefinition }>(`select definition from modu_rt.wf_definitions where key = $1 and version = $2`, [key, version])
-    : await db.query<{ definition: WfDefinition }>(`select definition from modu_rt.wf_definitions where key = $1 order by created_at desc limit 1`, [key]);
-  return result.rows[0]?.definition;
+    ? await db.query<WfDefinitionRecord>(
+        `select key, version, status, definition from modu_rt.wf_definitions where key = $1 and version = $2`,
+        [key, version],
+      )
+    : await db.query<WfDefinitionRecord>(
+        `select key, version, status, definition from modu_rt.wf_definitions where key = $1 and status = 'published' order by created_at desc limit 1`,
+        [key],
+      );
+  return result.rows[0];
+}
+
+export async function getDefinition(db: SqlDatabase, key: string, version?: string): Promise<WfDefinition | undefined> {
+  return (await getDefinitionRecord(db, key, version))?.definition;
+}
+
+/** 发布状态机（与引擎一致：draft → published → deprecated → archived；不允许回退/复活） */
+const WF_TRANSITIONS: Record<WfDefinitionStatus, WfDefinitionStatus[]> = {
+  draft: ["published", "archived"],
+  published: ["deprecated", "archived"],
+  deprecated: ["archived"],
+  archived: [],
+};
+
+export async function setDefinitionStatus(
+  db: SqlDatabase,
+  key: string,
+  version: string,
+  next: WfDefinitionStatus,
+): Promise<{ status: WfDefinitionStatus }> {
+  const current = await getDefinitionRecord(db, key, version);
+  if (!current) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${key}@${version}`);
+  if (!WF_TRANSITIONS[current.status].includes(next)) {
+    throw new WfNativeError("WF_STATUS_TRANSITION", `不允许的状态流转：${current.status} → ${next}`);
+  }
+  await db.query(`update modu_rt.wf_definitions set status = $3 where key = $1 and version = $2`, [key, version, next]);
+  return { status: next };
+}
+
+/** 运行中实例版本迁移（引擎同一语义：待办节点必须存在于目标图且仍是审批节点） */
+export async function migrateInstance(
+  db: SqlDatabase,
+  options: { instanceId: string; toVersion: string },
+): Promise<{ from: string; to: string }> {
+  const instance = await loadInstance(db, options.instanceId);
+  if (instance.status !== "running") throw new WfNativeError("WF_NOT_RUNNING", `实例状态 ${instance.status}，不可迁移`);
+  const target = await getDefinitionRecord(db, instance.definition_key, options.toVersion);
+  if (!target) throw new WfNativeError("WF_DEFINITION_MISSING", `目标版本不存在：${instance.definition_key}@${options.toVersion}`);
+  if (target.status !== "published") throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `目标版本未发布：${options.toVersion}`);
+  const pending = await listPendingTasks(db, instance.id);
+  const targetNodes = new Map(target.definition.nodes.map((node) => [node.id, node]));
+  for (const task of pending) {
+    const node = targetNodes.get(task.node_id);
+    if (!node || node.type !== "approval") {
+      throw new WfNativeError("WF_MIGRATE_INCOMPATIBLE", `待办节点 ${task.node_id} 在目标版本中不存在或不是审批节点`);
+    }
+  }
+  await db.query(`update modu_rt.wf_instances set definition_version = $2, updated_at = now() where id = $1`, [instance.id, options.toVersion]);
+  await recordEvent(db, instance.id, "instance.migrated", { from: instance.definition_version, to: options.toVersion });
+  return { from: instance.definition_version, to: options.toVersion };
 }
 
 async function recordEvent(db: SqlDatabase, instanceId: string, type: string, payload: Record<string, unknown> = {}): Promise<void> {

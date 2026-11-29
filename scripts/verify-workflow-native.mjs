@@ -91,15 +91,19 @@ try {
   await migrateRtSchema(db);
 
   console.log("=== 1. 定义校验 ===");
+  const codes = (problems) => problems.map((problem) => problem.code);
   const noStart = { ...baseDefinition, nodes: baseDefinition.nodes.filter((node) => node.type !== "start") };
-  check("缺 start → 拒绝", validateDefinition(noStart).some((message) => message.includes("start")), validateDefinition(noStart));
-  const cyclic = {
-    ...baseDefinition,
-    edges: [...baseDefinition.edges, { id: "e6", source: "fin", target: "mgr" }],
-  };
-  check("前向环 → 拒绝", validateDefinition(cyclic).some((message) => message.includes("前向环")), validateDefinition(cyclic));
+  check("缺 start → MISSING_START（引擎同款错误码）", codes(validateDefinition(noStart)).includes("MISSING_START"), validateDefinition(noStart));
+  const twoStarts = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "start2", type: "start", name: "第二起点" }] };
+  check("两个 start → MULTIPLE_START", codes(validateDefinition(twoStarts)).includes("MULTIPLE_START"), validateDefinition(twoStarts));
+  const cyclic = { ...baseDefinition, edges: [...baseDefinition.edges, { id: "e6", source: "fin", target: "mgr" }] };
+  check("前向环 → FORWARD_CYCLE", codes(validateDefinition(cyclic)).includes("FORWARD_CYCLE"), validateDefinition(cyclic));
   const dangling = { ...baseDefinition, edges: [...baseDefinition.edges, { id: "e7", source: "end", target: "ghost" }] };
-  check("边指向不存在节点 → 拒绝", validateDefinition(dangling).some((message) => message.includes("不存在")), validateDefinition(dangling));
+  check("边指向不存在节点 → UNKNOWN_EDGE_NODE", codes(validateDefinition(dangling)).includes("UNKNOWN_EDGE_NODE"), validateDefinition(dangling));
+  const deadEnd = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "extra", type: "condition", name: "死端" }] };
+  check("非 end 无出边 → DEAD_END", codes(validateDefinition(deadEnd)).includes("DEAD_END"), validateDefinition(deadEnd));
+  const parallel = { ...baseDefinition, nodes: [...baseDefinition.nodes, { id: "par", type: "parallel", name: "并行" }] };
+  check("未实现节点类型 → NODE_TYPE_NOT_SUPPORTED（不静默）", codes(validateDefinition(parallel)).includes("NODE_TYPE_NOT_SUPPORTED"), validateDefinition(parallel));
   await saveDefinition(db, baseDefinition);
 
   console.log("=== 2. 条件边（金额小额直达 end） ===");
@@ -287,6 +291,53 @@ try {
       check("GET instance：财务待办出现（finance 角色未授权，u-fin 由 user 解析）", finTask?.assignee === "u-fin", detail2.body);
       const approved2 = await call("POST", `/api/app/wf-native/workflow/instances/${instanceId}/approve`, { taskId: finTask?.id, comment: "财务通过" });
       check("POST approve：实例 completed", approved2.status === 200 && approved2.body?.status === "completed", approved2.body);
+
+      // ---- N3：版本发布态 + 实例钉版本 + 迁移 ----
+      const v3 = { ...baseDefinition, version: "3.0.0" };
+      const importedDraft = await call("POST", "/api/app/wf-native/workflow/definitions", { definition: v3, status: "draft" });
+      check("导入 draft 版本", importedDraft.status === 200 && importedDraft.body?.status === "draft", importedDraft.body);
+      const draftStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", version: "3.0.0", businessKey: "WF-DRAFT", data: { amount: 100 } });
+      check("draft 版本不可发起（WF_DEFINITION_NOT_PUBLISHED）", draftStart.status === 422 && draftStart.body?.error?.code === "WF_DEFINITION_NOT_PUBLISHED", draftStart.body);
+      const published = await call("POST", "/api/app/wf-native/workflow/definitions/expense-approval/3.0.0/publish");
+      check("draft → published", published.status === 200 && published.body?.status === "published", published.body);
+      const v3Start = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", version: "3.0.0", businessKey: "WF-V3", data: { amount: 100 } });
+      check("published 版本可发起", v3Start.status === 200 && typeof v3Start.body?.id === "string", v3Start.body);
+      const deprecated = await call("POST", "/api/app/wf-native/workflow/definitions/expense-approval/3.0.0/deprecate");
+      check("published → deprecated", deprecated.status === 200 && deprecated.body?.status === "deprecated", deprecated.body);
+      const deprecatedStart = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", version: "3.0.0", businessKey: "WF-DEPRECATED", data: { amount: 100 } });
+      check("deprecated 版本不可发起新实例", deprecatedStart.status === 422, deprecatedStart.body);
+      const badTransition = await call("POST", "/api/app/wf-native/workflow/definitions/expense-approval/3.0.0/publish");
+      check("非法状态流转被拒（deprecated ↛ publish）", badTransition.status === 422 && badTransition.body?.error?.code === "WF_STATUS_TRANSITION", badTransition.body);
+
+      const v2 = { ...baseDefinition, version: "2.0.0" };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: v2, status: "published" });
+      const instanceV3 = v3Start.body?.id;
+      const migrated = await call("POST", `/api/app/wf-native/workflow/instances/${instanceV3}/migrate`, { version: "2.0.0" });
+      check("运行中实例迁移到 v2（钉版本切换）", migrated.status === 200 && migrated.body?.from === "3.0.0" && migrated.body?.to === "2.0.0", migrated.body);
+      const migratedDetail = await call("GET", `/api/app/wf-native/workflow/instances/${instanceV3}`);
+      const migratedTask = migratedDetail.body?.tasks?.[0];
+      const migratedApprove = await call("POST", `/api/app/wf-native/workflow/instances/${instanceV3}/approve`, { taskId: migratedTask?.id, comment: "迁移后审批" });
+      check("迁移后按目标版本继续审批（v2 小额直达 completed）", migratedApprove.status === 200 && migratedApprove.body?.status === "completed", migratedApprove.body);
+
+      const v4 = {
+        ...baseDefinition,
+        version: "4.0.0",
+        nodes: [
+          { id: "start", type: "start", name: "发起" },
+          { id: "cond", type: "condition", name: "金额条件" },
+          { id: "end", type: "end", name: "结束" },
+        ],
+        edges: [
+          { id: "v4-e1", source: "start", target: "cond" },
+          { id: "v4-e2", source: "cond", target: "end", isDefault: true },
+        ],
+      };
+      await call("POST", "/api/app/wf-native/workflow/definitions", { definition: v4, status: "published" });
+      const instanceV2 = v3Start.body?.id;
+      void instanceV2;
+      const incompatibleInstance = await call("POST", "/api/app/wf-native/workflow/instances", { definitionKey: "expense-approval", version: "2.0.0", businessKey: "WF-MIGRATE-BAD", data: { amount: 100 } });
+      const badMigrate = await call("POST", `/api/app/wf-native/workflow/instances/${incompatibleInstance.body?.id}/migrate`, { version: "4.0.0" });
+      check("待办节点在目标版本不存在 → WF_MIGRATE_INCOMPATIBLE", badMigrate.status === 422 && badMigrate.body?.error?.code === "WF_MIGRATE_INCOMPATIBLE", badMigrate.body);
     } finally {
       child.kill("SIGTERM");
       await sleepMs(1500);

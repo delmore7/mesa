@@ -22,8 +22,10 @@
 <header><b>流程设计器</b>
   <span style="color:#8a919f">定义 JSON → 校验 → 保存 → 发起/审批（原生运行时，零依赖）</span>
   <span style="flex:1"></span>
-  <button onclick="validateDef()">校验</button>
-  <button class="primary" onclick="saveDef()">保存定义</button>
+  <button onclick="validateDef()">校验/保存</button>
+  <button onclick="lifecycle('publish')">发布</button>
+  <button onclick="lifecycle('deprecate')">弃用</button>
+  <button onclick="lifecycle('archive')">归档</button>
 </header>
 <main>
   <textarea id="def" spellcheck="false"></textarea>
@@ -77,6 +79,13 @@ async function validateDef() {
   log(result.status === 200 ? `定义校验并保存：${result.body.key}@${result.body.version}` : `校验失败：${JSON.stringify(result.body?.error ?? result.body)}`, result.status === 200);
 }
 async function saveDef() { await validateDef(); }
+async function lifecycle(action) {
+  let def;
+  try { def = JSON.parse(defEl.value); } catch (error) { log("JSON 解析失败：" + error.message, false); return; }
+  if (!def.key || !def.version) { log("定义缺 key/version", false); return; }
+  const result = await api(`/workflow/definitions/${encodeURIComponent(def.key)}/${encodeURIComponent(def.version)}/${action}`, { method: "POST" });
+  log(result.status === 200 ? `${action} → ${result.body.status}（${def.key}@${def.version}）` : `${action} 失败：${JSON.stringify(result.body?.error ?? result.body)}`, result.status === 200);
+}
 draw();
 </script>
 </body>

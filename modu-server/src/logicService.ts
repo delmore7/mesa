@@ -51,7 +51,7 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
 import { createIamAssigneeResolver } from "./wfResolvers.ts";
-import { approveTask, getDefinition, getInstance, listEvents, listPendingTasks, rejectTask, saveDefinition, startInstance, validateDefinition, WfNativeError, type WfDefinition } from "./wfNative.ts";
+import { approveTask, getDefinition, getDefinitionRecord, getInstance, listEvents, listPendingTasks, migrateInstance, rejectTask, saveDefinition, setDefinitionStatus, startInstance, validateDefinition, WfNativeError, WF_DEFINITION_STATUSES, type WfDefinition, type WfDefinitionStatus } from "./wfNative.ts";
 import type { OutboxMetrics } from "./metrics.ts";
 import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
 import { AuthCredentialStore } from "./authStore.ts";
@@ -819,28 +819,40 @@ export class CommandService {
    * 原生工作流（N2，workflow-native.md）：定义导入/发起/待办/审批——状态落 `modu_rt.wf_*`（rt 段），
    * 受派人解析与平台 IAM 同源（createIamAssigneeResolver）。零外部依赖。
    */
-  async wfImportDefinition(definition: unknown): Promise<{ key: string; version: string }> {
+  async wfImportDefinition(definition: unknown, status?: WfDefinitionStatus): Promise<{ key: string; version: string; status: WfDefinitionStatus }> {
     const problems = validateDefinition(definition as WfDefinition);
-    if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.join("；"));
+    if (problems.length > 0) throw new WfNativeError("WF_DEFINITION_INVALID", problems.map((problem) => `[${problem.code}] ${problem.message}`).join("；"));
     const def = definition as WfDefinition;
-    await saveDefinition(this.db, def);
-    return { key: def.key, version: def.version };
+    const targetStatus: WfDefinitionStatus = status ?? "published";
+    if (!WF_DEFINITION_STATUSES.includes(targetStatus)) throw new WfNativeError("WF_STATUS_INVALID", `未知定义状态：${String(status)}`);
+    await saveDefinition(this.db, def, targetStatus);
+    return { key: def.key, version: def.version, status: targetStatus };
   }
 
   async wfGetDefinition(key: string, version?: string): Promise<WfDefinition | undefined> {
     return getDefinition(this.db, key, version);
   }
 
+  async wfSetDefinitionStatus(key: string, version: string, next: WfDefinitionStatus): Promise<{ status: WfDefinitionStatus }> {
+    return setDefinitionStatus(this.db, key, version, next);
+  }
+
   async wfStart(actor: string, input: { definitionKey: string; version?: string; businessKey: string; data?: Record<string, unknown> }): Promise<{ id: string }> {
-    const def = await getDefinition(this.db, input.definitionKey, input.version);
-    if (!def) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${input.definitionKey}${input.version ? `@${input.version}` : ""}`);
-    const iamLoader = this.iam;
-    return startInstance(this.db, def, {
+    const record = await getDefinitionRecord(this.db, input.definitionKey, input.version);
+    if (!record) throw new WfNativeError("WF_DEFINITION_MISSING", `定义不存在：${input.definitionKey}${input.version ? `@${input.version}` : ""}`);
+    if (record.status !== "published") {
+      throw new WfNativeError("WF_DEFINITION_NOT_PUBLISHED", `定义 ${input.definitionKey}@${record.version} 状态为 ${record.status}，只有 published 版本可发起`);
+    }
+    return startInstance(this.db, record.definition, {
       businessKey: input.businessKey,
       data: input.data ?? {},
       initiator: actor,
-      resolver: createIamAssigneeResolver(iamLoader),
+      resolver: createIamAssigneeResolver(this.iam),
     });
+  }
+
+  async wfMigrate(instanceId: string, toVersion: string): Promise<{ from: string; to: string }> {
+    return migrateInstance(this.db, { instanceId, toVersion });
   }
 
   async wfInstance(instanceId: string): Promise<{ instance: Awaited<ReturnType<typeof getInstance>>; tasks: Awaited<ReturnType<typeof listPendingTasks>>; events: Awaited<ReturnType<typeof listEvents>> }> {
