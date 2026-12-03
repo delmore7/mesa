@@ -148,7 +148,7 @@ export default async function (ctx) {
   字符串数组，违反 → `PLUGIN_MANIFEST_INVALID`。静态暴露在 `analyzeProjectPlugins().permissions`
   （check / serve / `modu test` 单一判定源）。
 - **`trust`（S1 信任档位）**：`pack`（声明式配置/物料/DSL）< `external`（进程外服务）< `signed`（签名进程内）
-  三档封闭词表（[architecture.md §7.3](../../../mesa-doc/architecture.md) 信任三档；实现常量
+  三档封闭词表（`mesa-doc` 仓的 `architecture.md` §7.3 信任三档；实现常量
   `MANIFEST_TRUST_TIERS`）。结构一致性在 check 期 fail-closed：pack/external 档**不携带进程内插件**
   （`plugins` 必须为空），带 `plugins` 必须显式 `signed`。**签名加密校验已落地（S3c）**：enabled 且
   `signed` 的清单必须有 `<清单>.sig`（信封同 pack：Ed25519，覆盖清单 + 其全部脚本），且能用
@@ -361,7 +361,7 @@ export default async function (ctx) {
 自己在 `package.json` 里装，随项目打包）。
 
 > **反转注记（B5-S1/S2，2026-11-29）**：本节原文「不做插件依赖管理」自 S2 起收窄为「不做代码/包依赖管理」：
-> 清单级 `dependencies` 声明 + 无环校验（ADP）已落地（[extension-model.md §6](../../../mesa-doc/extension-model.md)
+> 清单级 `dependencies` 声明 + 无环校验（ADP）已落地（`mesa-doc` 仓的 `extension-model.md` §6
 > 缺口 3）——声明与校验是治理面，不装包、不解析 node_modules、不做版本协商；宿主生命周期与签名档位
 > 随 B5-S3 另行落地。
 

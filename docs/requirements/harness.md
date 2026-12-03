@@ -1,6 +1,6 @@
 # Harness：记忆载体 · 评测任务集 · 工具面（B4）
 
-> 状态：✅ **现行设计（2026-11-29 定案，B4 契约）**。纲领依据：[mesa-doc/architecture.md](../../../mesa-doc/architecture.md)
+> 状态：✅ **现行设计（2026-11-29 定案，B4 契约）**。纲领依据：`mesa-doc` 仓的 `architecture.md`
 > §8（Harness 四层 H1–H4 / 上下文 vs 记忆 / 两条禁令 / 评测）+ A3（记忆归 `rt` 段）。
 > 参照：[ai-harness.md](ai-harness.md)（H1–H4 分层提案）。
 > 门禁：`verify:harness`。
