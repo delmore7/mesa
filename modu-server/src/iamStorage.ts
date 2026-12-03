@@ -152,7 +152,7 @@ export async function prepareIamDbState(options: {
     return { created: true, seeded: false };
   }
   const summary = summarizeIam(undefined, raw as IamFile);
-  appendAdminAudit(root, {
+  await appendAdminAudit(root, {
     ts: new Date().toISOString(),
     action: "iam.bootstrap.db",
     actor: "system",
@@ -161,7 +161,7 @@ export async function prepareIamDbState(options: {
     bytes: Buffer.byteLength(JSON.stringify(raw)),
     storage: "db",
     rev,
-  });
+  }, { db: options.db });
   options.log?.(`已从 iam.json 导入 IAM 种子（rev=${rev}）；此后运行期不再读取 iam.json（改授权走 CLI/端点）`);
   return { created: true, seeded: true, rev };
 }

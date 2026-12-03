@@ -16,11 +16,11 @@
  * 语义，不给服务端引入 multipart 解析面。限制在大小检查里，语义等价。
  */
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync } from "node:fs";
 
 import { createAttachmentStore, type AttachmentStore } from "./attachmentStore.ts";
 import path from "node:path";
 
+import { appendAdminAudit } from "./adminAudit.ts";
 import { readProjectAuthTier } from "./projectConfig.ts";
 
 type Json = Record<string, unknown>;
@@ -96,12 +96,6 @@ function sanitizeFilename(raw: unknown): string {
   return (cleaned || "file").slice(0, 180);
 }
 
-function auditLine(projectDir: string, entry: Json): void {
-  const dir = path.join(projectDir, ".modu", "audit");
-  mkdirSync(dir, { recursive: true });
-  appendFileSync(path.join(dir, "admin.jsonl"), `${JSON.stringify(entry)}\n`, { flag: "a" });
-}
-
 /** 下载时危险 MIME 强制降级：attachment disposition 已经挡了渲染，这里是纵深防御 */
 const UNSAFE_MIME = /^(text\/html|xhtml|svg\+xml|xml|application\/xhtml)/i;
 
@@ -115,15 +109,20 @@ export interface AttachmentResult {
 /** 上传（POST /api/attachments）：body = { filename, mime?, contentBase64 } */
 export async function handleAttachmentUpload(ctx: AttachmentContext, body: unknown): Promise<AttachmentResult> {
   const now = new Date().toISOString();
-  const reject = (status: number, code: string, message: string): AttachmentResult => {
-    auditLine(ctx.projectDir, {
-      ts: now,
-      action: "attachment.upload",
-      actor: ctx.actor ?? null,
-      result: "rejected",
-      code: status,
-      reason: message,
-    });
+  const reject = async (status: number, code: string, message: string): Promise<AttachmentResult> => {
+    await appendAdminAudit(
+      ctx.projectDir,
+      {
+        ts: now,
+        action: "attachment.upload",
+        actor: ctx.actor ?? null,
+        entity: "attachment",
+        result: "rejected",
+        code: status,
+        reason: message,
+      },
+      { db: ctx.db },
+    );
     return { status, body: { ok: false, error: { code, message } } };
   };
   // auth:none 档位放行（与其它通道的匿名语义一致；该档位部署形态限本机回环）
@@ -160,15 +159,20 @@ export async function handleAttachmentUpload(ctx: AttachmentContext, body: unkno
     "insert into modu_attachment (id, filename, mime, bytes, sha256, actor, created_at, storage, key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [id, filename, mimeRaw, content.length, sha256, ctx.actor ?? "anonymous", now, store.driver, key],
   );
-  auditLine(ctx.projectDir, {
-    ts: now,
-    action: "attachment.upload",
-    actor: ctx.actor,
-    result: "ok",
-    code: 200,
-    summary: `${filename}（${content.length} 字节）`,
-    attachmentId: id,
-  });
+  await appendAdminAudit(
+    ctx.projectDir,
+    {
+      ts: now,
+      action: "attachment.upload",
+      actor: ctx.actor,
+      entity: "attachment",
+      result: "ok",
+      code: 200,
+      summary: `${filename}（${content.length} 字节）`,
+      attachmentId: id,
+    },
+    { db: ctx.db },
+  );
   return {
     status: 200,
     body: { ok: true, attachment: { id, filename, mime: mimeRaw, size: content.length } satisfies Partial<AttachmentMeta> },
@@ -178,16 +182,21 @@ export async function handleAttachmentUpload(ctx: AttachmentContext, body: unkno
 /** 下载（GET /api/attachments/:id）：权限 → 元数据 → 文件；响应头由 route 层落 */
 export async function handleAttachmentDownload(ctx: AttachmentContext, id: string): Promise<AttachmentResult> {
   const now = new Date().toISOString();
-  const reject = (status: number, code: string, message: string): AttachmentResult => {
-    auditLine(ctx.projectDir, {
-      ts: now,
-      action: "attachment.download",
-      actor: ctx.actor ?? null,
-      result: "rejected",
-      code: status,
-      reason: message,
-      attachmentId: id,
-    });
+  const reject = async (status: number, code: string, message: string): Promise<AttachmentResult> => {
+    await appendAdminAudit(
+      ctx.projectDir,
+      {
+        ts: now,
+        action: "attachment.download",
+        actor: ctx.actor ?? null,
+        entity: "attachment",
+        result: "rejected",
+        code: status,
+        reason: message,
+        attachmentId: id,
+      },
+      { db: ctx.db },
+    );
     return { status, body: { ok: false, error: { code, message } } };
   };
   if (!ctx.actor && !readProjectAuthTier(path.join(ctx.projectDir, ".modu")).includes("none")) {
@@ -223,15 +232,20 @@ export async function handleAttachmentDownload(ctx: AttachmentContext, id: strin
   }
   if (!content) return reject(404, "ATTACHMENT_FILE_MISSING", "附件文件缺失（元数据在，存储文件不在）");
   const mime = UNSAFE_MIME.test(meta.mime) ? "application/octet-stream" : meta.mime;
-  auditLine(ctx.projectDir, {
-    ts: now,
-    action: "attachment.download",
-    actor: ctx.actor,
-    result: "ok",
-    code: 200,
-    summary: `${meta.filename}（${meta.size} 字节）`,
-    attachmentId: id,
-  });
+  await appendAdminAudit(
+    ctx.projectDir,
+    {
+      ts: now,
+      action: "attachment.download",
+      actor: ctx.actor,
+      entity: "attachment",
+      result: "ok",
+      code: 200,
+      summary: `${meta.filename}（${meta.size} 字节）`,
+      attachmentId: id,
+    },
+    { db: ctx.db },
+  );
   return { status: 200, file: { content, mime, filename: safe } };
 }
 
@@ -259,23 +273,42 @@ export async function handleAttachmentList(
 /** 删除附件：元数据 + 对象一起删；只能删自己的，或持有 delete 权限的管理员。 */
 export async function handleAttachmentDelete(ctx: AttachmentContext, id: string): Promise<AttachmentResult> {
   const now = new Date().toISOString();
-  const audit = (result: "ok" | "rejected", code: number, reason?: string): void => {
-    auditLine(ctx.projectDir, { ts: now, action: "attachment.delete", actor: ctx.actor ?? null, result, code, ...(reason ? { reason } : {}), attachmentId: id });
+  const audit = async (result: "ok" | "rejected", code: number, reason?: string): Promise<void> => {
+    await appendAdminAudit(
+      ctx.projectDir,
+      {
+        ts: now,
+        action: "attachment.delete",
+        actor: ctx.actor ?? null,
+        entity: "attachment",
+        result,
+        code,
+        ...(reason ? { reason } : {}),
+        attachmentId: id,
+      },
+      { db: ctx.db },
+    );
   };
-  if (!ctx.actor) return { status: 401, body: { ok: false, error: { code: "UNAUTHENTICATED", message: "删除附件需要认证" } } };
+  if (!ctx.actor) {
+    await audit("rejected", 401, "删除附件需要认证");
+    return { status: 401, body: { ok: false, error: { code: "UNAUTHENTICATED", message: "删除附件需要认证" } } };
+  }
   await ensureAttachmentTable(ctx.db);
   const found = await ctx.db.query("select actor, storage, key from modu_attachment where id = $1", [id]);
   const row = found.rows[0];
-  if (!row) return { status: 404, body: { ok: false, error: { code: "ATTACHMENT_NOT_FOUND", message: "附件不存在" } } };
+  if (!row) {
+    await audit("rejected", 404, "附件不存在");
+    return { status: 404, body: { ok: false, error: { code: "ATTACHMENT_NOT_FOUND", message: "附件不存在" } } };
+  }
   const privileged = await ctx.allow("modu.attachment.delete", ctx.actor).catch(() => false);
   if (!privileged && row.actor !== ctx.actor) {
-    audit("rejected", 403, "只能删除自己的附件");
+    await audit("rejected", 403, "只能删除自己的附件");
     return { status: 403, body: { ok: false, error: { code: "FORBIDDEN", message: "只能删除自己的附件" } } };
   }
   const store = ctx.store ?? createAttachmentStore(ctx.projectDir);
   const key = typeof row.key === "string" && row.key !== "" ? row.key : undefined;
   if (key) await store.del(key).catch(() => undefined);
   await ctx.db.query("delete from modu_attachment where id = $1", [id]);
-  audit("ok", 200);
+  await audit("ok", 200);
   return { status: 200, body: { ok: true } };
 }

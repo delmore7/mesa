@@ -15,13 +15,16 @@
  * 第五条例外（HTTP 路径才有）：**无变化不写**。页面「保存」按钮很容易在没改任何字段时
  * 被点，每次都备份会让 `.backup/` 里堆满内容相同的文件，真正要回溯时反而找不到。
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { DATA_SCOPES, type DataScope } from "@modu/core/iam/model.ts";
 
+import { appendAdminAudit, appendAdminAuditSync } from "./adminAudit.ts";
 import { ensureIamStateTable, readIamStateRow, writeIamStateRow } from "./iamState.ts";
 import type { SqlDatabase } from "./store.ts";
+
+export { appendAdminAudit, appendAdminAuditSync };
 
 type Json = Record<string, unknown>;
 
@@ -276,12 +279,7 @@ export interface IamSetResult {
   conflict?: boolean;
 }
 
-/** 审计追加（file / db 两条落点共用同一份 JSONL 形态） */
-export function appendAdminAudit(projectDir: string, entry: Record<string, unknown>): void {
-  const auditDir = path.join(projectDir, ".modu", "audit");
-  mkdirSync(auditDir, { recursive: true });
-  appendFileSync(path.join(auditDir, "admin.jsonl"), `${JSON.stringify(entry)}\n`, { flag: "a" });
-}
+/** 审计追加（已收口到 `adminAudit.ts`；此处 re-export 兼容 iamStorage / memoryCli 的旧 import） */
 
 /**
  * 候选的共用校验（两模式同一把尺）：内容校验 + 超管兜底 + 2MB 规模上限。
@@ -355,7 +353,9 @@ export function applyIamSet(options: IamSetOptions): IamSetResult {
     bytes: Buffer.byteLength(JSON.stringify(candidate)),
     storage: "file",
   };
-  appendAdminAudit(projectDir, audit);
+  // file 模式没有 db 句柄：审计只落 JSONL（db 模式的审计由 applyIamSetDb 传 options.db）。
+  // 用同步写法：写盘失败必须让本次 IAM 写失败，不能被浮动 Promise 吞掉。
+  appendAdminAuditSync(projectDir, audit);
 
   return { ok: true, status: 200, problems: [], summary, backup, audit, storage: "file" };
 }
@@ -462,7 +462,12 @@ export async function applyIamSetDb(options: IamDbSetOptions): Promise<IamSetRes
     storage: "db",
     rev: outcome.rev,
   };
-  appendAdminAudit(projectDir, audit);
+  /*
+   * 审计与 IAM 写不做同一事务：审计要求「先文件、后库」，文件无法随 SQL 回滚；
+   * 放在同一事务里一旦库写失败，会留下「文件有、库没有且 IAM 已回滚」的幽灵记录。
+   * 因此最终一致窗口 = 一次 SQL 往返（IAM 写已提交 → 审计库写）；库写失败照常抛出。
+   */
+  await appendAdminAudit(projectDir, audit, { db: options.db });
   if (options.invalidate) await options.invalidate();
 
   return { ok: true, status: 200, problems: [], summary, backup, audit, storage: "db", rev: outcome.rev };

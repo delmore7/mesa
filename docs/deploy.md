@@ -372,6 +372,7 @@ docker compose -f examples/docker-compose.yml --profile shop down -v
 | `MODU_CORS_ORIGINS` | 空 | hub 与 serve 不同源时必须填 `http://127.0.0.1:<hub 宿主端口>` |
 | `MODU_JWT_SECRET` | 空 | **生产必填**：不给则每次重启换进程内随机密钥，令牌全部失效、多副本之间也不互通 |
 | `MODU_LICENSE_FILE` / `MODU_LICENSE_PUBLIC_KEY_FILE` | 空 | 凭证文件挂卷只读进容器，别打进镜像 |
+| `MODU_AUDIT_SINK` | 有库时 `both` | 管理审计（附件 / IAM）落点：`file` 只写 `.modu/audit/admin.jsonl`、`db` 只写 `modu_sys_audit`、`both` 双写（`eventId` 对账）；`db`/`both` 无库句柄会拒绝而不是静默降级 |
 
 **绑定纪律**（AGENTS.md 窄例外 4 ① 的容器条款）：容器内**必须**绑 `0.0.0.0`——容器里的回环
 是容器自己的命名空间，宿主连不上，这是「容器起来了但页面打不开」的头号原因。放开边界的办法

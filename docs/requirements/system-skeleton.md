@@ -122,6 +122,31 @@ AGENTS.md 2.3 硬规则 2 的属性是「**平台**的用户/角色/组织归配
 `schema.ts` 里是**版本化 DDL 数组**，`db.ts` 按 `modu_sys_meta.schema_version` 顺序执行，
 每个版本一个事务。已执行版本不重跑（幂等）；版本号只能加，不能改（改历史版本会让老库漂移）。
 
+### 2.2 管理审计落点（附件 / IAM，P-20261203）
+
+此前附件通道与 IAM 写只有 `.modu/audit/admin.jsonl`，`modu_sys_audit` 只有业务命令审计——
+管理操作因此不可 SQL 查询、不随库迁移。现在两者共享 `modu-server/src/adminAudit.ts`：
+
+- 有库句柄时默认 `both`：同一事件先写文件、再写 `modu_sys_audit`（`create table if not exists`
+  懒建，按库句柄缓存，不改上面 §2.1 的迁移数组）；
+- 落点可配：`MODU_AUDIT_SINK=file|db|both`；`file` 只写 JSONL，`db` 只写库（无句柄直接抛）；
+- 被拒请求（401/403/400/413/502）同样入库，`detail` 留 `result/code/reason`；
+- 对账：每条事件一个 `eventId`（JSONL 行的 `eventId` = DB 行 `detail.eventId`）；
+  `GET /api/system/audit` 在合并三源后按它去重（`counts` 仍是各源原始条数，
+  且 `source=config` 过滤发生在去重之前，不会被吞掉）；
+- DB 写失败抛出（fail-closed，不静默）；IAM 写与审计写**未同事务**，
+  最终一致窗口 = 一次 SQL 往返（先文件后库，避免库回滚留下幽灵文件行）。
+
+```sql
+select created_at, actor, action, entity_id,
+       detail->>'result' as result, detail->>'code' as code, detail->>'reason' as reason
+from modu_sys_audit
+where action like 'attachment.%' or action like 'iam.%'
+order by created_at desc limit 50;
+```
+
+自检：`npm run verify:audit-sink`（PGlite 内存库 + 真附件 handler，30+ 断言，零外网）。
+
 ---
 
 ## 3. 声明：`.modu/system.json`（= 配置键 `system`）

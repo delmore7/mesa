@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { migrateRtSchema } from "./rtSchema.ts";
 import { openRawDb, type ServerDbOptions } from "./store.ts";
 import { flag, projectDir, readInput } from "./projectConfigCli.ts";
-import { appendAdminAudit } from "./iamWrite.ts";
+import { appendAdminAuditSync } from "./iamWrite.ts";
 
 const SCOPES = ["project", "user", "task"] as const;
 type MemoryScope = (typeof SCOPES)[number];
@@ -55,7 +55,7 @@ interface MemoryRow {
 }
 
 function audit(dir: string, argv: string[], action: string, summary: string, entityId?: string): void {
-  appendAdminAudit(dir, {
+  appendAdminAuditSync(dir, {
     ts: new Date().toISOString(),
     action,
     actor: flag(argv, "actor") || process.env.MODU_ACTOR || "cli",

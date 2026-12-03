@@ -51,6 +51,8 @@ export interface ConfigAuditRow {
   /** 实体 id：提案事件里是 changeSetId，配置审计页的搜索框靠它做到「按提案聚合」 */
   entityId?: string;
   changeSetId?: string;
+  /** 对账 id（P-20261203）：JSONL 与骨架库同名事件同 id，sink=both 时靠它去重 */
+  eventId?: string;
   from?: string;
   to?: string;
   result?: string;
@@ -149,6 +151,7 @@ export function configToView(row: ConfigAuditRow): SystemAuditView {
       ...(row.changeSetId ? { changeSetId: row.changeSetId } : {}),
       ...(row.from ? { from: row.from } : {}),
       ...(row.to ? { to: row.to } : {}),
+      ...(row.eventId ? { eventId: row.eventId } : {}),
       ...(row.result ? { result: row.result } : {}),
       ...(row.reason ? { reason: row.reason } : {}),
     },
@@ -202,7 +205,7 @@ export function mergeAudit(
   sources: { skeleton?: SkeletonAuditRow[]; command?: CommandAuditEntry[]; config?: ConfigAuditRow[] },
   filter: AuditFilter = {},
 ): AuditPage {
-  const views: SystemAuditView[] = [
+  const rawViews: SystemAuditView[] = [
     ...(sources.skeleton ?? []).map(skeletonToView),
     ...(sources.command ?? []).map(commandToView),
     ...(sources.config ?? []).map(configToView),
@@ -212,7 +215,27 @@ export function mergeAudit(
     command: sources.command?.length ?? 0,
     config: sources.config?.length ?? 0,
   };
-  const filtered = views.filter((view) => matches(view, filter)).sort((left, right) =>
+  /*
+   * sink=both 时同一条事件同时来自 config(文件) 与 skeleton(DB)，两边 eventId 相同。
+   * 去重必须发生在**过滤之后**：先按 eventId 去重再按 source 过滤，会把
+   * 「source=config」的查询连人带行一起滤掉（保留下来的那条是 skeleton）。
+   * counts 仍是各源的原始条数（页面用它判断「这一源有没有记录」）；
+   * entries/total 才是去重后的事件数。
+   */
+  const dedupe = (views: SystemAuditView[]): SystemAuditView[] => {
+    const seen = new Set<string>();
+    const out: SystemAuditView[] = [];
+    for (const view of views) {
+      const eventId = typeof view.detail?.eventId === "string" ? view.detail.eventId : undefined;
+      if (eventId) {
+        if (seen.has(eventId)) continue;
+        seen.add(eventId);
+      }
+      out.push(view);
+    }
+    return out;
+  };
+  const filtered = dedupe(rawViews.filter((view) => matches(view, filter))).sort((left, right) =>
     left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0,
   );
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 50), 1), 500);

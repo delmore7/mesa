@@ -117,6 +117,7 @@ const SEQ = [
   "verify:ratelimit",
   "verify:observability",
   "verify:release",
+  "verify:audit-sink",
 ];
 
 /*

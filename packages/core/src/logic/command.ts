@@ -1150,7 +1150,9 @@ export function createCommandExecutor(deps: CommandExecutorDeps): CommandExecuto
             if (!parsed.ok) {
               throw { code: "NUMBERING_FORMAT_INVALID", message: parsed.error, at };
             }
-            const sampleAt = parseBusinessDate(step.at === undefined ? undefined : resolveValue(step.at));
+            // 缺省业务日期 = 执行器视角的「今天」(`$today`)，不是 new Date()：
+            // 测试/回放注入的 clock 与 options.today 必须能决定示例号，否则跨月就换一张答案。
+            const sampleAt = parseBusinessDate(step.at === undefined ? bindings.today : resolveValue(step.at));
             if (sampleAt === undefined) {
               throw { code: "NUMBERING_DATE_INVALID", message: "numbering.at 无法解析为日期", at };
             }
@@ -1186,7 +1188,8 @@ export function createCommandExecutor(deps: CommandExecutorDeps): CommandExecuto
             if (!parsed.ok) {
               throw { code: "SEQUENCE_FORMAT_INVALID", message: parsed.error, at };
             }
-            const atDate = parseBusinessDate(step.at === undefined ? undefined : resolveValue(step.at));
+            // 同 numbering：发号的周期桶也按执行器「今天」分桶（测试 clock / 回放 today 生效）
+            const atDate = parseBusinessDate(step.at === undefined ? bindings.today : resolveValue(step.at));
             if (atDate === undefined) {
               throw {
                 code: "SEQUENCE_DATE_INVALID",
