@@ -147,7 +147,7 @@ MCP 侧同样落到这张表：Pro 的 `context_read/write/list` 自 2026-12-04 
 
 实际耗时约 1 人日（含二进制资产通道的排查）；原估 2.5–3 人日。
 
-**分发**：0.4.2 已发布 npmjs（`modu-platform@next` = 0.4.2，含 darwin-arm64 / linux-x64 / windows-x64 三个平台包；`latest` 仍指 0.4.1，验证后再 `npm dist-tag add` 提升）。安装态实测：`npm i modu-platform@0.4.2` → `modu version` 0.4.2，`memory list --query` 命中。
+**分发**：0.4.2 已发布 npmjs 并提升为 `latest`（`modu-platform@0.4.2`，含 darwin-arm64 / linux-x64 / windows-x64 三个平台包；`latest` 与 `next` 同指 0.4.2）。安装态实测：`npm i modu-platform@0.4.2` → `modu version` 0.4.2，`memory list --query` 命中。后续 0.4.3 起带 `modu license install`（见 [license-install.md](license-install.md)），检索路径未变。
 
 ## 7. 反目标（本方案明确不做）
 
