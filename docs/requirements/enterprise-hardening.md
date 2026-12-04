@@ -152,8 +152,17 @@ type ScopeCondition =
 - **duration 单位表**：`h / m / s / ms`。**无 `d` / `w`**（实测 `duration("1d")` → `invalid duration`）；
   「一天」写 `duration("24h")`——UTC 域无 DST，恒等于 86400000000000ns，语义安全。
 - **now() 不参与比较**（与时基缺陷并存）：时间比较一律用显式入参锚点（`params.nowNs` 等）。
-- **MBEL 不做时区运算**：跨时区展示由调用方在渲染层转换；业务规则里的「本地期限」由参数表提供
-  该时区的 UTC 锚点。
+- **`date` 列没有时刻，不进 `Date`**：驱动层把 DATE 统一返回 `YYYY-MM-DD` 字符串
+  （`modu-server/src/sqlTypes.ts`）。两个驱动的默认解码不同——`pg` 给**本地零点** Date
+  （Asia/Shanghai 下 `2026-12-03` → `2026-12-02T16:00:00Z`），PGlite 给 **UTC 零点** Date——
+  同一条业务日在两种部署里能差一天：读订单日期判超期会假超期、按日期发号会错日、台账记错日。
+  命令里把 `Date` 写进 date 列时按本地日历日归一（`businessTables.normalizeValues`）。
+  `timestamptz` 仍是时刻，不受此条影响。门禁：`verify:model` V11。
+- **业务日 = `project.json#timeZone`**：`$today`（发号日期、台账 `found_at`、规则里的「今天」）
+  按该 IANA 时区取，调度条目没写自己的 `timeZone` 时继承它（写了则条目优先）。不配置 = 进程
+  本地日期（存量行为）；配了非法值 `modu check --project` 报错、`serve` fail-closed 拒绝启动。
+  容器以 UTC 跑、业务日是中国时区自然日时，00:00–08:00 的「今天」不会退到前一天。
+  门禁：`verify:runtime` §7.2b（同日不同时区）、`verify:workspace` §7c（manifest 解析/校验）。
 - 语料新增锚点 6 条（含 `duration("1d")` 报错锚点——锁定「无天单位」这一文档未载的产物语义）。
 
 ---

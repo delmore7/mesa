@@ -12,6 +12,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { formatDateValue } from "@modu/core/logic/dateFormat.ts";
+
 type Json = Record<string, unknown>;
 
 export function readJson<T>(dir: string, name: string, fallback: T): T {
@@ -126,6 +128,47 @@ export function readProjectAuthTier(moduDir: string): ProjectAuthTier {
     manifest && AUTH_TIERS.includes(manifest.auth as never) ? (manifest.auth as ProjectAuthTier) : "org";
   tierCache.set(file, { mtimeMs, tier });
   return tier;
+}
+
+/**
+ * 业务时区（`project.json#timeZone`，IANA 名）。
+ *
+ * 与 `auth`/`iam` 同一条纪律：配置随项目目录走，不进启动参数——换机器/换容器不改命令行。
+ * 与 `auth` 的容错口径**不同**：档位非法可以回最保守的 `org`，时区非法没有「保守值」可回
+ * （回进程本地正是这条配置要消灭的 bug），所以 `problem` 由调用方 fail-closed 拒绝启动；
+ * `modu check --project` 也会以 error 报出来（validateManifest）。
+ */
+export interface ProjectTimeZoneConfig {
+  /** 声明的 IANA 时区；未声明 = undefined（执行器按进程本地日期兜底，存量行为不变） */
+  timeZone?: string;
+  problem?: string;
+}
+
+export function readProjectTimeZone(moduDir: string): ProjectTimeZoneConfig {
+  const manifest = readJson<Json | undefined>(moduDir, "project.json", undefined);
+  const raw = manifest?.timeZone;
+  if (raw === undefined || raw === null || raw === "") return {};
+  if (typeof raw !== "string") {
+    return { problem: `project.json 的 timeZone 必须是 IANA 时区名字符串（收到 ${JSON.stringify(raw)}）` };
+  }
+  const timeZone = raw.trim();
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+  } catch {
+    return { problem: `project.json 的 timeZone 非法：${timeZone}（必须是 IANA 时区名，如 Asia/Shanghai）` };
+  }
+  return { timeZone };
+}
+
+/**
+ * 业务「今天」（`YYYY-MM-DD`）。
+ *
+ * `timeZone` 缺省时与执行器原来的 `$today` 完全同口径（进程本地日期）——存量项目零变化；
+ * 显式配置时按该 IANA 时区取。容器以 UTC 跑、业务日却是 Asia/Shanghai 时，这是唯一
+ * 能让「发号日期 / 台账 found_at / 规则里的今天」落在同一自然日的开关。
+ */
+export function businessTodayOf(timeZone: string | undefined, now: number = Date.now()): string {
+  return formatDateValue({ from: now, ...(timeZone === undefined ? {} : { tz: timeZone }) }) ?? "";
 }
 
 /** 项目配置快照（workbench 启动期一次拉取）。`moduDir` = `<项目>/.modu`。 */

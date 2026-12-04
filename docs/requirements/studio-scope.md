@@ -140,7 +140,7 @@ spec 顶层每个字段必须有编辑入口。headless 之后没有 Inspector �
 ```
 <project>/
   .modu/
-    project.json      # AppManifest 的文件形态（id/title/logo/accentColor/defaultRoute/features/schemas/resources）+ 壳版本 pin
+    project.json      # AppManifest 的文件形态（id/title/logo/accentColor/defaultRoute/features/schemas/resources/timeZone）+ 壳版本 pin
     datasources.json  # 数据源定义（凭据只存引用名，铁律不变）
     specs/*.json      # PageSpec v2（裸 spec，agent 可直读）
     menus.json

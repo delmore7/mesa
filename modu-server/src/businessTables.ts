@@ -25,6 +25,14 @@ export interface TableTarget {
   /** 模型里声明为 boolean 的列 */
   booleanColumns: Set<string>;
   /**
+   * 模型里声明为 date 的列：落库前把 `Date` 归成 `YYYY-MM-DD`。
+   *
+   * 为什么需要：SQL 绑定层按 UTC 序列化 Date，本地零点的 2026-12-03 会变成
+   * `2026-12-02T16:00:00Z`，被 date 列截成 12-02（Asia/Shanghai 的经典差一天）。
+   * 读侧已由驱动层返回字符串（sqlTypes.ts），这里只兜「命令里把日期当 Date 传」的口子。
+   */
+  dateColumns: Set<string>;
+  /**
    * 模型是否声明 optimisticLock（v2.11 ⑤）：为 true 时表上有引擎管理的 version 列，
    * 命令通道更新要在同一语句里 bump +1——否则「页面级 CAS」形同虚设：
    * 命令写完版本不动，页面拿旧版本照样覆盖命令的结果。
@@ -50,12 +58,14 @@ export function buildTableIndex(models: ModelSpec[]): Map<string, TableTarget> {
     const columns = new Set<string>();
     const jsonColumns = new Set<string>();
     const booleanColumns = new Set<string>();
+    const dateColumns = new Set<string>();
     for (const column of model.columns) {
       const name = sanitizeIdentifier(column.name);
       if (!name) continue;
       columns.add(name);
       if (column.type === "json") jsonColumns.add(name);
       if (column.type === "boolean") booleanColumns.add(name);
+      if (column.type === "date") dateColumns.add(name);
     }
     index.set(`${MODEL_APP_SCHEMA}.${table}`, {
       schema: MODEL_APP_SCHEMA,
@@ -63,6 +73,7 @@ export function buildTableIndex(models: ModelSpec[]): Map<string, TableTarget> {
       columns,
       jsonColumns,
       booleanColumns,
+      dateColumns,
       versioned: model.optimisticLock === true,
     });
   }
@@ -83,6 +94,7 @@ export function buildTableIndex(models: ModelSpec[]): Map<string, TableTarget> {
       columns: new Set([LINK_FROM_COLUMN, LINK_TO_COLUMN]),
       jsonColumns,
       booleanColumns,
+      dateColumns: new Set<string>(),
       versioned: false,
     });
   }
@@ -122,11 +134,24 @@ export function normalizeValues(target: TableTarget, values: Record<string, unkn
       out[key] = value === undefined || value === null ? null : JSON.stringify(value);
     } else if (target.booleanColumns.has(key)) {
       out[key] = typeof value === "boolean" ? value : value === "true" ? true : value === "false" ? false : null;
+    } else if (target.dateColumns.has(key) && value instanceof Date) {
+      out[key] = localDateOf(value);
     } else {
       out[key] = value === undefined ? null : value;
     }
   }
   return out;
+}
+
+/**
+ * Date → `YYYY-MM-DD`（本地日历日）。
+ *
+ * 只在这里用本地分量：能走到写侧的 Date 都是应用层按业务日构造的（本地零点），
+ * 数据库读出的 date 已是字符串。用 UTC 分量会把本地零点截到前一天，正是这条 bug。
+ */
+function localDateOf(value: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
 /** 生成 insert SQL（占位符有序，列名已校验） */

@@ -84,8 +84,14 @@ export interface AppManifest {
   resources: { include: string[]; exclude?: string[] };  // 资源面：schema.table 正则
   readOnly?: boolean;
   allowOrigins?: string[];    // 发布/嵌入白名单
+  timeZone?: string;          // 业务时区（IANA，如 Asia/Shanghai）；缺省 = 进程本地
 }
 ```
+
+**`timeZone` 的作用面**：`$today`（发号日期 / 台账 `found_at` / 规则里的「今天」）按它取；
+调度条目没写自己的 `timeZone` 时继承它（写了则条目优先）。缺省不配 = 进程本地日期，存量项目
+行为不变；显式写了非法 IANA 名 → `modu check --project` 报错、`serve` 拒绝启动（时区错没有
+「安全默认值」可回，回进程本地正是这条配置要消灭的差一天）。
 
 ### 两种承载方式（同一份代码、同一次构建）
 

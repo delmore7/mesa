@@ -12,6 +12,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { mkdirSync } from "node:fs";
 import { Pool } from "pg";
 
+import { pgDateStringTypes, pgliteDateParsers } from "./sqlTypes.ts";
+
 import type {
   CommandAuditEntry,
   DomainEvent,
@@ -380,8 +382,8 @@ export async function openRawDb(options: ServerDbOptions = {}, sharedPool?: Pool
   return sharedPool
     ? new PgNodeAdapter(sharedPool, false)
     : dsn
-      ? new PgNodeAdapter(new Pool({ connectionString: dsn, max: 10 }))
-      : new PGliteAdapter(await PGlite.create(options.dataDir));
+      ? new PgNodeAdapter(new Pool({ connectionString: dsn, max: 10, types: pgDateStringTypes() }))
+      : new PGliteAdapter(await PGlite.create({ dataDir: options.dataDir, parsers: pgliteDateParsers }));
 }
 
 // ---------------------------------------------------------------- 存取

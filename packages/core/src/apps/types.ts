@@ -81,6 +81,16 @@ export interface AppManifest {
    * `<html lang>`。**不翻译页面内容**——页面文案是应用作者的事（spec 里写什么就是什么）。
    */
   locale?: ShellLocale;
+  /**
+   * 业务时区（IANA 名，如 `Asia/Shanghai`）。缺省 = 进程本地时区。
+   *
+   * 为什么需要：容器常以 UTC 跑，而业务日是中国时区的自然日——`$today`（发号日期、
+   * 台账 found_at、规则里的「今天」）若按进程时区算，上海时间 00:00–08:00 会落到前一天：
+   * 按日期发的号错日、按今天判超期会假超期。把「业务日」钉在项目配置里，而不是靠
+   * 每台机器的 `TZ` 环境变量（那是最容易漏配、且换了机器就复发的东西）。
+   * 调度条目自己的 `timeZone` 优先于它（单条排期可以有自己的时区）。
+   */
+  timeZone?: string;
   description?: string;
   /**
    * S3c：扩展清单 signed 档信任的 Ed25519 公钥（raw 32 字节的 base64 数组）。

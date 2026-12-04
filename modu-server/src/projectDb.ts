@@ -26,6 +26,7 @@ import {
   type MigrationStep,
 } from "@modu/core/models/migrate.ts";
 import type { SqlDatabase } from "./store.ts";
+import { pgDateStringTypes, pgliteDateParsers } from "./sqlTypes.ts";
 import { backupBeforeMigration } from "./backup.ts";
 import { MODEL_APP_SCHEMA, sanitizeIdentifier, type ModelSpec } from "@modu/core/models/types.ts";
 
@@ -217,6 +218,8 @@ async function openProjectDbDsn(key: string, dsn: string): Promise<PgProjectDb> 
   const pool = new Pool({
     connectionString: dsn,
     max,
+    // DATE 一律按日历日字符串返回（见 sqlTypes.ts：pg 默认给本地零点 Date，跨时区差一天）
+    types: pgDateStringTypes(),
     // PG 不可达时启动要快点失败，不能挂死进程；空闲连接 30s 收掉（省 PG 侧内存）
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
@@ -290,7 +293,7 @@ export function openProjectDb(key: string, dataDir: string, options: OpenProject
           } satisfies ProjectDb;
         })()
     : (async (): Promise<ProjectDb> => {
-      const db = await PGlite.create({ dataDir });
+      const db = await PGlite.create({ dataDir, parsers: pgliteDateParsers });
       await db.waitReady;
       return {
         query: (sql, params) => db.query(sql, params),

@@ -15,6 +15,7 @@
  *   V9 存量数据安全：枚举外值/唯一索引重复值预检降级（不阻塞启动）+ 迁移前自动备份
  *   V10 枚举值集漂移（改 enumValues 会 drop+add）+ DSN 低锁 DDL（CONCURRENTLY /
  *      NOT VALID + VALIDATE）+ 既有表缺隐式 id 的告警
+ *   V11 date 列按日历日字符串进出（Date 写入按本地日历日、读出不是 Date 瞬间）
  */
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -1313,6 +1314,45 @@ async function main(): Promise<void> {
       assert.ok(step.pgSql?.[0]?.includes("index concurrently if not exists"), step.pgSql?.[0]);
       assert.ok(!step.sql.includes("concurrently"), step.sql);
     });
+
+    // ---- V11. date 列按日历日字符串进出（驱动/时区都不该改业务日）----
+    {
+      const { normalizeValues, buildTableIndex } = await import("../modu-server/src/businessTables.ts");
+      const dateKey = `verify-model-date-${Date.now()}`;
+      const dateDb = await openProjectDb(dateKey, `memory://${dateKey}`);
+      const dateModel: ModelSpec = {
+        version: 1,
+        id: "date_probe",
+        table: "date_probe",
+        title: "日期探针",
+        columns: [{ name: "biz_date", type: "date" }],
+      };
+      await migrateProjectTables(dateDb, [dateModel]);
+      const target = buildTableIndex([dateModel]).get(`${MODEL_APP_SCHEMA}.date_probe`)!;
+      // 命令把业务日当 Date 传（本地零点 2026-12-03）——落库必须还是同一天
+      const localMidnight = new Date(2026, 11, 3);
+      await dateDb.query(`insert into "${MODEL_APP_SCHEMA}"."date_probe" (id, "biz_date") values ($1, $2)`, [
+        crypto.randomUUID(),
+        normalizeValues(target, { biz_date: localMidnight }).biz_date,
+      ]);
+      const readBack = await dateDb.query<{ biz_date: unknown }>(
+        `select "biz_date" from "${MODEL_APP_SCHEMA}"."date_probe"`,
+      );
+      const stored = readBack.rows[0]?.biz_date;
+      check("V11 date 列：Date 写入按本地日历日落库（不因 UTC 截断提前一天）", () => {
+        assert.equal(stored, "2026-12-03");
+      });
+      check("V11 date 列：读出是 YYYY-MM-DD 字符串而不是 Date 瞬间（读侧不再出现 12-02T16:00Z）", () => {
+        assert.equal(typeof stored, "string");
+        assert.equal(stored, "2026-12-03");
+      });
+      await dateDb.close();
+      // DSN 侧同一条口径：pg 的 DATE(1082) 解析器必须原文返回（pg 默认给本地零点 Date）
+      const { pgDateStringTypes } = await import("../modu-server/src/sqlTypes.ts");
+      check("V11 DSN 侧：pg DATE(1082) 解析器原文返回（不再给本地零点 Date）", () => {
+        assert.equal(pgDateStringTypes().getTypeParser(1082, "text")("2026-12-03"), "2026-12-03");
+      });
+    }
 
     check("V5 零网络：全程未发生任何 fetch", () => {
       assert.equal(networkCalls, 0);

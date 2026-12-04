@@ -46,7 +46,7 @@ import { createAuthorizer, type Authorizer } from "./auth.ts";
 import { createIamFileLoader, type IamFileLoader } from "./iamFile.ts";
 import { createIamDbLoader } from "./iamDbLoader.ts";
 import { dbIamStorage, fileIamStorage, prepareIamDbState, type IamStorage } from "./iamStorage.ts";
-import { readIamSourceConfig } from "./projectConfig.ts";
+import { businessTodayOf, readIamSourceConfig, readProjectTimeZone } from "./projectConfig.ts";
 // 四键的物理布局判定只有一份（单文件 / 目录），serve、`modu check`、MCP 写通道共用
 import { LOGIC_KINDS, readKind } from "./logicFiles.ts";
 import { resolveExtensionHost, type LoadedPlugin } from "./extensionHost.ts";
@@ -62,6 +62,7 @@ import { DataProxy } from "./dataProxy.ts";
 import { loadReconcile, loadSchedules, OutboxWorker, ParamService, runImport, ReconcileWorker, Scheduler, type ScheduleEntry } from "./runtime.ts";
 import { resolveLockTtlMs, resolveSchedulerLockPath, startSchedulerWithLock, type SchedulerLeaderHandle } from "./runLock.ts";
 import { openRawDb, openServerDb, PgliteCommandStore, PgliteUnitOfWork, type ServerDbOptions, type SqlDatabase } from "./store.ts";
+import { pgliteDateParsers } from "./sqlTypes.ts";
 import { migrateEnterpriseSchema } from "./enterpriseSurface.ts";
 import { migrateRtSchema } from "./rtSchema.ts";
 import { PGlite } from "@electric-sql/pglite";
@@ -574,6 +575,11 @@ export class CommandService {
   extensionHostId = "builtin";
   /** 项目目录（工作流模板等工程文件读取用；无项目库时 undefined） */
   projectDir: string | undefined = undefined;
+  /**
+   * 业务时区（project.json#timeZone；undefined = 进程本地，存量项目行为不变）。
+   * `$today` 的唯一来源：命令入口按它取「今天」，调度条目缺省继承它。
+   */
+  businessTimeZone: string | undefined = undefined;
 
   /** 角色码查询（N9：settings.initiatorRoles 校验；由 create() 注入 IAM 快照） */
   roleCodesFor: (actor: string) => string[] = () => [];
@@ -1254,7 +1260,7 @@ export class CommandService {
       ? path.resolve(options.projectDataDir ?? path.dirname(options.dataDir!))
       : undefined;
     if (storageRoot) mkdirSync(storageRoot, { recursive: true });
-    const sharedPglite = storageRoot ? await PGlite.create(storageRoot) : undefined;
+    const sharedPglite = storageRoot ? await PGlite.create(storageRoot, { parsers: pgliteDateParsers }) : undefined;
     if (sharedPglite) {
       // 段位落定（B1 single）：modu_app schema 先立（DSN bootstrap 同款先例）——必须在
       // migrateRtSchema 之前，RT v1 的跨段只读视图建视图时 modu_app 要已在场
@@ -1392,6 +1398,18 @@ export class CommandService {
     if (iamSourceConfig?.problem) {
       throw new Error(`IAM 数据源配置无效（project.json#iam）：${iamSourceConfig.problem}`);
     }
+    /*
+     * 业务时区（project.json#timeZone）：`$today` 的**唯一**来源，决定发号日期、台账
+     * found_at、规则里的「今天」。容器常以 UTC 跑而业务日是中国时区自然日，靠机器 TZ
+     * 或每条调度各写一遍都漏配。非法值 fail-closed：回进程本地正是这条配置要消灭的病。
+     */
+    const projectTimeZone = options.projectDir
+      ? readProjectTimeZone(path.join(options.projectDir, ".modu"))
+      : {};
+    if (projectTimeZone.problem) {
+      throw new Error(`业务时区配置无效（project.json#timeZone）：${projectTimeZone.problem}`);
+    }
+    const businessTimeZone = projectTimeZone.timeZone;
     let iamLoader: IamFileLoader;
     let iamStoragePort: IamStorage;
     let iamStateDb: SqlDatabase | undefined;
@@ -1665,7 +1683,15 @@ export class CommandService {
         }
       }
     }
-    const scheduler = new Scheduler(schedules, async (entry) => {
+    /*
+     * 项目业务时区是**排期的默认时区**：条目自己写了 `timeZone` 就用它（单条排期可以有
+     * 自己的时区），没写才继承 project.json——否则「全局业务时区」只对页面上点按钮生效，
+     * 定时任务照旧按容器时区跑，00:00 那批发号仍然错日。
+     */
+    const effectiveSchedules = businessTimeZone === undefined
+      ? schedules
+      : schedules.map((entry) => (entry.timeZone ? entry : { ...entry, timeZone: businessTimeZone }));
+    const scheduler = new Scheduler(effectiveSchedules, async (entry) => {
       const state = iamLoader.current().state;
       await executor.invoke(entry.command, expandRecurrenceInput(entry.input, {
         today: (entry.timeZone ? formatDateValue({ from: Date.now(), tz: entry.timeZone }) : formatDateValue({ from: Date.now() })) ?? "",
@@ -1920,7 +1946,7 @@ export class CommandService {
       params,
       proxy,
       scheduler,
-      schedules,
+      effectiveSchedules,
       outboxWorker,
       reconcileWorker,
       iamLoader,
@@ -1943,6 +1969,7 @@ export class CommandService {
     service.workflowDesigners = externalKindTable.designers ?? [];
     service.extensionHostId = extensionHost.id;
     service.projectDir = options.projectDir;
+    service.businessTimeZone = businessTimeZone;
     service.roleCodesFor = (actor: string) => {
       const state = iamLoader.current().state;
       if (!state) return [];
@@ -2644,7 +2671,15 @@ export class CommandService {
      * 放在这里而不是每个调用点，是因为「漏传一个调用点」的症状很隐蔽——
      * 那个入口的命令会安静地写进 null 组织，而不是报错。
      */
-    const withOrg = options.orgId === undefined ? { ...options, orgId: this.orgOf(options.actor) } : options;
+    /*
+     * `$today` 按**项目业务时区**取，而不是进程本地日期（容器多为 UTC，上海 00:00–08:00
+     * 会把「今天」算成前一天：发号错日、台账错日、按今天判超期假超期）。显式传入的
+     * `today`（调度补跑/测试回放）优先——那是「这一轮的业务日」的唯一事实。
+     */
+    const withToday = options.today === undefined
+      ? { ...options, today: businessTodayOf(this.businessTimeZone) }
+      : options;
+    const withOrg = withToday.orgId === undefined ? { ...withToday, orgId: this.orgOf(withToday.actor) } : withToday;
     /*
      * 审批回调命令只认引擎路径（AGENTS 铁律 2 v2.12②，approval G1）：
      * 被 approvals.json 的 onApprove/onReject 引用的命令是「回调命令」——非引擎入口
@@ -2767,6 +2802,8 @@ export class CommandService {
         actor,
         orgId: primaryOrgOf(this.iamState, actor),
         source: "import",
+        // 导入与页面入口同一业务日口径（不走 this.invoke：这里逐行、参数已解析）
+        today: businessTodayOf(this.businessTimeZone),
         params: (await this.params.resolve(actor, this.iamState)).values,
       });
       return { ok: result.ok, error: result.error };

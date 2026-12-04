@@ -35,6 +35,9 @@ export function parseManifest(text: string, projectId: string): AppManifest | un
       auth: AUTH_TIERS.includes(raw.auth as AuthTier) ? (raw.auth as AuthTier) : "org",
       // 壳语言：非法值回落 zh-CN（脏字段不该白屏），但 validateManifest 会把它报出来
       locale: SHELL_LOCALES.includes(raw.locale as ShellLocale) ? (raw.locale as ShellLocale) : "zh-CN",
+      // 业务时区：非字符串/空串视为未配置（回进程本地）；IANA 合法性在 validateManifest 报，
+      // 不在解析期炸——与 locale/trustKeys 同一容错口径。
+      ...(typeof raw.timeZone === "string" && raw.timeZone.trim() ? { timeZone: raw.timeZone.trim() } : {}),
       description: typeof raw.description === "string" ? raw.description : undefined,
       // S3c：信任公钥列表——字符串数组才透传（脏值静默丢弃同 locale 先例；check 会报归一化差异）。
       // 逐项格式（base64 解出 32 字节）在 validateManifest 报，不在解析期炸。
@@ -65,6 +68,18 @@ export function validateManifest(manifest: AppManifest): ManifestValidation {
 
   if (manifest.locale !== undefined && !SHELL_LOCALES.includes(manifest.locale)) {
     errors.push(`locale 非法：${String(manifest.locale)}（允许 ${SHELL_LOCALES.join(" / ")}）`);
+  }
+  /*
+   * 业务时区（project.json#timeZone）：显式声明就必须是合法 IANA 名。
+   * 这条不降级成警告——时区写错不会白屏，只会让「今天」和发号日期悄悄差一天，
+   * 而那正是这条配置要根除的病；serve 启动期同样 fail-closed（logicService）。
+   */
+  if (manifest.timeZone !== undefined) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: manifest.timeZone });
+    } catch {
+      errors.push(`timeZone 非法：${String(manifest.timeZone)}（必须是 IANA 时区名，如 Asia/Shanghai）`);
+    }
   }
   if (!AUTH_TIERS.includes(tier)) {
     errors.push(`auth 档位非法：${String(tier)}（允许 ${AUTH_TIERS.join(" / ")}）`);

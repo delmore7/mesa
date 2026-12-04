@@ -1882,6 +1882,27 @@ section("7. 调度 cron 解析 / 时区换算 / 连续失败停摆");
     { a: instantShanghaiNine.toISOString(), b: laterUtc.toISOString() },
   );
 
+  // 7.2b 业务时区（project.json#timeZone → $today）：同一绝对时刻，UTC 与上海是两个业务日
+  const { businessTodayOf, readProjectTimeZone } = await import(`${root}/modu-server/src/projectConfig.ts`);
+  const dayProbe = Date.parse("2026-12-02T16:30:00Z"); // = 2026-12-03 00:30 Asia/Shanghai
+  check(
+    "业务时区：上海零点后半小时 = 12-03（UTC 仍是 12-02）——「今天」不能按进程时区算",
+    businessTodayOf("Asia/Shanghai", dayProbe) === "2026-12-03" && businessTodayOf("UTC", dayProbe) === "2026-12-02",
+    { shanghai: businessTodayOf("Asia/Shanghai", dayProbe), utc: businessTodayOf("UTC", dayProbe) },
+  );
+  {
+    const tzDir = mkdtempSync(path.join(tmpdir(), "modu-tz-"));
+    const moduDir = path.join(tzDir, ".modu");
+    mkdirSync(moduDir, { recursive: true });
+    writeFileSync(path.join(moduDir, "project.json"), JSON.stringify({ id: "tz-demo", timeZone: "Asia/Shanghai" }));
+    check("project.json#timeZone：读到 IANA 时区", readProjectTimeZone(moduDir).timeZone === "Asia/Shanghai");
+    writeFileSync(path.join(moduDir, "project.json"), JSON.stringify({ id: "tz-demo", timeZone: "Mars/Olympus" }));
+    check("project.json#timeZone：非法值给出 problem（serve fail-closed，不悄悄回进程本地）", typeof readProjectTimeZone(moduDir).problem === "string");
+    writeFileSync(path.join(moduDir, "project.json"), JSON.stringify({ id: "tz-demo" }));
+    check("project.json#timeZone：未声明 = 未配置（存量项目零变化）", readProjectTimeZone(moduDir).timeZone === undefined);
+    rmSync(tzDir, { recursive: true, force: true });
+  }
+
   // 7.3 连续失败停摆（第 3 次失败后不再触发 + 醒目告警带 schedule id 与错误码）
   const failures: Array<{ id: string; code: string; consecutiveFailures: number }> = [];
   const stops: string[] = [];

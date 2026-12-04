@@ -219,6 +219,23 @@ check("validateManifest：password 档含 org → error（该档无组织语义�
 ).errors.some((item) => item.includes("org")));
 check("validateManifest：password 档无 org → 通过", validateManifest(tierManifestOf("password", ["pages"])).errors.length === 0);
 
+// ---- 7c. 业务时区（project.json#timeZone，enterprise-hardening.md §3）----
+check("manifest：timeZone 透传（合法 IANA）", parseManifest(
+  JSON.stringify({ id: "demo-shop", features: ["pages"], timeZone: "Asia/Shanghai" }),
+  "demo-shop",
+)?.timeZone === "Asia/Shanghai");
+check("manifest：timeZone 空串/非字符串视为未配置（回进程本地，不猜时区）", (() => {
+  const blank = parseManifest(JSON.stringify({ id: "demo-shop", features: ["pages"], timeZone: "  " }), "demo-shop");
+  const notString = parseManifest(JSON.stringify({ id: "demo-shop", features: ["pages"], timeZone: 8 }), "demo-shop");
+  return blank?.timeZone === undefined && notString?.timeZone === undefined;
+})());
+check("validateManifest：timeZone 非法 → error（写错只让今天悄悄差一天，必须拦住）", validateManifest(
+  parseManifest(JSON.stringify({ id: "demo-shop", features: ["pages"], timeZone: "Mars/Olympus" }), "demo-shop"),
+).errors.some((item) => item.includes("timeZone")));
+check("validateManifest：timeZone 合法 → 零错误", validateManifest(
+  parseManifest(JSON.stringify({ id: "demo-shop", features: ["pages"], timeZone: "Asia/Shanghai" }), "demo-shop"),
+).errors.length === 0);
+
 // ---- feature 清单校验（platform-feature-modules.md §3.3）----
 const ALL_BUILTIN = ["dashboard", "org", "pages", "system", "datasources", "iam", "ai", "workspace", "explorer", "builder", "menu", "permissions", "playground", "handbook"];
 check(
