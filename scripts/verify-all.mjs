@@ -125,6 +125,7 @@ const SEQ = [
  * 判据是「本机默认条件下跑它会不会给出假绿或假红」：会 → 不进。
  */
 const EXCLUDED = {
+  "verify:memory-pg": "需 MODU_PG_DSN（docker `npm run dev:pg`）起真 PG；无 DSN 时自跳过；按需跑（改 memoryCli / rtSchema / pg_trgm 时必跑）",
   "verify:api": "起真 serve 进程（纯后端 mode:api + /docs + API Key 鉴权），占端口；按需跑（改 apiV1/apiCli/api.json 时必跑）",
   "verify:clean-room:server": "起真 serve 进程（登录/项目库），慢且占端口；按需跑",
   "verify:upgrade-drill": "三轮 serve 重启（升级/回滚/数据保留），慢；按需跑",

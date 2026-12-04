@@ -15,7 +15,7 @@
  *     import.meta.url 相邻目录定位（§12.3：不得用 new URL(*.wasm) 字面量）。
  *     （core mbel 的 ?url seam 会被 esbuild 另发一份 hash 名资产，属冗余产物，无害。）
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -103,6 +103,28 @@ for (const asset of ["pglite.wasm", "pglite.data", "initdb.wasm"]) {
     process.exit(1);
   }
   cpSync(from, path.join(distDir, asset));
+}
+
+// B4.1 记忆检索：pg_trgm contrib 用 new URL("../pg_trgm.tar.gz", import.meta.url) 定位扩展包。
+// esbuild 内联后 import.meta.url = dist/modu.mjs，`../` 会指到 dist 上一级 → 复制进 dist 并把
+// 产物里的引用改写为 `./pg_trgm.bin`（与 pglite.wasm 的「显式复制」纪律同源，见文件头）。
+// 落名用单扩展 `.bin` 而不是 `pg_trgm.tar.gz`：bun `--asset-naming [name].[ext]` 对多点文件名
+// 的拍平行为不可靠（实测二进制里 `/$bunfs/root/pg_trgm.tar.gz` ENOENT），单扩展名稳定命中。
+const pgTrgmAsset = path.join(pgliteDist, "pg_trgm.tar.gz");
+if (!existsSync(pgTrgmAsset)) {
+  console.error(`[build] 找不到 PGlite 扩展资产：${pgTrgmAsset}——检查 @electric-sql/pglite 版本`);
+  process.exit(1);
+}
+cpSync(pgTrgmAsset, path.join(distDir, "pg_trgm.bin"));
+{
+  const bundleFile = path.join(distDir, "modu.mjs");
+  const bundleCode = readFileSync(bundleFile, "utf8");
+  const rewritten = bundleCode.replace(/["'`]\.\.\/pg_trgm\.tar\.gz["'`]/g, '"./pg_trgm.bin"');
+  if (rewritten === bundleCode) {
+    console.error("[build] 产物里找不到 ../pg_trgm.tar.gz 引用——contrib 未被内联，检查 store.ts/logicService.ts 的 import");
+    process.exit(1);
+  }
+  writeFileSync(bundleFile, rewritten);
 }
 
 // casbin（auth.ts 经 createRequire 装载）：随产物分发其 CJS lib 与唯一运行时依赖 async-lock

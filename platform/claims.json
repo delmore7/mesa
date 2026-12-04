@@ -3214,6 +3214,19 @@
         "verify:dsl"
       ],
       "note": "P-20261204-batch 的『batch 渲染器 token 集与命令级不一致』经核对不成立：batch.persist 与命令级 persist 都走 command.ts 的同一个 applyPersistSteps，只有一套渲染器，所以两边都缺 mm——命令级『正常』是项目侧 UDF 预渲染的结果。真实缺陷 = 模板词汇表没有分钟 token：parseNumberFormat 只认 YYYY/YY/MM/DD/HH/#，renderNumber 按位置输出，mm 于是原样落进号面（YP-2026120308mm-001）。修复：numbering.ts 增 hasMinute + mm 解析/渲染；mm 无 HH 在解析期拒绝；mm 不参与周期分桶（period 仍由 HH 推 hour）；示例号 sampleNumber 共用同一渲染器。HH 走 UTC 的说法未复现且不应成立：parseBusinessDate 对无时区后缀 ISO 用 new Date(text)（本地），render/getHours 取本地，12-03 的 0000 更可能是当时 at 只有日期（00:00）而非时区偏移。门禁：verify-logic §18c（8 断言：mm 识别/渲染 0805、周期不变、mm 缺 HH 拒绝、sampleNumber、命令级与 batch 号面逐字符相同、HH 本地）；先红后绿（去掉 mm 分支复现 YP-…08mm-001）。文档：dsl-guide 模板词汇/周期/时间口径、business-logic 发号语义、numbering.ts 头注释。未做：分钟级计数器分桶（HH 已小时桶，分钟不需要）；不改 batch.steps/persist 的表达式边界（persist 只认字面量/$ref、compute 只在 steps/插槽——设计如此）。"
+    },
+    {
+      "id": "L278",
+      "kind": "delivered",
+      "title": "记忆全文检索（B4.1）：pg_trgm 表达式 GIN，PGlite 与真 PG 同一迁移/SQL，单文件二进制可用",
+      "status": "delivered",
+      "source": "docs/requirements/memory-search.md#3.3 索引",
+      "gates": [
+        "verify:harness",
+        "verify:memory-pg",
+        "verify:binary"
+      ],
+      "note": "modu memory list --query：子串检索 + LIKE 元字符转义 + fail-closed；RT_MIGRATIONS v12 建 pg_trgm 表达式 GIN（失败 notice 降级顺序扫描）。PGlite 扩展桥 pgliteExt.ts 处理两种形态：dist 走 ./pg_trgm.bin（build.mjs 复制+改写），bun 单文件二进制从 Bun.embeddedFiles 解到临时目录（/$bunfs fs 通道实测 ENOENT）。真 PG 开发环境 docker/pg-compose.yml + npm run dev:pg + verify:memory-pg。门禁：verify:harness 14（检索 5）、verify:memory-pg 9、verify:binary 58；0.4.2 已发 npm（next）。"
     }
   ]
 }

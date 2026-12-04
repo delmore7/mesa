@@ -66,6 +66,7 @@ import { pgliteDateParsers } from "./sqlTypes.ts";
 import { migrateEnterpriseSchema } from "./enterpriseSurface.ts";
 import { migrateRtSchema } from "./rtSchema.ts";
 import { PGlite } from "@electric-sql/pglite";
+import { pgTrgmExtension } from "./pgliteExt.ts";
 import { WfOutboxBridge, type WfOutboxEvent } from "./wfOutboxBridge.ts";
 import { handleHookInbound, loadHooks, projectHookRowOps, type HookOutcome, type HookSpec } from "./hooks.ts";
 import { signWorkflowPayload } from "./webhookSignature.ts";
@@ -1260,7 +1261,7 @@ export class CommandService {
       ? path.resolve(options.projectDataDir ?? path.dirname(options.dataDir!))
       : undefined;
     if (storageRoot) mkdirSync(storageRoot, { recursive: true });
-    const sharedPglite = storageRoot ? await PGlite.create(storageRoot, { parsers: pgliteDateParsers }) : undefined;
+    const sharedPglite = storageRoot ? await PGlite.create(storageRoot, { parsers: pgliteDateParsers, extensions: { pg_trgm: pgTrgmExtension() } }) : undefined;
     if (sharedPglite) {
       // 段位落定（B1 single）：modu_app schema 先立（DSN bootstrap 同款先例）——必须在
       // migrateRtSchema 之前，RT v1 的跨段只读视图建视图时 modu_app 要已在场

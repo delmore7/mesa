@@ -50,7 +50,7 @@ create table modu_rt.modu_memory (
 
 ```
 modu memory append --project <目录> --scope project|user|task --key <k> --value <json|-> [--source <s>] [--actor <a>] [--json]
-modu memory list   --project <目录> [--scope <s>] [--key <k>] [--limit <n>] [--json]
+modu memory list   --project <目录> [--scope <s>] [--key <k>] [--query <text>] [--limit <n>] [--json]
 modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
 ```
 
@@ -58,6 +58,7 @@ modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
 - 审计：每次 append 落 `.modu/audit/admin.jsonl`（action=`memory.append`，entity=`memory`）；
 - 校验 fail-closed：scope 非法 / key 非法 / value 非 JSON → 拒写；
 - 存储后端随 `MODU_STORAGE_LAYOUT` / `MODU_PG_DSN` 走（dual：骨架库；single/DSN：同库三段）。
+- 全文检索（`--query`）：✅ 已实现（B4.1，2026-12-04），见 [memory-search.md](memory-search.md)（pg_trgm + GIN，PGlite/真 PG 双后端）。
 
 ## 4. 评测任务集（行为回归）
 
@@ -92,5 +93,6 @@ modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
   非法 scope/key → 拒写（fail-closed）。
 2. **评测任务集**：`eval/tasks/*.json` 全部任务 check 绿（同一任务集过同一道门）；
 3. **工具面**：`modu catalog --json` 可解析且条目 > 0。
+4. **检索（B4.1）**：`--query` 3 字/2 字命中、`%` 转义、空 query 拒用、PGlite `EXPLAIN` 走 `modu_memory_trgm_idx`——现共 14 断言全绿；真 PG 另跑 `verify:memory-pg`（9 断言）。
 
-退出即 B4 退出条件（rollout-plan B4 行）；登记 `verify-all` SEQ。
+退出即 B4 / B4.1 退出条件（rollout-plan B4 / B4.1 行）；登记 `verify-all` SEQ。

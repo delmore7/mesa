@@ -1,0 +1,36 @@
+# modu 开发用真 PG（B4.1 记忆检索 / DSN 双后端验收）
+#
+#   npm run dev:pg          # 起（等 healthcheck 通过）
+#   npm run dev:pg:down     # 停（保留数据卷）
+#   docker compose -f docker/pg-compose.yml down -v   # 停并删卷
+#
+# 用途：
+#   ① 验收 `MODU_PG_DSN` 路径（真 PG + pg_trgm 索引），与项目本地 PGlite 跑同一套
+#      `modu memory` 命令、同一份契约（docs/requirements/memory-search.md）；
+#   ② mesa 自身开发：`MODU_PG_DSN=... modu memory --project <mesa 仓根>` 把开发记忆
+#      （引擎发现/决策）与业务记忆（应用口径）存在同一实例的不同项目作用域。
+#
+# 纪律：端口只发 127.0.0.1；数据在具名卷里；postgres 官方镜像自带 contrib（含 pg_trgm），
+#       迁移里的 `create extension if not exists pg_trgm` 由库主用户执行。
+name: modu-dev-pg
+
+services:
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: modu
+      POSTGRES_PASSWORD: modu
+      POSTGRES_DB: modu
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - modu-dev-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U modu -d modu"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    restart: unless-stopped
+
+volumes:
+  modu-dev-pg-data:

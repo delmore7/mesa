@@ -162,6 +162,13 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
       actor text
     )`,
   },
+  {
+    version: 12,
+    // B4.1 记忆检索（契约 docs/requirements/memory-search.md §3.3）：pg_trgm 表达式 GIN。
+    // 单行 do-block：splitStatements 按「; + 换行」切分，块内语句不得跨行。
+    // 扩展不可用（真 PG 无权限 / PGlite 未注册 contrib）→ notice 跳过索引；查询降级顺序扫描，语义不变。
+    sql: `do $rt$ begin begin create extension if not exists pg_trgm; create index if not exists modu_memory_trgm_idx on modu_rt.modu_memory using gin ((key || ' ' || value::text) gin_trgm_ops); exception when others then raise notice 'pg_trgm unavailable: memory search falls back to seq scan'; end; end $rt$`,
+  },
 ];
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "modu",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
@@ -15,6 +15,8 @@
   "scripts": {
     "dev:server": "npm run dev -w modu-server",
     "dev:workbench": "npm run dev -w modu-workbench",
+    "dev:pg": "docker compose -f docker/pg-compose.yml up -d --wait",
+    "dev:pg:down": "docker compose -f docker/pg-compose.yml down",
     "dev": "npm run dev:workbench",
     "build:workbench": "npm run build -w modu-workbench",
     "first-paint": "node scripts/inspect-first-paint.mjs",
@@ -31,6 +33,7 @@
     "verify:runtime": "node --no-warnings scripts/verify-runtime.ts",
     "verify:analytics": "node --no-warnings scripts/verify-analytics.ts",
     "verify:harness": "node scripts/verify-harness.mjs",
+    "verify:memory-pg": "node scripts/verify-memory-pg.mjs",
     "verify:embed": "node --no-warnings scripts/verify-embed.mjs",
     "verify:agg": "node --no-warnings scripts/verify-agg.mjs",
     "verify:binding": "node scripts/verify-binding.ts",

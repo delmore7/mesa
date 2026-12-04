@@ -9,6 +9,7 @@
  * PG 的 BEGIN..COMMIT on dedicated client）——与内存实现同一原子性保证。
  */
 import { PGlite } from "@electric-sql/pglite";
+import { pgTrgmExtension } from "./pgliteExt.ts";
 import { mkdirSync } from "node:fs";
 import { Pool } from "pg";
 
@@ -383,7 +384,7 @@ export async function openRawDb(options: ServerDbOptions = {}, sharedPool?: Pool
     ? new PgNodeAdapter(sharedPool, false)
     : dsn
       ? new PgNodeAdapter(new Pool({ connectionString: dsn, max: 10, types: pgDateStringTypes() }))
-      : new PGliteAdapter(await PGlite.create({ dataDir: options.dataDir, parsers: pgliteDateParsers }));
+      : new PGliteAdapter(await PGlite.create({ dataDir: options.dataDir, parsers: pgliteDateParsers, extensions: { pg_trgm: pgTrgmExtension() } }));
 }
 
 // ---------------------------------------------------------------- 存取

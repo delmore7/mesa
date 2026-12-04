@@ -72,9 +72,12 @@ async function runList(argv: string[]): Promise<number> {
   const dir = projectDir(argv);
   const scope = flag(argv, "scope");
   const key = flag(argv, "key");
+  const query = flag(argv, "query");
+  const queryGiven = argv.includes("--query");
   const limitRaw = flag(argv, "limit");
   const limit = limitRaw ? Number(limitRaw) : 50;
   if (scope && !SCOPES.includes(scope as MemoryScope)) return emit(json, { ok: false, error: `--scope 非法：${scope}（允许 ${SCOPES.join(" / ")}）` }, 2);
+  if (queryGiven && query.trim() === "") return emit(json, { ok: false, error: "--query 不能为空" }, 2);
   if (!Number.isInteger(limit) || limit <= 0 || limit > 500) return emit(json, { ok: false, error: "--limit 必须是 1..500 的整数" }, 2);
   const { db, close } = await openMemoryDb(dir);
   try {
@@ -87,6 +90,11 @@ async function runList(argv: string[]): Promise<number> {
     if (key) {
       params.push(key);
       conditions.push(`key = $${params.length}`);
+    }
+    if (query) {
+      // B4.1：子串检索；转义 LIKE 元字符，表达式与 GIN 索引逐字一致（memory-search.md §3.2）
+      params.push(`%${query.replace(/[\\%_]/g, "\\$&")}%`);
+      conditions.push(`(key || ' ' || value::text) ilike $${params.length}`);
     }
     params.push(limit);
     const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
@@ -178,7 +186,7 @@ export async function runMemory(argv: string[]): Promise<number> {
   if (sub === "append") return runAppend(argv.slice(1));
   if (sub === "export") return runExport(argv.slice(1));
   console.error(
-    "用法：modu memory <list | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
+    "用法：modu memory <list [--query <text>] | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
   );
   return 2;
 }

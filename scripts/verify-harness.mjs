@@ -92,6 +92,35 @@ try {
   const badKey = run(["memory", "append", "--scope", "project", "--key", "Bad Key!", "--value", "{}", "--json"]);
   check("fail-closed：非法 scope / key 拒写（退出码 2）", badScope.code === 2 && badKey.code === 2, { badScope: badScope.code, badKey: badKey.code });
 
+  console.log("=== 1b. 全文检索（B4.1 / memory-search.md §5）===");
+  const searchKey = "probe.search";
+  run(["memory", "append", "--scope", "project", "--key", searchKey, "--value", JSON.stringify({ text: "业务日一律 YYYY-MM-DD 字符串" }), "--json"]);
+  const hitLong = readJson(run(["memory", "list", "--query", "业务日", "--json"]).out);
+  check("search：3 字中文子串命中", hitLong?.ok === true && hitLong.count === 1 && hitLong.entries[0].key === searchKey, hitLong?.count);
+  const hitShort = readJson(run(["memory", "list", "--query", "业务", "--json"]).out);
+  check("search：2 字中文（顺序扫描回退）命中", hitShort?.ok === true && hitShort.count === 1, hitShort?.count);
+  const wildcard = readJson(run(["memory", "list", "--query", "%", "--json"]).out);
+  check("search：% 字面量转义（不误匹配）", wildcard?.ok === true && wildcard.count === 0, wildcard?.count);
+  const emptyQuery = run(["memory", "list", "--query", "", "--json"]);
+  check("search：空 --query 拒用（退出码 2）", emptyQuery.code === 2, emptyQuery.code);
+  try {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
+    const memDb = await PGlite.create({ dataDir: path.join(modu, ".data", "system"), extensions: { pg_trgm } });
+    try {
+      const plan = await memDb.query(
+        "explain select id from modu_rt.modu_memory where (key || ' ' || value::text) ilike $1",
+        ["%业务日%"],
+      );
+      const text = plan.rows.map((row) => Object.values(row)[0]).join(" | ");
+      check("search：EXPLAIN 走 modu_memory_trgm_idx", text.includes("modu_memory_trgm_idx"), text.slice(0, 160));
+    } finally {
+      await memDb.close();
+    }
+  } catch (error) {
+    check("search：EXPLAIN 走 modu_memory_trgm_idx", false, String(error).slice(0, 160));
+  }
+
   console.log("=== 2. 评测任务集（同一任务集过同一道门）===");
   const evalRun = spawnSync(process.execPath, [path.join(root, "scripts", "eval-run.mjs"), "--json"], { encoding: "utf8", timeout: 600_000 });
   let evalBody;

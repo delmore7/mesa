@@ -63,8 +63,9 @@ if (!existsSync(bundle)) {
   process.exit(1);
 }
 
-// 内嵌资产清单：dist 根的 wasm/data（PGlite 运行时定位 + esbuild ?url hash 产物）+ mbel vendor
-const rootAssets = readdirSync(distDir).filter((name) => name.endsWith(".wasm") || name.endsWith(".data"));
+// 内嵌资产清单：dist 根的 wasm/data（PGlite 运行时定位 + esbuild ?url hash 产物）+ pg_trgm 扩展包
+// （B4.1 记忆检索：build.mjs 已改写为 ./pg_trgm.tar.gz，平铺进 /$bunfs/root/ 后可命中）+ mbel vendor
+const rootAssets = readdirSync(distDir).filter((name) => name.endsWith(".wasm") || name.endsWith(".data") || name.endsWith(".bin"));
 const vendorAssets = ["mbel-vendor/mbel-0.5.0.wasm"];
 for (const asset of [...rootAssets, ...vendorAssets]) {
   if (!existsSync(path.join(distDir, asset))) {
