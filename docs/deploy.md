@@ -91,18 +91,22 @@ node modu-server/dist/modu.mjs hub --project ../my-shop
 
 ### 3.1 MCP 接入（外部 agent）
 
-MCP 与 modu 主二进制**并排分发**（`modu-mcp-<platform>`，stdio JSON-RPC）。三个载体同一份服务实现，
-客户端配置按载体选：
+**MCP 本体在 MESA Pro**（`mesa-mcp`，stdio JSON-RPC）——2026-11-28 起 base 不再产出 `modu-mcp-<platform>`
+双二进制；base 的 `modu mcp` 只做指路（退出 1，提示安装 MESA Pro）。客户端配置用 `mesa-mcp`：
 
 ```jsonc
-// 二进制态（私有化交付）：command 指向并排的 modu-mcp 二进制
-{ "command": "/opt/modu/bin/modu-mcp-linux-x64",
+// MESA Pro（mesa-mcp；npm i -g mesa-pro 或私有产物安装后同名命令可用）
+{ "command": "mesa-mcp",
   "env": { "MODU_PROJECT_DIR": "/opt/modu/projects/my-shop" } }
 
-// npm 安装态 / 仓库态：modu mcp（dispatcher spawn 子进程，stdio:inherit）
-{ "command": "modu", "args": ["mcp"],
+// 仓库态调试：直接跑 mesa-pro 检出里的 MCP 入口
+{ "command": "node",
+  "args": ["/path/to/mesa-pro/src/mcp/cli.mjs"],
   "env": { "MODU_PROJECT_DIR": "/opt/modu/projects/my-shop" } }
 ```
+
+> 旧配置里的 `modu-mcp-windows-x64.exe` / `modu-mcp-linux-x64`（base 并排二进制）**已不存在**，
+> 指向它只会启动失败；改用上面的 `mesa-mcp`。
 
 | 开关 | 作用 |
 |---|---|
@@ -113,11 +117,11 @@ MCP 与 modu 主二进制**并排分发**（`modu-mcp-<platform>`，stdio JSON-R
 **载体能力边界**：`project_build` / `project_serve` / `preview_spec` 是**仓库态限定**工具——
 二进制/npm 态会明确拒绝（不假成功），运行用 `modu hub --project <目录>`、发布打包用仓库态
 `npm run project:build`。`project_create` 的「拒绝平台仓库内部」护栏只在仓库态生效。
-详见 [cli-surface.md §14.1](requirements/cli-surface.md)。二进制态敲 `modu mcp` 会被指路到并排二进制（退出 1）。
+详见 [cli-surface.md §14.1](requirements/cli-surface.md)。二进制态敲 `modu mcp` 会被指路到 MESA Pro 的 `mesa-mcp`（退出 1）。
 
 ## 4. 客户内网安装（私有化交付步骤）
 
-1. **交付包**（打包含）：`modu-<platform>` + `modu-mcp-<platform>` 双二进制（或 `dist/` 目录）、`modu-workbench/dist/`、项目目录 `<project>/`、本指南。
+1. **交付包**（打包含）：`modu-<platform>` 单二进制（或 `dist/` 目录）、`modu-workbench/dist/`、项目目录 `<project>/`、本指南；MCP 能力随 MESA Pro 的 `mesa-mcp` 单独交付。
 2. **目录布局**（示例，linux）：
 
 ```
