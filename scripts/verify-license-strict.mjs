@@ -19,9 +19,9 @@ function check(name, condition, detail) {
   if (condition) { passed += 1; console.log(`  ✓ ${name}`); }
   else { failed += 1; console.log(`  ✗ ${name}${detail === undefined ? "" : ` -> ${String(detail).slice(0, 400)}`}`); }
 }
-function run(args) {
+function run(args, extraEnv = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, args, { cwd: root, env: { ...process.env, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", (chunk) => { output += chunk.toString(); });
     child.stderr.on("data", (chunk) => { output += chunk.toString(); });
@@ -78,6 +78,39 @@ try {
   server.kill("SIGTERM");
   await new Promise((resolve) => setTimeout(resolve, 500));
   if (!server.killed) server.kill("SIGKILL");
+
+  // 安装位：install → 不带参数 verify → status → 覆盖保护 → uninstall
+  {
+    const cli = path.join(root, "modu-server", "src", "cli.ts");
+    const installDir = path.join(tmp, "license-home");
+    const installEnv = { MODU_LICENSE_DIR: installDir };
+    const mlic = path.join(tmp, "clean-room.mlic");
+    writeFileSync(mlic, JSON.stringify({ schema: "mesa-license/1", license: valid, publicKey: keys.publicKey }));
+    const install = await run([cli, "license", "install", mlic, "--json"], installEnv);
+    check("license install：写入安装位", install.code === 0 && existsSync(path.join(installDir, "license.txt")), install.output.slice(0, 300));
+
+    const noArg = await run([cli, "license", "verify", "--json"], installEnv);
+    check("license verify 不带参数：读安装位并有效", noArg.code === 0 && JSON.parse(noArg.output).customer === "clean-room", noArg.output.slice(0, 300));
+
+    const status = await run([cli, "license", "status", "--json"], installEnv);
+    const statusJson = (() => { try { return JSON.parse(status.output); } catch { return undefined; } })();
+    check("license status：已安装且有效", status.code === 0 && statusJson?.installed === true && statusJson?.ok === true, status.output.slice(0, 300));
+
+    // 另一张 license 不带 --force 必须被拒，且不破坏已装的那张
+    const other = native.licenseSign(JSON.stringify({ customer: "other", issuedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString() }), keys.privateKey);
+    const otherMlic = path.join(tmp, "other.mlic");
+    writeFileSync(otherMlic, JSON.stringify({ schema: "mesa-license/1", license: other, publicKey: keys.publicKey }));
+    const refused = await run([cli, "license", "install", otherMlic], installEnv);
+    const stillMine = await run([cli, "license", "verify", "--json"], installEnv);
+    check("换一张不带 --force：拒绝覆盖且原 license 完好", refused.code === 1 && JSON.parse(stillMine.output).customer === "clean-room", `${refused.output}${stillMine.output}`.slice(0, 400));
+
+    const forced = await run([cli, "license", "install", otherMlic, "--force"], installEnv);
+    check("--force：允许覆盖", forced.code === 0, forced.output.slice(0, 300));
+
+    const removed = await run([cli, "license", "uninstall"], installEnv);
+    const gone = await run([cli, "license", "status"], installEnv);
+    check("uninstall：删干净且 status 报未安装", removed.code === 0 && gone.code === 1 && !existsSync(path.join(installDir, "license.txt")), `${removed.output}${gone.output}`.slice(0, 300));
+  }
 
   writeFileSync(licenseFile, "not-a-license");
   const badPort = await freePort();

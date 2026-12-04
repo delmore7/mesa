@@ -117,7 +117,7 @@ function help() {
   modu platform up|down|restart|status|logs     平台一键起停（./start.sh 的实现）
 运维（转发 modu-server）：
   modu serve|hub|admin|backup|restore|env|cockpit|change|release
-  modu license verify|show <file>     离线校验 Ed25519 license（--json；不启动服务）
+  modu license install|verify|status|uninstall …  安装/校验 Ed25519 license（落 ~/.modu/license）
   modu contract [--json]              契约版本握手（Pro 判断兼容性）
   modu menu replace --project <dir> --file <json|-> [--dry] [--json]      整体替换 menus.json（校验+备份+原子写）
   modu datasource upsert --project <dir> --file <json|-> [--dry] [--json] 新增/更新数据源（校验+备份+原子写）
