@@ -3227,6 +3227,17 @@
         "verify:binary"
       ],
       "note": "modu memory list --query：子串检索 + LIKE 元字符转义 + fail-closed；RT_MIGRATIONS v12 建 pg_trgm 表达式 GIN（失败 notice 降级顺序扫描）。PGlite 扩展桥 pgliteExt.ts 处理两种形态：dist 走 ./pg_trgm.bin（build.mjs 复制+改写），bun 单文件二进制从 Bun.embeddedFiles 解到临时目录（/$bunfs fs 通道实测 ENOENT）。真 PG 开发环境 docker/pg-compose.yml + npm run dev:pg + verify:memory-pg。门禁：verify:harness 14（检索 5）、verify:memory-pg 9、verify:binary 58；0.4.2 已发 npm（next）。"
+    },
+    {
+      "id": "L279",
+      "kind": "delivered",
+      "title": "license 安装位与 .mlic 单文件包（modu license install|status|uninstall）",
+      "status": "delivered",
+      "source": "docs/requirements/license-install.md#包格式",
+      "gates": [
+        "verify:license-strict"
+      ],
+      "note": "license 从「一个文件 + 公钥 + 三四个环境变量」收成「一个包 + 一条命令」。包是单文件 JSON（schema mesa-license/1：license + publicKey + 摘要），不用压缩包——内容不足 1KB，且 base 是单文件二进制，不值得为可选路径引入 zip 解析器；兼容目录（license.txt + public-key.txt）与裸文件（配 --public-key）两种输入。安装位 ~/.modu/license/（MODU_LICENSE_DIR 可覆盖），先验签再落盘、同张幂等、换张必须 --force、meta 以验签 payload 为准。verify/show 位置参数可省，省了读安装位，Pro 侧（launcher / entitlements / mesa-mcp）因此零 license 环境变量。校验仍只有 contracts 的 verifyLicense 一份实现。门禁 verify:license-strict 9 断言（install 落盘 / 无参 verify / status / 无 --force 拒覆盖且原 license 完好 / --force 覆盖 / uninstall 删净）。0.4.3 起随 base 发布。"
     }
   ]
 }

@@ -93,7 +93,7 @@
 | [attachment-storage.md](requirements/attachment-storage.md) | 对象存储接入（S3/Silo）提案；当前仅 local 驱动，迁移命令 📋 | 📋 |
 | [release-readiness-2026-11-17.md](requirements/release-readiness-2026-11-17.md) | 发布就绪度与路线图剩余项评估（0.1.3） | ✅ |
 | [editions.md](requirements/editions.md) | **版次与构建期裁剪**：社区版产物物理不含企业码实现（strings 断言级）· 企业码口径 = editions.json enterprise 清单的实现（权限码串不算）· 三拍板（system 管理面全切走 CLI / IAM CLI 写通道留 / CLI 治理面不算企业码）· 机制 = `BUILD_EDITION` 三元 DCE + server seam stub 替换 + `applyEditionFeatureCeiling` 兜底 | 🟡 冻结(2026-11-18)：机制保留未启用，缺省 enterprise=历史产物，禁止构建 dist-community 交付；verify:edition-build 转按需 |
-| [license-install.md](requirements/license-install.md) | **license 安装位与 .mlic 包**：单文件包（license+公钥）· 一条 `modu license install` 落 `~/.modu/license/`（`MODU_LICENSE_DIR` 可覆盖）· 先验签再写盘 / 同张幂等 / 换张需 `--force` · `verify/show` 省略参数读安装位，Pro 侧零环境变量 · `status` / `uninstall` | ✅(2026-12-04) |
+| [license-install.md](requirements/license-install.md) | **license 安装位与 .mlic 包**：单文件包（license+公钥）· 一条 `modu license install` 落 `~/.modu/license/`（`MODU_LICENSE_DIR` 可覆盖）· 先验签再写盘 / 同张幂等 / 换张需 `--force` · `verify/show` 省略参数读安装位，Pro 侧零环境变量 · `status` / `uninstall` | ✅(2026-12-04，0.4.3) |
 | [delivery-plan-2026Q4.md](requirements/delivery-plan-2026Q4.md) | 2026 Q4 交付计划（12 人周 / 8 周并行） | 🟡 |
 | [nocobase-gap-and-roadmap.md](requirements/nocobase-gap-and-roadmap.md) | 对标 NocoBase 的差距与路线（六体系逐项） | 🔍 分析 |
 | [mastra-factory-analysis.md](requirements/mastra-factory-analysis.md) | **拆解分析**：Mastra 三层（framework→harness→factory）· Factory 的阶段/判决/会话/准入机制 · modu 七个缺口（工作项/持久执行/判决落盘/自动化档位/注意力/并发准入/组织记忆）· 六条启示与「不要抄」清单 · 三批落地拆解（**不进排期**） | 🔍 分析 |

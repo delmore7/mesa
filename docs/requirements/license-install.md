@@ -1,6 +1,6 @@
 # License 安装位与 .mlic 包
 
-**状态**：✅ 已实现（2026-12-04，`modu license install|status|uninstall` + `mesa-license export`）
+**状态**：✅ 已实现（2026-12-04，**0.4.3 起随 base 发布**；`modu license install|status|uninstall` + `mesa-license export`）
 
 ## 为什么要有这层
 
