@@ -118,7 +118,9 @@ Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不
 ## 硬约束
 
 - **不破坏已公开的 base 承诺**：校验、门禁、缺口、导出、备份、审计读永久免费。
-- **Pro 不 import base 源码**：只经 `@modu/contracts` + `modu ... --json`。
+- **Pro 不 import base 源码**：只经 `@modu/contracts`、`modu ... --json`，以及构建期组合的 base
+  runtime API 产物（`modu-server/dist/modu-api.mjs`：`runCli` / `setExtensionHostOverride` / `cliVersion`）。
+  产物是 Apache，编进商业二进制时附 LICENSE/NOTICE；Pro 仍不 import base 内部模块。
 - **单写者**：`.modu/` 仍由 base CLI 写；Pro 只写 `.modu/mcp/context/`。
 - **删除前先有 Pro 对应实现与测试**：不允许 base 删了、Pro 没接，留下空洞。
 

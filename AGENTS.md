@@ -14,7 +14,7 @@
 **MESA 是把「应用描述（IR）」编译成运行系统的低代码平台：自有骨架 + 数据源驱动 + 外部集成；headless 内核，界面是客户端。**
 
 - **IR 即产品**：页面 / 模型 / 菜单 / 规则 / 流程 / 权限 / 插件 / 记忆都可序列化、可校验、可 diff、可回滚。
-- **open-core**：`mesa`（核心库 + 基础发行版：内核 + workbench，Apache-2.0）← `mesa-pro`（商业下游：MCP / cockpit / 连接器 / license）。依赖单向 Pro → base contracts + CLI；base 不含 Pro 代码 / 私钥。
+- **open-core**：`mesa`（核心库 + 基础发行版：内核 + workbench，Apache-2.0）← `mesa-pro`（商业下游：MCP / cockpit / 连接器 / license）。依赖单向 Pro → base contracts + CLI + runtime API 产物（构建期组合 `modu-api.mjs`，pro 不 import base 内部模块）；base 不含 Pro 代码 / 私钥。
 
 ---
 

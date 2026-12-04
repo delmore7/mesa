@@ -157,12 +157,28 @@ function absentHost(): ExtensionHost {
   };
 }
 
+/** Pro 发行版在同一个进程里注入宿主（组合二进制）；返回 undefined = 回到 env seam。 */
+export type ExtensionHostFactory = () => ExtensionHost | Promise<ExtensionHost>;
+let hostOverride: ExtensionHostFactory | undefined;
+
 /**
- * 解析宿主：`MODU_EXTENSION_HOST` 缺省 `none`（基础版无插件能力）；
- * 其他值 = 模块 specifier，动态 import 并调用其 `createExtensionHost()`（Pro 注入点）。
+ * 进程内宿主注入点（MESA Pro 组合二进制用）。
+ *
+ * 与 `MODU_EXTENSION_HOST` 等价，但省掉「路径字符串 + 动态 import」：单文件二进制里
+ * `/$bunfs` 路径外部进程不可读、变量 specifier 也不进 bundle，工厂函数是唯一稳的形态。
+ * 不传 = 清除覆盖，回到 env seam（社区版行为不变）。
+ */
+export function setExtensionHostOverride(factory?: ExtensionHostFactory): void {
+  hostOverride = factory;
+}
+
+/**
+ * 解析宿主：进程内覆盖 > `MODU_EXTENSION_HOST`（缺省 `none`，基础版无插件能力）；
+ * env 值为模块 specifier，动态 import 并调用其 `createExtensionHost()`（Pro 源码态注入点）。
  */
 export async function resolveExtensionHost(projectDir?: string): Promise<ExtensionHost> {
   void projectDir;
+  if (hostOverride) return await hostOverride();
   const spec = (process.env.MODU_EXTENSION_HOST ?? "none").trim();
   if (spec === "" || spec === "none") return absentHost();
   const module = (await import(spec)) as { createExtensionHost?: () => ExtensionHost | Promise<ExtensionHost> };

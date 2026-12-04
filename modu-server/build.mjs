@@ -55,8 +55,17 @@ mkdirSync(path.join(distDir, "mbel-vendor"), { recursive: true });
 cpSync(mbelWasm, path.join(distDir, "mbel-vendor", "mbel-0.5.0.wasm"));
 
 await esbuild.build({
-  entryPoints: [path.join(root, "src", "cli.ts")],
-  outfile: path.join(distDir, "modu.mjs"),
+  // 两个入口，同一份代码图：
+  //   modu.mjs      bin 入口（cli.ts，跑 runCli）——产物态/二进制态的既有契约不变；
+  //   modu-api.mjs  MESA Pro 组合二进制的程序化入口（api.ts：runCli + host 注入 + 版本）。
+  // 不复用一份 bundle：esbuild 不开 splitting 时多入口各自成包（+2.7MB），
+  // 换来 bin 契约与 gate 零改动；Pro 只消费 api 那一份。
+  entryPoints: [
+    { in: path.join(root, "src", "cli.ts"), out: "modu" },
+    { in: path.join(root, "src", "api.ts"), out: "modu-api" },
+  ],
+  outdir: distDir,
+  outExtension: { ".js": ".mjs" },
   bundle: true,
   minify: true,
   sourcemap: false,
@@ -106,7 +115,7 @@ for (const asset of ["pglite.wasm", "pglite.data", "initdb.wasm"]) {
 }
 
 // B4.1 记忆检索：pg_trgm contrib 用 new URL("../pg_trgm.tar.gz", import.meta.url) 定位扩展包。
-// esbuild 内联后 import.meta.url = dist/modu.mjs，`../` 会指到 dist 上一级 → 复制进 dist 并把
+// esbuild 内联后 import.meta.url = dist 里的 bundle，`../` 会指到 dist 上一级 → 复制进 dist 并把
 // 产物里的引用改写为 `./pg_trgm.bin`（与 pglite.wasm 的「显式复制」纪律同源，见文件头）。
 // 落名用单扩展 `.bin` 而不是 `pg_trgm.tar.gz`：bun `--asset-naming [name].[ext]` 对多点文件名
 // 的拍平行为不可靠（实测二进制里 `/$bunfs/root/pg_trgm.tar.gz` ENOENT），单扩展名稳定命中。
@@ -116,12 +125,12 @@ if (!existsSync(pgTrgmAsset)) {
   process.exit(1);
 }
 cpSync(pgTrgmAsset, path.join(distDir, "pg_trgm.bin"));
-{
-  const bundleFile = path.join(distDir, "modu.mjs");
+for (const bundleName of ["modu.mjs", "modu-api.mjs"]) {
+  const bundleFile = path.join(distDir, bundleName);
   const bundleCode = readFileSync(bundleFile, "utf8");
   const rewritten = bundleCode.replace(/["'`]\.\.\/pg_trgm\.tar\.gz["'`]/g, '"./pg_trgm.bin"');
   if (rewritten === bundleCode) {
-    console.error("[build] 产物里找不到 ../pg_trgm.tar.gz 引用——contrib 未被内联，检查 store.ts/logicService.ts 的 import");
+    console.error(`[build] ${bundleName} 里找不到 ../pg_trgm.tar.gz 引用——contrib 未被内联，检查 store.ts/logicService.ts 的 import`);
     process.exit(1);
   }
   writeFileSync(bundleFile, rewritten);

@@ -187,7 +187,7 @@ function renderAuditCsv(rows: AuditExportRow[]): string {
   return `${[header, ...lines].join("\r\n")}\r\n`;
 }
 
-async function main(): Promise<void> {
+export async function startServer(): Promise<void> {
   /*
    * 登录限流存储（多实例运行件 P0，server-runtime.md §11.2）：**进程级单例**，
    * 必须在任何登录请求之前装配一次（多应用进程共享同一个登录端点/限流面）。
@@ -2063,7 +2063,17 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error) => {
-  console.error("[modu-server] 启动失败：", error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+// 启动入口在 run.ts 的 serve 分支（失败处理也在那里）：本文件只导出 startServer，
+// 供 bin 与 MESA Pro 的组合二进制在同一进程里调用。
+
+/*
+ * 直接执行时才自启动（源码态 `node src/main.ts` / `node --watch`，verify-server 的源码态对照组）。
+ * 被 run.ts 动态 import（CLI serve 分支 / Pro 组合二进制）时不能启动两次：esbuild 单文件 bundle
+ * 里所有模块共享入口的 import.meta.main（=true），所以入口另设 MODU_SERVE_IN_PROCESS 旗标。
+ */
+if (process.env.MODU_SERVE_IN_PROCESS !== "1" && (import.meta as ImportMeta & { main?: boolean }).main === true) {
+  startServer().catch((error) => {
+    console.error("[modu-server] 启动失败：", error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

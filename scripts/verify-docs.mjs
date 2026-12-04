@@ -23,7 +23,7 @@
  *      要么带「截至」）；需求文档里的验收表不查——那是当时的交付记录，改成
  *      「以脚本输出为准」反而销毁证据。D5b 用五种写法自证规则不是空转。
  *   D6 命令入口对拍：文档里的 `npm run modu -- <sub>` 必须被 scripts/modu.mjs 接住
- *      （本表或 SERVER_COMMANDS 转发），`cli.ts <sub>` 必须是服务端 CLI 认识的子命令
+ *      （本表或 SERVER_COMMANDS 转发），`cli.ts <sub>` 必须是服务端 CLI 认识的子命令（分派在 run.ts）
  *   D7 常量对拍：文档里 `WRITABLE_DATA_SOURCE_KINDS = {…}` 的 kind 集合必须等于代码；
  *      文档里「✅N / 🟡M / ❌K」状态计数必须等于 capabilities.json 实况
  *   D7c 门禁条数对拍：文档里「N 条 verify:*（M 条进 verify:all，K 条按需重跑）」必须等于
@@ -270,8 +270,11 @@ const orchestratorCommands = new Set(
 const forwarded = new Set(
   [...(orchestratorSrc.match(/const SERVER_COMMANDS = new Set\(\[([^\]]*)\]\)/) ?? [, ""])[1].matchAll(/"([a-z][a-z-]*)"/g)].map((m) => m[1]),
 );
+// 2026-12-05：命令分派搬进 run.ts（cli.ts 只剩 argv → runCli 的 bin 转接），两处都扫。
 const serverCliCommands = new Set(
-  [...read("modu-server/src/cli.ts").matchAll(/command === "([a-z][a-z-]*)"/g)].map((m) => m[1]),
+  ["modu-server/src/run.ts", "modu-server/src/cli.ts"].flatMap((file) =>
+    [...read(file).matchAll(/command === "([a-z][a-z-]*)"/g)].map((m) => m[1]),
+  ),
 );
 const d6 = [];
 const TOKEN_ONLY = /^[a-z][a-z-]*$/;
