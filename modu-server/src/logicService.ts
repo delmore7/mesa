@@ -2664,7 +2664,7 @@ export class CommandService {
   async invoke(
     command: string,
     input: Record<string, unknown>,
-    options: { actor?: string; orgId?: string; source?: CommandSource; params?: Record<string, unknown>; dryRun?: boolean; traceId?: string; automationDepth?: number } = {},
+    options: { actor?: string; orgId?: string; source?: CommandSource; params?: Record<string, unknown>; dryRun?: boolean; traceId?: string; automationDepth?: number; today?: string } = {},
   ) {
     /*
      * `$org` 盖章（2026-11-11）：调用方没显式给 orgId 就按 actor 从 IAM 解析。
