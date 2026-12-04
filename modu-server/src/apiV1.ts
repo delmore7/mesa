@@ -201,7 +201,57 @@ function mapSort(raw: string | undefined, allowed: readonly string[]): { value?:
 const RAW_TERM = /^(eq|neq|gt|gte|lt|lte|like|ilike|in|is)\./;
 
 /** `/v1` 自己的控制参数，不是过滤列 */
-const FILTER_CONTROLS = new Set(["limit", "offset", "sort", "count"]);
+const FILTER_CONTROLS = new Set(["limit", "offset", "page", "sort", "count"]);
+
+/**
+ * 分页参数：`limit` + `offset`（老口径）与 `page`（0 起始页码）两套写法。
+ *
+ * - `page` 存在时**优先**：`offset = page * limit`，同传的 `offset` 被忽略。不报 400 的原因
+ *   是调用方常常两套都发（老代码算偏移、新前端给页码），拦下来只是把兼容成本推给对方。
+ * - `page` 只接受非负整数。`page=abc` / `page=-1` / `page=` 一律 400 `PAGE_INVALID`：
+ *   静默当 0 会让人以为翻到了指定页，实际拿到第一页（与「未声明的过滤键不静默忽略」同一条纪律）。
+ * - `offset` 保持既有行为（非数字回落 0、负数夹到 0）：新增 page 不改老调用方的语义。
+ */
+function resolvePaging(query: URLSearchParams): { limit: number; offset: number; page?: number; error?: string } {
+  const limitRaw = Number(query.get("limit") ?? DEFAULT_LIMIT);
+  const limit = Number.isFinite(limitRaw) ? Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitRaw))) : DEFAULT_LIMIT;
+
+  const rawPage = query.get("page");
+  if (rawPage !== null) {
+    const text = rawPage.trim();
+    if (!/^\d+$/.test(text)) {
+      return { limit, offset: 0, error: `page 必须是非负整数（0 起始页码；收到 ${JSON.stringify(rawPage)}）` };
+    }
+    const page = Number(text);
+    const offset = page * limit;
+    if (!Number.isSafeInteger(page) || !Number.isSafeInteger(offset)) {
+      return { limit, offset: 0, error: `page 过大：page×limit 超出安全整数范围（page=${text}, limit=${limit}）` };
+    }
+    return { limit, offset, page };
+  }
+
+  const offsetRaw = Number(query.get("offset") ?? 0);
+  const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+  return { limit, offset };
+}
+
+/**
+ * 列表响应体。`page` 只在调用方真的用了 page 时回显：走 offset 的老调用方看到的形状
+ * 一个字段都不多（不用 page 的人不该为这个能力付兼容成本）。
+ */
+function paged(
+  paging: { limit: number; offset: number; page?: number },
+  total: number,
+  items: unknown[],
+): Record<string, unknown> {
+  return {
+    items,
+    total,
+    limit: paging.limit,
+    offset: paging.offset,
+    ...(paging.page !== undefined ? { page: paging.page } : {}),
+  };
+}
 
 /**
  * 外部过滤 → proxy 的列键查询（内部 PostgREST 语法）。两条路径：
@@ -578,10 +628,9 @@ async function readBundle(input: {
   const ds = bundle.dataSource ?? defaultDataSource(input.projectDir);
   if (!ds) return fail(500, "DATA_SOURCE_MISSING", "项目没有可用的数据源");
 
-  const limitRaw = Number(query.get("limit") ?? DEFAULT_LIMIT);
-  const offsetRaw = Number(query.get("offset") ?? 0);
-  const limit = Number.isFinite(limitRaw) ? Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitRaw))) : DEFAULT_LIMIT;
-  const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+  const paging = resolvePaging(query);
+  if (paging.error) return fail(400, "PAGE_INVALID", paging.error);
+  const { limit, offset } = paging;
 
   const sort = mapSort(query.get("sort") ?? undefined, bundle.sorts ?? []);
   if (sort.error) return fail(400, "SORT_INVALID", sort.error);
@@ -606,7 +655,7 @@ async function readBundle(input: {
 
   const rows = main.rows;
   if (input.id && rows.length === 0) return fail(404, "NOT_FOUND", `${bundle.name}/${input.id} 不存在或无权访问`);
-  if (rows.length === 0) return { status: 200, body: { items: [], total: 0, limit, offset } };
+  if (rows.length === 0) return { status: 200, body: paged(paging, 0, []) };
 
   // 逐个关系：一次 in(...) 拿齐，再按连接列分组挂回主行
   for (const relation of bundle.include) {
@@ -655,7 +704,7 @@ async function readBundle(input: {
 
   const data = rows.map((row) => pickFields(row, [...bundle.fields, ...bundle.include.map((relation) => relation.name)]));
   if (input.id) return { status: 200, body: data[0], headers: { "x-modu-client": input.clientId } };
-  return { status: 200, body: { items: data, total: main.total, limit, offset }, headers: { "x-modu-client": input.clientId } };
+  return { status: 200, body: paged(paging, main.total, data), headers: { "x-modu-client": input.clientId } };
 }
 
 /**
@@ -848,10 +897,10 @@ async function routeV1(input: V1Request): Promise<V1Outcome | undefined> {
   }
   if (resource.read === false) return fail(403, "READ_DISABLED", `资源 ${resourceName} 已声明为不可读`);
 
-  const limitRaw = Number(url.searchParams.get("limit") ?? DEFAULT_LIMIT);
-  const offsetRaw = Number(url.searchParams.get("offset") ?? 0);
-  const limit = Number.isFinite(limitRaw) ? Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitRaw))) : DEFAULT_LIMIT;
-  const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+  const paging = resolvePaging(url.searchParams);
+  if (paging.error) return fail(400, "PAGE_INVALID", paging.error);
+  const limit = paging.limit;
+  const offset = paging.offset;
 
   const sort = mapSort(url.searchParams.get("sort") ?? undefined, resource.sorts ?? []);
   if (sort.error) return fail(400, "SORT_INVALID", sort.error);
@@ -885,7 +934,7 @@ async function routeV1(input: V1Request): Promise<V1Outcome | undefined> {
     const total = result.contentRange ? Number(result.contentRange.split("/")[1]) : data.length;
     return {
       status: 200,
-      body: { items: data, total: Number.isFinite(total) ? total : data.length, limit, offset },
+      body: paged(paging, Number.isFinite(total) ? total : data.length, data),
       headers: { "x-modu-client": client.id },
     };
   } catch (error) {

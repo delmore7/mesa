@@ -122,7 +122,8 @@ export function buildOpenApi(input: OpenApiInput): unknown {
   ): JsonSchema[] => {
     const parameters: JsonSchema[] = [
       { name: "limit", in: "query", schema: { type: "integer", maximum: API_MAX_LIMIT, default: API_DEFAULT_LIMIT }, description: `每页条数（1–${API_MAX_LIMIT}，缺省 ${API_DEFAULT_LIMIT}）` },
-      { name: "offset", in: "query", schema: { type: "integer", default: 0 }, description: "跳过条数（缺省 0）" },
+      { name: "offset", in: "query", schema: { type: "integer", default: 0 }, description: "跳过条数（缺省 0）；与 page 同传时 page 优先，offset 被忽略" },
+      { name: "page", in: "query", schema: { type: "integer", minimum: 0 }, description: `页码，0 起始（page=0 首页、page=1 第二页），按 offset = page × limit 换算；与 offset 同传时以 page 为准` },
     ];
     if (sorts?.length) {
       parameters.push({ name: "sort", in: "query", schema: { type: "string" }, description: `排序：字段:asc|desc（可排序列：${sorts.join("、")}）` });
@@ -151,7 +152,8 @@ export function buildOpenApi(input: OpenApiInput): unknown {
       items: { type: "array", items: item },
       total: { type: "integer" },
       limit: { type: "integer" },
-      offset: { type: "integer" },
+      offset: { type: "integer", description: "本次实际生效的偏移（用 page 请求时是换算后的值）" },
+      page: { type: "integer", description: "请求用了 page 时回显页码；用 offset 的请求不含此字段" },
     },
     required: ["items"],
   });
@@ -214,7 +216,7 @@ export function buildOpenApi(input: OpenApiInput): unknown {
         parameters: listParameters(model, resource.filters, resource.sorts),
         responses: {
           200: okResponse(page(row)),
-          400: errorResponse("FILTER_INVALID / SORT_INVALID：过滤或排序参数不合法"),
+          400: errorResponse("FILTER_INVALID / SORT_INVALID / PAGE_INVALID：过滤、排序或分页参数不合法"),
           ...commonErrors,
         },
       },
@@ -262,7 +264,7 @@ export function buildOpenApi(input: OpenApiInput): unknown {
         parameters: listParameters(model, bundle.filters, bundle.sorts),
         responses: {
           200: okResponse(page(row)),
-          400: errorResponse("BUNDLE_TOO_MUCH / FILTER_INVALID / SORT_INVALID：聚合或查询参数不合法"),
+          400: errorResponse("BUNDLE_TOO_MUCH / FILTER_INVALID / SORT_INVALID / PAGE_INVALID：聚合或查询参数不合法"),
           403: errorResponse("BUNDLE_RELATION_FORBIDDEN / FORBIDDEN：关联实体无权限"),
           ...commonErrors,
         },

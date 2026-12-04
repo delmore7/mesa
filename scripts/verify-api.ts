@@ -381,6 +381,28 @@ try {
       check("字段可绑定 like：?title=聚合% 走 like", boundLike.data?.total === legacy.data?.total, JSON.stringify(boundLike).slice(0, 120));
       const rawIn = await get(`/v1/tasks?status=${encodeURIComponent("in.(todo,done)")}`);
       check("PostgREST 值写法保留：in.(...)", rawIn.data?.total === legacy.data?.total, JSON.stringify(rawIn).slice(0, 120));
+      /*
+       * page 分页：0 起始页码，按 offset = page × limit 换算。
+       * 断言落在「与 offset 等价」而不是硬编码行号上：夹具数据量会变，等价关系不会。
+       */
+      const p0 = await get("/v1/tasks?limit=1&page=0");
+      const o0 = await get("/v1/tasks?limit=1&offset=0");
+      check("page=0 ≡ offset=0（首页）", p0.data?.total === o0.data?.total && JSON.stringify(p0.data?.items) === JSON.stringify(o0.data?.items), JSON.stringify(p0.data).slice(0, 160));
+      const p1 = await get("/v1/tasks?limit=1&page=1");
+      const o1 = await get("/v1/tasks?limit=1&offset=1");
+      check("page=1 ≡ offset=limit", JSON.stringify(p1.data?.items) === JSON.stringify(o1.data?.items) && p1.data?.offset === 1, JSON.stringify(p1.data).slice(0, 160));
+      check("page 回显：data.page 与换算后的 offset 同时给出", p1.data?.page === 1 && p1.data?.offset === 1 && p1.data?.limit === 1, JSON.stringify(p1.data).slice(0, 160));
+      check("走 offset 的老调用方响应形状不变（无 page 字段）", o1.data?.page === undefined, JSON.stringify(o1.data).slice(0, 160));
+      const both = await get("/v1/tasks?limit=1&page=1&offset=99");
+      check("page 与 offset 同传：page 优先、offset 被忽略（不报 400）", both.code === 200 && both.data?.offset === 1 && JSON.stringify(both.data?.items) === JSON.stringify(p1.data?.items), JSON.stringify(both.data).slice(0, 160));
+      const badPage = await fetch(`${base}/v1/tasks?page=abc`, { headers: key });
+      const badPageBody = (await badPage.json()) as { code?: number; message?: string };
+      check("page 非整数 → 400 PAGE_INVALID（不静默当 0）", badPage.status === 400 && String(badPageBody.message).startsWith("PAGE_INVALID"), JSON.stringify(badPageBody).slice(0, 160));
+      const negPage = await fetch(`${base}/v1/tasks?page=-1`, { headers: key });
+      check("page 负数 → 400 PAGE_INVALID", negPage.status === 400, String(negPage.status));
+      const bundlePage = await get("/v1/tasks-full?limit=1&page=0");
+      check("聚合（bundle）与资源同一套 page 语义", bundlePage.code === 200 && bundlePage.data?.page === 0 && bundlePage.data?.offset === 0, JSON.stringify(bundlePage.data).slice(0, 160));
+
       const unknown = await fetch(`${base}/v1/tasks?nope=1`, { headers: key });
       const unknownBody = (await unknown.json()) as { code?: number; message?: string; data?: unknown };
       check(
@@ -418,6 +440,24 @@ try {
     // /openapi.json 是规范文档，不套业务信封（否则 Swagger UI 解析失败）
     const specDoc = await fetch(`${base}/v1/openapi.json`).then((r) => r.json()) as { openapi?: string; code?: unknown };
     check("openapi.json 不套信封（规范文档原样）", specDoc.openapi === "3.1.0" && specDoc.code === undefined, JSON.stringify(specDoc).slice(0, 120));
+    /*
+     * 规范文档要跟实现一起走：调用方按 /openapi.json 生成代码，少声明一个 page
+     * 就等于这个能力对 SDK 不存在（实测 0.4.2 的 ERP 对接就是这么发现的）。
+     */
+    type ParamDoc = { name?: string; in?: string; schema?: { type?: unknown; minimum?: unknown } };
+    const specPaths = (specDoc as unknown as { paths?: Record<string, { get?: { parameters?: ParamDoc[] } }> }).paths ?? {};
+    const paramsOf = (pathKey: string): ParamDoc[] => specPaths[pathKey]?.get?.parameters ?? [];
+    const pageParam = paramsOf("/v1/tasks").find((item) => item.name === "page" && item.in === "query");
+    check(
+      "openapi 列表端点声明 page（integer、0 起始）",
+      pageParam?.schema?.type === "integer" && pageParam?.schema?.minimum === 0,
+      JSON.stringify(paramsOf("/v1/tasks").map((item) => `${item.name}:${item.in}`)),
+    );
+    check(
+      "openapi 聚合端点同样声明 page（resources 与 bundles 一视同仁）",
+      paramsOf("/v1/tasks-full").some((item) => item.name === "page" && item.in === "query"),
+      JSON.stringify(paramsOf("/v1/tasks-full").map((item) => `${item.name}:${item.in}`)),
+    );
     const healthV1 = await fetch(`${base}/v1/health`).then((r) => r.json()) as { code?: number; message?: string; data?: { basePath?: string } };
     check("探活也在信封里（data.basePath）", healthV1.code === 200 && healthV1.message === "Success" && healthV1.data?.basePath === "/v1", JSON.stringify(healthV1).slice(0, 160));
 

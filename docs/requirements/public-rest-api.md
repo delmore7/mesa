@@ -112,7 +112,7 @@ modu serve ── /v1/* 门面 ──┬─→ 认证：api.json → IAM userId�
 |---|---|---|
 | GET | `/v1/health` | 信封 `data` = `{ ok, version, project, … }`，不需要鉴权（探活） |
 | GET | `/v1/resources` | 信封 `data.items` = 本 client 可访问的资源与字段（发现用） |
-| GET | `/v1/{resource}` | 列表：`limit`（≤200，默认 50）、`offset`、`sort=field:asc,field2:desc`、`<字段>=值`（算子由 `api.json` 的 filters 绑定，见 §4.2） |
+| GET | `/v1/{resource}` | 列表：`limit`（≤200，默认 50）、`page`（0 起始页码）、`offset`、`sort=field:asc,field2:desc`、`<字段>=值`（算子由 `api.json` 的 filters 绑定，见 §4.2） |
 | GET | `/v1/{resource}/{主键}` | 单条；路径参数名跟随 `api.json#idField`（缺省 `id`，业务键就写 `no`） |
 | GET | `/v1/{bundle}` | **聚合读**：主实体 + 从实体一次返回（订单 + 明细 + 物流），见 §4.4 |
 | GET | `/v1/{bundle}/{主键}` | 聚合读单条（路径参数名同样跟随 `idField`） |
@@ -160,6 +160,8 @@ schema 是内部实现细节，改名不该破坏外部契约；映射表就是 
 
 - `code` **恒等于 HTTP 状态码**（成功 200）；判成功用 HTTP 状态，`data` 只在成功时非空。
 - 列表一律 `data.items + total/limit/offset`；单条 `data` 直接是行，不再套第二层。
+- 用 `page` 请求时，`data` 额外回显 `page`，其中的 `offset` 是**换算后**的值（便于对账）；
+  走 `offset` 的请求响应形状不变，不含 `page` 字段。
 - **例外（不套信封）**：`/docs`（HTML 文档页）与 `/openapi.json`（OpenAPI 规范）——它们是给浏览器与工具直接消费的，
   套信封会让 Swagger UI / SDK 生成器解析失败。
 
@@ -175,7 +177,13 @@ schema 是内部实现细节，改名不该破坏外部契约；映射表就是 
   两条路径并存，互不影响。
 - 未在 `api.json#filters` 声明的字段**一律 400**（不静默忽略：忽略过滤条件 = 以为过滤了却拿回全表）。
 - `total` 总在 `meta` 里（无需 `count=true`）。
-- 分页用 `limit/offset`（不用游标：P0 数据量在本平台是「项目级」，游标收益不足以抵消复杂度）。
+- 分页两种写法，**`page` 与 `offset` 等价互通**（不用游标：P0 数据量在本平台是「项目级」，游标收益不足以抵消复杂度）。
+  - `?page=1&limit=20` = `?offset=20&limit=20`（0 起始页码，`offset = page × limit`）；
+  - 两者同传时 **`page` 优先**，`offset` 被忽略，不报 400（调用方常常新旧两套都发）；
+  - `page` 只收非负整数，`page=abc` / `page=-1` / `page=` → `400 PAGE_INVALID`（不静默当 0：
+    静默会让人以为翻到了指定页、实际拿到第一页）；
+  - `offset` 保持原语义（非数字回落 0、负数夹到 0），新增 `page` 不改老调用方行为；
+  - 页码越界（`page × limit ≥ total`）返回 `items: []` + 真实 `total`，与越界的 `offset` 一致。
 - 所有响应带 `x-modu-trace`（回给调用方，便于与我方审计对账）。
 
 ### 4.3 限流
@@ -258,7 +266,7 @@ schema 是内部实现细节，改名不该破坏外部契约；映射表就是 
 | 写死（协议，不可配） | 可配（业务语义，进 OpenAPI） |
 |---|---|
 | 路由形状（`{base}/{resource}`、`/{主键}`、`/commands/{name}`） | `resources[].title` / `note`、`bundles[].title` / `note`、`commands[].title` / `note` |
-| 分页参数 `limit` / `offset`、排序参数 `sort` | `filters[].description`、`sorts` 列表 |
+| 分页参数 `limit` / `offset` / `page`、排序参数 `sort` | `filters[].description`、`sorts` 列表 |
 | 统一信封 `{ code, message, data }`、错误码 | `info.title` / `version` / `description`、`groups`（tag 说明） |
 | 鉴权头 `Authorization: Bearer <key>`、`Idempotency-Key` | 命令 `input`（JSON Schema 请求体模型）、资源/聚合 `idField`（路径参数名） |
 

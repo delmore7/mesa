@@ -108,7 +108,7 @@
 | [pending-persist-resource.md](requirements/pending-persist-resource.md) | persist.resource 引用完整性待办记录 | 📋 |
 | [platform-feature-modules.md](requirements/platform-feature-modules.md) | 平台功能模块可拔插（三级开关）提案 | 📋 |
 | [serve-dist-and-pure-api.md](requirements/serve-dist-and-pure-api.md) | **MODU_SERVE_DIST 与对外 API**：静态兜底语义 · 页面/API 两个独立开关与组合矩阵 · `basePath` 独立地址 · 排查与验收 | 📐 设计 |
-| [public-rest-api.md](requirements/public-rest-api.md) | **对外 REST API**：`serve` 自带 `/v1` 门面（无 hub）· API Key→IAM 服务用户 · `.modu/api.json` 暴露面 · OpenAPI · 限流与幂等 | 📋 提案(2026-11-19) |
+| [public-rest-api.md](requirements/public-rest-api.md) | **对外 REST API**：`serve` 自带 `/v1` 门面（无 hub）· API Key→IAM 服务用户 · `.modu/api.json` 暴露面 · OpenAPI · 限流与幂等 · 列表分页 `limit`/`offset`/`page`（page 0 起始，与 offset 等价） | 📋 提案(2026-11-19) |
 | [print-templates.md](requirements/print-templates.md) | 打印/报表模板（HTML/CSS + 外部无头渲染）提案 | 📋 |
 | [authoring-recipes.md](requirements/authoring-recipes.md) | **页面交互配方与工具边界**：交互语义归 modu（spec+skill+校验），视觉原型归外部 harness，品牌归 theme；IF-1..IF-6 默认交互配方 + W1–W4 空交互提示 + 交付验收清单 | ✅ 2026-11-17 |
 | [dsl-testing-and-formal.md](requirements/dsl-testing-and-formal.md) | DSL 可测试性与形式化保障:测试工件 · PBT · 穷举模型检查 · TLC 双跑 · 回放 | 🟡 |
