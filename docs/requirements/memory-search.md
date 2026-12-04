@@ -99,6 +99,8 @@ node modu-server/src/cli.ts memory list --project . --query HH --json
 
 纪律不变：记忆只承载一句话约束；全量结论仍住 `docs/project.md` / `business.md`（§5.5 强制登记 + git review），`modu memory` 不做第二事实源。
 
+MCP 侧同样落到这张表：Pro 的 `context_read/write/list` 自 2026-12-04 起是 `modu memory` 的适配器（旧 `.modu/mcp/context/` 文件卡片只读兜底），检索口径与本文一致。
+
 ### 3.7 索引生效边界（PGlite 0.5.13 实测，2026-12-04）
 
 | 查询 | 结果 | 计划 |

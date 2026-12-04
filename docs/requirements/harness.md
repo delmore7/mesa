@@ -58,6 +58,7 @@ modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
 - 审计：每次 append 落 `.modu/audit/admin.jsonl`（action=`memory.append`，entity=`memory`）；
 - 校验 fail-closed：scope 非法 / key 非法 / value 非 JSON → 拒写；
 - 存储后端随 `MODU_STORAGE_LAYOUT` / `MODU_PG_DSN` 走（dual：骨架库；single/DSN：同库三段）。
+- **唯一存储**：Pro MCP 的 `context_read/write/list` 自 2026-12-04 起是 base `modu memory` 的适配器（不再写 `.modu/mcp/context/` 文件卡片，旧卡片只读兜底）——记忆只有一套，写者仍是本 CLI。
 - 全文检索（`--query`）：✅ 已实现（B4.1，2026-12-04），见 [memory-search.md](memory-search.md)（pg_trgm + GIN，PGlite/真 PG 双后端）。
 
 ## 4. 评测任务集（行为回归）

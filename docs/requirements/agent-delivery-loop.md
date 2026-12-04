@@ -5,6 +5,8 @@
 > ② 「上下文记忆 + 缺口举证」方案（`.modu/mcp/context/` + `.modu/proposals/gaps/` + 反馈通道）。
 > 商业化取舍（哪层收费、哪层必须免费）见 [open-core-split.md](open-core-split.md)（2026-11-27 决策）；商业层分析在 `mesa-pro`（私有），本文不重复。
 > **2026-11-27 边界更新**：MCP 已迁入 `mesa-pro`（MESA Pro，2026-11-28）；本文「知识层 `.modu/mcp/context/` 归 MCP 侧」不变，MCP 本身成为 Pro 发行版；工作项/提案/缺口仍按 §2 留在平台侧、免费可读。
+>
+> **2026-12-04 记忆收敛**：`.modu/mcp/context/` 文件知识层**退役**（只读兜底）；Pro `context_read/write/list` 改为 base `modu memory`（`modu_rt.modu_memory`）的适配器。项目记忆只有一套存储（base rt 段，append-only + 审计 + `--query` 检索），遵循 [harness.md](harness.md)。
 > 术语：本文的「交付台」是 harness（驾驭层）的协作件，harness 一词按
 > [ai-harness.md](ai-harness.md) §1.2 的收口使用；领域循环与供给件不在此列。
 > 本文只定义**形状与权威**，不定义排期与优先级；凡标 📋 的动词/字段/门禁均为规划项，落地时才进 `package.json` 与文档索引。
