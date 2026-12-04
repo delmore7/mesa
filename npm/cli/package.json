@@ -1,7 +1,7 @@
 {
   "name": "modu-platform",
   "version": "0.5.0",
-  "description": "MESA \u547d\u4ee4\u884c\uff1a\u4f4e\u4ee3\u7801\u4e1a\u52a1\u5e73\u53f0\u7684\u57fa\u7840\u53d1\u884c\u7248\uff08\u9879\u76ee\u5efa\u7acb \u00b7 \u7814\u53d1 \u00b7 \u8fd0\u7ef4\uff1bMCP \u5728 mesa-pro\uff09",
+  "description": "MESA 命令行：低代码业务平台的基础发行版（项目建立 · 研发 · 运维；MCP 在 mesa-pro）",
   "license": "Apache-2.0",
   "bin": {
     "modu": "bin/modu.js"
