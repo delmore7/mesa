@@ -1,6 +1,6 @@
 {
   "name": "modu-platform",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "MESA 命令行：低代码业务平台的基础发行版（项目建立 · 研发 · 运维；MCP 在 mesa-pro）",
   "license": "Apache-2.0",
   "bin": {
@@ -14,8 +14,8 @@
     "README.md"
   ],
   "optionalDependencies": {
-    "modu-platform-darwin-arm64": "0.4.0",
-    "modu-platform-linux-x64": "0.4.0",
-    "modu-platform-windows-x64": "0.4.0"
+    "modu-platform-darwin-arm64": "0.4.1",
+    "modu-platform-linux-x64": "0.4.1",
+    "modu-platform-windows-x64": "0.4.1"
   }
 }

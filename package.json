@@ -1,6 +1,6 @@
 {
   "name": "modu",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
