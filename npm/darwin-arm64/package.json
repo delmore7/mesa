@@ -1,7 +1,7 @@
 {
   "name": "modu-platform-darwin-arm64",
-  "version": "0.4.3",
-  "description": "MESA 基础二进制 · darwin-arm64（modu 服务端子命令；MCP 在 mesa-pro）",
+  "version": "0.5.0",
+  "description": "MESA \u57fa\u7840\u4e8c\u8fdb\u5236 \u00b7 darwin-arm64\uff08modu \u670d\u52a1\u7aef\u5b50\u547d\u4ee4\uff1bMCP \u5728 mesa-pro\uff09",
   "license": "Apache-2.0",
   "os": [
     "darwin"
