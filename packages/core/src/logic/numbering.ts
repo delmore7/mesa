@@ -18,6 +18,7 @@
  * | `MM` | 两位月 | 11 |
  * | `DD` | 两位日 | 12 |
  * | `HH` | 两位小时（24 小时制） | 09 |
+ * | `mm` | 两位分钟 | 05 |
  * | `#`（连续 N 个） | 序号，N = 补零位数 | `###` → 007 |
  *
  * 其余字符原样保留（`-` `_` `.` `/` 与字母前缀等）。模板**必须恰好含一段 `#`**，
@@ -25,15 +26,16 @@
  *
  * ## 重置周期由模板自己推导（不另配一个字段）
  *
- * 出 `HH` → 按小时；出 `DD` → 按日；无 `DD` 有 `MM` → 按月；只有年 → 按年；全无 → 永不清零。
+ * 出 `HH` → 按小时（`mm` 只影响号面，不额外分桶）；出 `DD` → 按日；无 `DD` 有 `MM` → 按月；只有年 → 按年；全无 → 永不清零。
  * 这条推导与原型里那批规则逐条吻合（`CY-##` 永续、`SP-YYYYMMDD-###` 按日、
  * `BG-YYYYMM-##` 按月、`RW-YYYY-####` 按年），所以配置里不必写两份可能互相矛盾的声明。
  *
  * ## 时区
  *
- * 日期类 token 与周期切分一律按**服务器本地时区**（`getFullYear()` 一族），与
- * 「业务日 0 点切分」的常识一致。纯日期字符串 `"2026-11-12"` 按字面解析成本地
- * 零点，不走 `new Date(string)` 的 UTC 解释——那在西半球会让号码掉一天。
+ * 日期类 token（含 `HH` / `mm`）与周期切分一律按**服务器本地时区**（`getFullYear()`
+ * 一族），与「业务日 0 点切分」的常识一致。纯日期字符串 `"2026-11-12"` 按字面解析成
+ * 本地零点，不走 `new Date(string)` 的 UTC 解释——那在西半球会让号码掉一天。
+ * 无时区后缀的 `"2026-12-03T08:00:00"` 同理按本地时刻解析，`HH` 不会变成 UTC 小时。
  */
 
 /** 重置周期：由模板里的日期 token 推导 */
@@ -50,6 +52,7 @@ export interface NumberFormat {
   hasMonth: boolean;
   hasDay: boolean;
   hasHour: boolean;
+  hasMinute: boolean;
 }
 
 export type ParseResult = { ok: true; format: NumberFormat } | { ok: false; error: string };
@@ -74,6 +77,7 @@ export function parseNumberFormat(template: unknown): ParseResult {
   let hasMonth = false;
   let hasDay = false;
   let hasHour = false;
+  let hasMinute = false;
 
   let index = 0;
   while (index < text.length) {
@@ -100,6 +104,14 @@ export function parseNumberFormat(template: unknown): ParseResult {
     }
     if (rest.startsWith("HH")) {
       hasHour = true;
+      index += 2;
+      continue;
+    }
+    // 分钟用小写 mm：大写的 MM 已是月份，两者只差大小写（模板字符串区分大小写）。
+    // 之前没有这个 token，`mm` 会原样落进号面（YP-2026120300mm-001）——号面看起来
+    // 像模板错误，实际是词汇表缺一项。
+    if (rest.startsWith("mm")) {
+      hasMinute = true;
       index += 2;
       continue;
     }
@@ -131,12 +143,15 @@ export function parseNumberFormat(template: unknown): ParseResult {
   if (hasHour && !hasDay) {
     return { ok: false, error: `模板 ${text} 有 HH 却没有 DD——时间不完整` };
   }
+  if (hasMinute && !hasHour) {
+    return { ok: false, error: `模板 ${text} 有 mm 却没有 HH——时间不完整` };
+  }
   if ((hasHour || hasDay || hasMonth) && !hasYear4 && !hasYear2) {
     return { ok: false, error: `模板 ${text} 有时间却没有年份——重置周期的年界不成立` };
   }
 
   const period: NumberPeriod = hasHour ? "hour" : hasDay ? "day" : hasMonth ? "month" : hasYear4 || hasYear2 ? "year" : "none";
-  return { ok: true, format: { template: text, digits, period, hasYear4, hasYear2, hasMonth, hasDay, hasHour } };
+  return { ok: true, format: { template: text, digits, period, hasYear4, hasYear2, hasMonth, hasDay, hasHour, hasMinute } };
 }
 
 const pad = (value: number, width = 2): string => String(value).padStart(width, "0");
@@ -195,6 +210,7 @@ export function renderNumber(format: NumberFormat, at: Date, seq: number): strin
   const month = pad(at.getMonth() + 1);
   const day = pad(at.getDate());
   const hour = pad(at.getHours());
+  const minute = pad(at.getMinutes());
   const serial = String(seq).padStart(format.digits, "0");
   let output = "";
   let index = 0;
@@ -223,6 +239,11 @@ export function renderNumber(format: NumberFormat, at: Date, seq: number): strin
     }
     if (rest.startsWith("HH")) {
       output += hour;
+      index += 2;
+      continue;
+    }
+    if (rest.startsWith("mm")) {
+      output += minute;
       index += 2;
       continue;
     }

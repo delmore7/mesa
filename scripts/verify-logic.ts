@@ -1429,6 +1429,76 @@ section("18b. batch.prev：上一份历史 → $prev（一次读全、按键对�
   }
 }
 
+// ---------------------------------------------------------------- 18c. 发号模板 token：mm / 本地时钟
+section("18c. 发号模板 token：mm 渲染分钟、HH 取本地时钟、命令级与 batch 号面一致");
+{
+  const numbering = await import(`${coreSrc}/logic/numbering.ts`);
+  // 1) mm 是 token，不是字面文本；周期仍由 HH 推导（mm 不额外分桶）
+  const parsed = numbering.parseNumberFormat("YP-YYYYMMDDHHmm-###");
+  check("numbering：mm 被识别为分钟 token（此前原样落进号面 YP-…00mm-001）", parsed.ok && parsed.format.hasMinute === true, parsed);
+  check("numbering：含 mm 的模板周期仍是 hour（分钟不参与分桶）", parsed.ok && parsed.format.period === "hour", parsed.ok && parsed.format.period);
+  const at = new Date(2026, 11, 3, 8, 5); // 本地 2026-12-03 08:05
+  check(
+    "numbering：渲染分钟与本地小时（08:05 → 0805，不是 UTC 的 0005）",
+    numbering.renderNumber(parsed.format, at, 1) === "YP-202612030805-001",
+    numbering.renderNumber(parsed.format, at, 1),
+  );
+  check("numbering：mm 没有 HH → 解析期拒绝（时间不完整）", (() => {
+    const bad = numbering.parseNumberFormat("X-mm-###");
+    return bad.ok === false && bad.error.includes("mm");
+  })());
+  check("numbering：numberSample 预览与发号同一渲染器（含 mm）", numbering.sampleNumber("YP-YYYYMMDDHHmm-###", at) === "YP-202612030805-001", numbering.sampleNumber("YP-YYYYMMDDHHmm-###", at));
+
+  // 2) 命令级 sequence 与 batch sequence 对同一模板必须给出同一号面
+  //    （两者共用 applyPersistSteps；这里钉住「不是两套渲染器」）
+  const fmtInput = "YP-YYYYMMDDHHmm-###";
+  const atInput = "2026-12-03T08:05:00"; // 无时区后缀 → 本地时刻，HH 不得按 UTC 掉 8 小时
+  const single = {
+    id: "seq.single",
+    permission: "p",
+    idempotentBy: [],
+    slots: {},
+    persist: [
+      { kind: "sequence" as const, resource: "modu_app.lab_seq_counter", rule: "YPA", format: "$input.fmt", at: "$input.at", into: "derived.no" },
+      { kind: "insert" as const, resource: "modu_app.orders", values: { no: "$derived.no.no", src: "single" } },
+    ],
+  };
+  const batch = {
+    id: "seq.batch",
+    permission: "p",
+    idempotentBy: [],
+    slots: {},
+    persist: [] as never[],
+    batch: {
+      model: "gen",
+      filter: { status: "待生成" },
+      persist: [
+        { kind: "sequence" as const, resource: "modu_app.lab_seq_counter", rule: "YPB", format: "$item.fmt", at: "$item.gen_at", into: "derived.no" },
+        { kind: "insert" as const, resource: "modu_app.orders", values: { no: "$derived.no.no", src: "$item.gen_key" } },
+      ],
+    },
+  };
+  const store = new logicCommand.MemoryCommandStore();
+  store.table("modu_app.gen").set("1", { id: "1", gen_key: "CY-01|2026-12-03", fmt: fmtInput, gen_at: atInput, status: "待生成" });
+  const exec = logicCommand.createCommandExecutor({
+    commands: [single as never, batch as never],
+    rules: [], integrations: [],
+    store, uowFactory: () => new logicCommand.MemoryUnitOfWork(store),
+    batchReader: async ({ model, filter, limit }) => {
+      const rows = [...(store.table(`modu_app.${model}`)?.values() ?? [])];
+      return rows.filter((row) => Object.entries(filter).every(([key, value]) => value === "@latest" || row[key] === value)).slice(0, limit ?? 5000);
+    },
+  });
+  const one = await exec.invoke("seq.single", { fmt: fmtInput, at: atInput }, { today: "2026-12-03" });
+  const many = await exec.invoke("seq.batch", {}, { today: "2026-12-03" });
+  // 号面从落库行取（sequence 步骤本身不进 patches，insert 才进）
+  const singleNo = (one.ok ? (one.data as { patches?: Array<{ values?: { no?: string } }> })?.patches?.[0]?.values?.no : undefined);
+  const batchNo = (many.ok ? (many.data as { patches?: Array<{ values?: { no?: string } }> })?.patches?.[0]?.values?.no : undefined);
+  check("sequence：命令级 mm+HH 号面 = YP-202612030805-001", one.ok === true && singleNo === "YP-202612030805-001", { one, singleNo });
+  check("sequence：batch 同模板号面与命令级逐字符相同（不是两套渲染器）", many.ok === true && batchNo === singleNo, { many, batchNo, singleNo });
+  check("sequence：HH 取本地时钟（08:05 不进位成 UTC 00:05）", typeof batchNo === "string" && !batchNo.includes("0005") && batchNo.includes("0805"), batchNo);
+}
+
 // ---------------------------------------------------------------- 19. 表达式函数（UDF）
 section("19. 表达式函数（UDF）：定义期体检 / 运行期求值 / 可达子集");
 {
