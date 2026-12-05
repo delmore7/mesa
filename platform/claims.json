@@ -3262,6 +3262,19 @@
         "verify:contract-cli"
       ],
       "note": "为 MESA Pro 企业二进制在同一进程组合 base 运行时补程序入口：cli.ts 的分派搬进 run.ts（runCli(argv)，argv 装回 process.argv 后按既有分派执行），cli.ts 只剩 argv→runCli 转接；main.ts 导出 startServer，直接执行时用 import.meta.main 自启动，被 run.ts 导入时靠 MODU_SERVE_IN_PROCESS 防止双启（esbuild 单文件 bundle 里 import.meta.main 恒为入口值）。extensionHost 增加 setExtensionHostOverride 工厂注入，免掉 MODU_EXTENSION_HOST 路径 + /$bunfs 解 tmpdir 的跨进程通道。api.ts 是唯一程序化出口（runCli / setExtensionHostOverride / cliVersion）。build.mjs 双入口：dist/modu.mjs（bin 契约不变）+ dist/modu-api.mjs（Pro 构建消费），pg_trgm 改写对两者同做。verify-docs D6 的分派对拍同时扫 run.ts。文档与 AGENTS 的 open-core / 依赖口径补「构建期 runtime API 产物」。验收：verify:server 26/26、verify:docs 全绿、verify:contract-cli 全绿、modu-server typecheck 干净；base 单文件二进制 86.7MB 构建 + serve healthy；Pro 组合二进制 85.3MB 单进程 serve（PGlite + 工作流 + Pro 宿主）通过。"
+    },
+    {
+      "id": "L282",
+      "kind": "delivered",
+      "title": "F2-1：datasource 进程内宿主接缝（RuntimeHost v1，csv 首个实现，双跑开关）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:server",
+        "verify:runtime",
+        "verify:docs"
+      ],
+      "note": "base 新增 runtimeHost.ts（结构对齐、无共享代码）：datasource 传输可被进程内宿主接管，dataProxy 仍在宿主之前执行权限/数据范围/字段策略/审计，宿主只替换最后一段 HTTP 转发（forward）。双跑开关 MODU_RUNTIME_HOST=base|pro，缺省 base = 旧行为；pro 模式下 connector 引用由宿主按 .modu/connectors/<id>.json 解析，未接管给可操作 403 而不是误导性的「缺少 baseUrl」。api.ts 增加 setRuntimeHostOverride。Pro 侧 runtime/index.mjs 注入；csv 首个进程内实现（裸数组 + Content-Range，与 dataProxy 上游口径一致），其余 kind 仍走旧路径。验收：Pro runtime-datasource 单测 3/3；组合二进制 E2E：pro 模式 /api/data/books/books 返回 3 行且无子进程，base 模式回退 404；base tsc/verify:server/verify:runtime/verify:docs 绿。"
     }
   ]
 }

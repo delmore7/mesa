@@ -83,6 +83,11 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-1 接缝落地**：base 新增 `modu-server/src/runtimeHost.ts`（结构对齐、无共享代码）——
+datasource 的**传输**可被进程内宿主接管，`dataProxy` 的权限/数据范围/字段策略/审计仍在宿主之前执行，
+宿主只替换最后一段 HTTP 转发（`forward`）。双跑开关 `MODU_RUNTIME_HOST=base|pro`（缺省 base = 旧行为）；
+Pro 侧 `src/runtime/` 注入，csv 是首个进程内实现，其余 kind 仍走旧路径。
+
 - 这是**有意 defer**，不是迁移遗漏；删除清单在 trigger 出现前不执行。
 - 复核触发：客户要求 base 运行时不可见、base 阻碍 Pro 能力、合规物理分离、必须执行删除。
 - 触发后试点顺序：datasource plugin host → cockpit data endpoints → approval engine。

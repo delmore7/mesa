@@ -1,0 +1,82 @@
+/**
+ * 运行时宿主接缝（F2-1：datasource 传输）。
+ *
+ * 纪律与 `extensionHost.ts` 相同：**结构对齐、无共享代码**——base 只依赖这个接口，
+ * Pro 用自己的 JS 实现并经 `setRuntimeHostOverride()` 注入；Pro 不 import base 源码。
+ *
+ * 这里只放「传输」这一层能力（不是完整 RuntimeHost API）：base 的 dataProxy 仍负责
+ * 权限 / 数据范围 / 字段策略 / 审计，宿主只替换**最后一段 HTTP 转发**——把
+ * 「Pro 连接器独立进程 + rest facade」收敛成同一进程里的一个 handler。
+ * 能力式增量：后续 cockpit 路由 / approval engine 各加一个可选成员，不推倒重来。
+ */
+export const RUNTIME_HOST_API = 1;
+
+export type RuntimeHostMode = "base" | "pro";
+
+/** 宿主看到的 datasource 切片（只含路由所需字段，不把 base 内部类型漏出去）。 */
+export interface RuntimeDataSourceRef {
+  id: string;
+  kind: string;
+  label?: string;
+  baseUrl?: string;
+  readOnly?: boolean;
+  writable?: boolean;
+  /** Pro connector manifest id（`.modu/connectors/<id>.json`） */
+  connector?: string;
+  timeoutMs?: number;
+}
+
+export interface RuntimeHostRequest {
+  dataSource: RuntimeDataSourceRef;
+  /** 当前应用的项目目录（多应用隔离；宿主按它读 connector manifest） */
+  projectDir?: string;
+  method: string;
+  resource: string;
+  /** 已由 base 拼好的查询串（rest 语义：current/pageSize/_sort/_order/字段过滤） */
+  query: string;
+  body?: unknown;
+  /** base 解析完凭据引用后的请求头（含 authorization；进程内信任） */
+  headers: Record<string, string>;
+  timeoutMs: number;
+  signal: AbortSignal;
+}
+
+export interface RuntimeHostResponse {
+  status: number;
+  /** JSON 文本，与 HTTP 上游响应体同形（base 按同一套逻辑取行/Content-Range） */
+  body: string;
+  headers?: Record<string, string>;
+}
+
+export interface DatasourceRuntime {
+  /** 是否由宿主进程内实现该数据源的传输；false → 走 base 现有 fetch/内置通道 */
+  handles(dataSource: RuntimeDataSourceRef, context: { projectDir?: string }): boolean;
+  request(request: RuntimeHostRequest): Promise<RuntimeHostResponse>;
+}
+
+export interface RuntimeHost {
+  api: number;
+  datasource?: DatasourceRuntime;
+}
+
+let hostOverride: RuntimeHost | undefined;
+
+/** 进程内注入（Pro 组合二进制在启动时调用）。api 不匹配 = 构建不配套，直接红。 */
+export function setRuntimeHostOverride(host?: RuntimeHost): void {
+  if (host && host.api !== RUNTIME_HOST_API) {
+    throw new Error(`运行时宿主 API 版本不匹配：宿主=${host.api} base=${RUNTIME_HOST_API}（升级 base/Pro 构建）`);
+  }
+  hostOverride = host;
+}
+
+/**
+ * 双跑开关：缺省 `base`（旧行为）；`pro` 才询问宿主。
+ * Pro 启动器会把它置为 `pro`，`MODU_RUNTIME_HOST=base` 可回退。
+ */
+export function currentRuntimeHostMode(): RuntimeHostMode {
+  return String(process.env.MODU_RUNTIME_HOST ?? "base").trim().toLowerCase() === "pro" ? "pro" : "base";
+}
+
+export function currentRuntimeHost(): RuntimeHost | undefined {
+  return currentRuntimeHostMode() === "pro" ? hostOverride : undefined;
+}

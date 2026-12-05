@@ -28,6 +28,7 @@ import { APP_SCHEMA, QueryError, buildCount, buildDelete, buildInsert, buildRelT
 import { encodeValue } from "./pgliteQuery.ts";
 import { createSecretStore, type SecretStore } from "./secretStore.ts";
 import type { IamFileLoader } from "./iamFile.ts";
+import { currentRuntimeHost, type RuntimeDataSourceRef } from "./runtimeHost.ts";
 
 /**
  * 「转发前拒」能力的名字表（`caps()` 的键）：新增能力在这里加一个命名，
@@ -48,6 +49,8 @@ export interface ProxyDataSource {
   writableResources?: string[];
   /** 凭据引用名（server 凭据后端解析：env 默认 / file / http KMS 兼容） */
   tokenRef?: string;
+  /** Pro connector manifest id（.modu/connectors/<id>.json）；进程内宿主据此接管传输 */
+  connector?: string;
   /** pglite kind 的 schema（缺省 modu_app） */
   schemas?: string[];
   /** pglite kind 单次查询最大行数（缺省 5000，防止一次拉全表） */
@@ -657,6 +660,17 @@ export class DataProxy {
      * 带 baseUrl 的 proxy 仍按 HTTP 转发（兼容旧配置）。
      */
     if (source.kind === "pglite" || (source.kind === "proxy" && !source.baseUrl)) return source;
+    // F2-1：Pro 进程内宿主接管的 datasource（connector 引用）不要求内置 kind / baseUrl，
+    // 传输由宿主负责；权限/范围/字段/审计仍在本文件。
+    if (this.hostHandles(source)) return source;
+    if (source.connector && currentRuntimeHost()?.datasource) {
+      // 宿主在场却没接管：license 未授该 kind / manifest 缺失 / kind 未实现——给可操作的错误，
+      // 而不是误导性的「缺少 baseUrl」。
+      throw new ProxyError(
+        403,
+        `数据源 ${dsId} 的 connector=${source.connector} 未由运行时宿主接管（检查 license datasource.<kind>、.modu/connectors/${source.connector}.json 或 MODU_RUNTIME_HOST）`,
+      );
+    }
     // kind 判定先于 baseUrl：停用外部 kind 后要报「kind 不在外部表」，而不是「缺 baseUrl」
     if (source.kind !== "postgrest" && source.kind !== "rest" && source.kind !== "proxy" && !this.isExternalKindSource(source)) {
       throw new ProxyError(
@@ -691,6 +705,76 @@ export class DataProxy {
     }
     const projectDb = this.isProjectDbSource(source);
     return { cursor: projectDb, aggregate: projectDb, countEstimate: projectDb, relationJoin: projectDb, cas: projectDb };
+  }
+
+  /** 宿主看到的 datasource 切片（不把 base 内部字段漏出去）。 */
+  private hostRef(source: ProxyDataSource): RuntimeDataSourceRef {
+    return {
+      id: source.id,
+      kind: source.kind,
+      ...(source.label === undefined ? {} : { label: source.label }),
+      ...(source.baseUrl === undefined ? {} : { baseUrl: source.baseUrl }),
+      ...(source.readOnly === undefined ? {} : { readOnly: source.readOnly }),
+      ...(source.writable === undefined ? {} : { writable: source.writable }),
+      ...(source.connector === undefined ? {} : { connector: source.connector }),
+      ...(source.timeoutMs === undefined ? {} : { timeoutMs: source.timeoutMs }),
+    };
+  }
+
+  /** 是否由进程内宿主实现该 datasource 的传输（双跑开关在 runtimeHost.ts）。 */
+  private hostHandles(source: ProxyDataSource): boolean {
+    const host = currentRuntimeHost();
+    if (!host?.datasource) return false;
+    try {
+      return host.datasource.handles(this.hostRef(source), { projectDir: this.deps.projectDir });
+    } catch {
+      return false;
+    }
+  }
+
+  /** 宿主的传输分支：与 HTTP 转发同一套超时/错误映射/行解析，只是不出去网。 */
+  private async forwardViaHost(
+    source: ProxyDataSource,
+    resource: string,
+    method: string,
+    query: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<ProxyReadResult> {
+    const host = currentRuntimeHost();
+    if (!host?.datasource) throw new ProxyError(503, `数据源 ${source.id} 的运行时宿主不可用`);
+    const timeoutMs = this.timeoutOf(source);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await host.datasource.request({
+        dataSource: this.hostRef(source),
+        projectDir: this.deps.projectDir,
+        method,
+        resource,
+        query,
+        body,
+        headers,
+        timeoutMs,
+        signal: controller.signal,
+      });
+      let rows: unknown[] | undefined;
+      try {
+        const parsed = JSON.parse(response.body);
+        rows = Array.isArray(parsed) ? parsed : undefined;
+      } catch {
+        /* 非 JSON 原样不计行 */
+      }
+      return { statusCode: response.status, rows, contentRange: response.headers?.["content-range"] };
+    } catch (error) {
+      if (error instanceof ProxyError) throw error;
+      const aborted = error instanceof Error && error.name === "AbortError";
+      throw new ProxyError(aborted ? 504 : 502, aborted
+        ? `数据源 ${source.id} 请求超时（>${timeoutMs}ms）`
+        : `数据源 ${source.id} 运行时宿主失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -869,6 +953,10 @@ export class DataProxy {
     if (body !== undefined) {
       headers["content-type"] = "application/json";
       headers.prefer = "return=representation";
+    }
+    // F2-1：宿主接管的 datasource 把最后一段 HTTP 转发换成进程内 handler（同一套 headers/超时）。
+    if (this.hostHandles(source)) {
+      return this.forwardViaHost(source, resource, method, query, body, headers);
     }
     const url = `${(source.baseUrl as string).replace(/\/$/, "")}/${resource}${query ? `?${query}` : ""}`;
     /*
