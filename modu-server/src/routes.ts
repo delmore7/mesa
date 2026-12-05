@@ -29,6 +29,7 @@ import { currentRuntimeHost } from "./runtimeHost.ts";
 /** F2-5：只读委托的启动日志只打一次（排障用，不刷屏）。 */
 let delegatedListLogged = false;
 let delegatedSubmitLogged = false;
+let delegatedDecideLogged = false;
 import { WfNativeError } from "./wfNative.ts";
 import type { AppHandle } from "./apps.ts";
 
@@ -248,7 +249,34 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "审批需要认证" } });
-    const result = await service.decideApproval(actor, request.params.id, decision, request.body?.comment);
+    let result;
+    const host = currentRuntimeHost();
+    if (host?.approvals) {
+      // F2-5 写委托（decide）：Pro 引擎做 CAS + 通知 + onApprove/onReject 回调（base 端口）。
+      const projectDir = service.projectDir ?? process.cwd();
+      const appId = path.basename(projectDir);
+      const port = createApprovalsStorePort(service, appId);
+      const delegated = await host.approvals.decide(
+        port,
+        { projectDir, appId, actor, allow: (permission) => service.authorizer.allow(permission, actor), logger: console },
+        { id: request.params.id, decision, comment: request.body?.comment },
+      );
+      result = delegated.ok
+        ? { ok: true, status: delegated.instance.status }
+        : {
+            ok: false,
+            error: {
+              code: delegated.error === "NOT_APPROVER" ? "APPROVAL_FORBIDDEN" : `APPROVAL_${delegated.error}`,
+              message: delegated.error,
+            },
+          };
+      if (!delegatedDecideLogged) {
+        delegatedDecideLogged = true;
+        console.log("[modu-server] 审批决定已委托 Pro 引擎（F2-5 写委托：decide）");
+      }
+    } else {
+      result = await service.decideApproval(actor, request.params.id, decision, request.body?.comment);
+    }
     return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
   });
 

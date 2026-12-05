@@ -3362,6 +3362,19 @@
         "verify:docs"
       ],
       "note": "ApprovalsStorePort 增加 findActiveApproval/loadResource/notify，evaluateCondition 改 env({payload,resource})；Pro 引擎 submit 与 base 同序：进行中去重 → resourceStateWhen → 步骤 when/审批人（无人即 NO_APPROVER）→ arm deadline → 事务内写 → 事务后审计/首步通知。base 路由 POST /api/approvals/:id/submit 在 MODU_RUNTIME_HOST=pro 且宿主有 approvals 时委托 Pro 引擎，错误码映射回 APPROVAL_* 家族，响应形状不变。验收：组合二进制 E2E pro 模式 submit 200/200、重复 422、list 2、日志显示委托；base 模式 200 不委托；Pro 全量 163/163；base verify:runtime-host/server/docs/trace 绿。"
+    },
+    {
+      "id": "L290",
+      "kind": "delivered",
+      "title": "F2-5 decide 写委托：CAS + 创建人/下一步/会签通知 + onApprove/onReject 回调（outbox）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:runtime-host",
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "ApprovalsStorePort 增加 updateInstanceIfPending（乐观锁：pending+current_step 未变）与 runCallback（base 入 outbox 后立即 tick）。Pro 引擎 decide 对齐 base：拒绝→创建人通知+onReject 回调；会签未满→剩余人通知；最后一步通过→创建人通知+onApprove 回调；推进→arm 下一步+通知下一步审批人；CAS 失败→CONFLICT。base 路由 approve/reject 在 MODU_RUNTIME_HOST=pro 时委托 Pro 引擎，错误码映射回 APPROVAL_*。验收：组合二进制 E2E pro 模式 submit/approve/reject 均 200（approved/rejected）、日志显示委托；base 模式正常不委托；Pro 全量 164/164（decide parity 用例覆盖通知与回调）；base 四门禁绿。"
     }
   ]
 }

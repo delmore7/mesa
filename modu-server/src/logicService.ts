@@ -2129,6 +2129,25 @@ export class CommandService {
    * F2-5 宿主端口用的公开投影：角色/组织解析、MBEL 条件、代理查询。
    * 借同一个私有实现，不复制规则（宿主的引擎只做状态机）。
    */
+  /** F2-5 宿主端口用：审批回调（入 outbox 后立即 tick，与 base 的 onApprove/onReject 同路径）。 */
+  async runApprovalCallback(
+    commandId: string,
+    entry: { instanceId: string; definitionId: string; title?: string; resourceId?: string; payload?: unknown; createdBy: string; event: "approve" | "reject"; comment?: string; voter: string; at: string },
+  ): Promise<void> {
+    const row = {
+      id: entry.instanceId,
+      approval_id: entry.definitionId,
+      title: entry.title,
+      resource_id: entry.resourceId,
+      payload: entry.payload,
+      created_by: entry.createdBy,
+    };
+    await this.enqueueApprovalCallback(commandId, entry.createdBy, row, entry.event, entry.comment, entry.voter, entry.at);
+    await this.outbox.tick().catch((error: unknown) => {
+      console.warn(`[modu-server] 审批回调立即投递失败（留待重试）：${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
   /** F2-5 宿主端口用：审批通知（借 base 的 notify，行为与 base 引擎一致）。 */
   async notifyApproval(entry: { actor: string; title: string; body?: string; link?: string }): Promise<void> {
     await this.notify(entry);

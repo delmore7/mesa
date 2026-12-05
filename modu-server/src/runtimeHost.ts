@@ -129,6 +129,19 @@ export interface ApprovalDelegation {
   endAt?: string;
 }
 
+export interface ApprovalCallbackEntry {
+  instanceId: string;
+  definitionId: string;
+  title?: string;
+  resourceId?: string;
+  payload?: unknown;
+  createdBy: string;
+  event: "approve" | "reject";
+  comment?: string;
+  voter: string;
+  at: string;
+}
+
 export interface ApprovalAuditEntry {
   appId: string;
   instanceId: string;
@@ -164,6 +177,10 @@ export interface ApprovalsStorePort {
   getInstance(id: string): Promise<ApprovalInstanceRecord | undefined>;
   insertInstance(record: ApprovalInstanceRecord): Promise<void>;
   updateInstance(id: string, patch: Partial<ApprovalInstanceRecord>): Promise<boolean>;
+  /** 乐观锁：仅当仍 pending 且 current_step 未变时更新（base 的 APPROVAL_CONFLICT 语义） */
+  updateInstanceIfPending(id: string, expectedStep: number, patch: Partial<ApprovalInstanceRecord>): Promise<boolean>;
+  /** onApprove/onReject 回调（base 入 outbox 并立即 tick；一次且仅一次由 outbox 去重） */
+  runCallback(commandId: string, entry: ApprovalCallbackEntry): Promise<void>;
   appendAudit(entry: ApprovalAuditEntry): Promise<void>;
 }
 

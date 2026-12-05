@@ -64,6 +64,15 @@ export function createApprovalInstanceStore(db: SqlDatabase) {
       );
       return result.rows.length > 0;
     },
+    async updateIfPending(id: string, expectedStep: number, patch: Partial<ApprovalInstanceRecord>): Promise<boolean> {
+      const result = await db.query(
+        `update modu_approval_instance
+         set status = $2, steps = $3::jsonb, current_step = $4, updated_at = now()
+         where id = $1 and current_step = $5 and status = 'pending' returning id`,
+        [id, patch.status ?? "pending", JSON.stringify(patch.steps ?? []), patch.currentStep ?? 0, expectedStep],
+      );
+      return result.rows.length > 0;
+    },
   };
 }
 
@@ -114,6 +123,8 @@ export function createApprovalsStorePort(service: CommandService, appId: string,
       await instances.insert({ ...record, appId });
     },
     updateInstance: async (id, patch) => instances.update(id, patch),
+    updateInstanceIfPending: async (id, expectedStep, patch) => instances.updateIfPending(id, expectedStep, patch),
+    runCallback: async (commandId, entry) => service.runApprovalCallback(commandId, entry),
     appendAudit: async (entry: ApprovalAuditEntry) => {
       await service.recordApprovalAudit(entry);
     },
