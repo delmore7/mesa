@@ -28,6 +28,7 @@ import { currentRuntimeHost } from "./runtimeHost.ts";
 
 /** F2-5：只读委托的启动日志只打一次（排障用，不刷屏）。 */
 let delegatedListLogged = false;
+let delegatedSubmitLogged = false;
 import { WfNativeError } from "./wfNative.ts";
 import type { AppHandle } from "./apps.ts";
 
@@ -193,7 +194,43 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "提交审批需要认证" } });
-    const result = await service.submitApproval(actor, request.params.id, String(request.body?.resourceId ?? ""), request.body?.payload);
+    let result;
+    const host = currentRuntimeHost();
+    if (host?.approvals) {
+      // F2-5 写委托（submit）：Pro 引擎做状态机构建与落库（真事务端口），通知/审计走 base 端口。
+      const projectDir = service.projectDir ?? process.cwd();
+      const appId = path.basename(projectDir);
+      const port = createApprovalsStorePort(service, appId);
+      const delegated = await host.approvals.submit(
+        port,
+        { projectDir, appId, actor, allow: (permission) => service.authorizer.allow(permission, actor), logger: console },
+        {
+          definitionId: request.params.id,
+          resourceId: String(request.body?.resourceId ?? "") || undefined,
+          payload: request.body?.payload,
+        },
+      );
+      result = delegated.ok
+        ? { ok: true, id: delegated.instance.id }
+        : {
+            ok: false,
+            error: {
+              code:
+                delegated.error === "DEFINITION_NOT_FOUND"
+                  ? "APPROVAL_NOT_FOUND"
+                  : delegated.error === "PERMISSION_DENIED"
+                    ? "APPROVAL_FORBIDDEN"
+                    : `APPROVAL_${delegated.error}`,
+              message: delegated.error,
+            },
+          };
+      if (!delegatedSubmitLogged) {
+        delegatedSubmitLogged = true;
+        console.log("[modu-server] 审批提交已委托 Pro 引擎（F2-5 写委托：submit）");
+      }
+    } else {
+      result = await service.submitApproval(actor, request.params.id, String(request.body?.resourceId ?? ""), request.body?.payload);
+    }
     // 状态码按错误族分：未找到 404 / 权限 403 / 业务闸门（状态不满足、去重、条件求值失败）422——
     // 折叠成一个 404 会让客户端分不清「定义不存在」和「我的单不满足条件」（approval G2 走查发现）
     const submitStatus = result.ok

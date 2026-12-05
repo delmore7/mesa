@@ -83,6 +83,10 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-5 submit 写委托 v1**：`MODU_RUNTIME_HOST=pro` 时 `POST /api/approvals/:id/submit`
+由 Pro 引擎执行（同序闸门：进行中去重 / resourceStateWhen / 无审批人拒绝；通知/审计走 base 端口；
+错误码映射回 `APPROVAL_*`）。decide/withdraw/transfer/add-sign 仍走 base，按 RT-3 顺序继续。
+
 **2026-12-05 · F2-5 写基座**：审批实例行存储（base 现有表、raw SQL、可传事务句柄）与审计映射已落地，
 真库门禁验 insert/get/list/update + 回滚；写委托路由仍关，等产品行为对账。
 

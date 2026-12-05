@@ -149,7 +149,13 @@ export interface ApprovalsStorePort {
   transaction<T>(fn: (tx: ApprovalsStorePort) => Promise<T>): Promise<T>;
   getDefinition(definitionId: string): Promise<ApprovalDef | undefined>;
   resolveAudience(step: ApprovalStepDef): Promise<string[]>;
-  evaluateCondition(expression: string, payload: unknown): Promise<boolean>;
+  evaluateCondition(expression: string, env: { payload?: unknown; resource?: unknown }): Promise<boolean>;
+  /** 同定义 + 同业务对象的进行中实例（base 的 APPROVAL_DUPLICATE_ACTIVE 去重） */
+  findActiveApproval(definitionId: string, resourceId: string): Promise<{ id: string } | undefined>;
+  /** 受控读业务行（resourceStateWhen / 步骤 when 的 env.resource） */
+  loadResource(resource: string, resourceId: string): Promise<unknown | null>;
+  /** 审批通知（base 的 notify；一次提交每步一次） */
+  notify(entry: { actor: string; title: string; body?: string; link?: string }): Promise<void>;
   /** 当前生效的代理（base 读 `.modu/delegations.json`；缺省无） */
   activeDelegation(actor: string): Promise<ApprovalDelegation | undefined>;
   /** 与 actor 相关的代理（from 或 to） */

@@ -2129,6 +2129,11 @@ export class CommandService {
    * F2-5 宿主端口用的公开投影：角色/组织解析、MBEL 条件、代理查询。
    * 借同一个私有实现，不复制规则（宿主的引擎只做状态机）。
    */
+  /** F2-5 宿主端口用：审批通知（借 base 的 notify，行为与 base 引擎一致）。 */
+  async notifyApproval(entry: { actor: string; title: string; body?: string; link?: string }): Promise<void> {
+    await this.notify(entry);
+  }
+
   /** F2-5 宿主端口用：审批审计（借 base 的 auditApproval，动作名映射到 approval.*）。 */
   async recordApprovalAudit(entry: { appId: string; instanceId: string; action: string; actor: string; at: string; detail?: Record<string, unknown> }): Promise<void> {
     await this.auditApproval(`approval.${entry.action}`, entry.actor, "ok", { instanceId: entry.instanceId, ...(entry.detail ?? {}) });
@@ -2138,8 +2143,8 @@ export class CommandService {
     return this.resolveApprovers(step);
   }
 
-  approvalCondition(expression: string, payload: unknown): boolean {
-    return evalMbelSync(expression, { payload }, this.automationFunctions()) === true;
+  approvalCondition(expression: string, env: { payload?: unknown; resource?: unknown }): boolean {
+    return evalMbelSync(expression, env, this.automationFunctions()) === true;
   }
 
   approvalDelegation(actor: string): ReturnType<typeof activeDelegationFor> {

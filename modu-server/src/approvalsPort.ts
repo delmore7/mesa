@@ -91,7 +91,13 @@ export function createApprovalsStorePort(service: CommandService, appId: string,
         : service.db.transaction(async (tx) => fn(createApprovalsStorePort(service, appId, tx, true))),
     getDefinition: async (id) => service.approvals.find((item) => item.id === id),
     resolveAudience: async (step) => service.approvalAudience(step),
-    evaluateCondition: async (expression, payload) => service.approvalCondition(expression, payload),
+    evaluateCondition: async (expression, env) => service.approvalCondition(expression, env),
+    findActiveApproval: async (definitionId, resourceId) => {
+      const row = await service.store.findActiveApproval(definitionId, resourceId);
+      return row ? { id: String(row.id) } : undefined;
+    },
+    loadResource: async (resource, resourceId) => service.store.load(resource, resourceId).catch(() => null),
+    notify: async (entry) => service.notifyApproval(entry),
     activeDelegation: async (actor) => service.approvalDelegation(actor),
     listDelegations: async (actor) => service.approvalDelegations(actor),
     listInstances: async ({ status, limit }) => {
