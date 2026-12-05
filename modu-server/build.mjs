@@ -54,6 +54,13 @@ rmSync(distDir, { recursive: true, force: true });
 mkdirSync(path.join(distDir, "mbel-vendor"), { recursive: true });
 cpSync(mbelWasm, path.join(distDir, "mbel-vendor", "mbel-0.5.0.wasm"));
 
+/** 发行主钥（可选）：base64 形状校验，宁可不锁也不锁错。 */
+const ISSUER_PUBLIC_KEY = (process.env.MESA_ISSUER_PUBLIC_KEY ?? "").trim();
+if (ISSUER_PUBLIC_KEY && !/^[A-Za-z0-9+/]+={0,2}$/.test(ISSUER_PUBLIC_KEY)) {
+  console.error("[build] MESA_ISSUER_PUBLIC_KEY 不是合法 base64，拒绝注入");
+  process.exit(1);
+}
+
 await esbuild.build({
   // 两个入口，同一份代码图：
   //   modu.mjs      bin 入口（cli.ts，跑 runCli）——产物态/二进制态的既有契约不变；
@@ -78,6 +85,11 @@ await esbuild.build({
   define: {
     __MODU_BUILD_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(root, "..", "package.json"), "utf8")).version),
     __MODU_BUILD_EDITION__: JSON.stringify(MODU_EDITION),
+    // 发行主钥编译期注入（license-verification-service.md §一）：构建机导出 MESA_ISSUER_PUBLIC_KEY
+    // （base64，32 字节）即烧进 dist；不导出则保持 undefined（typeof 探测回落空串，社区形态不变）。
+    // 注入必须发生在 esbuild 层：bun compile 时该标识符已被折叠，--define 迟了没用（实测）。
+    // 与 __MODU_BUILD_VERSION__ 同款机制（version.ts 先例）。
+    ...(ISSUER_PUBLIC_KEY ? { EMBEDDED_ISSUER_KEY_INJECTED: JSON.stringify(ISSUER_PUBLIC_KEY) } : {}),
   },
   // 版次 seam：community 构建把企业面模块整体替换成 stub（enterprise 版不挂 plugin，走真实现）
   plugins: MODU_EDITION === "community" ? [editionSeamPlugin()] : [],

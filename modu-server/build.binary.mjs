@@ -183,6 +183,11 @@ if (targets.length === 0) {
 }
 
 const outDir = path.join(distDir, "bin");
+/**
+ * 发行主钥注入不在这一层：esbuild（build.mjs）已把 EMBEDDED_ISSUER_KEY_INJECTED 烧进
+ * dist/modu.mjs——bun compile 时标识符已被折叠，--define 迟了没用（实测 2026-12-05）。
+ * 构建机导出 MESA_ISSUER_PUBLIC_KEY 即注入，见 build.mjs 的 define 段。
+ */
 for (const target of targets) {
   for (const entry of [{ wrapper: writeModuWrapper(target), label: "modu" }]) {
     const outfile = path.join(outDir, target.outfile);

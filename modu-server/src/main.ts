@@ -29,7 +29,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { nativeKernel, nativeProblem } from "./nativeKernel.ts";
-import { verifyLicense as verifyLicenseContract } from "@modu/core/license/verify.ts";
+import {
+  effectiveNow,
+  resolveVerifierKeys,
+  verifyLicenseAny,
+  verifyRevocationList,
+} from "@modu/core/license/trust.ts";
+import { readRevocationText, readRotationText, touchLastSeen } from "./licenseStore.ts";
 import type { CommandAuditEntry } from "@modu/core/logic/types.ts";
 import { listFeatures } from "@modu/core/features/registry.ts";
 import { createAttachmentStore, type AttachmentStore } from "./attachmentStore.ts";
@@ -209,23 +215,55 @@ export async function startServer(): Promise<void> {
       : `[modu-server] 数据范围内核：TS 兜底（${nativeProblem ?? "原生绑定未加载"}）`,
   );
 
-  // license（deployment.md 路线③ 基线）：提供 MODU_LICENSE_FILE 即校验（Ed25519，contracts 的
+  // license（deployment.md 路线③ 基线）：MODU_LICENSE_FILE 形态校验（Ed25519，contracts 的
   // Node crypto 实现；native 不再是唯一路径）。MODU_LICENSE_STRICT=1 时无效即拒启；缺省只告警。
+  // M1（license-verification-service.md）：验签走钥集合（发行版内置主钥 + 轮换 overlay）、
+  // 有效时钟带 lastSeenAt 锚、吊销命中 fail-closed（等同无效）。
   const licenseFile = process.env.MODU_LICENSE_FILE;
   if (licenseFile) {
     const license = readFileSync(licenseFile, "utf8").trim();
-    const check = verifyLicenseContract(license, licensePublicKey(), new Date().toISOString());
-    if (!check.ok) {
-      console.error(`[modu-server] license 无效：${check.reason}`);
+    const licenseKeyset = resolveVerifierKeys({
+      external: licensePublicKey() || undefined,
+      rotationText: readRotationText(),
+      nowIso: effectiveNow(new Date().toISOString(), undefined),
+    });
+    if (licenseKeyset.keys.length === 0) {
+      console.error("[modu-server] license 无效：缺少验签公钥");
       if (process.env.MODU_LICENSE_STRICT === "1") process.exit(1);
     } else {
-      let customer = "?";
-      try {
-        customer = String(JSON.parse(check.payload ?? "{}").customer ?? "?");
-      } catch {
-        /* 载荷已验签，形状异常不致命 */
+      const check = verifyLicenseAny(license, licenseKeyset.keys, effectiveNow(new Date().toISOString(), undefined));
+      let revoked = false;
+      if (check.ok) {
+        const revocationText = readRevocationText();
+        if (revocationText) {
+          const revocation = verifyRevocationList(revocationText, licenseKeyset.keys, new Date().toISOString());
+          if (revocation.ok && revocation.list) {
+            let serial: string | undefined;
+            try {
+              const raw = JSON.parse(check.payload ?? "{}") as { serial?: unknown };
+              if (typeof raw.serial === "string") serial = raw.serial;
+            } catch {
+              /* 载荷已验签，形状异常不致命 */
+            }
+            revoked = serial !== undefined && revocation.list.revoked.includes(serial);
+          } else if (!revocation.ok) {
+            console.warn(`[modu-server] 吊销清单无效（忽略）：${revocation.reason}`);
+          }
+        }
       }
-      console.log(`[modu-server] license 有效（${customer}）`);
+      if (!check.ok || revoked) {
+        console.error(`[modu-server] license 无效：${revoked ? "LICENSE_REVOKED（serial 已吊销）" : check.reason}`);
+        if (process.env.MODU_LICENSE_STRICT === "1") process.exit(1);
+      } else {
+        touchLastSeen(new Date().toISOString());
+        let customer = "?";
+        try {
+          customer = String(JSON.parse(check.payload ?? "{}").customer ?? "?");
+        } catch {
+          /* 载荷已验签，形状异常不致命 */
+        }
+        console.log(`[modu-server] license 有效（${customer}）`);
+      }
     }
   }
 

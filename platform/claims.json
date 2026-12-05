@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-05",
+  "updatedAt": "2026-12-05T14:47:32.597Z",
   "why": "铁律 10 的配套纪律「平台侧改动必须可追溯」此前只写在 AGENTS.md §八，靠自觉（docs/README.md §5 L6）。本表把「可追溯」变成机器可读：谁提的需求、现在什么状态、由哪条门禁验收。引用形态是提交信息里**单独一行**的 `Claim: <id>`——平台改动的提交必须指回这里的一条（或 platform/tasks/ 的 N 卡）。",
   "policy": {
     "startsAt": "627f11142796c6b49603c4730c0aadf70187c10b",
@@ -3388,6 +3388,19 @@
         "verify:docs"
       ],
       "note": "Pro 引擎 withdraw 改为实例 status=cancelled、步骤保持原样（与 base 一致）+ 创建人『审批已撤回』通知；transfer 用 updateInstanceIfPending CAS + 『审批转交』通知；addSign 已存在时幂等成功（base 同语义）+ 『审批加签』通知；错误码映射回 APPROVAL_*（含 APPROVAL_ADDSIGN_INVALID/APPROVAL_TRANSFER_INVALID/APPROVAL_FINISHED/APPROVAL_CONFLICT）。base 路由 withdraw/transfer/add-sign 在 MODU_RUNTIME_HOST=pro 时委托 Pro 引擎。验收：组合二进制 E2E pro 模式 transfer→pending、新审批人 approve→approved、withdraw→cancelled、add-sign→200 且加签人 approve→approved、日志显示委托；base 模式 withdraw cancelled 不委托；Pro 全量 166/166；base 四门禁绿。"
+    },
+    {
+      "id": "L292",
+      "kind": "delivered",
+      "title": "license 验签服务 M1（base）：发行公钥内置锁死 + lastSeenAt 时间锚 + 吊销清单/轮换凭证 + modu license sync",
+      "status": "delivered",
+      "source": "docs/requirements/license-verification-service.md",
+      "gates": [
+        "verify:license-strict",
+        "typecheck",
+        "verify:docs"
+      ],
+      "note": "三洞封堵：①公钥可换——EMBEDDED_ISSUER_PUBLIC_KEY 编译期内置（build.mjs esbuild define 注入 MESA_ISSUER_PUBLIC_KEY；bun compile 层迟到无效实测在案），发行版外部公钥输入（flag/env/安装位）一律忽略并警告，dev 自签 license 拒装（构建实测）；②时钟即权威——安装位 meta.lastSeenAt 单调锚，effectiveNow=max(本机,锚)，验签成功/sync serverTime 才推进，拨表回拨后过期 license 仍拒；③吊销无位置——mesa-revocation/1 签名清单落安装位，serial 命中 fail-closed（LICENSE_REVOKED），清单缺失/过期/坏签名 fail-open 仅 stale 警告（graceDays 缺省 30，payload 可覆写）。轮换凭证 mesa-key-rotation/1（方案 B）：主钥签凭证、多钥集合验签、retireAt 旧钥逻辑退役（拨回推不迟）、overlay 只由 sync 写入（CLI 无文件注入面）。sync：--url > MODU_LICENSE_SYNC_URL > MESA_LICENSE_SYNC_URL，拉 /v1/revocations + /v1/rotation + /v1/status，验签过才落盘、serverTime 推进锚、不可达 exit 1 不阻断本地验签。serve 路径（main.ts）接同一 resolve（多钥+锚+吊销 fail-closed，STRICT 拒启）。strict 9→26 项（九条 M1 断言 + sync e2e 本地模拟三端点四项 + 白盒锁公钥/假凭证/假清单）。M2（pro issue/revoke/rotate 脚本 + Cloudflare Worker + 构建期固化 URL）待开工。"
     }
   ]
 }

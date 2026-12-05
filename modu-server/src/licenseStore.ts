@@ -29,6 +29,10 @@ export const LICENSE_FILES = {
   license: "license.txt",
   publicKey: "public-key.txt",
   meta: "meta.json",
+  /** 吊销清单原文（`mesa-revocation/1` 签名文档，只由 `modu license sync` 写入） */
+  revocation: "revocation.json",
+  /** 轮换凭证原文（`mesa-key-rotation/1`，只由 `modu license sync` 写入——凭证只认 sync 通道） */
+  rotation: "rotation.json",
 } as const;
 
 export interface LicensePaths {
@@ -36,6 +40,8 @@ export interface LicensePaths {
   licenseFile: string;
   publicKeyFile: string;
   metaFile: string;
+  revocationFile: string;
+  rotationFile: string;
 }
 
 /** 安装位路径（不保证存在）。 */
@@ -47,12 +53,16 @@ export function licensePaths(env: NodeJS.ProcessEnv = process.env, home: string 
     licenseFile: path.join(dir, LICENSE_FILES.license),
     publicKeyFile: path.join(dir, LICENSE_FILES.publicKey),
     metaFile: path.join(dir, LICENSE_FILES.meta),
+    revocationFile: path.join(dir, LICENSE_FILES.revocation),
+    rotationFile: path.join(dir, LICENSE_FILES.rotation),
   };
 }
 
 export interface LicenseMeta {
   schema?: string;
   installedAt?: string;
+  /** 时间锚（单调）：验签成功 / sync 拿到 serverTime 时推进；effectiveNow = max(本机时钟, lastSeenAt) */
+  lastSeenAt?: string;
   /** 安装来源（包路径或 "manual"），只作排查线索，不参与校验 */
   source?: string;
   customer?: string;
@@ -106,16 +116,76 @@ export function writeInstalled({
   mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
   writeFileSync(paths.licenseFile, `${license.trim()}\n`, { encoding: "utf8", mode: 0o600 });
   writeFileSync(paths.publicKeyFile, `${publicKey.trim()}\n`, { encoding: "utf8", mode: 0o644 });
-  const record = { ...meta, schema: LICENSE_PACKAGE_SCHEMA, installedAt: new Date().toISOString() };
+  // 安装即一次「确认有效」：lastSeenAt 从安装时刻起步（拨表 + 重装旧 license 绕不过时间锚）
+  const now = new Date().toISOString();
+  const record = { ...meta, schema: LICENSE_PACKAGE_SCHEMA, installedAt: now, lastSeenAt: now };
   writeFileSync(paths.metaFile, `${JSON.stringify(record, null, 2)}\n`, { encoding: "utf8", mode: 0o644 });
   return paths;
 }
 
-/** 删除安装位里的三个文件与空目录；返回是否真的删了东西。 */
+/**
+ * 推进时间锚（只在验签成功 / sync 拿到可信 serverTime 时调用）。
+ * 只动 meta.json 的 lastSeenAt（取 max，不回退），其余字段原样保留；meta 坏了就地重建。
+ */
+export function touchLastSeen(nowIso: string, env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): void {
+  const paths = licensePaths(env, home);
+  if (!existsSync(paths.licenseFile)) return;
+  let record: LicenseMeta = {};
+  if (existsSync(paths.metaFile)) {
+    try {
+      const parsed = JSON.parse(readFileSync(paths.metaFile, "utf8")) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) record = parsed as LicenseMeta;
+    } catch {
+      // meta 只是记录，坏了就地重建
+    }
+  }
+  const current = typeof record.lastSeenAt === "string" && !Number.isNaN(Date.parse(record.lastSeenAt)) ? record.lastSeenAt : undefined;
+  const next = current && Date.parse(current) > Date.parse(nowIso) ? current : nowIso;
+  if (next === current) return;
+  mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
+  writeFileSync(paths.metaFile, `${JSON.stringify({ ...record, lastSeenAt: next }, null, 2)}\n`, { encoding: "utf8", mode: 0o644 });
+}
+
+/** 读吊销清单原文（不存在返回 undefined；内容是否可信由 contracts 的 verifyRevocationList 裁决）。 */
+export function readRevocationText(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string | undefined {
+  const file = licensePaths(env, home).revocationFile;
+  if (!existsSync(file)) return undefined;
+  const text = readFileSync(file, "utf8").trim();
+  return text || undefined;
+}
+
+/** 落盘吊销清单原文（唯一调用方：`modu license sync`，且验签已过）。 */
+export function writeRevocationText(text: string, env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string {
+  const paths = licensePaths(env, home);
+  mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
+  writeFileSync(paths.revocationFile, `${text.trim()}\n`, { encoding: "utf8", mode: 0o644 });
+  return paths.revocationFile;
+}
+
+/** 读轮换凭证原文（不存在返回 undefined；可信与否由 contracts 的 verifyKeyRotation 裁决）。 */
+export function readRotationText(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string | undefined {
+  const file = licensePaths(env, home).rotationFile;
+  if (!existsSync(file)) return undefined;
+  const text = readFileSync(file, "utf8").trim();
+  return text || undefined;
+}
+
+/**
+ * 落盘轮换凭证原文。**唯一调用方：`modu license sync`**——凭证只认 sync（KV）通道，
+ * install/verify/show 及任何 CLI 参数路径都不许写它（license-verification-service.md §1.1 边界 3）。
+ */
+export function writeRotationText(text: string, env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string {
+  const paths = licensePaths(env, home);
+  mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
+  writeFileSync(paths.rotationFile, `${text.trim()}\n`, { encoding: "utf8", mode: 0o644 });
+  return paths.rotationFile;
+}
+
+/** 删除安装位里的五个文件与空目录；返回是否真的删了东西。 */
 export function removeInstalled(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): { dir: string; removed: string[] } {
   const paths = licensePaths(env, home);
   const removed: string[] = [];
-  for (const file of [paths.licenseFile, paths.publicKeyFile, paths.metaFile]) {
+  for (const file of [paths.licenseFile, paths.publicKeyFile, paths.metaFile, paths.revocationFile, paths.rotationFile]) {
     if (!existsSync(file)) continue;
     rmSync(file, { force: true });
     removed.push(file);

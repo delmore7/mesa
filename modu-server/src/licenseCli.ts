@@ -1,23 +1,43 @@
 /**
- * `modu license install|verify|show|status|uninstall`：离线校验与安装 Ed25519 license。
+ * `modu license install|verify|show|status|uninstall|sync`：离线校验与安装 Ed25519 license，
+ * 以及吊销清单/轮换凭证的同步（license-verification-service.md M1）。
  *
  * 安装位（见 licenseStore.ts）：POSIX `~/.modu/license/`、Windows `%USERPROFILE%\.modu\license\`，
- * `MODU_LICENSE_DIR` 可覆盖。装过一次之后，verify / show 以及下游的 `mesa-pro` 都可以不带参数。
+ * `MODU_LICENSE_DIR` 可覆盖。装过一次之后，verify / show / sync 以及下游的 `mesa-pro` 都可以不带参数。
  *
- * 公钥优先级：--public-key / --public-key-file > MODU_LICENSE_PUBLIC_KEY[_FILE] > 安装位。
+ * 公钥优先级（社区/开发形态，内置主钥为空时）：--public-key / --public-key-file > MODU_LICENSE_PUBLIC_KEY[_FILE] > 安装位。
+ * 发行版（编译期内置主钥，build.binary.mjs --define 注入）：内置最高，外部输入一律忽略并警告（锁公钥）。
  * license 文件优先级：位置参数 > 安装位。
+ * 有效时钟 = max(本机时钟, meta.lastSeenAt)（时间锚，拨表回拨无效）；验签成功才推进锚。
+ * 吊销 fail-closed（serial 命中即拒）；同步 fail-open（清单缺失/过期/坏签名只警告不阻断）。
+ * 轮换凭证只认 sync 通道：install/verify/show/任何 CLI 参数都不写 rotation.json。
  * 与 server 启动期使用同一份 contracts 实现；退出码 0 有效、1 无效、2 用法错误。
  */
 import { existsSync, readFileSync } from "node:fs";
 
-import { parseLicensePayload, verifyLicense } from "@modu/core/license/verify.ts";
+import { parseLicensePayload } from "@modu/core/license/verify.ts";
+import {
+  DEFAULT_GRACE_DAYS,
+  effectiveNow,
+  resolveVerifierKeys,
+  verifyKeyRotation,
+  verifyLicenseAny,
+  verifyRevocationList,
+  type RevocationList,
+  type VerifierKeySet,
+} from "@modu/core/license/trust.ts";
 
 import {
   licensePaths,
   readInstalled,
   readLicensePackage,
+  readRevocationText,
+  readRotationText,
   removeInstalled,
+  touchLastSeen,
   writeInstalled,
+  writeRevocationText,
+  writeRotationText,
   type LicenseMeta,
 } from "./licenseStore.ts";
 
@@ -26,6 +46,7 @@ const USAGE = `用法：
   modu license verify  [license 文件] [--public-key <base64> | --public-key-file <文件>] [--now <RFC3339>] [--json]
   modu license show    [license 文件] [--public-key <base64> | --public-key-file <文件>] [--json]
   modu license status  [--json]
+  modu license sync    [--url <验签服务地址>] [--json]
   modu license uninstall [--json]
 
 包形式：
@@ -34,10 +55,16 @@ const USAGE = `用法：
   · 单个 license 文件（需同时给 --public-key / --public-key-file）
 
 安装位：~/.modu/license/（Windows：%USERPROFILE%\\.modu\\license），MODU_LICENSE_DIR 可覆盖。
-省略 license 文件与公钥时，verify/show 直接读安装位。`;
+省略 license 文件与公钥时，verify/show 直接读安装位。
+
+sync（吊销与轮换，只走网络通道，不接受本地文件）：
+  · 地址优先级：--url > MODU_LICENSE_SYNC_URL（MESA Pro 注入）> MESA_LICENSE_SYNC_URL
+  · 拉取 /v1/revocations（吊销清单）与 /v1/rotation（轮换凭证），验签通过才落盘
+  · /v1/status 的 serverTime 推进时间锚；同步失败不阻断本地验签（fail-open）
+  · 轮换凭证只认 sync 通道写入，--file 注入路径不存在`;
 
 /** 带值的 flag（解析位置参数时要把它们的值一起跳过）。 */
-const VALUE_FLAGS = ["--public-key", "--public-key-file", "--now", "--out"];
+const VALUE_FLAGS = ["--public-key", "--public-key-file", "--now", "--out", "--url"];
 
 function flag(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(name);
@@ -64,8 +91,8 @@ function collectPositionals(argv: string[]): string[] {
   return out;
 }
 
-/** 公钥：flag > env > 安装位。 */
-function resolvePublicKey(argv: string[], installedKey?: string): string | undefined {
+/** 显式公钥（flag > env，不回落安装位；安装位作为独立来源参与钥集合解析）。 */
+function resolveExplicitPublicKey(argv: string[]): string | undefined {
   const direct = flag(argv, "--public-key") ?? process.env.MODU_LICENSE_PUBLIC_KEY ?? process.env.MESA_LICENSE_PUBLIC_KEY;
   if (direct) return direct.trim();
   const keyFile =
@@ -74,18 +101,30 @@ function resolvePublicKey(argv: string[], installedKey?: string): string | undef
     if (!existsSync(keyFile)) throw new Error(`公钥文件不存在：${keyFile}`);
     return readFileSync(keyFile, "utf8").trim();
   }
-  return installedKey;
-}
-
-function check(license: string, publicKey: string, now: string) {
-  const result = verifyLicense(license, publicKey, now);
-  if (!result.ok) return { ok: false as const, reason: result.reason };
-  const payload = parseLicensePayload(result.payload);
-  if (!payload) return { ok: false as const, reason: "载荷不是 JSON 对象" };
-  return { ok: true as const, payload };
+  return undefined;
 }
 
 type Payload = NonNullable<ReturnType<typeof parseLicensePayload>>;
+
+/**
+ * 钥集合：显式输入（社区形态）+ 安装位 + 已落盘轮换凭证 overlay；发行版由 contracts 常量锁死。
+ * packageKey 是安装包自带的公钥（.mlic / 目录形态）：发行版（内置主钥非空）时它被忽略——
+ * 发行版装 dev 自签包会被拒，这正是锁公钥的应有语义；社区形态作为显式输入的兜底。
+ */
+function resolveKeyset(
+  argv: string[],
+  installedKey?: string,
+  installedLastSeen?: string,
+  packageKey?: string,
+): VerifierKeySet {
+  const external = resolveExplicitPublicKey(argv) ?? packageKey;
+  return resolveVerifierKeys({
+    external,
+    installed: installedKey,
+    rotationText: readRotationText(),
+    nowIso: effectiveNow(new Date().toISOString(), installedLastSeen),
+  });
+}
 
 function describe(payload: Payload): Record<string, unknown> {
   return {
@@ -95,6 +134,7 @@ function describe(payload: Payload): Record<string, unknown> {
     expiresAt: payload.expiresAt,
     features: payload.features,
     limits: payload.limits,
+    ...(payload.graceDays !== undefined ? { graceDays: payload.graceDays } : {}),
   };
 }
 
@@ -109,11 +149,67 @@ function summarize(payload: Payload): string {
   ].join("\n  ");
 }
 
+/** 吊销判定的输入与产出（verify/status 共用）。 */
+interface RevocationVerdict {
+  /** serial 命中吊销清单（fail-closed：调用方必须拒绝） */
+  revoked: boolean;
+  /** 清单新鲜度与宽限口径（人读/JSON 都用） */
+  report?: { stale: boolean; expiresAt: string; graceDays: number; overdueDays?: number; list: RevocationList };
+  /** 非致命警告行（清单坏/过期/缺公钥来源被忽略等） */
+  warnings: string[];
+}
+
+function judgeRevocation(serial: unknown, keys: VerifierKeySet, now: string, payload: Payload): RevocationVerdict {
+  const warnings: string[] = [...keys.warnings];
+  if (keys.ignoredExternal.length > 0) {
+    warnings.push(`发行版已内置主钥，忽略外部公钥输入（${keys.ignoredExternal.join("、")}）`);
+  }
+  const text = readRevocationText();
+  if (!text) {
+    return { revoked: false, warnings: [...warnings, "吊销清单缺失（未 sync 过）；本地验签不受影响"] };
+  }
+  const check = verifyRevocationList(text, keys.keys, now);
+  if (!check.ok) {
+    return { revoked: false, warnings: [...warnings, `吊销清单无效（忽略）:${check.reason}`] };
+  }
+  const list = check.list!;
+  const graceDays = typeof payload.graceDays === "number" && payload.graceDays > 0 ? payload.graceDays : DEFAULT_GRACE_DAYS;
+  const serialText = typeof serial === "string" ? serial : "";
+  const revoked = serialText !== "" && list.revoked.includes(serialText);
+  let overdueDays: number | undefined;
+  if (check.stale) {
+    overdueDays = Math.max(0, Math.floor((Date.parse(now) - Date.parse(list.expiresAt)) / 86_400_000));
+    warnings.push(`吊销清单已过期 ${overdueDays} 天（宽限 ${graceDays} 天内继续放行，请尽快 modu license sync）`);
+  }
+  return { revoked, report: { stale: check.stale, expiresAt: list.expiresAt, graceDays, overdueDays, list }, warnings };
+}
+
+function printWarnings(warnings: string[]): void {
+  for (const line of warnings) console.error(`  ⚠ ${line}`);
+}
+
+/** 验签 + 吊销判定 + 时间锚推进。verify/show/status 共用核心。 */
+function evaluateInstalled(
+  licenseText: string,
+  keyset: VerifierKeySet,
+  now: string,
+): { ok: true; payload: Payload; revocation: RevocationVerdict } | { ok: false; reason: string; revocation?: RevocationVerdict } {
+  const check = verifyLicenseAny(licenseText, keyset.keys, now);
+  if (!check.ok) return { ok: false, reason: check.reason ?? "验签失败" };
+  const payload = parseLicensePayload(check.payload);
+  if (!payload) return { ok: false, reason: "载荷不是 JSON 对象" };
+  const revocation = judgeRevocation(payload.serial, keyset, now, payload);
+  if (revocation.revoked) {
+    const serial = typeof payload.serial === "string" ? payload.serial : "?";
+    return { ok: false, reason: `LICENSE_REVOKED（serial ${serial} 已被吊销）`, revocation };
+  }
+  return { ok: true, payload, revocation };
+}
+
 /** verify / show 共用：文件与公钥都可缺省，缺省读安装位。 */
 function runCheck(argv: string[]): number {
   const json = has(argv, "--json");
   const file = collectPositionals(argv)[0];
-  const now = flag(argv, "--now") ?? new Date().toISOString();
   const installed = readInstalled();
 
   const licenseFile = file ?? installed?.licenseFile;
@@ -126,32 +222,47 @@ function runCheck(argv: string[]): number {
     return 2;
   }
 
-  let publicKey: string | undefined;
+  let keyset: VerifierKeySet;
   try {
-    publicKey = resolvePublicKey(argv, installed?.publicKey);
+    keyset = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
   } catch (error) {
     console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
     return 2;
   }
-  if (!publicKey) {
+  if (keyset.keys.length === 0) {
     console.error(
       "✗ 缺少公钥：--public-key / --public-key-file / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先用 modu license install 安装",
     );
     return 2;
   }
 
-  const result = check(readFileSync(licenseFile, "utf8").trim(), publicKey, now);
+  // --now 模拟「本机时钟」，仍受 lastSeenAt 锚约束（effectiveNow = max）
+  const now = effectiveNow(flag(argv, "--now") ?? new Date().toISOString(), installed?.meta?.lastSeenAt);
+  const result = evaluateInstalled(readFileSync(licenseFile, "utf8").trim(), keyset, now);
+
   if (json) {
-    console.log(
-      JSON.stringify(result.ok ? { ok: true, ...describe(result.payload) } : { ok: false, reason: result.reason }, null, 2),
-    );
+    // stdout 只放 JSON：警告进 warnings 字段（调用方一个 JSON 拿全，stderr 不产生解析噪音）
+    const warnings = result.revocation?.warnings ?? [];
+    const base = result.ok
+      ? { ok: true, ...describe(result.payload), ...(result.revocation.report ? { revocation: result.revocation.report } : {}) }
+      : { ok: false, reason: result.reason };
+    console.log(JSON.stringify(warnings.length > 0 ? { ...base, warnings } : base, null, 2));
   } else if (result.ok) {
     console.log(`✓ license 有效（${result.payload?.customer ?? "?"}）`);
     console.log(`  ${summarize(result.payload)}`);
+    if (keyset.rotation) {
+      console.log(
+        `  验签钥：${keyset.primaryRetired ? "主钥已退役，轮换后公钥" : "主钥 + 轮换后公钥并行"}（retireAt: ${keyset.rotation.retireAt}）`,
+      );
+    }
     if (!file) console.log(`  安装位: ${installed?.dir ?? licenseFile}`);
+    if (result.revocation) printWarnings(result.revocation.warnings);
   } else {
     console.error(`✗ license 无效：${result.reason}`);
+    if (result.revocation) printWarnings(result.revocation.warnings);
   }
+
+  if (result.ok) touchLastSeen(now);
   return result.ok ? 0 : 1;
 }
 
@@ -181,7 +292,7 @@ function runInstall(argv: string[]): number {
     const message = error instanceof Error ? error.message : String(error);
     let explicitKey: string | undefined;
     try {
-      explicitKey = resolvePublicKey(argv);
+      explicitKey = resolveExplicitPublicKey(argv);
     } catch (keyError) {
       console.error(`✗ ${keyError instanceof Error ? keyError.message : String(keyError)}`);
       return 2;
@@ -194,8 +305,14 @@ function runInstall(argv: string[]): number {
     publicKey = explicitKey;
   }
 
-  // 先验签再落盘：形状不对的东西不该覆盖已有的好 license
-  const result = check(license, publicKey, new Date().toISOString());
+  // 先验签再落盘：形状不对的东西不该覆盖已有的好 license。
+  // 验签走完整钥集合：发行版（内置主钥）装 dev 自签 license 会被拒——这是锁公钥的应有语义。
+  const keyset = resolveKeyset(argv, undefined, undefined, publicKey);
+  if (keyset.keys.length === 0) {
+    console.error("✗ 缺少公钥：--public-key / --public-key-file / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先用 modu license install 安装");
+    return 2;
+  }
+  const result = evaluateInstalled(license, keyset, effectiveNow(new Date().toISOString(), undefined));
   if (!result.ok) {
     console.error(`✗ 安装包里的 license 无效：${result.reason}（未写入安装位）`);
     return 1;
@@ -232,6 +349,7 @@ function runInstall(argv: string[]): number {
     console.log(`✓ license 已安装到 ${paths.dir}`);
     console.log(`  ${summarize(payload)}`);
     console.log("  mesa-pro / mesa-mcp 现在可以直接运行，不需要再设 license 环境变量");
+    console.log("  可选：modu license sync 同步吊销清单（MODU_LICENSE_SYNC_URL / --url）");
   }
   return 0;
 }
@@ -245,7 +363,14 @@ function runStatus(argv: string[]): number {
     else console.log(`✗ 未安装 license（安装位：${paths.dir}）\n  modu license install <xxx.mlic>`);
     return 1;
   }
-  const result = check(installed.license, installed.publicKey, new Date().toISOString());
+  const keyset = resolveKeyset(argv, installed.publicKey, installed.meta?.lastSeenAt);
+  if (keyset.keys.length === 0) {
+    console.error("✗ 缺少公钥：--public-key / --public-key-file / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先用 modu license install 安装");
+    return 2;
+  }
+  const now = effectiveNow(new Date().toISOString(), installed.meta?.lastSeenAt);
+  const result = evaluateInstalled(installed.license, keyset, now);
+
   if (json) {
     console.log(
       JSON.stringify(
@@ -255,7 +380,11 @@ function runStatus(argv: string[]): number {
           dir: installed.dir,
           ...(result.ok ? describe(result.payload) : { reason: result.reason }),
           installedAt: installed.meta?.installedAt,
+          lastSeenAt: installed.meta?.lastSeenAt,
           source: installed.meta?.source,
+          keys: { count: keyset.keys.length, rotation: keyset.rotation ? { retireAt: keyset.rotation.retireAt, primaryRetired: keyset.primaryRetired } : undefined },
+          ...(result.revocation?.report ? { revocation: result.revocation.report } : {}),
+          warnings: result.revocation?.warnings ?? [],
         },
         null,
         2,
@@ -266,10 +395,149 @@ function runStatus(argv: string[]): number {
     console.log(`  ${summarize(result.payload)}`);
     console.log(`  安装位: ${installed.dir}`);
     if (installed.meta?.installedAt) console.log(`  安装于: ${installed.meta.installedAt}`);
+    if (installed.meta?.lastSeenAt) console.log(`  时间锚: ${installed.meta.lastSeenAt}`);
+    if (keyset.rotation) {
+      console.log(`  验签钥: ${keyset.primaryRetired ? "主钥已退役（轮换后公钥）" : "主钥 + 轮换后公钥并行"}，retireAt ${keyset.rotation.retireAt}`);
+    }
+    if (result.revocation?.report) {
+      console.log(`  吊销清单: ${result.revocation.report.stale ? `已过期（宽限 ${result.revocation.report.graceDays} 天）` : "新鲜"}，覆盖 ${result.revocation.report.list.revoked.length} 个 serial`);
+    }
   } else {
     console.error(`✗ 已安装但校验失败：${result.reason}\n  安装位: ${installed.dir}`);
   }
+  if (!json && result.revocation) printWarnings(result.revocation.warnings);
+
+  if (result.ok) touchLastSeen(now);
   return result.ok ? 0 : 1;
+}
+
+// ---------------------------------------------------------------- sync（吊销与轮换的网络通道）
+
+interface SyncOutcome {
+  url: string;
+  revocation?: { expiresAt: string; count: number; stale: boolean };
+  rotation?: { newPublicKey: string; retireAt: string };
+  lastSeenAt?: string;
+  warnings: string[];
+}
+
+async function fetchText(url: string, timeoutMs = 15_000): Promise<{ status: number; text: string } | undefined> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: "application/json" } });
+    const text = await response.text();
+    return { status: response.status, text };
+  } catch {
+    return undefined;
+  }
+}
+
+async function runSync(argv: string[]): Promise<number> {
+  const json = has(argv, "--json");
+  const positionals = collectPositionals(argv);
+  if (positionals.length > 0) {
+    // 凭证与清单只认网络通道：本地文件注入路径在参数面上就不存在（license-verification-service.md §1.1 边界 3）
+    console.error(`✗ sync 不接受文件参数（收到：${positionals.join("、")}）；吊销清单与轮换凭证只从验签服务拉取`);
+    return 2;
+  }
+  const url = (flag(argv, "--url") ?? process.env.MODU_LICENSE_SYNC_URL ?? process.env.MESA_LICENSE_SYNC_URL ?? "").trim();
+  if (!url) {
+    console.error("✗ 缺少验签服务地址：--url <地址>，或设 MODU_LICENSE_SYNC_URL（MESA Pro 启动器注入）");
+    return 2;
+  }
+  if (!/^https?:\/\//.test(url)) {
+    console.error(`✗ 验签服务地址必须是 http(s) URL：${url}`);
+    return 2;
+  }
+
+  const installed = readInstalled();
+  const base = url.replace(/\/+$/, "");
+  const now = effectiveNow(new Date().toISOString(), installed?.meta?.lastSeenAt);
+  const keyset = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
+  if (keyset.primary === "") {
+    console.error("✗ 缺少公钥（先 modu license install，或 --public-key）：sync 拉回的文档无法验签");
+    return 2;
+  }
+
+  const warnings: string[] = [];
+  const outcome: SyncOutcome = { url: base, warnings };
+
+  // 1) 轮换凭证：用主钥验（主钥签的凭证，见 trust.ts 文件头纪律 2）；验过才落盘，之后钥集合随之更新
+  const rotationResponse = await fetchText(`${base}/v1/rotation`);
+  if (rotationResponse && rotationResponse.status === 200 && rotationResponse.text.trim()) {
+    const check = verifyKeyRotation(rotationResponse.text, keyset.primary, now);
+    if (check.ok && check.rotation) {
+      writeRotationText(rotationResponse.text);
+      outcome.rotation = { newPublicKey: `${check.rotation.newPublicKey.slice(0, 8)}…`, retireAt: check.rotation.retireAt };
+    } else {
+      warnings.push(`服务端轮换凭证无效（不落盘）：${check.reason}`);
+    }
+  }
+
+  // 2) 吊销清单：用「凭证应用后」的钥集合验（发行商换钥当批新清单用新钥签）
+  const keysetAfterRotation = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
+  const revocationResponse = await fetchText(`${base}/v1/revocations`);
+  if (revocationResponse && revocationResponse.status === 200 && revocationResponse.text.trim()) {
+    const check = verifyRevocationList(revocationResponse.text, keysetAfterRotation.keys, now);
+    if (check.ok && check.list) {
+      writeRevocationText(revocationResponse.text);
+      outcome.revocation = { expiresAt: check.list.expiresAt, count: check.list.revoked.length, stale: check.stale };
+    } else {
+      warnings.push(`服务端吊销清单无效（不落盘）：${check.reason}`);
+    }
+  } else if (revocationResponse && revocationResponse.status !== 200) {
+    warnings.push(`/v1/revocations 返回 ${revocationResponse.status}（清单未更新，本地验签不受影响）`);
+  }
+
+  // 3) serverTime 推进时间锚（尽力而为，失败不致命）
+  let serverTime: string | undefined;
+  const statusResponse = await fetchText(`${base}/v1/status`);
+  if (statusResponse && statusResponse.status === 200) {
+    try {
+      const parsed = JSON.parse(statusResponse.text) as { serverTime?: unknown };
+      if (typeof parsed.serverTime === "string" && !Number.isNaN(Date.parse(parsed.serverTime))) serverTime = parsed.serverTime;
+    } catch {
+      /* status 坏了不影响 sync 主目标 */
+    }
+  }
+  const next = serverTime ? effectiveNow(effectiveNow(new Date().toISOString(), serverTime), installed?.meta?.lastSeenAt) : now;
+  if (installed?.licenseFile) {
+    touchLastSeen(next);
+    outcome.lastSeenAt = next;
+  } else {
+    warnings.push("未安装 license（MODU_LICENSE_FILE 形态）：serverTime 只校验不落锚");
+  }
+
+  const unreachable = !rotationResponse && !revocationResponse && !statusResponse;
+  if (unreachable) {
+    console.error(`✗ 验签服务不可达：${base}（本地验签不受影响，吊销时效降级到宽限期）`);
+    return 1;
+  }
+
+  if (json) {
+    console.log(JSON.stringify({ ok: true, ...outcome, warnings: outcome.warnings.length > 0 ? outcome.warnings : undefined }, null, 2));
+  } else {
+    console.log(`✓ 已同步 ${base}`);
+    if (outcome.revocation) {
+      console.log(`  吊销清单: ${outcome.revocation.count} 个 serial，有效期至 ${outcome.revocation.expiresAt}${outcome.revocation.stale ? "（已过期，宽限中）" : ""}`);
+    } else {
+      console.log("  吊销清单: 未获取（警告见下）");
+    }
+    if (outcome.rotation) console.log(`  轮换凭证: 新公钥 ${outcome.rotation.newPublicKey}，retireAt ${outcome.rotation.retireAt}`);
+    if (outcome.lastSeenAt) console.log(`  时间锚: ${outcome.lastSeenAt}`);
+    printWarnings(warnings);
+  }
+  return 0;
+}
+
+export async function runLicense(argv: string[]): Promise<number> {
+  const sub = argv[0];
+  if (sub === "install") return runInstall(argv.slice(1));
+  if (sub === "status") return runStatus(argv.slice(1));
+  if (sub === "uninstall") return runUninstall(argv.slice(1));
+  if (sub === "sync") return await runSync(argv.slice(1));
+  if (sub === "verify" || sub === "show") return runCheck(argv.slice(1));
+  console.error(USAGE);
+  return 2;
 }
 
 function runUninstall(argv: string[]): number {
@@ -279,14 +547,4 @@ function runUninstall(argv: string[]): number {
   else if (removed.removed.length === 0) console.log(`· 安装位本来就没有 license（${removed.dir}）`);
   else console.log(`✓ 已删除 ${removed.removed.length} 个文件：${removed.dir}`);
   return 0;
-}
-
-export async function runLicense(argv: string[]): Promise<number> {
-  const sub = argv[0];
-  if (sub === "install") return runInstall(argv.slice(1));
-  if (sub === "status") return runStatus(argv.slice(1));
-  if (sub === "uninstall") return runUninstall(argv.slice(1));
-  if (sub === "verify" || sub === "show") return runCheck(argv.slice(1));
-  console.error(USAGE);
-  return 2;
 }
