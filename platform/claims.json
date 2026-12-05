@@ -3375,6 +3375,19 @@
         "verify:docs"
       ],
       "note": "ApprovalsStorePort 增加 updateInstanceIfPending（乐观锁：pending+current_step 未变）与 runCallback（base 入 outbox 后立即 tick）。Pro 引擎 decide 对齐 base：拒绝→创建人通知+onReject 回调；会签未满→剩余人通知；最后一步通过→创建人通知+onApprove 回调；推进→arm 下一步+通知下一步审批人；CAS 失败→CONFLICT。base 路由 approve/reject 在 MODU_RUNTIME_HOST=pro 时委托 Pro 引擎，错误码映射回 APPROVAL_*。验收：组合二进制 E2E pro 模式 submit/approve/reject 均 200（approved/rejected）、日志显示委托；base 模式正常不委托；Pro 全量 164/164（decide parity 用例覆盖通知与回调）；base 四门禁绿。"
+    },
+    {
+      "id": "L291",
+      "kind": "delivered",
+      "title": "F2-5 withdraw/transfer/add-sign 写委托：CAS + 转交/加签/撤回通知（对齐 base 语义）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:runtime-host",
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "Pro 引擎 withdraw 改为实例 status=cancelled、步骤保持原样（与 base 一致）+ 创建人『审批已撤回』通知；transfer 用 updateInstanceIfPending CAS + 『审批转交』通知；addSign 已存在时幂等成功（base 同语义）+ 『审批加签』通知；错误码映射回 APPROVAL_*（含 APPROVAL_ADDSIGN_INVALID/APPROVAL_TRANSFER_INVALID/APPROVAL_FINISHED/APPROVAL_CONFLICT）。base 路由 withdraw/transfer/add-sign 在 MODU_RUNTIME_HOST=pro 时委托 Pro 引擎。验收：组合二进制 E2E pro 模式 transfer→pending、新审批人 approve→approved、withdraw→cancelled、add-sign→200 且加签人 approve→approved、日志显示委托；base 模式 withdraw cancelled 不委托；Pro 全量 166/166；base 四门禁绿。"
     }
   ]
 }

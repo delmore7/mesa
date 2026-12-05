@@ -26,10 +26,50 @@ import { AnalyticsError, loadProjectModels, type CommandService } from "./logicS
 import { createApprovalsStorePort } from "./approvalsPort.ts";
 import { currentRuntimeHost } from "./runtimeHost.ts";
 
+/**
+ * F2-5 withdraw/transfer/add-sign 委托的公共路径（宿主存在时返回结果，否则 undefined 走旧引擎）。
+ * 错误码映射回 base 的 APPROVAL_* 家族，响应仍是 {ok,status}。
+ */
+async function delegateApprovalAction(
+  service: CommandService,
+  actor: string,
+  action: "withdraw" | "transfer" | "addSign",
+  input: { id: string; to?: string },
+) {
+  const host = currentRuntimeHost();
+  if (!host?.approvals) return undefined;
+  const projectDir = service.projectDir ?? process.cwd();
+  const appId = path.basename(projectDir);
+  const port = createApprovalsStorePort(service, appId);
+  const context = { projectDir, appId, actor, allow: (permission: string) => service.authorizer.allow(permission, actor), logger: console };
+  const delegated =
+    action === "withdraw"
+      ? await host.approvals.withdraw(port, context, { id: input.id })
+      : action === "transfer"
+        ? await host.approvals.transfer(port, context, { id: input.id, to: input.to ?? "" })
+        : await host.approvals.addSign(port, context, { id: input.id, to: input.to ?? "" });
+  if (!delegatedActionsLogged) {
+    delegatedActionsLogged = true;
+    console.log("[modu-server] 审批操作已委托 Pro 引擎（withdraw/transfer/add-sign）");
+  }
+  if (delegated.ok) return { ok: true, status: delegated.instance.status };
+  const codes: Record<string, string> = {
+    NOT_APPROVER: "APPROVAL_FORBIDDEN",
+    NOT_REQUESTER: "APPROVAL_FORBIDDEN",
+    INSTANCE_NOT_FOUND: "APPROVAL_INSTANCE_NOT_FOUND",
+    INSTANCE_TERMINAL: "APPROVAL_FINISHED",
+    CONFLICT: "APPROVAL_CONFLICT",
+    TARGET_SELF: "APPROVAL_TRANSFER_INVALID",
+    TARGET_REQUIRED: action === "addSign" ? "APPROVAL_ADDSIGN_INVALID" : "APPROVAL_TRANSFER_INVALID",
+  };
+  return { ok: false, error: { code: codes[delegated.error] ?? `APPROVAL_${delegated.error}`, message: delegated.error } };
+}
+
 /** F2-5：只读委托的启动日志只打一次（排障用，不刷屏）。 */
 let delegatedListLogged = false;
 let delegatedSubmitLogged = false;
 let delegatedDecideLogged = false;
+let delegatedActionsLogged = false;
 import { WfNativeError } from "./wfNative.ts";
 import type { AppHandle } from "./apps.ts";
 
@@ -331,7 +371,9 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "加签需要认证" } });
-    const result = await service.addApprovalSigner(actor, request.params.id, String(request.body?.to ?? ""));
+    const result =
+      (await delegateApprovalAction(service, actor, "addSign", { id: request.params.id, to: String(request.body?.to ?? "") }))
+      ?? (await service.addApprovalSigner(actor, request.params.id, String(request.body?.to ?? "")));
     return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
   });
 
@@ -341,7 +383,9 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "转交审批需要认证" } });
-    const result = await service.transferApproval(actor, request.params.id, String(request.body?.to ?? ""));
+    const result =
+      (await delegateApprovalAction(service, actor, "transfer", { id: request.params.id, to: String(request.body?.to ?? "") }))
+      ?? (await service.transferApproval(actor, request.params.id, String(request.body?.to ?? "")));
     return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
   });
 
@@ -351,7 +395,9 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "撤回审批需要认证" } });
-    const result = await service.withdrawApproval(actor, request.params.id);
+    const result =
+      (await delegateApprovalAction(service, actor, "withdraw", { id: request.params.id }))
+      ?? (await service.withdrawApproval(actor, request.params.id));
     return reply.code(result.ok ? 200 : result.error?.code === "APPROVAL_FORBIDDEN" ? 403 : 400).send(result);
   });
 

@@ -113,7 +113,7 @@ export interface ApprovalInstanceRecord {
   resourceId?: string;
   /** 发起时自报 payload（base 现有表 payload） */
   payload?: unknown;
-  status: "pending" | "approved" | "rejected" | "withdrawn";
+  status: "pending" | "approved" | "rejected" | "cancelled";
   steps: ApprovalStepState[];
   createdBy: string;
   createdAt: string;

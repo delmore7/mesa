@@ -83,6 +83,9 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-5 withdraw/transfer/add-sign 写委托 v1**：三者在 `MODU_RUNTIME_HOST=pro` 时也由
+Pro 引擎执行（CAS + 撤回/转交/加签通知，已加签幂等成功）；approve/reject/submit 已先行委托。
+
 **2026-12-05 · F2-5 decide 写委托 v1**：`MODU_RUNTIME_HOST=pro` 时 approve/reject 由 Pro 引擎执行
 （乐观锁 CAS + 创建人/下一步/会签通知 + `onApprove/onReject` 回调经 outbox）；submit 已先行委托，
 withdraw/transfer/add-sign 仍走 base。
