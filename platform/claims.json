@@ -3300,6 +3300,18 @@
         "verify:docs"
       ],
       "note": "RuntimeHost 增加 schema.migrations（namespace/version/sql），rtSchema 的 migrateRtSchema 在 base 迁移之后按命名空间执行、版本记在 modu_rt.modu_rt_meta 的 schema_version:<ns>，每版一个事务、只能追加；形状非法 fail-closed。Pro 的 runtime host 声明 pro_approvals v1（审批实例表 + 索引），为 F2-5 引擎提供表基座；base 仍是 rt 迁移唯一 owner，Pro 不建库不跑迁移器。新增 verify:runtime-host 门禁：PGlite 临时库验证 base 先跑、命名空间表/版本键、v2 增量、二次幂等、非法命名空间拒绝。验收：verify:runtime-host 6/6；组合二进制 serve 日志出现「运行时宿主 schema 迁移：pro_approvals@1」。"
+    },
+    {
+      "id": "L285",
+      "kind": "delivered",
+      "title": "F2-5 契约冻结：RuntimeContext（actor/tenant/权限）+ 审批存储/审计端口",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "runtimeHost 增加 RuntimeContext（projectDir/appId/actor/tenantId/allow()/entitlements/logger）与审批端口：ApprovalsStorePort（transaction/getDefinition/resolveAudience/evaluateCondition/list|get|insert|updateInstance/appendAudit）、ApprovalsRuntime（list/submit/decide v1）。所有权：base 判权限/租户、提供存储/事务/审计/角色组织解析/MBEL；Pro 只实现状态机。Pro 侧引擎 v1 与设计评审见 mesa-pro docs/approvals-runtime.md（6/6 单测）。接线与删除 base 旧引擎仍按 RT-3 顺序、删除需 trigger。验收：modu-server typecheck / verify:server 26 / verify:docs 全绿。"
     }
   ]
 }

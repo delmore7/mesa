@@ -9,6 +9,8 @@
  * 「Pro 连接器独立进程 + rest facade」收敛成同一进程里的一个 handler。
  * 能力式增量：后续 cockpit 路由 / approval engine 各加一个可选成员，不推倒重来。
  */
+import type { ApprovalDef, ApprovalStepDef, ApprovalStepState } from "@modu/core/logic/approvals.ts";
+
 export const RUNTIME_HOST_API = 1;
 
 export type RuntimeHostMode = "base" | "pro";
@@ -75,10 +77,96 @@ export interface RuntimeHostSchema {
   migrations: RuntimeSchemaMigration[];
 }
 
+/**
+ * 运行时上下文（F2-5）：**base 判权限/租户，宿主只消费**。
+ *
+ * 为什么不让宿主自己读 iam/租户：权限判定的唯一路线在 base（铁律 7）；宿主拿到的
+ * `allow()` 是已经绑定 actor/tenant 的判定入口，不是策略引擎。`entitlements` 是 Pro 自己
+ * 翻译的 license 授权（base 不解释），宿主自用。
+ */
+export interface RuntimeLogger {
+  info(message: string, detail?: unknown): void;
+  warn(message: string, detail?: unknown): void;
+  error(message: string, detail?: unknown): void;
+}
+
+export interface RuntimeContext {
+  projectDir: string;
+  appId: string;
+  actor: string;
+  tenantId?: string;
+  /** base 的权限判定入口（已绑定 actor/tenant/app）；宿主不自己判权限 */
+  allow(permission: string): Promise<boolean>;
+  /** Pro 侧 license 授权（base 不解释） */
+  entitlements?: unknown;
+  logger: RuntimeLogger;
+}
+
+/** 审批实例（宿主 schema `pro_approvals` 的行形状；base 只做存储端口）。 */
+export interface ApprovalInstanceRecord {
+  id: string;
+  appId: string;
+  definitionId: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  steps: ApprovalStepState[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApprovalAuditEntry {
+  appId: string;
+  instanceId: string;
+  action: string;
+  actor: string;
+  at: string;
+  detail?: Record<string, unknown>;
+}
+
+/**
+ * 审批存储端口（base 实现，Pro 引擎消费）。
+ *
+ * 所有写都在 `transaction` 内完成（单写者/审计同事务）；`tx` 与 store 同形，由适配器
+ * 绑定到同一事务。`resolveAudience`/`evaluateCondition` 留在 base：角色/组织解析与 MBEL
+ * 求值是平台能力，不能由宿主重写。
+ */
+export interface ApprovalsStorePort {
+  transaction<T>(fn: (tx: ApprovalsStorePort) => Promise<T>): Promise<T>;
+  getDefinition(definitionId: string): Promise<ApprovalDef | undefined>;
+  resolveAudience(step: ApprovalStepDef): Promise<string[]>;
+  evaluateCondition(expression: string, payload: unknown): Promise<boolean>;
+  listInstances(filter: { appId: string; status?: string; limit?: number }): Promise<ApprovalInstanceRecord[]>;
+  getInstance(id: string): Promise<ApprovalInstanceRecord | undefined>;
+  insertInstance(record: ApprovalInstanceRecord): Promise<void>;
+  updateInstance(id: string, patch: Partial<ApprovalInstanceRecord>): Promise<boolean>;
+  appendAudit(entry: ApprovalAuditEntry): Promise<void>;
+}
+
+/**
+ * 审批引擎（Pro 实现，base 在 RT-3 pilot 里委托）。
+ *
+ * v1 只收 list/submit/decide；withdraw/transfer/add-sign/delegations 与超时动作按
+ * RT-3 顺序追加（见 mesa-pro docs/approvals-runtime.md 的接口冻结表）。
+ */
+export interface ApprovalsRuntime {
+  list(store: ApprovalsStorePort, context: RuntimeContext, query?: { status?: string; limit?: number }): Promise<ApprovalInstanceRecord[]>;
+  submit(
+    store: ApprovalsStorePort,
+    context: RuntimeContext,
+    input: { definitionId: string; payload?: unknown },
+  ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+  decide(
+    store: ApprovalsStorePort,
+    context: RuntimeContext,
+    input: { id: string; decision: "approve" | "reject"; comment?: string },
+  ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+}
+
 export interface RuntimeHost {
   api: number;
   datasource?: DatasourceRuntime;
   schema?: RuntimeHostSchema;
+  approvals?: ApprovalsRuntime;
 }
 
 /** 校验宿主 schema 贡献的形状（与 base 迁移同一 fail-closed 纪律）。 */

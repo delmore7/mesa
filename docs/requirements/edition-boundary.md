@@ -83,6 +83,11 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-5 契约冻结（RuntimeContext + 端口）**：`runtimeHost.ts` 定义
+`RuntimeContext`（actor/tenant/`allow()`）与审批端口（存储/事务/审计/角色组织解析/MBEL）；
+base 仍是权限与存储 owner，Pro 只实现状态机。Pro 引擎 v1（list/submit/decide）见
+`mesa-pro/docs/approvals-runtime.md`；接线与删除 base 旧引擎按 RT-3 顺序，删除需 trigger。
+
 **2026-12-05 · F2-5 foundation（宿主 rt schema）**：`RuntimeHost.schema.migrations` 声明
 命名空间化、追加式版本；base 的 `migrateRtSchema` 在自身迁移之后执行并记 `schema_version:<ns>`。
 Pro 声明 `pro_approvals` v1（审批实例表），为引擎提供表基座——base 仍是 rt 迁移唯一 owner。
