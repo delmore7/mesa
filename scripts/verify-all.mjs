@@ -118,6 +118,7 @@ const SEQ = [
   "verify:observability",
   "verify:release",
   "verify:audit-sink",
+  "verify:runtime-host",
 ];
 
 /*

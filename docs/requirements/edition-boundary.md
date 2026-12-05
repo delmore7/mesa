@@ -83,6 +83,10 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-5 foundation（宿主 rt schema）**：`RuntimeHost.schema.migrations` 声明
+命名空间化、追加式版本；base 的 `migrateRtSchema` 在自身迁移之后执行并记 `schema_version:<ns>`。
+Pro 声明 `pro_approvals` v1（审批实例表），为引擎提供表基座——base 仍是 rt 迁移唯一 owner。
+
 **2026-12-05 · F2-2 v1（cockpit 进程内）**：`api.ts` 导出 `createCockpitHandler`，Pro 的
 `mesa-cockpit` 在同一进程里挂 base 的 cockpit 数据 handler（loopback origin/actor 规则不变），
 不再起 sidecar 子进程；数据装配仍在 base，端点迁移仍 defer。

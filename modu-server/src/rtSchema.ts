@@ -12,6 +12,7 @@
  * `RT_MIGRATIONS`（create table if not exists + insert select from public 旧表），不改历史版本。
  */
 import type { SqlDatabase } from "./store.ts";
+import { currentRuntimeHost, validateRuntimeSchemaMigrations, type RuntimeSchemaMigration } from "./runtimeHost.ts";
 
 /**
  * 运行态段版本化迁移（追加式；B1 搬移批次逐表入列，禁止修改历史条目）。
@@ -195,6 +196,51 @@ async function readVersion(db: SqlDatabase): Promise<number> {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+async function readMetaValue(db: SqlDatabase, key: string): Promise<string | undefined> {
+  const result = await db.query<{ value: string }>("select value from modu_rt.modu_rt_meta where key = $1", [key]);
+  return result.rows[0]?.value;
+}
+
+/**
+ * F2-5 foundation：执行宿主声明的 rt schema 贡献（命名空间 + 追加式版本）。
+ *
+ * 与 base 迁移同一纪律：每版一个事务、只能追加、版本记在 `schema_version:<namespace>`；
+ * 形状非法直接抛（fail-closed，坏迁移不能让服务带着半套表起来）。返回本次应用的
+ * `<namespace>@<version>` 列表（诊断用）。
+ */
+async function migrateHostSchemas(db: SqlDatabase, migrations: RuntimeSchemaMigration[]): Promise<string[]> {
+  const problems = validateRuntimeSchemaMigrations(migrations);
+  if (problems.length > 0) throw new Error(`运行时宿主 schema 贡献非法：${problems.join("；")}`);
+  const byNamespace = new Map<string, RuntimeSchemaMigration[]>();
+  for (const migration of migrations) {
+    const list = byNamespace.get(migration.namespace) ?? [];
+    list.push(migration);
+    byNamespace.set(migration.namespace, list);
+  }
+  const applied: string[] = [];
+  for (const [namespace, list] of byNamespace) {
+    const key = `schema_version:${namespace}`;
+    const parsed = Number.parseInt((await readMetaValue(db, key)) ?? "", 10);
+    let current = Number.isFinite(parsed) ? parsed : 0;
+    for (const migration of [...list].sort((a, b) => a.version - b.version)) {
+      if (migration.version <= current) continue;
+      await db.transaction(async (tx) => {
+        for (const statement of splitStatements(migration.sql)) {
+          await tx.query(statement);
+        }
+        await tx.query(
+          `insert into modu_rt.modu_rt_meta (key, value, updated_at) values ($1, $2, now())
+           on conflict (key) do update set value = excluded.value, updated_at = now()`,
+          [key, String(migration.version)],
+        );
+      });
+      current = migration.version;
+      applied.push(`${namespace}@${migration.version}`);
+    }
+  }
+  return applied;
+}
+
 /** 建段 + 增量执行未应用版本。返回本次实际跑过的版本号（已是最新则空数组）。 */
 export async function migrateRtSchema(db: SqlDatabase): Promise<number[]> {
   await db.query("create schema if not exists modu_rt");
@@ -220,6 +266,11 @@ export async function migrateRtSchema(db: SqlDatabase): Promise<number[]> {
       );
     });
     applied.push(migration.version);
+  }
+  const host = currentRuntimeHost();
+  if (host?.schema?.migrations?.length) {
+    const hostApplied = await migrateHostSchemas(db, host.schema.migrations);
+    if (hostApplied.length > 0) console.log(`[modu-server] 运行时宿主 schema 迁移：${hostApplied.join("、")}`);
   }
   return applied;
 }

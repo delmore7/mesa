@@ -54,9 +54,57 @@ export interface DatasourceRuntime {
   request(request: RuntimeHostRequest): Promise<RuntimeHostResponse>;
 }
 
+/**
+ * 运行时宿主自带的 **rt schema 贡献**（F2-5 foundation）。
+ *
+ * base 的 rt 迁移器是唯一 owner（A3）：宿主不直接建表，而是声明「命名空间 + 追加式版本」，
+ * 由 `migrateRtSchema` 在 base 迁移之后按命名空间执行，并把版本记在
+ * `modu_rt.modu_rt_meta` 的 `schema_version:<namespace>` 键下。命名空间隔离保证
+ * 「Pro 的审批表」与 base 的 rt 版本线互不覆盖；每个版本一个事务，只能追加。
+ */
+export interface RuntimeSchemaMigration {
+  /** 命名空间：`^[a-z][a-z0-9_]*$`（例如 `pro_approvals`） */
+  namespace: string;
+  /** 正整数，命名空间内单调递增 */
+  version: number;
+  /** 可含多条语句（按 `;` + 换行切分，与 base 迁移同一纪律） */
+  sql: string;
+}
+
+export interface RuntimeHostSchema {
+  migrations: RuntimeSchemaMigration[];
+}
+
 export interface RuntimeHost {
   api: number;
   datasource?: DatasourceRuntime;
+  schema?: RuntimeHostSchema;
+}
+
+/** 校验宿主 schema 贡献的形状（与 base 迁移同一 fail-closed 纪律）。 */
+export function validateRuntimeSchemaMigrations(migrations: unknown): string[] {
+  const problems: string[] = [];
+  if (!Array.isArray(migrations)) return ["migrations 必须是数组"];
+  const seen = new Set<string>();
+  for (const item of migrations) {
+    const migration = item as Partial<RuntimeSchemaMigration>;
+    if (typeof migration?.namespace !== "string" || !/^[a-z][a-z0-9_]*$/.test(migration.namespace)) {
+      problems.push(`namespace 非法：${String(migration?.namespace)}`);
+      continue;
+    }
+    if (!Number.isInteger(migration.version) || (migration.version as number) < 1) {
+      problems.push(`${migration.namespace}: version 必须是正整数`);
+      continue;
+    }
+    if (typeof migration.sql !== "string" || migration.sql.trim() === "") {
+      problems.push(`${migration.namespace}@${migration.version}: sql 必填`);
+      continue;
+    }
+    const key = `${migration.namespace}@${migration.version}`;
+    if (seen.has(key)) problems.push(`重复的迁移：${key}`);
+    seen.add(key);
+  }
+  return problems;
 }
 
 let hostOverride: RuntimeHost | undefined;

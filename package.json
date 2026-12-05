@@ -149,7 +149,8 @@
     "workflow:test": "npm test --prefix workflow-server && npm test --prefix workflow-workbench",
     "workflow:migrate": "npm run db:migrate --prefix workflow-server",
     "verify:workflow": "node --no-warnings scripts/verify-workflow.mjs",
-    "verify:workflow-native": "node scripts/verify-workflow-native.mjs"
+    "verify:workflow-native": "node scripts/verify-workflow-native.mjs",
+    "verify:runtime-host": "node --no-warnings scripts/verify-runtime-host.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

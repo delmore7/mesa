@@ -3287,6 +3287,19 @@
         "verify:docs"
       ],
       "note": "api.ts 增加 createCockpitHandler 导出：Pro 的 mesa-cockpit 在同一进程里挂 base 的 cockpit 数据 handler（loopback origin/actor 规则原样保留），不再 spawn `modu cockpit --api-only` sidecar；只有 base 无进程内入口时才回退旧子进程路径。Pro UI 仍只做展示，数据装配仍在 base（数据端点迁移仍 defer）。验收：Pro cockpit-ui 单测 2/2（含 handler 模式）；组合二进制 mesa-cockpit E2E：/health 200、/api/cockpit/project 200 返回 snapshot、无子进程；base tsc/verify:server/verify:docs 绿。"
+    },
+    {
+      "id": "L284",
+      "kind": "delivered",
+      "title": "F2-5 foundation：宿主 rt schema 贡献（命名空间迁移 + 形状校验 + 门禁）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:runtime-host",
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "RuntimeHost 增加 schema.migrations（namespace/version/sql），rtSchema 的 migrateRtSchema 在 base 迁移之后按命名空间执行、版本记在 modu_rt.modu_rt_meta 的 schema_version:<ns>，每版一个事务、只能追加；形状非法 fail-closed。Pro 的 runtime host 声明 pro_approvals v1（审批实例表 + 索引），为 F2-5 引擎提供表基座；base 仍是 rt 迁移唯一 owner，Pro 不建库不跑迁移器。新增 verify:runtime-host 门禁：PGlite 临时库验证 base 先跑、命名空间表/版本键、v2 增量、二次幂等、非法命名空间拒绝。验收：verify:runtime-host 6/6；组合二进制 serve 日志出现「运行时宿主 schema 迁移：pro_approvals@1」。"
     }
   ]
 }
