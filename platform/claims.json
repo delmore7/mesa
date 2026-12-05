@@ -3275,6 +3275,18 @@
         "verify:docs"
       ],
       "note": "base 新增 runtimeHost.ts（结构对齐、无共享代码）：datasource 传输可被进程内宿主接管，dataProxy 仍在宿主之前执行权限/数据范围/字段策略/审计，宿主只替换最后一段 HTTP 转发（forward）。双跑开关 MODU_RUNTIME_HOST=base|pro，缺省 base = 旧行为；pro 模式下 connector 引用由宿主按 .modu/connectors/<id>.json 解析，未接管给可操作 403 而不是误导性的「缺少 baseUrl」。api.ts 增加 setRuntimeHostOverride。Pro 侧 runtime/index.mjs 注入；csv 首个进程内实现（裸数组 + Content-Range，与 dataProxy 上游口径一致），其余 kind 仍走旧路径。验收：Pro runtime-datasource 单测 3/3；组合二进制 E2E：pro 模式 /api/data/books/books 返回 3 行且无子进程，base 模式回退 404；base tsc/verify:server/verify:runtime/verify:docs 绿。"
+    },
+    {
+      "id": "L283",
+      "kind": "delivered",
+      "title": "F2-2 v1：cockpit handler 进程内暴露（删除 sidecar 子进程，安全模型不变）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "api.ts 增加 createCockpitHandler 导出：Pro 的 mesa-cockpit 在同一进程里挂 base 的 cockpit 数据 handler（loopback origin/actor 规则原样保留），不再 spawn `modu cockpit --api-only` sidecar；只有 base 无进程内入口时才回退旧子进程路径。Pro UI 仍只做展示，数据装配仍在 base（数据端点迁移仍 defer）。验收：Pro cockpit-ui 单测 2/2（含 handler 模式）；组合二进制 mesa-cockpit E2E：/health 200、/api/cockpit/project 200 返回 snapshot、无子进程；base tsc/verify:server/verify:docs 绿。"
     }
   ]
 }

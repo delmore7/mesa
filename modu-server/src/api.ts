@@ -9,3 +9,4 @@ export { runCli } from "./run.ts";
 export { setExtensionHostOverride, type ExtensionHost, type ExtensionHostFactory } from "./extensionHost.ts";
 export { RUNTIME_HOST_API, currentRuntimeHostMode, setRuntimeHostOverride, type RuntimeHost } from "./runtimeHost.ts";
 export { cliVersion } from "./version.ts";
+export { createCockpitHandler, type CockpitHandlerOptions } from "./cockpitServer.ts";
