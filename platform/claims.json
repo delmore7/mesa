@@ -3312,6 +3312,18 @@
         "verify:docs"
       ],
       "note": "runtimeHost 增加 RuntimeContext（projectDir/appId/actor/tenantId/allow()/entitlements/logger）与审批端口：ApprovalsStorePort（transaction/getDefinition/resolveAudience/evaluateCondition/list|get|insert|updateInstance/appendAudit）、ApprovalsRuntime（list/submit/decide v1）。所有权：base 判权限/租户、提供存储/事务/审计/角色组织解析/MBEL；Pro 只实现状态机。Pro 侧引擎 v1 与设计评审见 mesa-pro docs/approvals-runtime.md（6/6 单测）。接线与删除 base 旧引擎仍按 RT-3 顺序、删除需 trigger。验收：modu-server typecheck / verify:server 26 / verify:docs 全绿。"
+    },
+    {
+      "id": "L286",
+      "kind": "delivered",
+      "title": "F2-5 引擎 v1.1 端口：代理投票 + withdraw/transfer/add-sign/delegations",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "ApprovalsStorePort 增加 activeDelegation/listDelegations（base 读 .modu/delegations.json）；ApprovalsRuntime 增加 withdraw/transfer/addSign/delegations，decide 支持代理投票（票记 from、decidedBy 记实际操作人、delegatedFrom 记录来源）。Pro 引擎 v1.1 单测 runtime-approvals 10/10（含代理票、转交后旧人不可投、加签去重、撤回仅提交人）。验收：modu-server typecheck / verify:server 26 / verify:docs 绿。"
     }
   ]
 }

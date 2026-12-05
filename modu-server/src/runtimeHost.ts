@@ -114,6 +114,13 @@ export interface ApprovalInstanceRecord {
   updatedAt: string;
 }
 
+export interface ApprovalDelegation {
+  from: string;
+  to: string;
+  startAt?: string;
+  endAt?: string;
+}
+
 export interface ApprovalAuditEntry {
   appId: string;
   instanceId: string;
@@ -135,6 +142,10 @@ export interface ApprovalsStorePort {
   getDefinition(definitionId: string): Promise<ApprovalDef | undefined>;
   resolveAudience(step: ApprovalStepDef): Promise<string[]>;
   evaluateCondition(expression: string, payload: unknown): Promise<boolean>;
+  /** 当前生效的代理（base 读 `.modu/delegations.json`；缺省无） */
+  activeDelegation(actor: string): Promise<ApprovalDelegation | undefined>;
+  /** 与 actor 相关的代理（from 或 to） */
+  listDelegations(actor: string): Promise<ApprovalDelegation[]>;
   listInstances(filter: { appId: string; status?: string; limit?: number }): Promise<ApprovalInstanceRecord[]>;
   getInstance(id: string): Promise<ApprovalInstanceRecord | undefined>;
   insertInstance(record: ApprovalInstanceRecord): Promise<void>;
@@ -160,6 +171,22 @@ export interface ApprovalsRuntime {
     context: RuntimeContext,
     input: { id: string; decision: "approve" | "reject"; comment?: string },
   ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+  withdraw(
+    store: ApprovalsStorePort,
+    context: RuntimeContext,
+    input: { id: string; reason?: string },
+  ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+  transfer(
+    store: ApprovalsStorePort,
+    context: RuntimeContext,
+    input: { id: string; to: string },
+  ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+  addSign(
+    store: ApprovalsStorePort,
+    context: RuntimeContext,
+    input: { id: string; to: string },
+  ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
+  delegations(store: ApprovalsStorePort, context: RuntimeContext): Promise<ApprovalDelegation[]>;
 }
 
 export interface RuntimeHost {
