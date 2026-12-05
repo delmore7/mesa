@@ -3336,6 +3336,19 @@
         "verify:docs"
       ],
       "note": "base 新增 approvalsPort.ts（只读实现：定义/审批人/MBEL/代理走 CommandService 公开投影，实例读现有 modu_approval_instance）+ routes 的 GET /api/approvals 在 MODU_RUNTIME_HOST=pro 且宿主有 approvals 时委托 Pro 引擎判定可见性，再按可见 id 返回 base 原行（响应形状不变）。写委托（submit/decide）仍关着，等真事务端口。Pro 引擎 list 可见性对齐 base 口径（提交人 or 当前步待我投 + 代理），runtime-approvals 10/10。验收：组合二进制 E2E pro 模式 submit 200、requester/manager 各见 1、stranger 0、日志显示委托；base 模式列表正常且不委托。"
+    },
+    {
+      "id": "L288",
+      "kind": "delivered",
+      "title": "F2-5 写基座：审批实例行存储（真事务/可回滚）+ 审计映射 + 真库门禁",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:runtime-host",
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "ApprovalInstanceRecord 增加 title/resourceId/payload；approvalsPort 增加 createApprovalInstanceStore(db)（insert/get/list/update 到 base 现有 modu_approval_instance，db 可为事务句柄），端口 transaction 用 service.db.transaction 绑定 tx 端口，appendAudit 映射 CommandService.recordApprovalAudit。verify:runtime-host 扩到 10/10：真库 insert/get/list/update + 事务内写抛错后不落库。写委托路由仍关（等 base 侧产品行为对账：去重/resourceStateWhen/通知/回调+outbox）。验收：modu-server typecheck、verify:runtime-host 10/10、verify:server、verify:docs、verify:trace 绿；Pro 引擎 11/11、全量 163/163。"
     }
   ]
 }

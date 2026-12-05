@@ -2129,6 +2129,11 @@ export class CommandService {
    * F2-5 宿主端口用的公开投影：角色/组织解析、MBEL 条件、代理查询。
    * 借同一个私有实现，不复制规则（宿主的引擎只做状态机）。
    */
+  /** F2-5 宿主端口用：审批审计（借 base 的 auditApproval，动作名映射到 approval.*）。 */
+  async recordApprovalAudit(entry: { appId: string; instanceId: string; action: string; actor: string; at: string; detail?: Record<string, unknown> }): Promise<void> {
+    await this.auditApproval(`approval.${entry.action}`, entry.actor, "ok", { instanceId: entry.instanceId, ...(entry.detail ?? {}) });
+  }
+
   approvalAudience(step: { approver?: string; role?: string; orgId?: string; approvers?: string[] }): string[] {
     return this.resolveApprovers(step);
   }

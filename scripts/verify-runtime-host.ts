@@ -8,7 +8,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { openRawDb } from "../modu-server/src/store.ts";
+import { openRawDb, openServerDb } from "../modu-server/src/store.ts";
+import { createApprovalInstanceStore } from "../modu-server/src/approvalsPort.ts";
 import { migrateRtSchema } from "../modu-server/src/rtSchema.ts";
 import { setRuntimeHostOverride } from "../modu-server/src/runtimeHost.ts";
 
@@ -71,8 +72,52 @@ try {
 } finally {
   setRuntimeHostOverride(undefined);
   await db.close();
-  rmSync(dir, { recursive: true, force: true });
 }
+
+// 审批实例行存储（F2-5 写委托基座）：真库上验 insert/get/list/update + 事务回滚。
+{
+  const serverDir = path.join(dir, "server");
+  const serverDb = await openServerDb({ dataDir: serverDir });
+  try {
+    const store = createApprovalInstanceStore(serverDb);
+    const record = {
+      id: "apv-test-1",
+      appId: "",
+      definitionId: "po",
+      title: "PO",
+      status: "pending" as const,
+      steps: [{ title: "mgr", approver: "u-1", status: "pending" as const }],
+      createdBy: "u-0",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      currentStep: 0,
+    };
+    await store.insert(record);
+    const fetched = await store.get("apv-test-1");
+    check("审批实例 insert/get", fetched?.definitionId === "po" && fetched?.createdBy === "u-0", fetched);
+    const updated = await store.update("apv-test-1", { status: "approved", steps: record.steps, currentStep: 0 });
+    const after = await store.get("apv-test-1");
+    check("审批实例 update", updated && after?.status === "approved", after?.status);
+    const listed = await store.list(10);
+    check("审批实例 list", listed.some((row) => row.id === "apv-test-1"));
+
+    let rolledBack = false;
+    try {
+      await serverDb.transaction(async (tx) => {
+        await createApprovalInstanceStore(tx).insert({ ...record, id: "apv-test-rollback" });
+        throw new Error("rollback");
+      });
+    } catch {
+      rolledBack = true;
+    }
+    const rollbackRow = await store.get("apv-test-rollback");
+    check("审批实例写可回滚（事务内写不落库）", rolledBack && rollbackRow === undefined);
+  } finally {
+    await serverDb.close();
+  }
+}
+
+rmSync(dir, { recursive: true, force: true });
 
 console.log(`\n${failed === 0 ? "✓" : "✗"} 运行时宿主 schema 贡献：${passed} 通过 / ${failed} 失败`);
 process.exit(failed === 0 ? 0 : 1);

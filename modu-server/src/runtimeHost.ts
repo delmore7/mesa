@@ -107,6 +107,12 @@ export interface ApprovalInstanceRecord {
   id: string;
   appId: string;
   definitionId: string;
+  /** 列表展示用标题（base 现有表 columns title；缺省回退 definitionId） */
+  title?: string;
+  /** 业务对象 id（base 现有表的 resource_id；去重/回调用） */
+  resourceId?: string;
+  /** 发起时自报 payload（base 现有表 payload） */
+  payload?: unknown;
   status: "pending" | "approved" | "rejected" | "withdrawn";
   steps: ApprovalStepState[];
   createdBy: string;
@@ -166,7 +172,7 @@ export interface ApprovalsRuntime {
   submit(
     store: ApprovalsStorePort,
     context: RuntimeContext,
-    input: { definitionId: string; payload?: unknown },
+    input: { definitionId: string; payload?: unknown; resourceId?: string },
   ): Promise<{ ok: true; instance: ApprovalInstanceRecord } | { ok: false; error: string }>;
   decide(
     store: ApprovalsStorePort,

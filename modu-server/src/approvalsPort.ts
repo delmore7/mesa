@@ -7,7 +7,8 @@
  * 下一批接真事务后再开；当前只在 `MODU_RUNTIME_HOST=pro` 下委托 **列表**。
  */
 import type { CommandService } from "./logicService.ts";
-import type { ApprovalInstanceRecord, ApprovalsStorePort } from "./runtimeHost.ts";
+import type { SqlDatabase } from "./store.ts";
+import type { ApprovalAuditEntry, ApprovalInstanceRecord, ApprovalsStorePort } from "./runtimeHost.ts";
 
 function parseSteps(raw: unknown): ApprovalInstanceRecord["steps"] {
   if (Array.isArray(raw)) return raw as ApprovalInstanceRecord["steps"];
@@ -22,41 +23,93 @@ function parseSteps(raw: unknown): ApprovalInstanceRecord["steps"] {
   return [];
 }
 
-export function createApprovalsStorePort(service: CommandService, appId: string): ApprovalsStorePort {
-  const map = (row: Record<string, unknown>): ApprovalInstanceRecord => ({
-    id: String(row.id),
-    appId,
-    definitionId: String(row.approval_id ?? ""),
-    status: String(row.status ?? "pending") as ApprovalInstanceRecord["status"],
-    steps: parseSteps(row.steps),
-    createdBy: String(row.created_by ?? ""),
-    createdAt: String(row.created_at ?? ""),
-    updatedAt: String(row.updated_at ?? row.created_at ?? ""),
-    currentStep: Number(row.current_step ?? 0),
-  });
+/**
+ * 实例行存储（raw SQL，`db` 可以是事务句柄）：双跑共用 base 现有 `modu_approval_instance`，
+ * Pro 引擎不另建表。写委托接路由前先由 verify:runtime-host 在真库上验过。
+ */
+export function createApprovalInstanceStore(db: SqlDatabase) {
+  return {
+    async insert(record: ApprovalInstanceRecord): Promise<void> {
+      await db.query(
+        `insert into modu_approval_instance (id, approval_id, title, resource, resource_id, steps, payload, created_by)
+         values ($1, $2, $3, null, $4, $5::jsonb, $6::jsonb, $7)`,
+        [
+          record.id,
+          record.definitionId,
+          record.title ?? record.definitionId,
+          record.resourceId ?? null,
+          JSON.stringify(record.steps ?? []),
+          JSON.stringify(record.payload ?? null),
+          record.createdBy,
+        ],
+      );
+    },
+    async get(id: string): Promise<ApprovalInstanceRecord | undefined> {
+      const result = await db.query<Record<string, unknown>>("select * from modu_approval_instance where id = $1", [id]);
+      return result.rows[0] ? mapRecord(result.rows[0]) : undefined;
+    },
+    async list(limit = 200): Promise<ApprovalInstanceRecord[]> {
+      const result = await db.query<Record<string, unknown>>(
+        "select * from modu_approval_instance order by created_at desc limit $1",
+        [limit],
+      );
+      return result.rows.map(mapRecord);
+    },
+    async update(id: string, patch: Partial<ApprovalInstanceRecord>): Promise<boolean> {
+      const result = await db.query(
+        `update modu_approval_instance
+         set status = $2, steps = $3::jsonb, current_step = $4, updated_at = now()
+         where id = $1 returning id`,
+        [id, patch.status ?? "pending", JSON.stringify(patch.steps ?? []), patch.currentStep ?? 0],
+      );
+      return result.rows.length > 0;
+    },
+  };
+}
+
+const mapRecord = (row: Record<string, unknown>): ApprovalInstanceRecord => ({
+  id: String(row.id),
+  appId: "",
+  definitionId: String(row.approval_id ?? ""),
+  title: row.title === undefined ? undefined : String(row.title),
+  resourceId: row.resource_id === undefined || row.resource_id === null ? undefined : String(row.resource_id),
+  payload: row.payload,
+  status: String(row.status ?? "pending") as ApprovalInstanceRecord["status"],
+  steps: parseSteps(row.steps),
+  createdBy: String(row.created_by ?? ""),
+  createdAt: String(row.created_at ?? ""),
+  updatedAt: String(row.updated_at ?? row.created_at ?? ""),
+  currentStep: Number(row.current_step ?? 0),
+});
+
+export function createApprovalsStorePort(service: CommandService, appId: string, db: SqlDatabase = service.db, inTransaction = false): ApprovalsStorePort {
+  const instances = createApprovalInstanceStore(db);
   const port: ApprovalsStorePort = {
-    transaction: async (fn) => fn(port),
+    transaction: async (fn) =>
+      inTransaction
+        ? fn(port)
+        : service.db.transaction(async (tx) => fn(createApprovalsStorePort(service, appId, tx, true))),
     getDefinition: async (id) => service.approvals.find((item) => item.id === id),
     resolveAudience: async (step) => service.approvalAudience(step),
     evaluateCondition: async (expression, payload) => service.approvalCondition(expression, payload),
     activeDelegation: async (actor) => service.approvalDelegation(actor),
     listDelegations: async (actor) => service.approvalDelegations(actor),
     listInstances: async ({ status, limit }) => {
-      const rows = await service.store.listApprovals(limit ?? 200);
-      return rows.filter((row) => status === undefined || String(row.status) === status).map(map);
+      const rows = await instances.list(limit ?? 200);
+      return rows
+        .filter((row) => status === undefined || row.status === status)
+        .map((row) => ({ ...row, appId }));
     },
     getInstance: async (id) => {
-      const row = await service.store.getApproval(id);
-      return row ? map(row) : undefined;
+      const row = await instances.get(id);
+      return row ? { ...row, appId } : undefined;
     },
-    insertInstance: async () => {
-      throw new Error("F2-5 写委托尚未接线（v1 只读委托）");
+    insertInstance: async (record) => {
+      await instances.insert({ ...record, appId });
     },
-    updateInstance: async () => {
-      throw new Error("F2-5 写委托尚未接线（v1 只读委托）");
-    },
-    appendAudit: async () => {
-      throw new Error("F2-5 写委托尚未接线（v1 只读委托）");
+    updateInstance: async (id, patch) => instances.update(id, patch),
+    appendAudit: async (entry: ApprovalAuditEntry) => {
+      await service.recordApprovalAudit(entry);
     },
   };
   return port;
