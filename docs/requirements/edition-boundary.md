@@ -83,6 +83,10 @@ Pro 的能力按**插件**授权，不按“客户端有没有这个文件”授
 > 本节的删除清单与 trigger 必须与它同步；两仓不一致时先改文档再动代码。
 Pro 已有操作面/UI/连接器进程，当前没有客户要求 base 物理不包含运行时。
 
+**2026-12-05 · F2-5 列表委托 v1（只读）**：`MODU_RUNTIME_HOST=pro` 时，`GET /api/approvals`
+的可见性判定由 Pro 引擎做（base 适配器读现有表，响应形状不变）；写委托仍关着，等真事务端口。
+双跑 E2E：pro 模式 requester/manager 各见 1、stranger 0；base 模式不委托。
+
 **2026-12-05 · F2-5 引擎 v1.1 端口**：代理投票（`activeDelegation`/`delegatedFrom`）、
 `withdraw` / `transfer` / `add-sign` / `delegations` 的端口已冻结；Pro 引擎对应实现 10/10 单测。
 

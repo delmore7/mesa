@@ -23,6 +23,11 @@ import { asSqlDatabase } from "./projectDb.ts";
 import { buildTableIndex } from "./businessTables.ts";
 import { readProjectAuthTier } from "./projectConfig.ts";
 import { AnalyticsError, loadProjectModels, type CommandService } from "./logicService.ts";
+import { createApprovalsStorePort } from "./approvalsPort.ts";
+import { currentRuntimeHost } from "./runtimeHost.ts";
+
+/** F2-5：只读委托的启动日志只打一次（排障用，不刷屏）。 */
+let delegatedListLogged = false;
 import { WfNativeError } from "./wfNative.ts";
 import type { AppHandle } from "./apps.ts";
 
@@ -155,6 +160,31 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
   ) => {
     const actor = await approvalActor(request, service);
     if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "审批列表需要认证" } });
+    /*
+     * F2-5 委托（v1 只读）：MODU_RUNTIME_HOST=pro 且宿主提供 approvals 时，**可见性判定**
+     * 由 Pro 引擎做；行数据仍从 base 现有表取（双跑共用同一份数据，响应形状不变）。
+     * 写委托（submit/decide）等真事务端口接好再开——读委托不改变任何状态。
+     */
+    const host = currentRuntimeHost();
+    if (host?.approvals) {
+      const projectDir = service.projectDir ?? process.cwd();
+      const appId = path.basename(projectDir);
+      const port = createApprovalsStorePort(service, appId);
+      const visible = await host.approvals.list(port, {
+        projectDir,
+        appId,
+        actor,
+        allow: (permission) => service.authorizer.allow(permission, actor),
+        logger: console,
+      });
+      const ids = new Set(visible.map((item) => item.id));
+      const rows = (await service.store.listApprovals(200)).filter((row) => ids.has(String(row.id)));
+      if (!delegatedListLogged) {
+        delegatedListLogged = true;
+        console.log("[modu-server] 审批列表已委托 Pro 引擎（F2-5 v1 只读委托）");
+      }
+      return reply.send({ ok: true, approvals: rows });
+    }
     return reply.send({ ok: true, approvals: await service.listApprovals(actor) });
   });
   const approvalSubmit = (service: CommandService): any => (async (

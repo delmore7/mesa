@@ -112,6 +112,8 @@ export interface ApprovalInstanceRecord {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** base 现有表用 current_step 指针；Pro 自建实例缺省用 steps 的第一个 pending 步 */
+  currentStep?: number;
 }
 
 export interface ApprovalDelegation {

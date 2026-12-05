@@ -2125,6 +2125,26 @@ export class CommandService {
     return [...new Set(candidates.map((user) => user.id))];
   }
 
+  /**
+   * F2-5 宿主端口用的公开投影：角色/组织解析、MBEL 条件、代理查询。
+   * 借同一个私有实现，不复制规则（宿主的引擎只做状态机）。
+   */
+  approvalAudience(step: { approver?: string; role?: string; orgId?: string; approvers?: string[] }): string[] {
+    return this.resolveApprovers(step);
+  }
+
+  approvalCondition(expression: string, payload: unknown): boolean {
+    return evalMbelSync(expression, { payload }, this.automationFunctions()) === true;
+  }
+
+  approvalDelegation(actor: string): ReturnType<typeof activeDelegationFor> {
+    return activeDelegationFor(this.delegations, actor);
+  }
+
+  approvalDelegations(actor: string): Array<{ from: string; to: string; startAt?: string; endAt?: string }> {
+    return this.delegations.filter((item) => item.from === actor || item.to === actor);
+  }
+
   private armApprovalDeadline(step: ApprovalStepState): void {
     if (step.timeoutHours !== undefined && step.timeoutHours > 0) {
       step.deadlineAt = new Date(Date.now() + step.timeoutHours * 3_600_000).toISOString();

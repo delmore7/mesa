@@ -3324,6 +3324,18 @@
         "verify:docs"
       ],
       "note": "ApprovalsStorePort 增加 activeDelegation/listDelegations（base 读 .modu/delegations.json）；ApprovalsRuntime 增加 withdraw/transfer/addSign/delegations，decide 支持代理投票（票记 from、decidedBy 记实际操作人、delegatedFrom 记录来源）。Pro 引擎 v1.1 单测 runtime-approvals 10/10（含代理票、转交后旧人不可投、加签去重、撤回仅提交人）。验收：modu-server typecheck / verify:server 26 / verify:docs 绿。"
+    },
+    {
+      "id": "L287",
+      "kind": "delivered",
+      "title": "F2-5 v1 只读委托：审批列表的可见性由 Pro 引擎判定（base 表数据/响应形状不变）",
+      "status": "delivered",
+      "source": "docs/requirements/edition-boundary.md#运行时归属决定",
+      "gates": [
+        "verify:server",
+        "verify:docs"
+      ],
+      "note": "base 新增 approvalsPort.ts（只读实现：定义/审批人/MBEL/代理走 CommandService 公开投影，实例读现有 modu_approval_instance）+ routes 的 GET /api/approvals 在 MODU_RUNTIME_HOST=pro 且宿主有 approvals 时委托 Pro 引擎判定可见性，再按可见 id 返回 base 原行（响应形状不变）。写委托（submit/decide）仍关着，等真事务端口。Pro 引擎 list 可见性对齐 base 口径（提交人 or 当前步待我投 + 代理），runtime-approvals 10/10。验收：组合二进制 E2E pro 模式 submit 200、requester/manager 各见 1、stranger 0、日志显示委托；base 模式列表正常且不委托。"
     }
   ]
 }
