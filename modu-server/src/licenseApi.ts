@@ -47,7 +47,12 @@ export interface LicenseFailure {
  */
 export function loadLicense(opts: { licenseFile?: string; publicKey?: string } = {}): LoadedLicense | LicenseFailure {
   const installed = readInstalled();
-  const licenseFile = opts.licenseFile?.trim() || installed?.licenseFile;
+  // 来源优先级与 Pro 启动器的既有约定一致：显式参数 > MESA_* / MODU_* 环境变量 > 安装位。
+  // （base 的 serve 读 MODU_LICENSE_FILE；Pro 生态用 MESA_*，两个前缀在合并点都认。）
+  const fromEnv =
+    String(process.env.MESA_LICENSE_FILE ?? "").trim() || String(process.env.MODU_LICENSE_FILE ?? "").trim() || undefined;
+  const explicitFile = opts.licenseFile?.trim() || fromEnv;
+  const licenseFile = explicitFile || installed?.licenseFile;
   if (!licenseFile) {
     return {
       ok: false,
@@ -70,9 +75,7 @@ export function loadLicense(opts: { licenseFile?: string; publicKey?: string } =
       message: "缺少公钥：--public-key / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先 modu license install",
     };
   }
-  const licenseText = opts.licenseFile
-    ? readFileSync(licenseFile, "utf8").trim()
-    : installed!.license;
+  const licenseText = explicitFile ? readFileSync(licenseFile, "utf8").trim() : installed!.license;
   const now = effectiveNow(new Date().toISOString(), installed?.meta?.lastSeenAt);
   const result = evaluateInstalled(licenseText, keyset, now);
   if (!result.ok) {
