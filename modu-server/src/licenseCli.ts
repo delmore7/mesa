@@ -111,18 +111,20 @@ type Payload = NonNullable<ReturnType<typeof parseLicensePayload>>;
  * packageKey 是安装包自带的公钥（.mlic / 目录形态）：发行版（内置主钥非空）时它被忽略——
  * 发行版装 dev 自签包会被拒，这正是锁公钥的应有语义；社区形态作为显式输入的兜底。
  */
-function resolveKeyset(
-  argv: string[],
-  installedKey?: string,
-  installedLastSeen?: string,
-  packageKey?: string,
-): VerifierKeySet {
-  const external = resolveExplicitPublicKey(argv) ?? packageKey;
+export function resolveKeyset(opts: {
+  argv?: string[];
+  installedKey?: string;
+  installedLastSeen?: string;
+  packageKey?: string;
+  /** 显式公钥（进程内 API 传入；优先于 argv/env 解析，但发行版内置主钥仍然最高） */
+  explicitKey?: string;
+} = {}): VerifierKeySet {
+  const external = opts.explicitKey?.trim() || resolveExplicitPublicKey(opts.argv ?? []) || opts.packageKey;
   return resolveVerifierKeys({
     external,
-    installed: installedKey,
+    installed: opts.installedKey,
     rotationText: readRotationText(),
-    nowIso: effectiveNow(new Date().toISOString(), installedLastSeen),
+    nowIso: effectiveNow(new Date().toISOString(), opts.installedLastSeen),
   });
 }
 
@@ -159,7 +161,7 @@ interface RevocationVerdict {
   warnings: string[];
 }
 
-function judgeRevocation(serial: unknown, keys: VerifierKeySet, now: string, payload: Payload): RevocationVerdict {
+export function judgeRevocation(serial: unknown, keys: VerifierKeySet, now: string, payload: Payload): RevocationVerdict {
   const warnings: string[] = [...keys.warnings];
   if (keys.ignoredExternal.length > 0) {
     warnings.push(`发行版已内置主钥，忽略外部公钥输入（${keys.ignoredExternal.join("、")}）`);
@@ -189,7 +191,7 @@ function printWarnings(warnings: string[]): void {
 }
 
 /** 验签 + 吊销判定 + 时间锚推进。verify/show/status 共用核心。 */
-function evaluateInstalled(
+export function evaluateInstalled(
   licenseText: string,
   keyset: VerifierKeySet,
   now: string,
@@ -224,7 +226,7 @@ function runCheck(argv: string[]): number {
 
   let keyset: VerifierKeySet;
   try {
-    keyset = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
+    keyset = resolveKeyset({ argv, installedKey: installed?.publicKey, installedLastSeen: installed?.meta?.lastSeenAt });
   } catch (error) {
     console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
     return 2;
@@ -307,7 +309,7 @@ function runInstall(argv: string[]): number {
 
   // 先验签再落盘：形状不对的东西不该覆盖已有的好 license。
   // 验签走完整钥集合：发行版（内置主钥）装 dev 自签 license 会被拒——这是锁公钥的应有语义。
-  const keyset = resolveKeyset(argv, undefined, undefined, publicKey);
+  const keyset = resolveKeyset({ argv, packageKey: publicKey });
   if (keyset.keys.length === 0) {
     console.error("✗ 缺少公钥：--public-key / --public-key-file / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先用 modu license install 安装");
     return 2;
@@ -363,7 +365,7 @@ function runStatus(argv: string[]): number {
     else console.log(`✗ 未安装 license（安装位：${paths.dir}）\n  modu license install <xxx.mlic>`);
     return 1;
   }
-  const keyset = resolveKeyset(argv, installed.publicKey, installed.meta?.lastSeenAt);
+  const keyset = resolveKeyset({ argv, installedKey: installed.publicKey, installedLastSeen: installed.meta?.lastSeenAt });
   if (keyset.keys.length === 0) {
     console.error("✗ 缺少公钥：--public-key / --public-key-file / MODU_LICENSE_PUBLIC_KEY[_FILE]，或先用 modu license install 安装");
     return 2;
@@ -431,7 +433,7 @@ async function fetchText(url: string, timeoutMs = 15_000): Promise<{ status: num
   }
 }
 
-async function runSync(argv: string[]): Promise<number> {
+export async function runSync(argv: string[], opts: { timeoutMs?: number } = {}): Promise<number> {
   const json = has(argv, "--json");
   const positionals = collectPositionals(argv);
   if (positionals.length > 0) {
@@ -452,7 +454,7 @@ async function runSync(argv: string[]): Promise<number> {
   const installed = readInstalled();
   const base = url.replace(/\/+$/, "");
   const now = effectiveNow(new Date().toISOString(), installed?.meta?.lastSeenAt);
-  const keyset = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
+  const keyset = resolveKeyset({ argv, installedKey: installed?.publicKey, installedLastSeen: installed?.meta?.lastSeenAt });
   if (keyset.primary === "") {
     console.error("✗ 缺少公钥（先 modu license install，或 --public-key）：sync 拉回的文档无法验签");
     return 2;
@@ -462,7 +464,8 @@ async function runSync(argv: string[]): Promise<number> {
   const outcome: SyncOutcome = { url: base, warnings };
 
   // 1) 轮换凭证：用主钥验（主钥签的凭证，见 trust.ts 文件头纪律 2）；验过才落盘，之后钥集合随之更新
-  const rotationResponse = await fetchText(`${base}/v1/rotation`);
+  const fetchOpts = opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {};
+  const rotationResponse = await fetchText(`${base}/v1/rotation`, fetchOpts.timeoutMs);
   if (rotationResponse && rotationResponse.status === 200 && rotationResponse.text.trim()) {
     const check = verifyKeyRotation(rotationResponse.text, keyset.primary, now);
     if (check.ok && check.rotation) {
@@ -474,8 +477,8 @@ async function runSync(argv: string[]): Promise<number> {
   }
 
   // 2) 吊销清单：用「凭证应用后」的钥集合验（发行商换钥当批新清单用新钥签）
-  const keysetAfterRotation = resolveKeyset(argv, installed?.publicKey, installed?.meta?.lastSeenAt);
-  const revocationResponse = await fetchText(`${base}/v1/revocations`);
+  const keysetAfterRotation = resolveKeyset({ argv, installedKey: installed?.publicKey, installedLastSeen: installed?.meta?.lastSeenAt });
+  const revocationResponse = await fetchText(`${base}/v1/revocations`, fetchOpts.timeoutMs);
   if (revocationResponse && revocationResponse.status === 200 && revocationResponse.text.trim()) {
     const check = verifyRevocationList(revocationResponse.text, keysetAfterRotation.keys, now);
     if (check.ok && check.list) {
@@ -490,7 +493,7 @@ async function runSync(argv: string[]): Promise<number> {
 
   // 3) serverTime 推进时间锚（尽力而为，失败不致命）
   let serverTime: string | undefined;
-  const statusResponse = await fetchText(`${base}/v1/status`);
+  const statusResponse = await fetchText(`${base}/v1/status`, fetchOpts.timeoutMs);
   if (statusResponse && statusResponse.status === 200) {
     try {
       const parsed = JSON.parse(statusResponse.text) as { serverTime?: unknown };

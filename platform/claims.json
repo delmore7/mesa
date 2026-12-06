@@ -3401,6 +3401,18 @@
         "verify:docs"
       ],
       "note": "三洞封堵：①公钥可换——EMBEDDED_ISSUER_PUBLIC_KEY 编译期内置（build.mjs esbuild define 注入 MESA_ISSUER_PUBLIC_KEY；bun compile 层迟到无效实测在案），发行版外部公钥输入（flag/env/安装位）一律忽略并警告，dev 自签 license 拒装（构建实测）；②时钟即权威——安装位 meta.lastSeenAt 单调锚，effectiveNow=max(本机,锚)，验签成功/sync serverTime 才推进，拨表回拨后过期 license 仍拒；③吊销无位置——mesa-revocation/1 签名清单落安装位，serial 命中 fail-closed（LICENSE_REVOKED），清单缺失/过期/坏签名 fail-open 仅 stale 警告（graceDays 缺省 30，payload 可覆写）。轮换凭证 mesa-key-rotation/1（方案 B）：主钥签凭证、多钥集合验签、retireAt 旧钥逻辑退役（拨回推不迟）、overlay 只由 sync 写入（CLI 无文件注入面）。sync：--url > MODU_LICENSE_SYNC_URL > MESA_LICENSE_SYNC_URL，拉 /v1/revocations + /v1/rotation + /v1/status，验签过才落盘、serverTime 推进锚、不可达 exit 1 不阻断本地验签。serve 路径（main.ts）接同一 resolve（多钥+锚+吊销 fail-closed，STRICT 拒启）。strict 9→26 项（九条 M1 断言 + sync e2e 本地模拟三端点四项 + 白盒锁公钥/假凭证/假清单）。M2（pro issue/revoke/rotate 脚本 + Cloudflare Worker + 构建期固化 URL）待开工。"
+    },
+    {
+      "id": "L293",
+      "kind": "delivered",
+      "title": "license 验签服务 M2（base 侧）：进程内 license API（loadLicense / runLicenseSync）供 Pro 组合二进制复用",
+      "status": "delivered",
+      "source": "docs/requirements/license-verification-service.md#Pro 侧不另写判定",
+      "gates": [
+        "verify:license-strict",
+        "verify:docs"
+      ],
+      "note": "M2 的 base 侧接缝：api.ts 暴露 loadLicense({licenseFile?, publicKey?}) 与 runLicenseSync(argv, {timeoutMs})（licenseApi.ts），内部复用 licenseCli 的 resolveKeyset / evaluateInstalled（锁公钥、lastSeenAt 锚、吊销 fail-closed 三件事不出现第二份实现）。licenseCli 把这三个函数导出并对象化参数（CLI 与 API 同一调用面）；runSync 支持短超时（Pro 启动同步 3s，避免拖慢 serve）。显式 --license 文件路径经 API 同样生效，文件不存在是硬错误不悄悄回落安装位。验收（跨仓，都在 pro 仓）：scripts/verify-license-sync.mjs 13 项（pro 签发 → base install → Worker 供数 → base sync → LICENSE_REVOKED；假清单不落盘；不可达 fail-open）、scripts/verify-launcher-sync.mjs 5 项（serve 启动触发 sync、不可达不阻断）、verify:npm 25 项（含 syncUrl 固化断言）。base 侧回归：verify:license-strict 26 项全绿。"
     }
   ]
 }

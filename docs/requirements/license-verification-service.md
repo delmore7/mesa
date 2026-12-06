@@ -1,6 +1,6 @@
 # License 验签服务：签发、吊销与时间锚
 
-**状态**：M1 ✅ 已实现（2026-12-05，`verify:license-strict` 26 项全绿）。M2（pro 侧 + Cloudflare Worker）待开工，M3 后置。
+**状态**：M1 ✅（2026-12-05，`verify:license-strict` 26 项）、**M2 ✅（2026-12-05，pro 侧签发/吊销/轮换 + Cloudflare Worker + 构建期固化地址 + 启动同步；pro 仓 `scripts/verify-license-sync.mjs` 13 项、`scripts/verify-launcher-sync.mjs` 5 项、`verify:npm` 25 项全绿）**。M3 后置。
 关联：[license-install.md](license-install.md)（安装位与 `.mlic`，已实现 0.4.3）、[open-core-split.md](open-core-split.md)（签发归 pro、验签归 base 的既定边界）。
 
 ## 为什么需要这层
@@ -52,6 +52,10 @@
 - **发行版一旦内置，公钥优先级翻转为最高**：flag / env / 安装位公钥一律忽略并打一行 stderr 警告。这是「锁公钥」的完整语义：客户机器上的任何文件与环境变量都不再能换钥匙。
 
 轮换：**方案 B（轮换凭证），已拍板（2026-12-05），M1 落地**，详见 §1.1。
+
+Pro 侧不另写判定：`modu-server/src/api.ts` 暴露 `loadLicense` 与 `runLicenseSync`（`licenseApi.ts`，
+与 CLI 同一份 `resolveKeyset` / `evaluateInstalled`），Pro 启动器在同一进程里调用——
+锁公钥、时间锚、吊销三件事只存在一份实现（跨仓契约由 pro 的 `scripts/verify-license-sync.mjs` 守）。
 
 ### 1.1 公钥轮换：轮换凭证（已拍板 B）
 
@@ -193,7 +197,7 @@ known limitations（写明不防，避免虚假安全感）：
 | 期 | 仓 | 内容 | 验收 |
 |---|---|---|---|
 | M1（~1.5-2d）✅ 已实现（2026-12-05） | base | 内置公钥注入与优先级翻转（**注入在 esbuild 层**：build.mjs 的 `MESA_ISSUER_PUBLIC_KEY` define，bun compile 时标识符已折叠、迟到无效）；`lastSeenAt` 时间锚（contracts 收敛）；`revocation.json` 验签与判定；轮换凭证（§1.1：多钥集合验签 + `rotation.json` overlay + 旧钥逻辑退役）；`modu license sync`（清单 + 凭证两文档）；`status`/`verify` 扩展 | `verify:license-strict` 9→26 项：九条断言全绿（发行版忽略外部公钥带警告、回拨后过期仍拒、吊销命中 `LICENSE_REVOKED`、清单过期放行 + stale 警告、社区形态不变、假凭证 overlay 不生效、retireAt 后旧钥拒/新钥过、拨回推不迟 retireAt、sync 无文件参数面），另加 sync e2e 四项（本地模拟三端点：清单落盘 + serverTime 推进锚、吊销生效、假清单不落盘、不可达 fail-open 文案）与发行版构建实测（外部假钥忽略 + dev 自签 license 拒装） |
-| M2（~1d） | pro | `issue-license.mjs` / `revoke-license.mjs` / `rotate-key.mjs` + 台账；Worker + KV 部署（`/v1/revocations` + `/v1/rotation` + `/v1/status`）；`MESA_LICENSE_SYNC_URL` 构建期固化；launcher 启动 sync；`dev-license.mjs` 对齐新字段 | pro `verify:npm` 新增断言：固化地址存在、sync 失败不阻断启动、真清单与真凭证走通（e2e 打 wrangler dev）、凭证无本地注入参数 |
+| M2（~1d）✅ 已实现（2026-12-05） | pro | `issue-license.mjs` / `revoke-license.mjs` / `rotate-key.mjs` + `platform/license-ledger.json` 台账；Worker 零密钥（`services/license-worker/`，三端点 + 本地 harness）；`MESA_LICENSE_SYNC_URL` 构建期固化（bun define，`version --json` 回显 `syncUrl`）；launcher 对 serve/hub 启动同步（3s 超时、fail-open）；`dev-license.mjs` 写 `graceDays`；**pro 构建总是重跑 base bundle**（注入态与 env 一致，杜绝残留锁公钥） | pro 仓 `scripts/verify-license-sync.mjs` 13 项（pro 签发 → base install → Worker 供数 → base sync → `LICENSE_REVOKED`；假清单不落盘；不可达 fail-open）；`scripts/verify-launcher-sync.mjs` 5 项（serve 启动触发 sync；sync 不可达不阻断）；`verify:npm` 25 项（含 syncUrl 固化断言）；锁公钥构建实测（外部假钥忽略 + dev 自签拒装）；操作手册见 pro 仓 `docs/license-ops.md` |
 | M3（后置） | 双侧 | serve 内定时刷新；在线 verify 端点；凭证 `--file` 手动通道（内网客户，需先解决私钥泄露场景的注入风险）；自助门户（D1） | 按需立项 |
 
 ## 九、明确不做
