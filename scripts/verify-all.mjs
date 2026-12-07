@@ -102,6 +102,7 @@ const SEQ = [
   "verify:pack",
   "verify:bindings",
   "verify:gap-cli",
+  "verify:proposal-worker",
   "verify:scaffold",
   "verify:deprecations",
   "verify:edition",

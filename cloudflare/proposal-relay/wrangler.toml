@@ -1,0 +1,50 @@
+# Cloudflare Worker 版提案 relay（与 scripts/proposal-relay.mjs 同协议）
+#
+# 部署前两步：
+#   npx wrangler kv namespace create PROPOSAL_KV     # 把返回的 id 填到下面
+#   npx wrangler secret put GH_APP_ID                # 以及 GH_PRIVATE_KEY / GH_INSTALLATION_ID
+#   npx wrangler secret put WEBHOOK_SECRET
+#   npx wrangler secret put BIND_SECRET
+#  （也可用 GH_TOKEN 代替 App 三件套，仅建议测试）
+#
+# 路由：license.sombo.top/proposals/* → 本 Worker；BASE_PATH 必须与路由前缀一致。
+# 不想用自定义路由时先注释掉 routes，用 wrangler dev 本地验证。
+#
+# 2026-12-07：源码迁入基础包，本仓为唯一源（归档仓只读）。
+# 下面的 KV id / routes / vars 是**线上实例的现状**；从这里 deploy 会覆盖生产，先确认再动手。
+
+name = "mesa-proposal-relay"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+# 首次部署：先 `wrangler kv namespace create PROPOSAL_KV`，把 id 填进来
+[[kv_namespaces]]
+binding = "PROPOSAL_KV"
+id = "0bcfa5d0dd944f56ba31e7c80a9a51fb"
+
+# 与 license 验签共用域名：/proposals 命名空间（2026-12-06 已启用）。
+# 注意：license.sombo.top 的 /v1/* 由 mesa-license-worker 用 route pattern 处理；
+# 同一 hostname 下两个 Worker 按路径前缀分流，不能有一方用 custom_domain（hostname 独占）。
+[[routes]]
+pattern = "license.sombo.top/proposals/*"
+zone_name = "sombo.top"
+
+[vars]
+BASE_PATH = "/proposals"
+GH_REPO = "delmore7/mesa-intake"
+# 人审 accepted 后同步一条脱敏 issue 到公开仓（对外公布内容与进度）；空 = 不同步。
+# 需要 App 安装范围包含该仓（GitHub App 设置 → Repository access），否则建 issue 会 403（仅告警，不影响私仓状态）。
+GH_PUBLIC_REPO = "delmore7/mesa"
+GH_API_BASE = "https://api.github.com"
+TRUST_TOFU = "1"
+RATE_PER_KEY = "20"
+RATE_LICENSED = "100"
+
+# secrets（不要写进这个文件）：
+#   GH_APP_ID / GH_PRIVATE_KEY / GH_INSTALLATION_ID   GitHub App（推荐）
+#   GH_TOKEN                                           PAT（测试用）
+#   WEBHOOK_SECRET                                     GitHub webhook HMAC
+#   BIND_SECRET                                        绑定接口共享密钥
+#   LICENSE_PUBKEY                                     MESA license 公钥（base64 32B，可选）
+# 可选 vars：
+#   GH_PRIVATE_REPO="mesa/support"（internal 提案仓）

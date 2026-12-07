@@ -36,6 +36,12 @@ const server = createServer((req, res) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(payload));
     };
+    if (req.method === "GET" && req.url.startsWith("/v1/proposals/")) {
+      const id = decodeURIComponent(req.url.slice("/v1/proposals/".length));
+      const issue = seen.get(id);
+      if (issue === undefined) return send(404, { error: { code: "PROPOSAL_NOT_FOUND" } });
+      return send(200, { ok: true, proposalId: id, issue, url: "https://github.com/delmore7/mesa-intake/issues/" + issue, state: "closed" });
+    }
     if (req.method === "POST" && req.url === "/v1/proposals") {
       let envelope = {};
       try { envelope = JSON.parse(body); } catch {}
@@ -155,6 +161,12 @@ try {
 
   const posts = readFileSync(relayLog, "utf8").trim().split("\n").filter(Boolean);
   check("重试未产生新单：两次 POST 只对应一个 proposalId", posts.length === 2 && new Set(posts).size === 1, posts);
+
+  const synced = JSON.parse(run(["gap", "status", "req-a", "--project", projectDir, "--sync", "--relay", relayUrl, "--json"], env));
+  check("gap status --sync：issue 关单后回写 state=closed", synced.ok === true && synced.upstream?.state === "closed", synced.upstream);
+
+  const syncedAgain = JSON.parse(run(["gap", "status", "req-a", "--project", projectDir, "--json"], env));
+  check("sync 结果落盘（本地仍是唯一写者）", syncedAgain.upstream?.state === "closed" && syncedAgain.upstream?.issue === 7, syncedAgain.upstream);
 
   const rejected = runFail(["gap", "submit", "req-a", "--project", projectDir, "--relay", `${relayUrl}/nope`, "--yes", "--json"], env);
   const outboxAfterReject = existsSync(outboxFile) ? JSON.parse(readFileSync(outboxFile, "utf8")) : { entries: [] };

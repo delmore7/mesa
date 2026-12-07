@@ -137,6 +137,7 @@
     "release:manifest": "node scripts/release-manifest.mjs",
     "verify:release-manifest": "node scripts/release-manifest.mjs --check",
     "verify:gap-cli": "node --no-warnings scripts/verify-gap-cli.mjs",
+    "verify:proposal-worker": "tsc --noEmit -p cloudflare/proposal-relay/tsconfig.json && node --no-warnings scripts/verify-proposal-worker.mjs",
     "verify:scaffold": "node --no-warnings scripts/verify-scaffold.mjs",
     "verify:deprecations": "node --no-warnings scripts/verify-deprecations.mjs",
     "verify:metrics": "node scripts/metrics.mjs --check",
