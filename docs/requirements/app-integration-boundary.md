@@ -46,6 +46,9 @@
        → ed25519 签名信封 POST <DEFAULT_PROPOSAL_RELAY>/v1/proposals
        → relay 用 GitHub App 在私有仓 delmore7/mesa-intake 建 issue
        → 回写 upstream{proposalId,issue,url,state}；失败只在 uploadError 里报，本地提交仍算成功
+     ①'' 断网/429/5xx 自动入 .modu/proposals/outbox.json（4xx 不入队）；恢复后
+       `modu gap flush --yes` 重投。flush 按源文件重签，内容没变则 proposalId 不变，
+       relay 幂等返回同一 issue —— 重试不会重复建单。
   ② 等评估结果（提案文件 status: proposed；送达后另有 upstream.state: open）
 modu（平台维护者/agent）
   ③ 评估：是否符合纲领（铁律 1–9）、属于哪一层哪一端、是否已有替代方案

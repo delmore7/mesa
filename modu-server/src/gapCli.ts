@@ -9,11 +9,14 @@
  *   modu gap status <id> [--sync] [--json]
  *   modu gap export <id> [--out <file>] [--markdown] [--app <id>]
  *   modu gap verify <file> [--json]
+ *   modu gap flush  [--yes] [--relay <url>] [--json]     # 重试出站队列（断网/5xx 自动入队）
  *
  * 边界（proposal-intake.md）：
  *   - 本地记录仍是**唯一写者**：提交只回写 `upstream{proposalId,issue,url,state}`；
  *   - 提案正文只存 GitHub，relay 不存；这里也不存第二份；
- *   - 没密钥/没网都能用：`export` 出签名信封，人工 `gh issue create`。
+ *   - 没密钥/没网都能用：`export` 出签名信封，人工 `gh issue create`；
+ *   - 出站队列只存「哪个文件没发出去」，不存信封：`flush` 时重新读文件签名，
+ *     内容没变则 proposalId 不变，relay 幂等返回同一 issue（重试不会重复建单）。
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -206,6 +209,92 @@ function auditLine(projectDir: string, line: Record<string, unknown>): void {
   } catch {
     /* 审计写失败不该阻断提交，但调用方已经拿到 issue 号 */
   }
+}
+
+/**
+ * 出站队列：只记「哪份提案没发出去」，不存信封。
+ *
+ * 不存信封是刻意的：签名带 `signedAt`（relay 窗口 ±24h），存下来的旧签名重试会
+ * 被判 `STALE_SIGNATURE`；存正文又会造出第二份事实源。flush 时按源文件重新签，
+ * 内容没变 → proposalId 不变 → relay 幂等返回同一 issue。
+ */
+interface OutboxEntry {
+  id: string;
+  /** 相对项目根的路径，挪项目也不会失效 */
+  file: string;
+  kind: "gap" | "requirement";
+  attempts: number;
+  firstQueuedAt: string;
+  lastAttemptAt: string;
+  lastError: string;
+}
+
+interface Outbox {
+  version: 1;
+  entries: OutboxEntry[];
+}
+
+function outboxPath(projectDir: string): string {
+  return path.join(projectDir, ".modu", "proposals", "outbox.json");
+}
+
+function readOutbox(projectDir: string): Outbox {
+  try {
+    const raw = readJson<Outbox>(outboxPath(projectDir));
+    return { version: 1, entries: Array.isArray(raw.entries) ? raw.entries : [] };
+  } catch {
+    return { version: 1, entries: [] };
+  }
+}
+
+function writeOutbox(projectDir: string, outbox: Outbox): void {
+  const file = outboxPath(projectDir);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.tmp-${process.pid}`;
+  writeFileSync(temp, `${JSON.stringify(outbox, null, 2)}\n`, "utf8");
+  renameSync(temp, file);
+}
+
+function enqueueOutbox(projectDir: string, file: string, kind: "gap" | "requirement", reason: string): OutboxEntry {
+  const outbox = readOutbox(projectDir);
+  const relative = path.relative(projectDir, file) || file;
+  const now = new Date().toISOString();
+  const existing = outbox.entries.find((entry) => entry.file === relative);
+  if (existing) {
+    existing.attempts += 1;
+    existing.lastAttemptAt = now;
+    existing.lastError = reason;
+    writeOutbox(projectDir, outbox);
+    return existing;
+  }
+  const entry: OutboxEntry = {
+    id: path.basename(file, ".json"),
+    file: relative,
+    kind,
+    attempts: 1,
+    firstQueuedAt: now,
+    lastAttemptAt: now,
+    lastError: reason,
+  };
+  outbox.entries.push(entry);
+  writeOutbox(projectDir, outbox);
+  return entry;
+}
+
+function dequeueOutbox(projectDir: string, file: string): void {
+  const outbox = readOutbox(projectDir);
+  const relative = path.relative(projectDir, file) || file;
+  const next = outbox.entries.filter((entry) => entry.file !== relative);
+  if (next.length !== outbox.entries.length) writeOutbox(projectDir, { version: 1, entries: next });
+}
+
+function queuedEntryOf(projectDir: string, id: string): OutboxEntry | undefined {
+  return readOutbox(projectDir).entries.find((entry) => entry.id === id);
+}
+
+/** 只有「重试可能自己好」的失败才入队：断网、限流、5xx。确定性拒绝入队只会变成永久垃圾。 */
+function transientFailure(status: number | undefined): boolean {
+  return status === undefined || status === 429 || status >= 500;
 }
 
 function loadGaps(projectDir: string): { items: Record_[]; problems: string[] } {
@@ -412,8 +501,15 @@ async function cmdSubmit(argv: string[]): Promise<number> {
   try {
     result = await postEnvelope(relay, envelope);
   } catch (error) {
-    console.error(`✗ 连不上 relay（${relay}）：${error instanceof Error ? error.message : String(error)}`);
+    const reason = error instanceof Error ? error.message : String(error);
+    if (target) {
+      enqueueOutbox(projectDir, target.file, target.kind, reason);
+      auditLine(projectDir, { action: "gap.submit", id: envelope.proposal.id ?? envelope.proposalId, result: "queued", reason });
+    }
+    console.error(`✗ 连不上 relay（${relay}）：${reason}`);
+    if (target) console.error(`  已加入出站队列：modu gap flush --yes（重试送同一份内容不会重复建 issue）`);
     console.error("  离线可用：modu gap export <id> --markdown，然后 gh issue create -F <file>");
+    if (json) console.log(JSON.stringify({ ok: false, error: "RELAY_UNREACHABLE", detail: reason, queued: Boolean(target) }, null, 2));
     return 1;
   }
 
@@ -443,7 +539,110 @@ async function cmdSubmit(argv: string[]): Promise<number> {
   console.error(`✗ relay 拒绝（HTTP ${result.status}${code ? ` ${code}` : ""}）：${typeof error === "string" ? error : JSON.stringify(result.body).slice(0, 400)}`);
   if (code === "STALE_SIGNATURE") console.error("  本机时钟偏差过大或重放；校准时间后重试");
   if (code === "SIGNATURE_INVALID") console.error("  relay 不认这个签名；确认它的公钥表里有 keyId，且没有用错密钥");
+  // 5xx/429 是「现在不行」，入队等下一轮；4xx 是「这份不行」，重试只会永远失败。
+  if (target && transientFailure(result.status)) {
+    enqueueOutbox(projectDir, target.file, target.kind, `HTTP ${result.status}${code ? ` ${code}` : ""}`);
+    console.error("  已加入出站队列：modu gap flush --yes");
+  }
+  if (json) {
+    console.log(
+      JSON.stringify(
+        { ok: false, status: result.status, ...(code ? { error: code } : {}), queued: Boolean(target && transientFailure(result.status)) },
+        null,
+        2,
+      ),
+    );
+  }
   return 1;
+}
+
+async function cmdFlush(argv: string[]): Promise<number> {
+  const projectDir = projectOf(argv);
+  const json = argv.includes("--json");
+  const relay = relayUrl(argv);
+  const outbox = readOutbox(projectDir);
+
+  if (outbox.entries.length === 0) {
+    if (json) console.log(JSON.stringify({ ok: true, delivered: [], failed: [], remaining: 0 }, null, 2));
+    else console.log("出站队列为空");
+    return 0;
+  }
+
+  if (!argv.includes("--yes")) {
+    if (!process.stdin.isTTY) {
+      console.error(`✗ 非交互环境重试需要显式 --yes（将向 ${relay} 重发 ${outbox.entries.length} 份提案）`);
+      return 2;
+    }
+    console.error(`将要重试 ${outbox.entries.length} 份提案 → ${relay}`);
+    for (const entry of outbox.entries) console.error(`  · ${entry.id}（已失败 ${entry.attempts} 次：${entry.lastError}）`);
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    const answer = await rl.question("继续？[y/N] ");
+    rl.close();
+    if (!/^y(es)?$/i.test(answer.trim())) {
+      console.error("已取消（未发送）");
+      return 1;
+    }
+  }
+
+  const delivered: Array<{ id: string; proposalId: string; issue?: unknown; url?: unknown; deduplicated: boolean }> = [];
+  const failed: Array<{ id: string; error: string }> = [];
+
+  for (const entry of readOutbox(projectDir).entries) {
+    const file = path.resolve(projectDir, entry.file);
+    if (!existsSync(file)) {
+      failed.push({ id: entry.id, error: `源文件不在了：${entry.file}` });
+      continue;
+    }
+    const built = buildEnvelope(projectDir, file, entry.kind, argv);
+    if ("error" in built) {
+      // 签名/脱敏失败是确定性问题，仍留在队列里但把原因刷新给人看
+      enqueueOutbox(projectDir, file, entry.kind, built.error);
+      failed.push({ id: entry.id, error: built.error });
+      continue;
+    }
+
+    let result: { status: number; body: Record<string, unknown> };
+    try {
+      result = await postEnvelope(relay, built.envelope);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      enqueueOutbox(projectDir, file, entry.kind, reason);
+      failed.push({ id: entry.id, error: reason });
+      continue;
+    }
+
+    const duplicate = result.status === 409 && (result.body.issue !== undefined || result.body.url !== undefined);
+    if (!((result.status >= 200 && result.status < 300) || duplicate)) {
+      const code = (result.body.error as { code?: string } | undefined)?.code;
+      const reason = `HTTP ${result.status}${code ? ` ${code}` : ""}`;
+      enqueueOutbox(projectDir, file, entry.kind, reason);
+      failed.push({ id: entry.id, error: reason });
+      continue;
+    }
+
+    const patch = {
+      proposalId: String(result.body.proposalId ?? built.envelope.proposalId),
+      issue: result.body.issue,
+      url: result.body.url,
+      state: String(result.body.state ?? "open"),
+    };
+    writeUpstream(file, patch);
+    dequeueOutbox(projectDir, file);
+    auditLine(projectDir, { action: "gap.flush", id: entry.id, ...patch, deduplicated: duplicate });
+    delivered.push({ id: entry.id, proposalId: patch.proposalId, ...(patch.issue !== undefined ? { issue: patch.issue } : {}), ...(patch.url !== undefined ? { url: patch.url } : {}), deduplicated: duplicate });
+  }
+
+  const remaining = readOutbox(projectDir).entries.length;
+  if (json) {
+    console.log(JSON.stringify({ ok: remaining === 0, delivered, failed, remaining }, null, 2));
+  } else {
+    for (const item of delivered) {
+      console.log(`✓ ${item.id} → ${String(item.url ?? "(无 url)")}${item.deduplicated ? " · 幂等返回（未重复建单）" : ""}`);
+    }
+    for (const item of failed) console.error(`✗ ${item.id}：${item.error}`);
+    console.log(remaining === 0 ? "队列已清空" : `仍有 ${remaining} 份在队列：修好网络后 modu gap flush --yes`);
+  }
+  return remaining === 0 ? 0 : 1;
 }
 
 async function cmdStatus(argv: string[]): Promise<number> {
@@ -485,12 +684,14 @@ async function cmdStatus(argv: string[]): Promise<number> {
     }
   }
 
+  const queued = queuedEntryOf(projectDir, id);
   if (json) {
-    console.log(JSON.stringify({ ok: true, id, status: record.status, upstream: upstream ?? null }, null, 2));
+    console.log(JSON.stringify({ ok: true, id, status: record.status, upstream: upstream ?? null, queued: queued ?? null }, null, 2));
     return 0;
   }
   console.log(`${id} · 本地 status=${String(record.status ?? "?")}`);
   console.log(upstream ? `  upstream: #${String(upstream.issue ?? "?")} ${String(upstream.url ?? "")} state=${String(upstream.state ?? "?")}` : "  upstream: 未提交（modu gap submit <id>）");
+  if (queued) console.error(`  出站队列：${queued.attempts} 次失败（${queued.lastError}）→ modu gap flush --yes`);
   return 0;
 }
 
@@ -574,9 +775,11 @@ export async function runGap(argv: string[]): Promise<number> {
       return cmdExport(rest);
     case "verify":
       return cmdVerify(rest);
+    case "flush":
+      return cmdFlush(rest);
     default:
       console.error(
-        "用法：modu gap <list|report|init|submit|status|export|verify>\n" +
+        "用法：modu gap <list|report|init|submit|status|export|verify|flush>\n" +
           "  list    --project <dir> [--json]\n" +
           "  report  --project <dir> [--out <file>] [--json]\n" +
           "  init    [--app <id>] [--rotate] [--json]\n" +
@@ -584,7 +787,8 @@ export async function runGap(argv: string[]): Promise<number> {
           "  submit  --file <envelope.json> [--relay <url>]\n" +
           "  status  <id> [--sync] [--json]\n" +
           "  export  <id> [--out <file>] [--markdown] [--app <id>]\n" +
-          "  verify  <file> [--json]",
+          "  verify  <file> [--json]\n" +
+          "  flush   [--yes] [--relay <url>] [--json]   重试出站队列（断网/5xx 自动入队，幂等不重复建单）",
       );
       return 2;
   }
