@@ -39,10 +39,14 @@
 
 ```
 应用侧（agent/人）
-  ① 用 MCP 工具 submit_requirement 提交提案
+  ① 用 MCP 工具 requirement_submit 提交提案
        → <项目>/.modu/proposals/requirements/<id>.json
        → 审计 <项目>/.modu/audit/mcp.jsonl（含被拒）
-  ② 等评估结果（提案文件 status: proposed）
+     ①' 可带 upload:true（或运行 `modu gap submit <id>`）把它送上游：
+       → ed25519 签名信封 POST <DEFAULT_PROPOSAL_RELAY>/v1/proposals
+       → relay 用 GitHub App 在私有仓 delmore7/mesa-intake 建 issue
+       → 回写 upstream{proposalId,issue,url,state}；失败只在 uploadError 里报，本地提交仍算成功
+  ② 等评估结果（提案文件 status: proposed；送达后另有 upstream.state: open）
 modu（平台维护者/agent）
   ③ 评估：是否符合纲领（铁律 1–9）、属于哪一层哪一端、是否已有替代方案
   ④ 实现 + 门禁（AGENTS.md §七 全绿）
