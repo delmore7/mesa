@@ -920,24 +920,40 @@ async function cmdStatus(argv: string[]): Promise<number> {
 
   if (argv.includes("--sync")) {
     if (!upstream?.proposalId) {
-      console.error("✗ 本地没有 upstream.proposalId：先 modu gap submit");
-      return 1;
+      return failJson(json, "NOT_SUBMITTED", "本地没有 upstream.proposalId：先 modu gap submit", 1, { id });
     }
     const relay = relayUrl(argv);
     try {
       const response = await fetch(`${relay}/v1/proposals/${encodeURIComponent(String(upstream.proposalId))}`);
       const body = (await response.json()) as Record<string, unknown>;
       if (!response.ok) {
-        console.error(`✗ relay 查不到：HTTP ${response.status} ${JSON.stringify(body).slice(0, 200)}`);
-        return 1;
+        const code = (body.error as Record<string, unknown> | undefined)?.code;
+        return failJson(
+          json,
+          "RELAY_REJECTED",
+          `relay 查不到：HTTP ${response.status} ${JSON.stringify(body).slice(0, 200)}`,
+          1,
+          { id, status: response.status, upstream, ...(code ? { relayError: String(code) } : {}) },
+        );
       }
-      writeUpstream(found.file, { ...upstream, state: String(body.state ?? upstream.state ?? "unknown") });
-      if (json) console.log(JSON.stringify({ ok: true, synced: true, upstream: { ...upstream, state: body.state } }, null, 2));
-      else console.log(`✓ ${id} upstream.state=${String(body.state ?? "unknown")}${body.url ? ` · ${String(body.url)}` : ""}`);
+      // 只回写 relay 说得清的字段：状态、交付版本、公开 issue。
+      // deliveredIn / publicUrl 是审核与交付的结果，丢了它们应用侧只知道「关单了」，
+      // 不知道交付在哪个版本、公开讨论在哪。
+      const patch: Record<string, unknown> = { ...upstream, state: String(body.state ?? upstream.state ?? "unknown") };
+      if (body.deliveredIn) patch.deliveredIn = String(body.deliveredIn);
+      if (body.publicUrl) patch.publicUrl = String(body.publicUrl);
+      writeUpstream(found.file, patch);
+      if (json) console.log(JSON.stringify({ ok: true, synced: true, id, upstream: patch }, null, 2));
+      else console.log(`✓ ${id} upstream.state=${String(body.state ?? "unknown")}${body.deliveredIn ? ` · 交付 ${String(body.deliveredIn)}` : ""}${body.url ? ` · ${String(body.url)}` : ""}`);
       return 0;
     } catch (error) {
-      console.error(`✗ 连不上 relay：${error instanceof Error ? error.message : String(error)}`);
-      return 1;
+      return failJson(
+        json,
+        "RELAY_UNREACHABLE",
+        `连不上 relay：${error instanceof Error ? error.message : String(error)}`,
+        1,
+        { id, relay, upstream },
+      );
     }
   }
 

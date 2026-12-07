@@ -228,6 +228,12 @@ base 的 sidecar 只做「回环 + Origin + JSON + 体积」四道门，源码�
 **不做**：Cookie 会话、持久登录、第二套账号。要「多人共用一台机器、审批能追到人」才需要
 IAM 登录（复用 `authStore.verifyPassword`），那是升级档，不是默认。
 
+**也不是审核入口**。这一层只保护「把本地提案签出去」这个动作，来源是 `proposal-intake.md`
+§10 P1 计划里的「驾驶舱『提交到平台』按钮 + 出站队列」，不是新增计划。提案被受理、被实现、
+被关闭，全部发生在 `mesa-intake` 的 issue 上：relay 解析评论里的 `accepted` 与
+`delivered in <版本>`，关闭与重开也由它回写 `upstream.state`。驾驶舱不提供 approve / reject /
+评论 / 关单，那些动作的写者只有 GitHub 与平台维护者。
+
 **诚实边界**：防不住同机同用户下的其他进程 - 那些进程本来就能读 `.modu` 与
 `~/.config/mesa/keys`。本机单用户工具到这里就是上限，不要在上面堆假的身份可信。
 
@@ -415,10 +421,15 @@ MCP sidecar（`scripts/modu-mcp.mjs`，默认只绑 `127.0.0.1`）增加：
 3. 校验 `Origin`（不允许 `*`）、仅本机、请求体上限、ChangeSet 信封与 item kind 白名单；
 4. 路径不接受任意参数；项目目录来自 `MODU_PROJECT_DIR`；
 5. 每次请求（含被拒）落审计，不含凭据；
-6. 除这两个端点外，不新增任何写端点（配置写入仍走 stdio 工具）。
+6. 除这两个端点外，不新增任何**配置**写端点（配置写入仍走 stdio 工具）。
 
-> Pro 的 `mesa-cockpit` 另有两个写端点（提交提案、重试出站队列），语义与上面同一批硬约束，
-> 落在 `.modu/proposals/*` 的 `upstream` 与 `.modu/audit/`，鉴权与二次确认见 §3.6。
+> 提案出口是另一条契约，不是上面第 6 条的例外。`proposal-intake.md`（归档仓
+> `docs/requirements/proposal-intake.md`）§10 的 P1 计划原文列了「驾驶舱『提交到平台』按钮 +
+> 出站队列」，§14 落地记录把它记为「未做」。所以 Pro 的 `mesa-cockpit` 有两个出口端点
+> （`POST /api/pro/proposals/:id/submit`、`POST /api/pro/queue/flush`）：只写提案文件的
+> `upstream` 与 `.modu/audit/`，不碰任何配置，鉴权与二次确认见 §3.6。
+> **它们不是审核端点**：平台提案的审核事实源是 `mesa-intake` 的 issue（评论写 `accepted` /
+> `delivered in <版本>`、关闭重开由 relay 解析），驾驶舱不做 approve / reject / 评论 / 关单。
 
 ### 6.2 与现有通道的关系
 

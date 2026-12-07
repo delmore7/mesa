@@ -40,7 +40,7 @@ const server = createServer((req, res) => {
       const id = decodeURIComponent(req.url.slice("/v1/proposals/".length));
       const issue = seen.get(id);
       if (issue === undefined) return send(404, { error: { code: "PROPOSAL_NOT_FOUND" } });
-      return send(200, { ok: true, proposalId: id, issue, url: "https://github.com/delmore7/mesa-intake/issues/" + issue, state: "closed" });
+      return send(200, { ok: true, proposalId: id, issue, url: "https://github.com/delmore7/mesa-intake/issues/" + issue, state: "closed", deliveredIn: "0.7.0", publicUrl: "https://github.com/delmore7/mesa/issues/" + issue });
     }
     if (req.method === "POST" && req.url === "/v1/proposals") {
       let envelope = {};
@@ -70,9 +70,11 @@ function run(args, env) { return execFileSync(process.execPath, [path.join(root,
 function runFail(args, env) {
   try {
     run(args, env);
-    return { status: 0, stderr: "" };
+    return { status: 0, stdout: "", stderr: "" };
   } catch (error) {
-    return { status: error.status ?? 1, stderr: `${error.stderr ?? ""}${error.stdout ?? ""}` };
+    const stdout = String(error.stdout ?? "");
+    // stderr 保留「合并」语义供既有断言（人类模式文案）；stdout 单列给 --json 契约断言
+    return { status: error.status ?? 1, stdout, stderr: `${error.stderr ?? ""}${stdout}` };
   }
 }
 function sleepSync(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
@@ -222,9 +224,36 @@ try {
 
   const synced = JSON.parse(run(["gap", "status", "req-a", "--project", projectDir, "--sync", "--relay", relayUrl, "--json"], env));
   check("gap status --sync：issue 关单后回写 state=closed", synced.ok === true && synced.upstream?.state === "closed", synced.upstream);
+  check(
+    "sync 回写交付版本与公开链接（agent 要知道交付在哪个版本）",
+    synced.upstream?.deliveredIn === "0.7.0" && String(synced.upstream?.publicUrl).includes("/delmore7/mesa/issues/"),
+    synced.upstream,
+  );
 
   const syncedAgain = JSON.parse(run(["gap", "status", "req-a", "--project", projectDir, "--json"], env));
   check("sync 结果落盘（本地仍是唯一写者）", syncedAgain.upstream?.state === "closed" && syncedAgain.upstream?.issue === 7, syncedAgain.upstream);
+
+  // --json 契约：sync 的三条失败路径都要能被调用方分辨（MCP 侧靠 error 码归因）
+  const neverSubmitted = runFail(["gap", "status", added.id, "--project", projectDir, "--sync", "--relay", relayUrl, "--json"], env);
+  let neverSubmittedJson = {};
+  try {
+    neverSubmittedJson = JSON.parse(neverSubmitted.stdout);
+  } catch {}
+  check("sync 未提交：ok:false + NOT_SUBMITTED", neverSubmitted.status !== 0 && neverSubmittedJson.error === "NOT_SUBMITTED", neverSubmittedJson);
+
+  const unknownRemote = runFail(["gap", "status", "req-a", "--project", projectDir, "--sync", "--relay", `${relayUrl}/nope`, "--json"], env);
+  let unknownRemoteJson = {};
+  try {
+    unknownRemoteJson = JSON.parse(unknownRemote.stdout);
+  } catch {}
+  check("sync relay 不可用：ok:false + RELAY_REJECTED", unknownRemote.status !== 0 && unknownRemoteJson.error === "RELAY_REJECTED", unknownRemoteJson);
+
+  const deadSync = runFail(["gap", "status", "req-a", "--project", projectDir, "--sync", "--relay", deadRelay, "--json"], env);
+  let deadSyncJson = {};
+  try {
+    deadSyncJson = JSON.parse(deadSync.stdout);
+  } catch {}
+  check("sync 连不上：ok:false + RELAY_UNREACHABLE", deadSync.status !== 0 && deadSyncJson.error === "RELAY_UNREACHABLE", deadSyncJson);
 
   const rejected = runFail(["gap", "submit", "req-a", "--project", projectDir, "--relay", `${relayUrl}/nope`, "--yes", "--json"], env);
   const outboxAfterReject = existsSync(outboxFile) ? JSON.parse(readFileSync(outboxFile, "utf8")) : { entries: [] };

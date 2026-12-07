@@ -30,6 +30,7 @@
 | 读/写页面 spec、菜单、数据源、模型、种子、系统骨架 | **MCP 工具**（`list_specs` / `get_spec` / `validate_spec` / `spec_apply` / `submit_spec` / `menu_replace` / `datasource_upsert` / `project_*` …） | 直接 `fetch` modu 内部接口、直接改 modu 源码、绕过 MCP 手写 `modu` 内部状态 |
 | 一次提交跨文件的一批改动 | **ChangeSet 信封**（§3.3）→ 由既有 MCP 工具 / `modu admin iam set` 应用（带 `changeSetId`） | 把同一批改动拆成多次直写以躲开评审与 diff |
 | 起停项目、构建发布、校验 | **命令面**（`modu hub` / `modu serve` / `modu check --project` / `modu validate`）或 MCP 的 `project_serve` / `project_stop` / `project_build` / `validate_spec` | 自己编译/修改 modu、给 modu 打补丁、替换产物 |
+| 提交提案、读回上游状态 | **MCP `gap_submit` / `requirement_submit`（`upload`）/ `proposal_flush` / `proposal_status`**，或同义 CLI（`modu gap submit|flush|status --sync`）；一律经 relay（`license.sombo.top/proposals`） | 应用侧直连 GitHub（个人 PAT、`gh`、直接调 issue API）；GitHub App 凭据只属于 relay |
 | 看一眼 modu 源码/文档 | 只读 | 修改（见 §4 提案） |
 | 改应用自己的业务代码（Python 引擎、后端） | 应用自己决定 | —（modu 不介入） |
 
@@ -53,6 +54,13 @@
      ①'' 断网/429/5xx 自动入 .modu/proposals/outbox.json（4xx 不入队）；恢复后
        `modu gap flush --yes` 重投。flush 按源文件重签，内容没变则 proposalId 不变，
        relay 幂等返回同一 issue —— 重试不会重复建单。
+     ①''' 读回状态：MCP `proposal_status`（或 `modu gap status <id> --sync`）
+       → GET <relay>/v1/proposals/{id} → 回写 upstream{state, deliveredIn, publicUrl}
+       · 审核与交付的写者**只有 GitHub**：issue 评论写 `accepted` / `delivered in <版本>`，
+         关闭与重开也由 issue 表达；relay 解析评论驱动状态机，再经由上面这条读接口回给应用
+       · **应用侧（agent）不直连 GitHub、不持有 GitHub 凭据**：它只见 relay 的读接口，
+         GitHub App 私钥只在 relay 部署环境
+       · 断网时 `ok:false` 但 `upstream` 仍是本地已知状态，不能把「查不到」读成「没提交过」
   ② 等评估结果（提案文件 status: proposed；送达后另有 upstream.state: open）
 modu（平台维护者/agent）
   ③ 评估：是否符合纲领（铁律 1–9）、属于哪一层哪一端、是否已有替代方案
