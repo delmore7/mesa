@@ -204,12 +204,13 @@ const RAW_TERM = /^(eq|neq|gt|gte|lt|lte|like|ilike|in|is)\./;
 const FILTER_CONTROLS = new Set(["limit", "offset", "page", "sort", "count"]);
 
 /**
- * 分页参数：`limit` + `offset`（老口径）与 `page`（0 起始页码）两套写法。
+ * 分页参数：`limit` + `offset`（老口径）与 `page`（1 起始页码）两套写法。
  *
- * - `page` 存在时**优先**：`offset = page * limit`，同传的 `offset` 被忽略。不报 400 的原因
- *   是调用方常常两套都发（老代码算偏移、新前端给页码），拦下来只是把兼容成本推给对方。
- * - `page` 只接受非负整数。`page=abc` / `page=-1` / `page=` 一律 400 `PAGE_INVALID`：
- *   静默当 0 会让人以为翻到了指定页，实际拿到第一页（与「未声明的过滤键不静默忽略」同一条纪律）。
+ * - `page` 从 1 开始：`page=1` 对应 `offset=0`，换算为 `offset = (page - 1) * limit`。
+ * - `page` 存在时**优先**：同传的 `offset` 被忽略。不报 400 的原因是调用方常常两套都发
+ *   （老代码算偏移、新前端给页码），拦下来只是把兼容成本推给对方。
+ * - `page` 只接受正整数。`page=abc` / `page=0` / `page=-1` / `page=` 一律 400 `PAGE_INVALID`：
+ *   静默当首页会让人以为翻到了指定页，实际拿到第一页（与「未声明的过滤键不静默忽略」同一条纪律）。
  * - `offset` 保持既有行为（非数字回落 0、负数夹到 0）：新增 page 不改老调用方的语义。
  */
 function resolvePaging(query: URLSearchParams): { limit: number; offset: number; page?: number; error?: string } {
@@ -219,11 +220,11 @@ function resolvePaging(query: URLSearchParams): { limit: number; offset: number;
   const rawPage = query.get("page");
   if (rawPage !== null) {
     const text = rawPage.trim();
-    if (!/^\d+$/.test(text)) {
-      return { limit, offset: 0, error: `page 必须是非负整数（0 起始页码；收到 ${JSON.stringify(rawPage)}）` };
+    if (!/^\d+$/.test(text) || Number(text) < 1) {
+      return { limit, offset: 0, error: `page 必须是正整数（1 起始页码，page=1 对应 offset=0；收到 ${JSON.stringify(rawPage)}）` };
     }
     const page = Number(text);
-    const offset = page * limit;
+    const offset = (page - 1) * limit;
     if (!Number.isSafeInteger(page) || !Number.isSafeInteger(offset)) {
       return { limit, offset: 0, error: `page 过大：page×limit 超出安全整数范围（page=${text}, limit=${limit}）` };
     }

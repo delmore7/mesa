@@ -123,7 +123,7 @@ export function buildOpenApi(input: OpenApiInput): unknown {
     const parameters: JsonSchema[] = [
       { name: "limit", in: "query", schema: { type: "integer", maximum: API_MAX_LIMIT, default: API_DEFAULT_LIMIT }, description: `每页条数（1–${API_MAX_LIMIT}，缺省 ${API_DEFAULT_LIMIT}）` },
       { name: "offset", in: "query", schema: { type: "integer", default: 0 }, description: "跳过条数（缺省 0）；与 page 同传时 page 优先，offset 被忽略" },
-      { name: "page", in: "query", schema: { type: "integer", minimum: 0 }, description: `页码，0 起始（page=0 首页、page=1 第二页），按 offset = page × limit 换算；与 offset 同传时以 page 为准` },
+      { name: "page", in: "query", schema: { type: "integer", minimum: 1 }, description: `页码，从 1 开始（page=1 首页、page=2 第二页），按 offset = (page - 1) × limit 换算；与 offset 同传时以 page 为准` },
     ];
     if (sorts?.length) {
       parameters.push({ name: "sort", in: "query", schema: { type: "string" }, description: `排序：字段:asc|desc（可排序列：${sorts.join("、")}）` });

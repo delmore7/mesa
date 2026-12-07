@@ -3242,13 +3242,13 @@
     {
       "id": "L280",
       "kind": "delivered",
-      "title": "/v1 列表端点支持 page 页码（0 起始，与 offset 等价互通）",
+      "title": "/v1 列表端点支持 page 页码（1 起始，与 offset 等价互通）",
       "status": "delivered",
       "source": "docs/requirements/public-rest-api.md#分页两种写法",
       "gates": [
         "verify:api"
       ],
-      "note": "ERP 对接要求按页码翻页（P-20261204）。resources 与 bundles 同一套：page 存在时 priority 高于 offset，offset = page × limit；同传不报 400（调用方常新旧两套都发）。page 只收非负整数，abc/-1/空 → 400 PAGE_INVALID（不静默当 0，否则以为翻了页、实际第一页）；越界页返回 items [] + 真实 total。响应只在用了 page 时回显 page，走 offset 的响应形状不变。openapi.json 的列表端点参数与 data schema 同步声明 page。verify:api 新增 10 断言（等价关系、回显、同传优先级、400、bundle 一致、openapi 声明）。"
+      "note": "ERP 对接要求按页码翻页（P-20261204）。resources 与 bundles 同一套：page 从 1 开始（page=1 即首页），page 存在时 priority 高于 offset，offset = (page - 1) × limit；同传不报 400（调用方常新旧两套都发）。page 只收正整数，abc/0/-1/空 → 400 PAGE_INVALID（不静默当首页，否则以为翻了页、实际第一页）；越界页返回 items [] + 真实 total。响应只在用了 page 时回显 page，走 offset 的响应形状不变。openapi.json 的列表端点参数（minimum=1）与 data schema 同步声明 page。verify:api 新增 11 断言（等价关系、回显、同传优先级、400、bundle 一致、openapi 声明）。"
     },
     {
       "id": "L281",

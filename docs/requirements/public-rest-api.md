@@ -112,7 +112,7 @@ modu serve ── /v1/* 门面 ──┬─→ 认证：api.json → IAM userId�
 |---|---|---|
 | GET | `/v1/health` | 信封 `data` = `{ ok, version, project, … }`，不需要鉴权（探活） |
 | GET | `/v1/resources` | 信封 `data.items` = 本 client 可访问的资源与字段（发现用） |
-| GET | `/v1/{resource}` | 列表：`limit`（≤200，默认 50）、`page`（0 起始页码）、`offset`、`sort=field:asc,field2:desc`、`<字段>=值`（算子由 `api.json` 的 filters 绑定，见 §4.2） |
+| GET | `/v1/{resource}` | 列表：`limit`（≤200，默认 50）、`page`（1 起始页码）、`offset`、`sort=field:asc,field2:desc`、`<字段>=值`（算子由 `api.json` 的 filters 绑定，见 §4.2） |
 | GET | `/v1/{resource}/{主键}` | 单条；路径参数名跟随 `api.json#idField`（缺省 `id`，业务键就写 `no`） |
 | GET | `/v1/{bundle}` | **聚合读**：主实体 + 从实体一次返回（订单 + 明细 + 物流），见 §4.4 |
 | GET | `/v1/{bundle}/{主键}` | 聚合读单条（路径参数名同样跟随 `idField`） |
@@ -178,12 +178,13 @@ schema 是内部实现细节，改名不该破坏外部契约；映射表就是 
 - 未在 `api.json#filters` 声明的字段**一律 400**（不静默忽略：忽略过滤条件 = 以为过滤了却拿回全表）。
 - `total` 总在 `meta` 里（无需 `count=true`）。
 - 分页两种写法，**`page` 与 `offset` 等价互通**（不用游标：P0 数据量在本平台是「项目级」，游标收益不足以抵消复杂度）。
-  - `?page=1&limit=20` = `?offset=20&limit=20`（0 起始页码，`offset = page × limit`）；
+  - `?page=1&limit=20` = `?offset=0&limit=20`；`?page=2&limit=20` = `?offset=20&limit=20`
+    （1 起始页码，`offset = (page - 1) × limit`）；
   - 两者同传时 **`page` 优先**，`offset` 被忽略，不报 400（调用方常常新旧两套都发）；
-  - `page` 只收非负整数，`page=abc` / `page=-1` / `page=` → `400 PAGE_INVALID`（不静默当 0：
+  - `page` 只收正整数，`page=abc` / `page=0` / `page=-1` / `page=` → `400 PAGE_INVALID`（不静默当首页：
     静默会让人以为翻到了指定页、实际拿到第一页）；
   - `offset` 保持原语义（非数字回落 0、负数夹到 0），新增 `page` 不改老调用方行为；
-  - 页码越界（`page × limit ≥ total`）返回 `items: []` + 真实 `total`，与越界的 `offset` 一致。
+  - 页码越界（`(page - 1) × limit ≥ total`）返回 `items: []` + 真实 `total`，与越界的 `offset` 一致。
 - 所有响应带 `x-modu-trace`（回给调用方，便于与我方审计对账）。
 
 ### 4.3 限流
