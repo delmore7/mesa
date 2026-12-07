@@ -255,7 +255,7 @@ function writeOutbox(projectDir: string, outbox: Outbox): void {
   renameSync(temp, file);
 }
 
-function enqueueOutbox(projectDir: string, file: string, kind: "gap" | "requirement", reason: string): OutboxEntry {
+function enqueueOutbox(projectDir: string, file: string, kind: "gap" | "requirement", reason: string, id?: string): OutboxEntry {
   const outbox = readOutbox(projectDir);
   const relative = path.relative(projectDir, file) || file;
   const now = new Date().toISOString();
@@ -264,11 +264,12 @@ function enqueueOutbox(projectDir: string, file: string, kind: "gap" | "requirem
     existing.attempts += 1;
     existing.lastAttemptAt = now;
     existing.lastError = reason;
+    if (id) existing.id = id;
     writeOutbox(projectDir, outbox);
     return existing;
   }
   const entry: OutboxEntry = {
-    id: path.basename(file, ".json"),
+    id: id || path.basename(file, ".json"),
     file: relative,
     kind,
     attempts: 1,
@@ -503,7 +504,7 @@ async function cmdSubmit(argv: string[]): Promise<number> {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     if (target) {
-      enqueueOutbox(projectDir, target.file, target.kind, reason);
+      enqueueOutbox(projectDir, target.file, target.kind, reason, typeof envelope.proposal.id === "string" ? envelope.proposal.id : undefined);
       auditLine(projectDir, { action: "gap.submit", id: envelope.proposal.id ?? envelope.proposalId, result: "queued", reason });
     }
     console.error(`✗ 连不上 relay（${relay}）：${reason}`);
@@ -541,7 +542,7 @@ async function cmdSubmit(argv: string[]): Promise<number> {
   if (code === "SIGNATURE_INVALID") console.error("  relay 不认这个签名；确认它的公钥表里有 keyId，且没有用错密钥");
   // 5xx/429 是「现在不行」，入队等下一轮；4xx 是「这份不行」，重试只会永远失败。
   if (target && transientFailure(result.status)) {
-    enqueueOutbox(projectDir, target.file, target.kind, `HTTP ${result.status}${code ? ` ${code}` : ""}`);
+    enqueueOutbox(projectDir, target.file, target.kind, `HTTP ${result.status}${code ? ` ${code}` : ""}`, typeof envelope.proposal.id === "string" ? envelope.proposal.id : undefined);
     console.error("  已加入出站队列：modu gap flush --yes");
   }
   if (json) {
