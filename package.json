@@ -1,9 +1,9 @@
 {
   "name": "modu",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
-  "description": "Oct Modu \u00b7 \u4f4e\u4ee3\u7801\u4e1a\u52a1\u5e73\u53f0\uff08server / workbench \u4e24\u7aef + cockpit \u8bc4\u5ba1\u9762\uff09",
+  "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
   "engines": {
     "node": ">=24"
   },
