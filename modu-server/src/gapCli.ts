@@ -57,6 +57,26 @@ function arg(argv: string[], name: string, fallback = ""): string {
   return value && !value.startsWith("--") ? value : fallback;
 }
 
+/**
+ * 统一失败出口。
+ *
+ * 为什么要有这个：`--json` 的契约是「stdout 恰好一份 JSON」，驾驶舱靠 `error` 码区分
+ * 「业务拒绝（找不到提案 / id 冲突）」与「系统故障（spawn 失败 / 超时）」——前者不该让用户
+ * 去查网络，后者才该。原先 cmdSubmit 头部五处直接 `console.error` + return，`--json` 下
+ * stdout 是空的，调用方只能去猜 stderr 的中文，这是契约缺口而不是调用方的错。
+ */
+function failJson(
+  json: boolean,
+  error: string,
+  message: string,
+  status: number,
+  extra: Record<string, unknown> = {},
+): number {
+  if (json) console.log(JSON.stringify({ ok: false, error, message, ...extra }, null, 2));
+  else console.error(`✗ ${message}`);
+  return status;
+}
+
 function projectOf(argv: string[]): string {
   return path.resolve(arg(argv, "project", process.cwd()));
 }
@@ -71,13 +91,18 @@ function readProject(appIdProjectDir: string): { id?: string; title?: string } {
 }
 
 /** 提案文件解析：gap 与 requirement 两个目录都认，id 必须唯一 */
-function resolveProposalFile(projectDir: string, id: string): { file: string; kind: "gap" | "requirement" } | { error: string } {
+function resolveProposalFile(
+  projectDir: string,
+  id: string,
+): { file: string; kind: "gap" | "requirement" } | { error: string; code: "PROPOSAL_NOT_FOUND" | "PROPOSAL_ID_CONFLICT" } {
   const candidates: Array<{ file: string; kind: "gap" | "requirement" }> = [
     { file: path.join(projectDir, ".modu", "proposals", "gaps", `${id}.json`), kind: "gap" },
     { file: path.join(projectDir, ".modu", "proposals", "requirements", `${id}.json`), kind: "requirement" },
   ];
   const hits = candidates.filter((item) => existsSync(item.file));
-  if (hits.length > 1) return { error: `id 同时出现在 gaps 与 requirements：${id}（先改掉一个）` };
+  if (hits.length > 1) {
+    return { code: "PROPOSAL_ID_CONFLICT", error: `id 同时出现在 gaps 与 requirements：${id}（先改掉一个）` };
+  }
   if (hits.length === 0) {
     // 兼容 report_gap 生成的文件名与记录 id 不一致的情况：按记录里的 id 扫一遍
     for (const dir of ["gaps", "requirements"]) {
@@ -93,7 +118,7 @@ function resolveProposalFile(projectDir: string, id: string): { file: string; ki
         }
       }
     }
-    return { error: `找不到提案：${id}（看 modu gap list）` };
+    return { code: "PROPOSAL_NOT_FOUND", error: `找不到提案：${id}（看 modu gap list）` };
   }
   return hits[0];
 }
@@ -670,37 +695,32 @@ async function cmdSubmit(argv: string[]): Promise<number> {
     try {
       raw = readJson(path.resolve(fileArg));
     } catch (error) {
-      console.error(`✗ 读不到信封：${error instanceof Error ? error.message : String(error)}`);
-      return 1;
+      return failJson(json, "ENVELOPE_UNREADABLE", `读不到信封：${error instanceof Error ? error.message : String(error)}`, 1);
     }
     const verdict = validateEnvelope(raw);
     if (!verdict.ok) {
-      console.error(`✗ 信封不合法：${verdict.errors.join("；")}`);
-      return 1;
+      return failJson(json, "ENVELOPE_INVALID", `信封不合法：${verdict.errors.join("；")}`, 1, { errors: verdict.errors });
     }
     envelope = raw as ProposalEnvelope;
     const verified = verifyProposal(envelope);
     if (!verified.ok) {
-      console.error(`✗ 验签失败：${verified.errors.join("；")}`);
-      return 1;
+      return failJson(json, "SIGNATURE_INVALID", `验签失败：${verified.errors.join("；")}`, 1, { errors: verified.errors });
     }
   } else {
     const id = argv[0] ?? "";
     if (!id) {
-      console.error("用法：modu gap submit <id> [--dry-run] [--yes] [--relay <url>] | modu gap submit --file <envelope.json> [--yes]");
-      return 2;
+      return failJson(
+        json,
+        "USAGE",
+        "用法：modu gap submit <id> [--dry-run] [--yes] [--relay <url>] | modu gap submit --file <envelope.json> [--yes]",
+        2,
+      );
     }
     const found = resolveProposalFile(projectDir, id);
-    if ("error" in found) {
-      console.error(`✗ ${found.error}`);
-      return 1;
-    }
+    if ("error" in found) return failJson(json, found.code, found.error, 1);
     target = found;
     const built = buildEnvelope(projectDir, found.file, found.kind, argv);
-    if ("error" in built) {
-      console.error(`✗ ${built.error}`);
-      return 1;
-    }
+    if ("error" in built) return failJson(json, "ENVELOPE_BUILD_FAILED", built.error, 1);
     envelope = built.envelope;
   }
 
@@ -719,6 +739,7 @@ async function cmdSubmit(argv: string[]): Promise<number> {
   const assumeYes = argv.includes("--yes");
   if (!assumeYes) {
     if (!process.stdin.isTTY) {
+      if (json) return failJson(true, "CONFIRM_REQUIRED", `非交互环境提交需要显式 --yes（将发送到 ${relay}）`, 2, { relay });
       console.error("✗ 非交互环境提交需要显式 --yes");
       console.error(`  将发送到：${relay}（平台提案服务 / Cloudflare），落点为 GitHub 私有仓`);
       console.error("  信封含：问题/期望、平台版本/能力/优先级；evidence 原文不上传（只传摘要）；被采纳后脱敏摘要可能同步到公开仓");
@@ -890,14 +911,10 @@ async function cmdStatus(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const id = argv[0] ?? "";
   if (!id) {
-    console.error("用法：modu gap status <id> [--sync] [--json]");
-    return 2;
+    return failJson(json, "USAGE", "用法：modu gap status <id> [--sync] [--json]", 2);
   }
   const found = resolveProposalFile(projectDir, id);
-  if ("error" in found) {
-    console.error(`✗ ${found.error}`);
-    return 1;
-  }
+  if ("error" in found) return failJson(json, found.code, found.error, 1);
   const record = readJson<Record_>(found.file);
   const upstream = record.upstream;
 

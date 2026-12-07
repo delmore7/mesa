@@ -120,7 +120,7 @@ C 的关键不是「让浏览器能写」，而是**让人的判断进入变更�
 |---|---|
 | 包名 | `modu-cockpit`（新包；不复用 `modu-studio`，避免历史包袱与门禁误判） |
 | surface id | `cockpit`（构建期常量；不设第三个业务端） |
-| 访问 | **本机回环 `127.0.0.1` + Origin 校验；无账号体系**（v2.8）。`super_admin` / `modu.studio.access` 只用于平台配置入口与未来远程形态 |
+| 访问 | **本机回环 `127.0.0.1` + Origin 校验；无账号体系**（v2.8）。`super_admin` / `modu.studio.access` 只用于平台配置入口与未来远程形态。**Pro 入口（`mesa-cockpit`）另加启动令牌与写动作二次确认**（2026-12-07，见 §3.6） |
 | 部署 | 本地由 hub 静态服务或独立 dev server；**只绑 127.0.0.1**，不对公网暴露；远程形态另立项做真实鉴权（OIDC/token + TLS） |
 | 业务端入口 | `modu cockpit --project <目录> --workbench <hub 地址>`（或 `MODU_WORKBENCH_URL`）：只作为「打开业务端」链接，**不做任何请求**；不配则不显示入口 |
 | 数据来源 | 项目目录只读（hub `/__modu/config`）+ MCP sidecar 只读端点 + 提案文件 |
@@ -209,6 +209,40 @@ B2 补齐「真实数据预览 + 新建页面」，见 §3.5。
   页面有提醒。
 - apply 侧仍不做 spec 校验（CORE_SERVER_SAFE 白名单禁止 server bundle 引 zod/catalog）；
   门禁在设计器 `validateSpec`（提交前阻断）+ `modu check --project`（交付态）。
+
+---
+
+### 3.6 Pro 入口的鉴权（2026-12-07，批 1）
+
+base 的 sidecar 只做「回环 + Origin + JSON + 体积」四道门，源码里也明说不做身份验证 -
+那是给开发调试留的形态。给最终用户用的 `mesa-cockpit` 入口另加三层，理由是它新增了
+**用本机 ed25519 私钥签名并出网**的动作：签出去的 issue 进平台私有仓就撤不回来，
+比「写本地提案文件」敏感一个量级。
+
+| 层 | 机制 | 挡住什么 |
+|---|---|---|
+| 会话令牌 | 启动生成 32 字节随机令牌，写 `~/.config/mesa/cockpit/<port>.token`（0600），打印带 `#t=` 的链接；`/api/*` 一律要 `Authorization: Bearer` | 其他网页、同机其他 OS 用户、局域网 |
+| Origin | 与 base 同一判据：缺失放行，非回环 403，不允许 `*` | 有令牌但被别的页面驱动的请求 |
+| 二次确认 | `POST /api/pro/proposals/:id/submit` 必须带 `confirm` 且严格等于路径 id；同 id 60 秒内只签一次 | 误触与跨站通配提交 |
+
+**不做**：Cookie 会话、持久登录、第二套账号。要「多人共用一台机器、审批能追到人」才需要
+IAM 登录（复用 `authStore.verifyPassword`），那是升级档，不是默认。
+
+**诚实边界**：防不住同机同用户下的其他进程 - 那些进程本来就能读 `.modu` 与
+`~/.config/mesa/keys`。本机单用户工具到这里就是上限，不要在上面堆假的身份可信。
+
+写入口只到提案，端点清单：
+
+| 端点 | 动作 | 落到哪 |
+|---|---|---|
+| `GET /api/proposals` | 台账只读（gaps + requirements 一份表，叠 outbox 排队状态） | 不落盘 |
+| `POST /api/pro/proposals/:id/submit` | 签名并投递（`modu gap submit <id> --yes --json`） | 提案的 `upstream` + `.modu/audit/admin.jsonl` |
+| `POST /api/pro/queue/flush` | 重试出站队列（`modu gap flush --yes --json`） | 同上 |
+
+审计记 `action: cockpit.submit` / `cockpit.flush`，`actor: cockpit:<令牌哈希前 8 位>`，
+失败也记（`result: rejected` / `queued` / `delivered` 加 `reason` 码）。
+`--json` 下 `modu gap submit` 的五处前置失败也已统一输出 `{ok:false,error,message}` -
+否则驾驶舱分不清「找不到提案」与「spawn 失败」，会把业务拒绝报成系统故障。
 
 ---
 
@@ -383,6 +417,9 @@ MCP sidecar（`scripts/modu-mcp.mjs`，默认只绑 `127.0.0.1`）增加：
 5. 每次请求（含被拒）落审计，不含凭据；
 6. 除这两个端点外，不新增任何写端点（配置写入仍走 stdio 工具）。
 
+> Pro 的 `mesa-cockpit` 另有两个写端点（提交提案、重试出站队列），语义与上面同一批硬约束，
+> 落在 `.modu/proposals/*` 的 `upstream` 与 `.modu/audit/`，鉴权与二次确认见 §3.6。
+
 ### 6.2 与现有通道的关系
 
 - `spec_apply` / `logic_apply` / `menu_replace` / `datasource_upsert` 保留为**工程直写**，且已补齐
@@ -422,7 +459,8 @@ MCP sidecar（`scripts/modu-mcp.mjs`，默认只绑 `127.0.0.1`）增加：
 
 | 门禁主题 | 断言 | 落在哪 |
 |---|---|---|
-| 驾驶舱 | 产物不含业务页面（静态判据：入口不 import `App.tsx`/`spec-host`/command 执行器）；提案端点只写 `proposals/` 与 `audit/`；Origin 白名单（拒跨源）；POST 必须 `application/json`；请求体上限；六面齐全 | `scripts/verify-changeset.ts` §6/§7 |
+| 驾驶舱 | 产物不含业务页面（静态判据：入口不 import `App.tsx`/`spec-host`/command 执行器）；提案端点只写 `proposals/` 与 `audit/`；Origin 白名单（拒跨源）；POST 必须 `application/json`；请求体上限；六面齐全；台账端点只读且坏文件/同 id 冲突进 `problems` | `scripts/verify-changeset.ts` §6/§7 |
+| 驾驶舱 Pro 入口 | 无令牌/错令牌同响应 401；非回环 Origin 即使令牌正确也 403；提交缺 `confirm` 或值与 id 不符 400；非法 id 不起子进程；同 id 冷却只签一次；入队回 200 且 `queued` 可见；业务拒绝 422 不掩盖；超时 504 提示先核对 | `mesa-pro/test/cockpit-ui.test.mjs`（13 项） |
 | 变更集 | 信封校验（id/target 越界/重复 target/beforeHash 格式/状态与 decision 矛盾）；状态机非法迁移被拒并给出允许动作；混合变更预检（beforeHash 不符 → 一项都不写）；备份落在 `.modu/.backup/<kind>/`；回滚保护（应用后被改过 → 拒绝）；**beforeHash=null 新建语义（apply 建、rollback 删）**；审计可按 `changeSetId` 聚合 | 同文件 §1/§2/§3/§5 |
 | 新建页面 + 预览（B2） | `+new`/`+draft` 标记不在 pageId 字符集；target 由输入 id 组装；设计器只产出 `kind:"page"`；预览宿主保持写门禁/无命令通道/origin 校验；预览 boot 只发 GET、不水合 iam、无配置回退空 provider | 同文件 §6 |
 | IAM 矩阵 | 平台五页在矩阵里且 `orchestratable: false`、不在页面树；矩阵行可产出候选 `iam.json` 提案（勾选 → 提案 → CLI 应用）；快照里的 `iamHash` 与应用器算的一致 | 同文件 §6 + `pages/cockpit/permissions.tsx` |
@@ -440,12 +478,14 @@ MCP sidecar（`scripts/modu-mcp.mjs`，默认只绑 `127.0.0.1`）增加：
 | 六面数据装配 | `modu-server/src/cockpitData.ts` | 只读项目目录；坏文件进 `problems` 不静默丢弃；凭据只报「引用是否存在」 |
 | 发布检查六项 | `modu-server/src/cockpitRelease.ts` | 配置校验 / 迁移 / 未审变更 / 规则用例 / 权限覆盖 / 只读保护 |
 | 提案落盘 | `modu-server/src/proposalStore.ts` | 不覆盖已有提案（409）；原子写；先落盘后审计 |
+| 提案台账（只读） | `modu-server/src/proposalLedger.ts` | gaps + requirements 一份表；叠 `outbox.json` 的排队状态；坏文件与同 id 冲突进 `problems` 不静默跳过 |
 | 提案端点（两条） | `modu-server/src/proposalApi.ts` | 纯函数 handler；被拒也落审计；不接受 `body.by` 冒充 |
 | sidecar | `modu-server/src/cockpitServer.ts` + `cockpitCli.ts` | 只绑 `127.0.0.1`；`modu cockpit` 起；dev 期由 `vite-plugins/cockpitApi.ts` 同源挂载同一 handler |
 | 应用器 / 回滚 | `modu-server/src/changeApply.ts` + `changeCli.ts` | 预检 → 备份 → 顺序写 → 失败回滚；回滚记录落 `.modu/proposals/.applied/` |
 | 环境晋升 | `modu-server/src/envPromote.ts` | `modu env promote <env>`；按 ChangeSet 粒度；prod 侧并发保护 |
 | 版本记录 | `modu-server/src/releaseCli.ts` | `modu release note`；发布检查有 `fail` 时默认拒绝（`--force` 才能压） |
 | 驾驶舱前端 | `modu-cockpit/`（壳）+ `packages/core/src/pages/cockpit/`（七面） | 不装载低码运行时；权限矩阵勾选产出提案 |
+| 驾驶舱 Pro 入口 + 鉴权 | `mesa-pro/src/cockpit/ui-server.mjs` + `cli.mjs` | 令牌 + Origin + `confirm` 三层（§3.6）；提交走异步 `spawn` 不阻塞 UI；`actor` 取令牌哈希前 8 位 |
 
 ### 8.2 与原计划的三处差异（执行期改判）
 

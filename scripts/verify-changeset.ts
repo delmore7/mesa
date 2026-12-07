@@ -711,8 +711,66 @@ console.log("\n[7] sidecar 端点与边界");
     const method = await fetch(`${base}/api/changes`, { method: "DELETE" });
     check("未支持的方法 → 405 且带 Allow", method.status === 405 && method.headers.get("allow") === "GET, POST");
 
-    const nope = await fetch(`${base}/api/nope`);
-    check("未知端点 → 404", nope.status === 404);
+    const nosidebar = await fetch(`${base}/api/nope`);
+    check("未知端点 → 404", nosidebar.status === 404);
+
+    // ---- 台账端点：gaps + requirements 一份表，叠 outbox 的排队状态 ----
+    const gapsDir = path.join(project, ".modu", "proposals", "gaps");
+    const requirementsDir = path.join(project, ".modu", "proposals", "requirements");
+    mkdirSync(gapsDir, { recursive: true });
+    mkdirSync(requirementsDir, { recursive: true });
+    writeFileSync(
+      path.join(gapsDir, "gap-20261207-late.json"),
+      JSON.stringify({ id: "gap-20261207-late", title: "慢的那条", problem: "复现步骤", proposal: "建议", priority: "P2", status: "open", createdAt: "2026-12-07T01:00:00.000Z" }),
+    );
+    writeFileSync(
+      path.join(gapsDir, "gap-20261207-early.json"),
+      JSON.stringify({ id: "gap-20261207-early", title: "急的那条", problem: "复现步骤", proposal: "建议", priority: "P1", status: "open", createdAt: "2026-12-06T01:00:00.000Z" }),
+    );
+    writeFileSync(
+      path.join(requirementsDir, "req-1.json"),
+      JSON.stringify({
+        id: "req-1",
+        title: "已经发出去的需求",
+        problem: "复现步骤",
+        proposal: "建议",
+        priority: "P3",
+        status: "open",
+        upstream: { proposalId: "gp-abc123def456", issue: 42, url: "https://github.com/x/y/issues/42", state: "open" },
+      }),
+    );
+    writeFileSync(
+      path.join(project, ".modu", "proposals", "outbox.json"),
+      JSON.stringify({
+        version: 1,
+        entries: [{ id: "gap-20261207-late", file: ".modu/proposals/gaps/gap-20261207-late.json", kind: "gap", attempts: 2, lastError: "ECONNREFUSED", firstQueuedAt: "2026-12-07T02:00:00.000Z" }],
+      }),
+    );
+
+    const ledgerRes = await fetch(`${base}/api/proposals`);
+    const ledger = (await ledgerRes.json()) as {
+      ok: boolean;
+      counts: { total: number; gap: number; requirement: number; submitted: number; queued: number; neverSent: number };
+      entries: Array<{ id: string; submitted: boolean; queued: boolean; upstream?: { issue?: number } }>;
+      problems: string[];
+    };
+    check("GET /api/proposals 合并 gaps 与 requirements", ledgerRes.status === 200 && ledger.counts.total === 3 && ledger.counts.gap === 2 && ledger.counts.requirement === 1, ledger.counts as unknown as string);
+    check("台账按优先级排序（P1 在 P2 前）", ledger.entries[0]?.id === "gap-20261207-early" && ledger.entries[1]?.id === "gap-20261207-late", ledger.entries.map((item) => item.id) as unknown as string);
+    check("有 upstream.proposalId 才算已提交，并带出 issue 号", ledger.entries.some((item) => item.id === "req-1" && item.submitted && item.upstream?.issue === 42));
+    check("outbox 里的条目在台账上标 queued", ledger.entries.some((item) => item.id === "gap-20261207-late" && item.queued), ledger.counts as unknown as string);
+    check("没提交过也没进队列 = neverSent", ledger.counts.neverSent === 1, String(ledger.counts.neverSent));
+
+    const ledgerPost = await fetch(`${base}/api/proposals`, { method: "POST" });
+    check("台账是只读的（POST → 405）", ledgerPost.status === 405);
+
+    // 坏文件与 id 冲突都要被报出来，不能静默少一条
+    writeFileSync(path.join(gapsDir, "broken.json"), "{");
+    writeFileSync(path.join(requirementsDir, "gap-20261207-early.json"), JSON.stringify({ id: "gap-20261207-early", title: "撞 id", problem: "p", proposal: "q" }));
+    const dirtyRes = await fetch(`${base}/api/proposals`);
+    const dirty = (await dirtyRes.json()) as { ok: boolean; problems: string[] };
+    check("坏文件进 problems 而不是被跳过", dirty.problems.some((item) => item.includes("broken.json")), dirty.problems as unknown as string);
+    check("同 id 跨两个目录被标出（否则点了提交才报重复）", dirty.problems.some((item) => item.includes("id 重复")), dirty.problems as unknown as string);
+    check("台账有问题时 ok=false", dirty.ok === false);
 
     const noDist = await fetch(`${base}/`);
     check("没有 dist 时明确回 NO_DIST（不是白屏）", noDist.status === 404 && JSON.stringify(await noDist.json()).includes("NO_DIST"));

@@ -33,6 +33,7 @@ import type { CockpitSection, CockpitSnapshot } from "@modu/core/cockpit/types.t
 import { buildSnapshot, loadCockpitIam, readPageDetail } from "./cockpitData.ts";
 import { handleChangeCreate, handleChangeDecision, handleChangeGet, handleChangeList } from "./proposalApi.ts";
 import { attentionItems } from "./attention.ts";
+import { readProposalLedger } from "./proposalLedger.ts";
 import { MAX_CHANGESET_BYTES } from "./proposalStore.ts";
 
 /** 请求体上限：提案上限 + 1 KB 余量（够解析外层包装，不够塞第二个提案） */
@@ -218,6 +219,15 @@ export function createCockpitHandler(options: CockpitHandlerOptions): Handler {
       if (method !== "GET") return methodNotAllowed(response, ["GET"]);
       // 注意力是派生视图（提案状态 + 目标文件现状的投影），不落盘、无副作用
       sendJson(response, 200, { ok: true, ...attentionItems(projectDir) });
+      return true;
+    }
+
+    if (pathname === "/api/proposals") {
+      if (method !== "GET") return methodNotAllowed(response, ["GET"]);
+      // 台账只读：gaps + requirements 一份表，叠上 outbox 的排队状态。
+      // 提交动作不在这里——签名会用本机 ed25519 私钥，走 Pro 的写入口（带令牌 + 二次确认）。
+      const ledger = readProposalLedger(projectDir);
+      sendJson(response, 200, { ok: ledger.problems.length === 0, ...ledger });
       return true;
     }
 

@@ -55,6 +55,7 @@ export async function runCockpit(argv: string[]): Promise<number> {
   console.log(`  前端：${apiOnly ? "API-only（前端由 MESA Pro 提供）" : distDir ? `${distDir}（迁移期 --dist）` : "API-only（base 不提供 cockpit UI）"}`);
   console.log(`  业务端：${workbenchUrl ?? "未配置（加 --workbench <hub 地址> 才会显示「打开业务端」）"}`);
   console.log("  边界：只绑 127.0.0.1；只写 .modu/proposals/ 与 .modu/audit/；应用与回滚走 modu change");
+  console.log("  鉴权：本 sidecar 不做身份验证（开发调试用）；给最终用户的 mesa-cockpit 入口带启动令牌，见 studio-cockpit.md §3.6");
 
   const shutdown = () => {
     void handle.close().then(() => process.exit(0));
