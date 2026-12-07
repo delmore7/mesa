@@ -220,12 +220,15 @@ function buildEnvelope(projectDir: string, file: string, kind: "gap" | "requirem
   return { envelope: signProposal({ proposal, context: contextOf(app.appId, record, argv), key }) };
 }
 
-function writeUpstream(file: string, patch: Record<string, unknown>): void {
+/** 回写 upstream 并返回**落盘后**的值：调用方要打印的必须是磁盘上的真相，不是合并前的旧对象 */
+function writeUpstream(file: string, patch: Record<string, unknown>): Record<string, unknown> {
   const record = readJson<Record_>(file);
-  const next = { ...record, upstream: { ...(record.upstream ?? {}), ...patch, syncedAt: new Date().toISOString() } };
+  const upstream = { ...(record.upstream ?? {}), ...patch, syncedAt: new Date().toISOString() };
+  const next = { ...record, upstream };
   const temp = `${file}.tmp-${process.pid}`;
   writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   renameSync(temp, file);
+  return upstream as Record<string, unknown>;
 }
 
 function auditLine(projectDir: string, line: Record<string, unknown>): void {
@@ -942,9 +945,14 @@ async function cmdStatus(argv: string[]): Promise<number> {
       const patch: Record<string, unknown> = { ...upstream, state: String(body.state ?? upstream.state ?? "unknown") };
       if (body.deliveredIn) patch.deliveredIn = String(body.deliveredIn);
       if (body.publicUrl) patch.publicUrl = String(body.publicUrl);
-      writeUpstream(found.file, patch);
-      if (json) console.log(JSON.stringify({ ok: true, synced: true, id, upstream: patch }, null, 2));
-      else console.log(`✓ ${id} upstream.state=${String(body.state ?? "unknown")}${body.deliveredIn ? ` · 交付 ${String(body.deliveredIn)}` : ""}${body.url ? ` · ${String(body.url)}` : ""}`);
+      const written = writeUpstream(found.file, patch);
+      if (json) console.log(JSON.stringify({ ok: true, synced: true, id, upstream: written }, null, 2));
+      else
+        console.log(
+          `✓ ${id} upstream.state=${String(written.state ?? "unknown")}` +
+            `${written.deliveredIn ? ` · 交付 ${String(written.deliveredIn)}` : ""}` +
+            `${written.url ? ` · ${String(written.url)}` : ""}`,
+        );
       return 0;
     } catch (error) {
       return failJson(
