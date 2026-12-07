@@ -39,6 +39,10 @@
 
 ```
 应用侧（agent/人）
+  ⓪ 能力缺口先记台账：MCP `gap_submit`（或 `modu gap add`）→ `.modu/proposals/gaps/<id>.json`
+       · 必填 title/problem/proposal；`source` 必须指向项目内真实文件（写错路径会被拒）
+       · `frequency`(1..5 评级) / `occurrences`(次数) 不填就不写字段，只在 warnings 里提示
+       · 同 title/problem/proposal 已存在时返回原 id（duplicate:true），不写第二条
   ① 用 MCP 工具 requirement_submit 提交提案
        → <项目>/.modu/proposals/requirements/<id>.json
        → 审计 <项目>/.modu/audit/mcp.jsonl（含被拒）

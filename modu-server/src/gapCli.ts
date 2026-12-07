@@ -18,6 +18,7 @@
  *   - 出站队列只存「哪个文件没发出去」，不存信封：`flush` 时重新读文件签名，
  *     内容没变则 proposalId 不变，relay 幂等返回同一 issue（重试不会重复建单）。
  */
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -29,6 +30,7 @@ import {
   type ProposalEnvelope,
 } from "@modu/core/proposal/envelope.ts";
 import { DEFAULT_PROPOSAL_RELAY, createKeyPair, keyFileFor, loadKeyPair, signProposal, verifyProposal } from "./proposalSign.ts";
+import { writeAtomic } from "./projectConfigCli.ts";
 import { cliVersion } from "./version.ts";
 
 interface Record_ {
@@ -365,6 +367,243 @@ function cmdReport(argv: string[]): number {
   }
   console.log(`缺口 ${report.total} 条 · layer ${JSON.stringify(report.byLayer)} · priority ${JSON.stringify(report.byPriority)}`);
   if (out) console.log(`✓ 聚合报告 → ${out}`);
+  return 0;
+}
+
+/**
+ * 缺口 v1 写入（`agent-delivery-loop.md` §4.3）：应用侧在 `report_gap` 之外的第二条写通道。
+ *
+ * 为什么要有：此前缺口记录只能由归档仓的 `modu-mcp-service` 写，新基础包里根本没有写入侧，
+ * 于是「先记一条缺口，再送上游」这条链在应用侧断头。这里把写入前移到 CLI，MCP 只负责转发。
+ *
+ * 三条刻意的取舍：
+ *   - **不编造评级**：`frequency`（1..5 评级）与 `occurrences`（次数）不填就不写字段，
+ *     缺失只给 warning。凭空调成 3 会让平台台账的排序轴变成噪声。
+ *   - **`source` 必须真实存在**：写错路径比不写更糟——平台侧会当成证据。
+ *   - **同内容去重**：同 title/problem/proposal 已存在时返回原 id（duplicate），
+ *     重复上报不制造第二条台账，也避免同一份内容在上游变成两个 issue。
+ */
+const GAP_LIMITS = { title: 200, problem: 8000, proposal: 8000, workaround: 2000 };
+
+function gapFileOf(projectDir: string, id: string): string {
+  return path.join(projectDir, ".modu", "proposals", "gaps", `${id}.json`);
+}
+
+function squash(value: unknown): string {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** 中文标题常常一个 ASCII 都不剩，回落到 capability 尾段或 "entry" */
+function slugOf(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+function stampOf(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+}
+
+function cmdAdd(argv: string[]): number {
+  const projectDir = projectOf(argv);
+  const json = argv.includes("--json");
+  const dryRun = argv.includes("--dry-run");
+  const force = argv.includes("--force");
+
+  const fail = (error: string, code: number, errors: string[] = []): number => {
+    if (json) console.log(JSON.stringify({ ok: false, error, ...(errors.length ? { errors } : {}) }, null, 2));
+    else {
+      console.error(`✗ ${error}`);
+      for (const item of errors) console.error(`  - ${item}`);
+    }
+    return code;
+  };
+
+  const fileArg = arg(argv, "file");
+  let payload: Record<string, unknown> = {};
+  if (fileArg) {
+    if (fileArg === "-" && process.stdin.isTTY) return fail("--file - 需要从 stdin 传入 JSON（当前是 TTY，读不到内容）", 2);
+    try {
+      const text = fileArg === "-" ? readFileSync(0, "utf8") : readFileSync(path.resolve(fileArg), "utf8");
+      const parsed: unknown = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail("缺口记录必须是 JSON 对象", 1);
+      payload = parsed as Record<string, unknown>;
+    } catch (error) {
+      return fail(`读取/解析失败：${error instanceof Error ? error.message : String(error)}`, 1);
+    }
+  }
+
+  /** flag 优先，其次 payload；两者都空就返回空串 */
+  const pick = (name: string): string => arg(argv, name) || squash(payload[name]);
+
+  const title = pick("title");
+  const problem = pick("problem");
+  const proposal = pick("proposal");
+  const capability = pick("capability");
+  const layer = pick("layer");
+  const workaround = pick("workaround");
+  const source = pick("source");
+  const priorityRaw = pick("priority").toUpperCase();
+  const visibilityRaw = pick("visibility").toLowerCase();
+  const statusRaw = pick("status").toLowerCase();
+
+  const errors: string[] = [];
+  if (!title) errors.push("title 必填（一句话说清缺什么）");
+  if (title.length > GAP_LIMITS.title) errors.push(`title 过长（≤${GAP_LIMITS.title}）`);
+  if (!problem) errors.push("problem 必填（复现步骤 / 报错 / 期望 vs 实际）");
+  if (problem.length > GAP_LIMITS.problem) errors.push(`problem 过长（≤${GAP_LIMITS.problem}）`);
+  if (!proposal) errors.push("proposal 必填（建议平台怎么补）");
+  if (proposal.length > GAP_LIMITS.proposal) errors.push(`proposal 过长（≤${GAP_LIMITS.proposal}）`);
+  if (workaround.length > GAP_LIMITS.workaround) errors.push(`workaround 过长（≤${GAP_LIMITS.workaround}）`);
+  if (statusRaw && statusRaw !== "open") errors.push(`新建缺口 status 只能是 open（${statusRaw} 由平台回填）`);
+
+  const priority = ["P0", "P1", "P2", "P3"].includes(priorityRaw) ? priorityRaw : "P2";
+  if (priorityRaw && !["P0", "P1", "P2", "P3"].includes(priorityRaw)) errors.push(`priority 非法：${priorityRaw}（P0..P3）`);
+
+  const visibility = ["internal", "public"].includes(visibilityRaw) ? visibilityRaw : "public";
+  if (visibilityRaw && !["internal", "public"].includes(visibilityRaw)) errors.push(`visibility 非法：${visibilityRaw}（internal|public）`);
+
+  const readInt = (value: unknown): number | undefined => {
+    if (value === undefined || value === null || value === "") return undefined;
+    const parsed = Number(value);
+    return Number.isInteger(parsed) ? parsed : Number.NaN;
+  };
+  const frequency = readInt(arg(argv, "frequency") || payload.frequency);
+  if (Number.isNaN(frequency)) errors.push("frequency 必须是 1..5 的整数（评级，不是次数）");
+  else if (frequency !== undefined && (frequency < 1 || frequency > 5)) errors.push(`frequency 越界：${frequency}（1..5）`);
+  const occurrences = readInt(arg(argv, "occurrences") || payload.occurrences);
+  if (Number.isNaN(occurrences)) errors.push("occurrences 必须是整数（次数）");
+  else if (occurrences !== undefined && occurrences < 1) errors.push(`occurrences 至少 1（收到 ${occurrences}）`);
+
+  // impact：显式 > payload > 项目自身（应用侧缺口最可靠的「受影响应用」就是当前项目）
+  const impactFlag = arg(argv, "impact");
+  const impactRaw = payload.impact;
+  let impact: string[] = [];
+  if (impactFlag) impact = impactFlag.split(",").map((item) => item.trim()).filter(Boolean);
+  else if (Array.isArray(impactRaw)) impact = impactRaw.map((item) => squash(item)).filter(Boolean);
+  else if (typeof impactRaw === "string") impact = impactRaw.split(",").map((item) => item.trim()).filter(Boolean);
+  if (impact.length === 0) {
+    const project = readProject(projectDir);
+    if (project.id) impact = [project.id];
+  }
+  if (impact.length === 0) errors.push("impact 必填（受影响应用；项目缺 .modu/project.json 时需用 --impact 指定）");
+
+  // source 必须指向真实文件：写错路径比不写更糟，平台侧会当成证据
+  if (source) {
+    const sourcePath = path.resolve(projectDir, source.split("#")[0]);
+    if (!existsSync(sourcePath)) errors.push(`source 不存在：${source}（相对项目根；必须是真实文件）`);
+  }
+
+  if (errors.length > 0) return fail("缺口记录未通过校验", 1, errors);
+
+  const warnings: string[] = [];
+  if (!source) warnings.push("缺 source：平台台账要求来源可核（补 --source <相对路径>）");
+  if (frequency === undefined) warnings.push("缺 frequency：1..5 评级缺失，平台排序会退化成同级");
+  if (!workaround) warnings.push("缺 workaround：open/accepted 状态下平台侧要求写绕行方案");
+
+  // 同内容去重：同 title/problem/proposal 已在台账里，就不写第二条
+  const normalized = { title: squash(title), problem: squash(problem), proposal: squash(proposal) };
+  const existing = loadGaps(projectDir).items.find(
+    (item) =>
+      squash(item.title) === normalized.title &&
+      squash(item.problem) === normalized.problem &&
+      squash(item.proposal) === normalized.proposal,
+  );
+  if (existing && !force) {
+    const where = gapFileOf(projectDir, String(existing.id));
+    if (json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            id: existing.id,
+            path: where,
+            status: existing.status ?? "open",
+            duplicate: true,
+            next: `同内容缺口已存在，未重写；送上游：modu gap submit ${String(existing.id)} --yes`,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.log(`= 缺口 ${String(existing.id)}（同内容已存在，未重写）\n  ${where}`);
+    }
+    return 0;
+  }
+
+  const explicitId = pick("id");
+  let id = explicitId;
+  if (id) {
+    if (!/^gap-[a-z0-9][a-z0-9-]{2,60}$/.test(id)) errors.push(`id 非法：${id}（形如 gap-20261207-cockpit-submit）`);
+    if (errors.length > 0) return fail("缺口记录未通过校验", 1, errors);
+  } else {
+    const dateArg = arg(argv, "date");
+    const stamp = /^\d{8}$/.test(dateArg) ? dateArg : stampOf(new Date());
+    const slug = slugOf(pick("slug") || title) || slugOf(capability) || "entry";
+    const base = `gap-${stamp}-${slug}`;
+    id = base;
+    for (let index = 2; index <= 9 && existsSync(gapFileOf(projectDir, id)); index += 1) id = `${base}-${index}`;
+    // 同一天同名超过 9 条时用内容摘要兜底，避免无限后缀
+    if (existsSync(gapFileOf(projectDir, id))) {
+      id = `${base}-${createHash("sha256").update(`${title}\n${problem}`).digest("hex").slice(0, 4)}`;
+    }
+  }
+
+  const where = gapFileOf(projectDir, id);
+  if (existsSync(where) && !force) {
+    return fail(`缺口已存在：${id}（用 --force 覆盖，覆盖前会自动备份）`, 1);
+  }
+
+  const record: Record_ = {
+    version: 1,
+    id,
+    title: squash(title),
+    problem,
+    proposal,
+    status: "open",
+    priority,
+    ...(frequency !== undefined ? { frequency } : {}),
+    ...(occurrences !== undefined ? { occurrences } : {}),
+    impact,
+    ...(source ? { source } : {}),
+    ...(workaround ? { workaround } : {}),
+    ...(capability ? { capability } : {}),
+    ...(layer ? { layer } : {}),
+    visibility,
+    createdAt: new Date().toISOString(),
+    versions: { platform: cliVersion(), contract: 1 },
+  };
+
+  if (dryRun) {
+    if (json) console.log(JSON.stringify({ ok: true, dryRun: true, record, ...(warnings.length ? { warnings } : {}) }, null, 2));
+    else {
+      console.log("—— 以下记录将落盘（未写入）——");
+      console.log(JSON.stringify(record, null, 2));
+    }
+    return 0;
+  }
+
+  const backup = writeAtomic(where, record, "gap");
+  auditLine(projectDir, { action: "gap.add", id, title: record.title, priority, ...(source ? { source } : {}), duplicate: false });
+  const next = `缺口已落盘（不改任何配置）；送上游：modu gap submit ${id} --yes，或 MCP gap_submit(upload:true)。`;
+
+  if (json) {
+    console.log(
+      JSON.stringify(
+        { ok: true, id, path: where, status: "open", ...(backup ? { backup } : {}), ...(warnings.length ? { warnings } : {}), next },
+        null,
+        2,
+      ),
+    );
+  } else {
+    console.log(`✓ 缺口 ${id}（open）\n  ${where}`);
+    for (const warning of warnings) console.error(`! ${warning}`);
+    console.log(`  · ${next}`);
+  }
   return 0;
 }
 
@@ -766,6 +1005,8 @@ export async function runGap(argv: string[]): Promise<number> {
       return cmdList(rest);
     case "report":
       return cmdReport(rest);
+    case "add":
+      return cmdAdd(rest);
     case "init":
       return cmdInit(rest);
     case "submit":
@@ -780,9 +1021,13 @@ export async function runGap(argv: string[]): Promise<number> {
       return cmdFlush(rest);
     default:
       console.error(
-        "用法：modu gap <list|report|init|submit|status|export|verify|flush>\n" +
+        "用法：modu gap <list|report|add|init|submit|status|export|verify|flush>\n" +
           "  list    --project <dir> [--json]\n" +
           "  report  --project <dir> [--out <file>] [--json]\n" +
+          "  add     [--file <json|->] [--title ..] [--problem ..] [--proposal ..]\n" +
+          "          [--priority P0..P3] [--frequency 1..5] [--occurrences n] [--impact a,b]\n" +
+          "          [--source <相对路径>] [--workaround ..] [--capability <id>] [--layer <L>]\n" +
+          "          [--visibility internal|public] [--id <id>] [--slug <slug>] [--force] [--dry-run] [--json]\n" +
           "  init    [--app <id>] [--rotate] [--json]\n" +
           "  submit  <id> [--dry-run] [--relay <url>] [--json]\n" +
           "  submit  --file <envelope.json> [--relay <url>]\n" +

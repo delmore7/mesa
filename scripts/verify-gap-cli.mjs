@@ -76,6 +76,9 @@ function runFail(args, env) {
   }
 }
 function sleepSync(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
+function runInput(args, env, input) {
+  return execFileSync(process.execPath, [path.join(root, "scripts", "modu.mjs"), ...args], { encoding: "utf8", env: { ...process.env, ...(env ?? {}) }, input });
+}
 
 let relay;
 
@@ -87,6 +90,58 @@ try {
   check("gap report：聚合 byLayer/byPriority", reported.ok === true && reported.report.byLayer.C4 === 1 && reported.report.byPriority.P1 === 1, reported);
   const saved = JSON.parse(readFileSync(out, "utf8"));
   check("gap report --out：落盘文件", saved.total === 2 && saved.byCapability["field.relation"] === 1, saved);
+
+  // ---- 缺口写入（gap add）：校验前移 + 同内容去重 + source 必须真实存在 ----
+  mkdirSync(path.join(projectDir, "docs"), { recursive: true });
+  writeFileSync(path.join(projectDir, "docs", "board.md"), "# 看板证据\n（这是 source 指向的真实文件）\n");
+
+  const added = JSON.parse(
+    run([
+      "gap", "add", "--project", projectDir,
+      "--title", "看板拖拽回流丢失",
+      "--problem", "拖到新列后刷新回到原列",
+      "--proposal", "开 onMove 动作回写",
+      "--priority", "P1",
+      "--frequency", "4",
+      "--occurrences", "3",
+      "--source", "docs/board.md",
+      "--workaround", "手改 JSON",
+      "--capability", "view.board",
+      "--layer", "C2",
+      "--slug", "board-drag",
+      "--json",
+    ]),
+  );
+  check("gap add：写入并返回 open 记录", added.ok === true && /^gap-\d{8}-board-drag$/.test(String(added.id)) && added.status === "open", added);
+  const addedFile = path.join(gapsDir, `${added.id}.json`);
+  const written = JSON.parse(readFileSync(addedFile, "utf8"));
+  check("gap add：impact 缺省取项目 id，版本与 createdAt 补齐", written.impact?.[0] === "gap-test" && written.createdAt && typeof written.versions?.platform === "string", written);
+  check("gap add：frequency(评级) 与 occurrences(次数) 分开存", written.frequency === 4 && written.occurrences === 3, { frequency: written.frequency, occurrences: written.occurrences });
+
+  const duped = JSON.parse(
+    run(["gap", "add", "--project", projectDir, "--title", "看板拖拽回流丢失", "--problem", "拖到新列后刷新回到原列", "--proposal", "开 onMove 动作回写", "--json"]),
+  );
+  check("gap add：同内容去重（duplicate，不写第二条）", duped.ok === true && duped.duplicate === true && duped.id === added.id, duped);
+  const afterDedupe = JSON.parse(run(["gap", "list", "--project", projectDir, "--json"]));
+  check("去重后台账仍是 3 条", afterDedupe.count === 3, afterDedupe.count);
+
+  const piped = JSON.parse(
+    runInput(
+      ["gap", "add", "--project", projectDir, "--file", "-", "--json"],
+      {},
+      JSON.stringify({ title: "空信号跳取丢失", problem: "字段为空时整块空白", proposal: "给空值一个占位物料", slug: "empty-signal", capability: "field.empty" }),
+    ),
+  );
+  check("gap add --file -：从 stdin 收记录（Windows 免转义路径）", piped.ok === true && piped.id === `gap-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, "0")}${String(new Date().getDate()).padStart(2, "0")}-empty-signal`, piped);
+  check("gap add：缺 source/frequency 只给 warning，不拦写入", piped.ok === true && piped.warnings?.some((item) => item.includes("source")) && piped.warnings.some((item) => item.includes("frequency")), piped.warnings);
+
+  const afterPipe = JSON.parse(run(["gap", "list", "--project", projectDir, "--json"]));
+  const badSource = runFail(["gap", "add", "--project", projectDir, "--title", "X", "--problem", "Y", "--proposal", "Z", "--source", "docs/nope.md", "--json"]);
+  check("gap add：source 指向不存在的文件直接拒", badSource.status !== 0 && badSource.stderr.includes("source 不存在"), badSource.stderr.slice(-200));
+  const badStatus = runFail(["gap", "add", "--project", projectDir, "--title", "X2", "--problem", "Y2", "--proposal", "Z2", "--status", "delivered", "--json"]);
+  check("gap add：新建只能 open（其余状态由平台回填）", badStatus.status !== 0 && badStatus.stderr.includes("只能是 open"), badStatus.stderr.slice(-200));
+  const afterBad = JSON.parse(run(["gap", "list", "--project", projectDir, "--json"]));
+  check("被拒的写入不留半成品文件", afterBad.count === afterPipe.count, { before: afterPipe.count, after: afterBad.count });
 
   // ---- 提案签名与上游（不联网）----
   const cfg = path.join(tmp, "cfg");
@@ -107,6 +162,9 @@ try {
   check("信封：proposalId 形如 gp-<12 hex>", /^gp-[a-f0-9]{12}$/.test(String(envelope.proposalId)), envelope.proposalId);
   check("信封：context 带 appId 与平台版本", envelope.context?.appId === "gap-test" && typeof envelope.context?.versions?.platform === "string", envelope.context);
   check("信封：signature 为 ed25519 且带公钥", envelope.signature?.alg === "ed25519" && String(envelope.signature?.publicKey).includes("BEGIN PUBLIC KEY"), envelope.signature?.alg);
+
+  const gapDry = JSON.parse(run(["gap", "submit", added.id, "--project", projectDir, "--dry-run", "--json"], env));
+  check("gap add → gap submit：缺口记录可直接上游（id/kind 对齐）", gapDry.ok === true && gapDry.envelope?.proposal?.id === added.id && gapDry.envelope?.proposal?.kind === "gap", gapDry.envelope?.proposal);
 
   const envFile = path.join(tmp, "envelope.json");
   writeFileSync(envFile, JSON.stringify(envelope, null, 2));
