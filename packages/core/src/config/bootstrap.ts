@@ -31,7 +31,7 @@ import { parseManifest } from "../apps/manifestFile.ts";
 import { themeStore } from "../theme/store.ts";
 import { WorkspaceConfigSource, type WorkspaceLoadIssue } from "./workspaceSource.ts";
 import { getConfigSource, initConfig, setConfigSource } from "./configSource.ts";
-import { fetchHubConfig, hubEndpoint, HubConfigSource, releaseConfig } from "./hubSource.ts";
+import { fetchHubConfig, hubConfigFailure, hubEndpoint, HubConfigSource, releaseConfig } from "./hubSource.ts";
 import { getServerBinding, initServerConnection, probeServerAuth } from "../server/config.ts";
 
 export interface BootstrapResult {
@@ -123,7 +123,18 @@ export async function bootstrapConfig(): Promise<BootstrapResult> {
           // 见下方 hubMode 处理：HubConfigSource 对空数组返回 undefined
         }
       } else {
-        console.warn("[modu] hub 配置拉取失败，回退本地库（业务台仍可用）");
+        /*
+         * 不再只 warn 一行（2026-12-11 intake #3）：配置没到 = 菜单/页面全无，而用户此前
+         * 看不到任何错误。失败原因进 `__moduBootError`（main.tsx 的启动诊断同一出口），
+         * 首屏再由 App.tsx 的 banner 显示；这里保留 console.warn 给控制台取证。
+         */
+        const failure = hubConfigFailure();
+        const detail = failure ? `${failure.endpoint}（${failure.reason}）` : endpoint;
+        console.warn(`[modu] hub 配置拉取失败，回退本地库（业务台仍可用）：${detail}`);
+        if (typeof window !== "undefined") {
+          const scope = window as unknown as { __moduBootError?: string };
+          scope.__moduBootError = `${scope.__moduBootError ?? ""}\n[config] 配置拉取失败：${detail}`.trim();
+        }
       }
     }
   }

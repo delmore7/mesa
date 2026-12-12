@@ -151,6 +151,7 @@
 | [analytics.md](requirements/analytics.md) | **分析执行器（B3）**：MetricSpec 语义层 + 聚合下推（本机 app 段优先，外部显式降级）+ 行/列权限下推（同一 filter builder）+ ChartSpec 图表引用 · G2 BI 切线（指标/聚合/图表内化，OLAP/自助 SQL 外接）· `verify:analytics` | ✅ 已实现(2026-11-29，B3 退出条件达成) |
 | [approval-plugin-layering.md](requirements/approval-plugin-layering.md) | **审批插件分层**：审批 = 平台内核 + `.modu/` spec + 可选脚本（不是新插件类型）· pack 只带声明式贡献（脚本不进 pack）· 不变量：CALL_IN_TRANSACTION 不开口子 / 不内建 approve-reject 语义 / 本地 DSL 与外部引擎共用投影形状 | ✅ 决策(2026-11-28，L181) |
 | [pending-schedule-dependency.md](requirements/pending-schedule-dependency.md) | **调度依赖与 batch filter 解析**（应用侧 `trend` 提案，待平台评估）：调度器只保证同一条不叠加 · `batch.filter` 的 `$input.<字段>` 解不出值 → 命令静默空跑 | 📋 待评估(2026-11-15) |
+| [workbench-config-failure.md](requirements/workbench-config-failure.md) | **工作台空壳（配置拉取静默失败）**（intake #3 解决提案）：页面 DSL 没坏、配置没到 · 跨源部署下 `/__modu/config` 只认回环 → 403（浏览器实测），失败只落一行 warn → 登录后空壳无报错 · **已修**：配置端点放行 CORS 白名单 + 失败首屏可见（verify:apps 52→54）· 遗留：多应用 appId/登录路径 | 📐 已修(2026-12-12) |
 | [zero-code-capability-roadmap.md](requirements/zero-code-capability-roadmap.md) | **零代码/少代码与平台产品化路线（本方案）**：PM 只是探针 · 从 G1–G9 提取平台通用原语 · C0–C5 五级交付与 ZCR/KCR/GCR/PTR/EIR 指标 · 架构（内核/元模型/五引擎/可插拔组件/能力包/应用）· DSL 六类 spec · 数据包物化 + 绑定包 + 锁文件 · 产品化封装（干净安装/升级/回滚/版本面）· 审批域走查 + 产品化就绪度 · P0–P6 分期 · 变更税 + 两应用 + 跨域复用检查 | 📋 提案(2026-11-17) |
 
 ### 1.5 形式化

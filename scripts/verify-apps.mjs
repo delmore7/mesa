@@ -258,6 +258,20 @@ try {
   const deniedCors = await fetch(`http://127.0.0.1:${A_SERVE}/health`, { headers: { origin: "http://evil.example" } });
   check("非白名单源不回 CORS 头（不是通配 *）", deniedCors.headers.get("access-control-allow-origin") === null);
 
+  /*
+   * 配置端点的来源门（2026-12-11 intake #3）：跨源部署时 UI 用 `?server=<abs>` 直连 serve，
+   * 过去这里只认回环 → 403，而 workbench 把失败吞成「回退本地库」，登录后就是空壳（无报错）。
+   * 白名单源必须放行；非白名单源仍然拒（不是把门拆掉）。
+   */
+  const configAllowed = await fetch(`http://127.0.0.1:${A_SERVE}/__modu/config`, { headers: { origin: CORS_ORIGIN } });
+  check(
+    "白名单源可取只读配置（跨源部署的 workbench 靠它拿 pages/menus）",
+    configAllowed.status === 200 && configAllowed.headers.get("access-control-allow-origin") === CORS_ORIGIN,
+    { status: configAllowed.status, acao: configAllowed.headers.get("access-control-allow-origin") },
+  );
+  const configDenied = await fetch(`http://127.0.0.1:${A_SERVE}/__modu/config`, { headers: { origin: "http://evil.example" } });
+  check("非白名单源仍取不到配置（403）", configDenied.status === 403, { status: configDenied.status });
+
   console.log("=== 3b. 服务身份（应用间命令）：allowCommands + trace ===");
   const peerCall = (command, token, trace = "trace-abc") => fetch(`http://127.0.0.1:${A_SERVE}/api/cmd/${command}`, {
     method: "POST",

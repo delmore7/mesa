@@ -1015,9 +1015,21 @@ export async function startServer(): Promise<void> {
     return { ...config, iam: sanitizeIamValue(handle.service.iam.current().extended) };
   };
 
+  /*
+   * 只读配置的来源判定：回环放行，**显式 CORS 白名单也放行**（2026-12-11 intake #3）。
+   *
+   * 为什么必须补白名单：跨源部署（UI 在 hub/静态站、数据在 serve）时运维按文档配了
+   * `MODU_CORS_ORIGINS`，其它 /api/* 全通，唯独配置端点只认回环 → 403。后果不是「少一个接口」：
+   * workbench 拿不到 pages/menus，登录后就是空壳，而失败只落在控制台一行 warn ——
+   * 正是「菜单/页面均无，无报错」。白名单是运维的显式声明，放行它不扩大可读面
+   * （与 hub 静态面的 readonlyOriginAllowed 同一条尺度：公开的只读快照，本来就不含凭据）。
+   */
+  const configOriginAllowed = (origin: string | undefined): boolean =>
+    loopbackOriginAllowed(origin) || (origin !== undefined && CORS_ORIGINS.includes(origin));
+
   app.get("/__modu/config", async (request, reply) => {
     const origin = typeof request.headers.origin === "string" ? request.headers.origin : undefined;
-    if (!loopbackOriginAllowed(origin)) return reply.code(403).send({ error: "只允许本机来源" });
+    if (!configOriginAllowed(origin)) return reply.code(403).send({ error: "只允许本机或显式跨源白名单来源" });
     const sole = soleHandle();
     if (!sole) {
       return reply.code(400).send({
@@ -1032,7 +1044,7 @@ export async function startServer(): Promise<void> {
   app.get("/api/app/:appId/__modu/config", async (request, reply) => {
     const { appId } = request.params as { appId: string };
     const origin = typeof request.headers.origin === "string" ? request.headers.origin : undefined;
-    if (!loopbackOriginAllowed(origin)) return reply.code(403).send({ error: "只允许本机来源" });
+    if (!configOriginAllowed(origin)) return reply.code(403).send({ error: "只允许本机或显式跨源白名单来源" });
     const handle = handles.get(appId);
     if (!handle) return reply.code(404).send({ error: `应用不存在：${appId}`, apps: [...handles.keys()] });
     return projectConfigOf(handle);

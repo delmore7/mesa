@@ -104,6 +104,28 @@ export function releaseConfig(): HubConfig | undefined {
 }
 
 /**
+ * 最近一次配置拉取的失败原因（2026-12-11 intake #3）。
+ *
+ * 为什么要有它：`fetchHubConfig` 过去把**所有**失败（非 2xx / 4s 超时 / 抛错）都吞成
+ * `undefined`，调用方只 `console.warn` 一行 —— 用户看到的是「登录后空壳、菜单/页面全无、
+ * 无任何报错」。失败原因必须能被首屏读到（`App.tsx` 的 banner 与 `__moduBootError` 同一出口），
+ * 否则下一次同样的问题还要靠人开控制台猜。
+ */
+export interface HubConfigFailure {
+  endpoint: string;
+  /** HTTP 状态码；网络异常/超时为 undefined */
+  status?: number;
+  reason: string;
+}
+
+let lastFailure: HubConfigFailure | undefined;
+
+/** 首屏可读的失败原因；成功或未尝试过项目模式时为 undefined */
+export function hubConfigFailure(): HubConfigFailure | undefined {
+  return lastFailure;
+}
+
+/**
  * 从 hub 拉配置。失败返回 undefined（调用方回退本地库，业务台仍可用）。
  */
 export async function fetchHubConfig(endpoint: string): Promise<HubConfig | undefined> {
@@ -113,8 +135,12 @@ export async function fetchHubConfig(endpoint: string): Promise<HubConfig | unde
       signal: AbortSignal.timeout(4000),
       cache: "no-store",
     });
-    if (!response.ok) return undefined;
+    if (!response.ok) {
+      lastFailure = { endpoint, status: response.status, reason: `${response.status} ${response.statusText || "请求被拒绝"}` };
+      return undefined;
+    }
     const data = (await response.json()) as HubConfig;
+    lastFailure = undefined;
     return {
       project: data.project,
       pages: Array.isArray(data.pages) ? data.pages : [],
@@ -128,7 +154,15 @@ export async function fetchHubConfig(endpoint: string): Promise<HubConfig | unde
       theme: data.theme,
       i18n: data.i18n,
     };
-  } catch {
+  } catch (error) {
+    lastFailure = {
+      endpoint,
+      reason: error instanceof DOMException && error.name === "TimeoutError"
+        ? "拉取超时（4s）"
+        : error instanceof Error
+          ? error.message
+          : String(error),
+    };
     return undefined;
   }
 }

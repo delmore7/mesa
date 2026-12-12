@@ -3,7 +3,7 @@
  */
 import { useEffect, useMemo, useRef, type ComponentType, type ReactElement } from "react";
 import { Refine, type IResourceItem, type NotificationProvider } from "@refinedev/core";
-import { App as AntApp, ConfigProvider, notification } from "antd";
+import { Alert, App as AntApp, Button, ConfigProvider, notification } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import enUS from "antd/locale/en_US";
 import dayjs from "dayjs";
@@ -19,6 +19,7 @@ import { createDefaultConfig, resourceStore, useResources } from "../lowcode/res
 import { MOCK_DATA_SOURCE_ID } from "../datasources/mock/tables.ts";
 import { getApp, isResourceInScope, useApp } from "../apps/store.ts";
 import { hashRouterProvider } from "../router/hashRouter.tsx";
+import { hubConfigFailure } from "../config/hubSource.ts";
 import { useAuthenticated } from "../iam/store.ts";
 import { Login } from "../pages/iam/Login.tsx";
 import { buildAntdTheme, useThemeEffects } from "../theme/apply.tsx";
@@ -128,6 +129,12 @@ export interface AppProps {
 export function App({ routes: Routes }: AppProps): ReactElement {
   const app = useApp();
   /*
+   * 配置拉取失败 = 业务台的 pages/menus 没到（2026-12-11 intake #3：登录后空壳、无报错）。
+   * 必须在首屏说出来：只有一行 console.warn 时，用户只会看到「登录成功但什么都没有」。
+   * 重试用整页重载，不做运行期重灌 —— 配置水合牵扯全部 store，代价与收益不成比例。
+   */
+  const configFailure = hubConfigFailure();
+  /*
    * 壳语言的其余两处副作用：dayjs 的星期/月份与 <html lang>。
    * antd 内置文案由上面的 ConfigProvider locale 管，三者必须同一个来源（project.json#locale），
    * 否则会出现「日期控件英文、星期中文」这种半吊子状态。
@@ -187,6 +194,19 @@ export function App({ routes: Routes }: AppProps): ReactElement {
       theme={buildAntdTheme(theme.tokens)}
     >
       <AntApp>
+        {configFailure ? (
+          <Alert
+            type="error"
+            banner
+            message={`配置加载失败：${configFailure.endpoint}（${configFailure.reason}）`}
+            description="业务台现在用的是浏览器本地空配置，菜单与项目页面不会出现。确认 serve / hub 已就绪且来源允许后重新加载。"
+            action={
+              <Button size="small" onClick={() => window.location.reload()}>
+                重新加载
+              </Button>
+            }
+          />
+        ) : null}
         <AuthGate>
         <Refine
           dataProvider={dataProviders}
