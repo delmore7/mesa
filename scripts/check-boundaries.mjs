@@ -261,6 +261,12 @@ const CORE_SERVER_SAFE = [
   "packages/core/src/iam/projectFile.ts",
   // 骨架 service 的口令强度校验与摘要工具（P5 口令硬化：argon2id，白名单唯一依赖例外见 R6B_ALLOWED_DEPS）
   "packages/core/src/security/password.ts",
+  // license 验签 M1：实现住 packages/contracts/src/license/（纯 node:crypto，零第三方依赖），
+  // core 的 trust.ts 只是过渡 re-export；server 的 licenseCli/licenseApi/main 验签链经它消费实现。
+  // 三个文件一起进闭包——只放 re-export 会让 R6b 判「相对 import 越出闭包」。
+  "packages/core/src/license/trust.ts",
+  "packages/contracts/src/license/trust.ts",
+  "packages/contracts/src/license/verify.ts",
   "packages/core/src/system/spec.ts",
   "packages/core/src/system/types.ts",
   // N 卡 R0/R1：system.json 的「陈旧全量拷贝」剥离（纯函数）+ 骨架表 DDL（纯字符串）。

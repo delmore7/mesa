@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-13",
   "capabilities": {
     "total": 75,
     "byStatus": {
@@ -27,7 +27,7 @@
     "open": 3
   },
   "claims": {
-    "total": 279
+    "total": 299
   },
   "proxy": {
     "availableRatio": 100,

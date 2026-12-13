@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-05T14:47:32.597Z",
+  "updatedAt": "2026-12-13",
   "why": "铁律 10 的配套纪律「平台侧改动必须可追溯」此前只写在 AGENTS.md §八，靠自觉（docs/README.md §5 L6）。本表把「可追溯」变成机器可读：谁提的需求、现在什么状态、由哪条门禁验收。引用形态是提交信息里**单独一行**的 `Claim: <id>`——平台改动的提交必须指回这里的一条（或 platform/tasks/ 的 N 卡）。",
   "policy": {
     "startsAt": "627f11142796c6b49603c4730c0aadf70187c10b",
@@ -3413,6 +3413,58 @@
         "verify:docs"
       ],
       "note": "M2 的 base 侧接缝：api.ts 暴露 loadLicense({licenseFile?, publicKey?}) 与 runLicenseSync(argv, {timeoutMs})（licenseApi.ts），内部复用 licenseCli 的 resolveKeyset / evaluateInstalled（锁公钥、lastSeenAt 锚、吊销 fail-closed 三件事不出现第二份实现）。licenseCli 把这三个函数导出并对象化参数（CLI 与 API 同一调用面）；runSync 支持短超时（Pro 启动同步 3s，避免拖慢 serve）。显式 --license 文件路径经 API 同样生效，文件不存在是硬错误不悄悄回落安装位。验收（跨仓，都在 pro 仓）：scripts/verify-license-sync.mjs 13 项（pro 签发 → base install → Worker 供数 → base sync → LICENSE_REVOKED；假清单不落盘；不可达 fail-open）、scripts/verify-launcher-sync.mjs 5 项（serve 启动触发 sync、不可达不阻断）、verify:npm 25 项（含 syncUrl 固化断言）。base 侧回归：verify:license-strict 26 项全绿。"
+    },
+    {
+      "id": "L294",
+      "kind": "delivered",
+      "title": "提案/缺口链路：应用侧 gap 写入 → relay → 状态读回 + 驾驶舱只读台账",
+      "status": "delivered",
+      "source": "docs/requirements/studio-cockpit.md",
+      "gates": [
+        "verify:gap-cli",
+        "verify:proposal-worker",
+        "verify:docs"
+      ],
+      "note": "六段：①gap add 缺口写入通道（--title/--problem/--proposal/--priority/--frequency/--impact/--source，落 .modu/proposals/gaps/ + 审计）；②出站队列 + gap flush（断网重试不重复建单，队列条目 id 取记录里的 id）；③relay Worker 源码入库（cloudflare/proposal-relay/，GH_REPO=delmore7/mesa-intake，accepted/public/delivered 状态机 + 公开仓脱敏 issue），verify:proposal-worker 23 项；④gap status --sync 回写 state/deliveredIn/publicUrl，三条失败路径可归因（NOT_SUBMITTED / RELAY_REJECTED / RELAY_UNREACHABLE），返回体用落盘后的 upstream（syncedAt 与磁盘同源）；⑤驾驶舱提案台账端点（只读 /api/proposals）+ 启动令牌/Origin 校验/二次确认 + 审计；⑥零代码提案门禁 verify:gaps。边界：审核（approve/reject/评论/关单）仍只在 GitHub 与平台维护者手里，不做审核端点。"
+    },
+    {
+      "id": "L295",
+      "kind": "delivered",
+      "title": "工作台配置来源：跨源白名单放行 + 拉取失败首屏可见（intake #3 空壳）",
+      "status": "delivered",
+      "source": "docs/requirements/workbench-config-failure.md",
+      "gates": [
+        "verify:apps",
+        "verify:hub",
+        "verify:docs"
+      ],
+      "note": "现象：API-only serve + hub，跨源 `?server=<绝对地址>` 打开时登录成功但菜单/页面全无、无报错。根因两条：①serve 的 /__modu/config 只认回环来源，与同进程其它 /api/* 按 MODU_CORS_ORIGINS 放行的尺度不一致 → 403；②fetchHubConfig 把非 2xx/超时/异常一律吞成 undefined，bootstrap 只 console.warn。修法：configOriginAllowed = 回环 或命中 CORS 白名单（非白名单仍 403）；hubConfigFailure() 记录 endpoint/status/reason，写 __moduBootError，App 顶部 banner 显示端点+原因+重新加载（整页 reload，不做运行期重灌）。浏览器实测（Playwright）：修前 403→空壳无报错，修后 200→菜单/页面出现；去掉白名单→首屏红 banner。verify:apps 52 → 54（白名单 200 且回显 ACAO / 非白名单 403）。"
+    },
+    {
+      "id": "L296",
+      "kind": "delivered",
+      "title": "记忆一库多应用：project_id 标签（迁移 v13/v14）+ 锚点约定",
+      "status": "delivered",
+      "source": "docs/requirements/harness.md",
+      "gates": [
+        "verify:memory-pg",
+        "verify:harness",
+        "verify:docs"
+      ],
+      "note": "一个实例一个记忆库，靠应用标签分账：modu_rt.modu_memory.project_id（取 .modu/project.json#id，缺失回落目录名）；list/append/export 全部按标签过滤，跨应用不可见；v14 (project_id, created_at desc) 复合索引。分库前的旧行统一落 'legacy'，不参与任何真实项目视图——升级后默认不可见（0.x 的 breaking 项，先 export 再按新标签重建）。租户隔离仍是分库，标签只解决单实例多应用。另立锚点约定：source 以 anchor:doc|claim|gap|proposal|repo: 开头表示可追溯引用，只写 source、不做外键。verify:memory-pg 9 → 13（真 PG：project_id 落库 / v14 索引 / 两应用互不可见，标签按 pid 唯一化）；verify:harness 关 seqscan 后再看计划（断言「索引可用于该谓词」而非让规划器在小表上必须选它）。"
+    },
+    {
+      "id": "L297",
+      "kind": "delivered",
+      "title": "发布追溯回填：0.5.1 / 0.5.2 / 0.6.0 发布提交 + 试用 license 文档",
+      "status": "delivered",
+      "source": "docs/requirements/trial-license-and-registration.md",
+      "gates": [
+        "verify:npm",
+        "verify:docs",
+        "verify:trace"
+      ],
+      "note": "追溯回填（不追认内容）：0.5.1（page 1 起始）、0.5.2（staged 冲突重发）与 0.6.0 三个发布提交当时未带 claim 引用；01a3b0e 补的试用 license 与注册机制文档改了 platform/capabilities.json 也需归属。0.6.0 内容见发布提交：记忆一库多应用（L296）+ 提案链路（L294）+ 工作台配置来源（L295）。"
     }
   ]
 }

@@ -158,6 +158,8 @@ const EXEMPT = new Map([
   // DSN 模式（真 PG）事务与备份门禁：断言要连真 PG 实例（业务表回滚 / outbox 触发器回滚 /
   // 池预算），PGlite 模拟不了；有 MODU_PG_DSN 的环境手动跑 `npm run verify:pg`
   ["verify:pg", "需要 MODU_PG_DSN 真 PG 实例（事务回滚/池预算断言，PGlite 模拟不了）"],
+  // B4.1 记忆检索 / L296 一库多应用：pg_trgm GIN 计划与 v13/v14 投影断言只能在真 PG 上验
+  ["verify:memory-pg", "需要 MODU_PG_DSN 真 PG 实例（pg_trgm/GIN 与 v13/v14 索引/投影断言，PGlite 模拟不了）"],
   // 下面几条是**项目级**门禁（trend 项目专属），不是平台能力主张的证据：
   // 它们的前置是「外部 trend 项目 serve 跑在 :5190」——并进 verify:all 会让普通机器常年红。
   ["verify:gate-params", "需要外部 trend 项目 serve 在跑（地址 TREND_SERVER_URL 指认，缺省 :5190——5190 也可能被 cockpit 占用；只发 HTTP，闸门参数从项目库读）"],
