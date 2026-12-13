@@ -108,6 +108,9 @@ try {
     const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
     const memDb = await PGlite.create({ dataDir: path.join(modu, ".data", "system"), extensions: { pg_trgm } });
     try {
+      // 3 行数据时规划器选 Seq Scan 是合理的（v13 加列后 estimate 又变了）；
+      // 这里断言的是「索引可用于该谓词」，与 verify:memory-pg 同口径：关 seqscan 再看计划。
+      await memDb.query("set enable_seqscan = off");
       const plan = await memDb.query(
         "explain select id from modu_rt.modu_memory where (key || ' ' || value::text) ilike $1",
         ["%业务日%"],

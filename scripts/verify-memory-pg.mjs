@@ -9,7 +9,8 @@
  *  1. DSN 路径 append/list 可用，audit 落盘；
  *  2. --query 3 字中文命中、2 字中文命中（顺序扫描回退）、% 字面量不误匹配、空 query 拒用；
  *  3. 迁移 v12 在真 PG 上建出 modu_memory_trgm_idx，EXPLAIN（关 seqscan）走该索引；
- *  4. 扩展不可用时降级：可选 --expect-fallback 断言 notice 路径（无权限库）。
+ *  4. 迁移 v13 一库多应用：project_id 落库、modu_memory_project_idx 存在、两个应用标签互不可见；
+ *  5. 扩展不可用时降级：可选 --expect-fallback 断言 notice 路径（无权限库）。
  *
  * 无 MODU_PG_DSN 时打印跳过并退出 0（不进缺省 CI，nightly/本地手动跑）。
  */
@@ -32,7 +33,9 @@ const sandbox = mkdtempSync(path.join(os.tmpdir(), "modu-memory-pg-"));
 const project = path.join(sandbox, "proj");
 const modu = path.join(project, ".modu");
 mkdirSync(modu, { recursive: true });
-writeFileSync(path.join(modu, "project.json"), `${JSON.stringify({ version: 1, id: "memory-pg", title: "记忆检索真 PG 验收" })}\n`);
+// 每次跑用唯一应用标签：v13 按 project_id 分账，重复跑不会读到上一轮的行（否则断言依赖库的干净度）
+const runLabel = `memory-pg-${process.pid}-${Date.now().toString(36)}`;
+writeFileSync(path.join(modu, "project.json"), `${JSON.stringify({ version: 1, id: runLabel, title: "记忆检索真 PG 验收" })}\n`);
 
 let passed = 0;
 let failed = 0;
@@ -41,9 +44,9 @@ function check(name, condition, detail) {
   if (condition) { passed += 1; console.log(`  ✓ ${name}`); }
   else { failed += 1; failures.push(name); console.log(`  ✗ ${name}${detail === undefined ? "" : ` -> ${JSON.stringify(detail)?.slice(0, 300)}`}`); }
 }
-function run(args) {
+function runIn(projectDir, args) {
   try {
-    const out = execFileSync(process.execPath, ["--no-warnings", cli, ...args, "--project", project], {
+    const out = execFileSync(process.execPath, ["--no-warnings", cli, ...args, "--project", projectDir], {
       encoding: "utf8",
       timeout: 180_000,
       env: { ...process.env, MODU_PG_DSN: dsn },
@@ -53,6 +56,7 @@ function run(args) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
   }
 }
+const run = (args) => runIn(project, args);
 function readJson(out) {
   try {
     const start = out.indexOf("{");
@@ -79,6 +83,17 @@ try {
 
   check("审计：append 落 admin.jsonl", existsSync(path.join(modu, "audit", "admin.jsonl")) && readFileSync(path.join(modu, "audit", "admin.jsonl"), "utf8").includes("memory.append"));
 
+  // 迁移 v13：一库多应用，靠 project_id 分账，标签之间互不可见
+  const other = path.join(sandbox, "other");
+  mkdirSync(path.join(other, ".modu"), { recursive: true });
+  writeFileSync(path.join(other, ".modu", "project.json"), `${JSON.stringify({ version: 1, id: "memory-other", title: "另一个应用" })}\n`);
+  const otherAppend = runIn(other, ["memory", "append", "--scope", "project", "--key", "probe.other", "--value", JSON.stringify({ ok: true }), "--json"]);
+  check("v13：另一个应用 append 成功", readJson(otherAppend.out)?.ok === true, otherAppend.out.slice(-200));
+  const otherList = readJson(runIn(other, ["memory", "list", "--json"]).out);
+  check("v13：写入带 project_id", otherList?.entries?.[0]?.project_id === "memory-other", otherList?.entries?.[0]?.project_id);
+  const isolated = readJson(run(["memory", "list", "--json"]).out);
+  check("v13：另一个应用的记忆不可见", isolated?.ok === true && isolated.entries.every((entry) => entry.key !== "probe.other"), isolated?.entries?.map((entry) => entry.key));
+
   // 迁移 v12：真 PG 上的索引与计划
   const requireFromServer = createRequire(path.join(root, "modu-server", "package.json"));
   const { Client } = requireFromServer("pg");
@@ -88,6 +103,7 @@ try {
     const idx = await client.query("select indexname from pg_indexes where schemaname = 'modu_rt' and tablename = 'modu_memory'");
     const names = idx.rows.map((row) => row.indexname);
     check("迁移 v12：modu_memory_trgm_idx 存在", names.includes("modu_memory_trgm_idx"), names);
+    check("迁移 v14：modu_memory_project_idx 存在", names.includes("modu_memory_project_idx"), names);
     await client.query("set enable_seqscan = off");
     const plan = await client.query("explain select id from modu_rt.modu_memory where (key || ' ' || value::text) ilike $1", ["%业务日%"]);
     const text = plan.rows.map((row) => row["QUERY PLAN"]).join(" | ");

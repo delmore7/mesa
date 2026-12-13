@@ -32,10 +32,11 @@
 create table modu_rt.modu_memory (
   id          text primary key,
   created_at  timestamptz not null default now(),
+  project_id  text not null default 'legacy',  -- 应用标签（v13）：一个库装多应用，靠它分账
   scope       text not null,        -- project | user | task
   key         text not null,        -- [a-z][a-z0-9_.-]{0,120}
   value       jsonb,                -- 任意 JSON（决策/约定/术语/偏好）
-  source      text,                 -- 来源标识（如 agent/session/人的说明）
+  source      text,                 -- 来源标识；约定可承载锚点（见下）
   actor       text                  -- 写入 actor（审计对齐）
 );
 ```
@@ -43,6 +44,13 @@ create table modu_rt.modu_memory (
 纪律：
 - **只追加**：没有 update/delete 动词；要修正 = 追加新条目（历史可审计、可导出后重建）；
 - **scope 三档**：`project`（项目级）/ `user`（用户级，key 约定含用户标识）/ `task`（任务级）；
+- **一库多应用（v13，✅ 已实现 2026-12-08，迁移 v13/v14）**：记忆库只有一个，`project_id` 承载应用标签（取 `.modu/project.json`
+  的 `id`，缺失回落目录名）；所有读写按 `project_id` 过滤，跨应用不可见。**租户级隔离仍是分库**——
+  `project_id` 解决的是单实例多应用，不是多租户；
+- **锚点（2026-12-08 定案）**：`source` 以 `anchor:` 开头表示可追溯引用，形态
+  `anchor:doc:<项目内路径>` / `anchor:claim:<id>` / `anchor:gap:<id>` / `anchor:proposal:<id>` /
+  `anchor:repo:<repo>:<path>`（跨仓必须显式写 repo，否则在对方项目里必然断链）。
+  锚点只写入 `source`，**不改表结构、不做外键**；可达性由读方（记忆面板/脚本）校验；
 - **不是影子配置**：`key` 不能指向配置域（`commands.*` / `models.*` 等）——配置只住 IR；
 - **可导出**：`modu memory export` → JSONL（每行一条），可离线重建 / 迁移 / 授权审阅。
 

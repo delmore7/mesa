@@ -27,6 +27,7 @@
 
 - 子串匹配、大小写不敏感；中文按字符切（`pg_trgm` 的 trigram 对多字节字符成立）。
 - `--query` 与 `--scope` / `--key` **AND 组合**；`--query` 为空串 → 退出码 2（fail-closed）。
+- 检索范围 = 当前 `project_id`（v13 已实现：先按应用标签过滤，再走检索条件）——**跨应用不可见**（`verify:memory-pg` 断言）。
 - 排序保持 `created_at desc`；**不做相关性排序**（不做 `similarity()`，见 §7）。
 - 只读，不落审计（与现有 `list` 一致）。
 
@@ -77,7 +78,8 @@ modu memory list --project <目录> [--scope <s>] [--key <k>] [--query <text>] [
 
 ### 3.8 使用约定：mesa 自研 + 应用
 
-记忆同时服务两类项目，**同一张表、同一套命令**，靠作用域与 key 前缀区分（口径写进 AGENTS.md §5.5 的登记纪律）：
+记忆同时服务两类项目，**同一个库、同一张表、同一套命令**，靠 `project_id`（应用标签）+ 作用域 +
+key 前缀区分（口径写进 AGENTS.md §5.5 的登记纪律；2026-12-08 定案：不分库，内部分标签）：
 
 | 场景 | scope | key 前缀 | 放什么 |
 |---|---|---|---|
@@ -112,6 +114,12 @@ MCP 侧同样落到这张表：Pro 的 `context_read/write/list` 自 2026-12-04 
 | `%biz.date%`（含 `.`） | 命中 | SEQ |
 
 结论：**≥3 字的连续词走 GIN；2 字中文、含标点的长模式回退顺序扫描**——结果都正确，只是退化为扫描。项目记忆量级下可接受；要改变这一点需要分词或另建词元列，见 §7。
+
+**前置条件（2026-12-08 实测补录）**：`pg_trgm` 的 trigram 提取依赖 locale 的 `isalnum`。
+库建在 **`C` locale** 时，中文全部产不出 trigram（`show_trgm('幂等')` = `{}`），`similarity()` 恒 0、
+GIN 索引退化为顺序扫描（ILIKE 结果仍正确）。库的 `lc_ctype` 必须是 UTF-8 locale
+（`postgres:16-alpine` 默认满足；`initdb --locale=C` 的库不满足）。门禁侧建议核一次
+`datctype` 而非只核索引存在。
 
 ## 4. 兼容与回滚
 

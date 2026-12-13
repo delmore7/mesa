@@ -170,6 +170,17 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
     // 扩展不可用（真 PG 无权限 / PGlite 未注册 contrib）→ notice 跳过索引；查询降级顺序扫描，语义不变。
     sql: `do $rt$ begin begin create extension if not exists pg_trgm; create index if not exists modu_memory_trgm_idx on modu_rt.modu_memory using gin ((key || ' ' || value::text) gin_trgm_ops); exception when others then raise notice 'pg_trgm unavailable: memory search falls back to seq scan'; end; end $rt$`,
   },
+  {
+    version: 13,
+    // 一库多应用（harness.md §2 纪律，2026-12-08 定案）：project_id 应用标签，旧行统一落 'legacy'
+    // —— 它们不参与任何真实项目视图，避免「分库前的记忆」被某个应用误认为自己的。
+    sql: `alter table modu_rt.modu_memory add column if not exists project_id text not null default 'legacy'`,
+  },
+  {
+    version: 14,
+    // 标签过滤 + 时间倒序的复合索引：列表/导出都按 (project_id, created_at desc) 走。
+    sql: `create index if not exists modu_memory_project_idx on modu_rt.modu_memory (project_id, created_at desc)`,
+  },
 ];
 
 /**

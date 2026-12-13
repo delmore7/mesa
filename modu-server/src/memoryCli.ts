@@ -11,7 +11,7 @@
  * 单一写者：直接写 rt 表（与 `modu admin` / `modu menu` 同纪律：先校验 → 写 → 审计）；
  * 后端随 MODU_STORAGE_LAYOUT / MODU_PG_DSN 走（dual：骨架库；single/DSN：同库三段）。
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -23,6 +23,18 @@ import { appendAdminAuditSync } from "./iamWrite.ts";
 const SCOPES = ["project", "user", "task"] as const;
 type MemoryScope = (typeof SCOPES)[number];
 const KEY_RE = /^[a-z][a-z0-9_.-]{0,120}$/;
+
+/** 应用标签（v13 一库多应用）：取 `.modu/project.json` 的 id，缺失回落目录名。
+ *  只用于记忆分账，不进权限判定——租户级隔离仍是分库。 */
+function projectLabel(dir: string): string {
+  try {
+    const config = JSON.parse(readFileSync(path.join(dir, ".modu", "project.json"), "utf8")) as { id?: string };
+    if (typeof config.id === "string" && config.id.trim()) return config.id.trim();
+  } catch {
+    // 没有 project.json / 坏 JSON：回落目录名，不阻断记忆读写
+  }
+  return path.basename(dir);
+}
 
 function emit(json: boolean, payload: Record<string, unknown>, code: number): number {
   if (json) console.log(JSON.stringify(payload, null, 2));
@@ -47,6 +59,7 @@ async function openMemoryDb(dir: string): Promise<{ db: Awaited<ReturnType<typeo
 interface MemoryRow {
   id: string;
   created_at: string;
+  project_id: string;
   scope: string;
   key: string;
   value: unknown;
@@ -79,10 +92,12 @@ async function runList(argv: string[]): Promise<number> {
   if (scope && !SCOPES.includes(scope as MemoryScope)) return emit(json, { ok: false, error: `--scope 非法：${scope}（允许 ${SCOPES.join(" / ")}）` }, 2);
   if (queryGiven && query.trim() === "") return emit(json, { ok: false, error: "--query 不能为空" }, 2);
   if (!Number.isInteger(limit) || limit <= 0 || limit > 500) return emit(json, { ok: false, error: "--limit 必须是 1..500 的整数" }, 2);
+  const label = projectLabel(dir);
   const { db, close } = await openMemoryDb(dir);
   try {
-    const conditions: string[] = [];
-    const params: unknown[] = [];
+    // 先按应用标签过滤：同一个库里的其它应用记忆对本次查询不可见（v13）
+    const conditions: string[] = ["project_id = $1"];
+    const params: unknown[] = [label];
     if (scope) {
       params.push(scope);
       conditions.push(`scope = $${params.length}`);
@@ -99,7 +114,7 @@ async function runList(argv: string[]): Promise<number> {
     params.push(limit);
     const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
     const result = await db.query<MemoryRow>(
-      `select id, created_at, scope, key, value, source, actor from modu_rt.modu_memory ${where} order by created_at desc limit $${params.length}`,
+      `select id, created_at, project_id, scope, key, value, source, actor from modu_rt.modu_memory ${where} order by created_at desc limit $${params.length}`,
       params,
     );
     const entries = result.rows.map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() }));
@@ -133,11 +148,12 @@ async function runAppend(argv: string[]): Promise<number> {
     return emit(json, { ok: false, error: `--value 不是合法 JSON：${error instanceof Error ? error.message : String(error)}` }, 1);
   }
   const id = randomUUID();
+  const label = projectLabel(dir);
   const { db, close } = await openMemoryDb(dir);
   try {
     await db.query(
-      `insert into modu_rt.modu_memory (id, scope, key, value, source, actor) values ($1,$2,$3,$4::jsonb,$5,$6)`,
-      [id, scope, key, JSON.stringify(value ?? null), flag(argv, "source") || null, flag(argv, "actor") || process.env.MODU_ACTOR || "cli"],
+      `insert into modu_rt.modu_memory (id, project_id, scope, key, value, source, actor) values ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
+      [id, label, scope, key, JSON.stringify(value ?? null), flag(argv, "source") || null, flag(argv, "actor") || process.env.MODU_ACTOR || "cli"],
     );
   } catch (error) {
     return emit(json, { ok: false, error: `记忆写入失败：${error instanceof Error ? error.message : String(error)}` }, 1);
@@ -154,14 +170,16 @@ async function runExport(argv: string[]): Promise<number> {
   const scope = flag(argv, "scope");
   const out = flag(argv, "out");
   if (scope && !SCOPES.includes(scope as MemoryScope)) return emit(json, { ok: false, error: `--scope 非法：${scope}（允许 ${SCOPES.join(" / ")}）` }, 2);
+  const label = projectLabel(dir);
   const { db, close } = await openMemoryDb(dir);
   let entries: MemoryRow[] = [];
   try {
-    const params: unknown[] = [];
-    const where = scope ? "where scope = $1" : "";
+    // 导出同样按应用标签过滤：导出的是「这个应用的记忆」，不是整库
+    const params: unknown[] = [label];
+    const where = scope ? "where project_id = $1 and scope = $2" : "where project_id = $1";
     if (scope) params.push(scope);
     const result = await db.query<MemoryRow>(
-      `select id, created_at, scope, key, value, source, actor from modu_rt.modu_memory ${where} order by created_at asc`,
+      `select id, created_at, project_id, scope, key, value, source, actor from modu_rt.modu_memory ${where} order by created_at asc`,
       params,
     );
     entries = result.rows.map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() }));
