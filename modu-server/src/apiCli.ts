@@ -13,12 +13,13 @@
  *   - OpenAPI 要能进 CI 产物（`--out openapi.json`）；
  *   - 建 client 属于配置变更，走 git diff + `modu check`，不该靠调接口完成。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { buildOpenApi } from "@modu/core/api/openapi.ts";
 import { validateApiSpec, type ApiClientSpec, type ApiSpec } from "@modu/core/api/spec.ts";
 import type { ModelSpec } from "@modu/core/models/types.ts";
+import { loadProjectModels } from "./logicService.ts";
 
 function arg(argv: string[], name: string, fallback = ""): string {
   const index = argv.indexOf(`--${name}`);
@@ -323,6 +324,54 @@ async function runCall(argv: string[]): Promise<number> {
 }
 
 /** `modu api <verb>` 入口 */
+async function runApply(argv: string[]): Promise<number> {
+  const projectDir = path.resolve(arg(argv, "project", process.cwd()));
+  const file = arg(argv, "file");
+  const dry = argv.includes("--dry");
+  const json = argv.includes("--json");
+  const usage = "用法：modu api apply --project <目录> --file <api.json | -> [--dry] [--json]";
+  if (!file) {
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: "USAGE", message: usage } }));
+    else console.error(usage);
+    return 2;
+  }
+  let raw: unknown;
+  try {
+    const text = file === "-" ? readFileSync(0, "utf8") : readFileSync(path.resolve(file), "utf8");
+    raw = JSON.parse(text);
+  } catch (error) {
+    const message = `读不到或不是合法 JSON：${error instanceof Error ? error.message : String(error)}`;
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: "INPUT_INVALID", message } }));
+    else console.error(`✗ ${message}`);
+    return 1;
+  }
+  const verdict = validateApiSpec(raw, loadProjectModels(projectDir));
+  if (verdict.errors.length > 0) {
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: "API_INVALID", message: verdict.errors.join("；") }, errors: verdict.errors }));
+    else {
+      for (const message of verdict.errors) console.error(`✗ ${message}`);
+      console.error("（api.json 没有写入；修完再来）");
+    }
+    return 1;
+  }
+  if (dry) {
+    if (json) console.log(JSON.stringify({ ok: true, dry: true, warnings: verdict.warnings }));
+    else console.log("✓ api.json 校验通过 · dry-run，未写盘");
+    return 0;
+  }
+  const target = path.join(projectDir, ".modu", "api.json");
+  const backupDir = path.join(projectDir, ".modu", ".backup");
+  mkdirSync(backupDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  if (existsSync(target)) writeFileSync(path.join(backupDir, `api-${stamp}.json`), readFileSync(target, "utf8"), "utf8");
+  const temp = `${target}.tmp-${stamp}`;
+  writeFileSync(temp, `${JSON.stringify(raw, null, 2)}\n`, "utf8");
+  renameSync(temp, target);
+  if (json) console.log(JSON.stringify({ ok: true, wrote: target, warnings: verdict.warnings }));
+  else console.log("✓ 已写入 api.json（下一步：modu api check / openapi 核对暴露面）");
+  return 0;
+}
+
 export async function runApi(argv: string[]): Promise<number> {
   const verb = argv[0] ?? "check";
   const rest = argv.slice(1);
@@ -331,6 +380,8 @@ export async function runApi(argv: string[]): Promise<number> {
       return runCheck(rest);
     case "openapi":
       return runOpenapi(rest);
+    case "apply":
+      return runApply(rest);
     case "clients":
     case "client": // `api client create …` 与 `api clients list` 共用一组动作
       return runClients(rest);
@@ -338,9 +389,10 @@ export async function runApi(argv: string[]): Promise<number> {
       return runCall(rest);
     default:
       console.error(
-        "用法：modu api <check|openapi|clients|call> …\n" +
+        "用法：modu api <check|openapi|apply|clients|call> …\n" +
           "  modu api check --project <目录> [--json]\n" +
           "  modu api openapi --project <目录> [--out <文件>]\n" +
+          "  modu api apply --project <目录> --file <api.json | -> [--dry] [--json]\n" +
           "  modu api clients list --project <目录> [--json]\n" +
           "  modu api client create --project <目录> --id <id> --user <userId> [--key-ref ENV] [--rpm N] [--resources a,b] [--commands x,y] [--write-iam]\n" +
           "  modu api call --project <目录> --client <id> --path /v1/tasks [--method POST] [--data '<json>']",

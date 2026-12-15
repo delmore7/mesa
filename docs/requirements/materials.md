@@ -18,7 +18,7 @@
 
 **验收标准**：
 1. 新增物料全部走既有管线：纯契约（`spec/contracts/`，Node 可加载）+ `defineMaterial` 实现；`verify:coverage` 全部 prop 可达。
-2. `Chart` 支持 line/bar/pie，数据双模式（v1 `rows` / v2 `data: dataSourceSchema`）与 DataStat 等现有取数物料一致。
+2. `Chart` 支持 line/bar/pie，数据三模式（`metric` 指标聚合 / v1 `rows` / v2 `data: dataSourceSchema`）与 DataStat 等现有取数物料一致。
 3. `DataTable` 列渲染显式词汇（tag/link/number/progress/datetime）+ `rowActions` 行操作 + `rowAction` 事件。
 4. `DataForm` 字段类型（text/number/date/textarea/select）+ 静态 options 或系统字典（`dict` code）。
 5. `SchemaForm` 新增**通用对象数组编辑器**（由 JSON Schema 驱动，不认具体物料——铁律 4 不破）。
@@ -28,7 +28,7 @@
 
 | 物料/能力 | 契约要点 | 落位 |
 |---|---|---|
-| `Chart` | `type: line\|bar\|pie`；`rows`（v1）或 `data`（v2 dataSourceSchema，与 DataStat 同模式）；`xField` / `yFields: string[]`（多序列）/ `colorField`（pie）；`height/smooth/stack` | `contracts/chart.ts` + `materials/chart.tsx` |
+| `Chart` | `type: line\|bar\|pie`；`chartSpec`（ChartSpec id，最高优先）/ `metric`（指标模式）/ `rows`（v1）/ `data`（v2 dataSourceSchema）；`xField` / `yFields: string[]`（多序列）/ `colorField`（pie）；`granularity`（日/周/月）、`events.select`（点击→xField/xValue）；`height/smooth/stack` | `contracts/chart.ts` + `materials/chart.tsx` |
 | DataTable 列渲染 | `columnStyle: Record<列名, {title?, width?, align?, render: auto\|tag\|tags\|avatar\|link\|number\|progress\|datetime\|date, precision?, unit?, hrefField?, colorMap?, valueMap?, subField?, emptyText?}>`；`auto` 落回 `ValueCell` 隐式格式化。`valueMap` 是「取值→显示文案」的静态映射（库里的英文枚举在界面上显示中文），`date` 只显示 YYYY-MM-DD（date 列回来是零点时间戳，直接渲染会多出并不存在的时刻） | `contracts/data.ts` + `materials/data.tsx` |
 | DataTable 行操作 | `rowActions: {key,label}[]` → 行尾按钮列；事件 `rowAction`（payload `{row, key}`），动作写在 `events.rowAction` | 同上 |
 | Descriptions 字段渲染 | `columnStyle` 只取 `title`（中文标签）与 `render`（同 DataTable 词汇）；传 `resource` 可复用列元数据做类型化格式化 | 同上 |

@@ -134,6 +134,7 @@
     "verify:binding-runtime": "node --no-warnings scripts/verify-binding-runtime.mjs",
     "verify:bindings": "node --no-warnings scripts/verify-bindings.mjs",
     "verify:page-browser": "node --no-warnings scripts/verify-page-browser.mjs",
+    "verify:chart-browser": "node --no-warnings scripts/verify-chart-browser.mjs",
     "release:manifest": "node scripts/release-manifest.mjs",
     "verify:release-manifest": "node scripts/release-manifest.mjs --check",
     "verify:gap-cli": "node --no-warnings scripts/verify-gap-cli.mjs",

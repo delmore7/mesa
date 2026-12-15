@@ -21,6 +21,8 @@ import { validateMenuItems } from "@modu/core/lowcode/menuSchema.ts";
 import { validateDescriptorInput } from "@modu/core/datasources/operations.ts";
 import { parseModelsFile } from "@modu/core/models/modelFile.ts";
 import { validateModelSpec } from "@modu/core/models/types.ts";
+import { parseChartsFile, parseMetricsFile } from "@modu/core/analytics/metrics.ts";
+import { validateApiSpec } from "@modu/core/api/spec.ts";
 import type { LogicBundle } from "@modu/core/logic/types.ts";
 import { validateBundle } from "./logicFiles.ts";
 
@@ -133,9 +135,21 @@ function positionalTargets(args: string[]): string[] {
   return out;
 }
 
+/** 从一个待校验文件向上找项目目录（含 .modu/ 的最近祖先）；找不到返回 undefined。 */
+function projectDirOfFile(file: string): string | undefined {
+  let dir = path.dirname(path.resolve(file));
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (existsSync(path.join(dir, ".modu"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return undefined;
+}
+
 async function runKindValidate(kind: string, args: string[], json: boolean): Promise<number> {
-  if (!["menu", "datasource", "model", "logic"].includes(kind)) {
-    console.error(C.red(`--kind 支持 spec|page|menu|datasource|model|logic（test 走 modu test）；收到 "${kind}"`));
+  if (!["menu", "datasource", "model", "logic", "metric", "chart", "api"].includes(kind)) {
+    console.error(C.red(`--kind 支持 spec|page|menu|datasource|model|logic|metric|chart|api（test 走 modu test）；收到 "${kind}"`));
     return 2;
   }
   const targets = positionalTargets(args);
@@ -178,6 +192,38 @@ async function runKindValidate(kind: string, args: string[], json: boolean): Pro
         } catch (error) {
           errors.push(error instanceof Error ? error.message : String(error));
         }
+      }
+    } else if (kind === "metric") {
+      const verdict = parseMetricsFile(raw);
+      errors.push(...verdict.errors);
+    } else if (kind === "chart") {
+      // 跨文件引用（metric）需要项目里的 metrics.json；找不到就当空清单，会以「metric 引用不存在」报出
+      let metrics: ReturnType<typeof parseMetricsFile>["metrics"] = [];
+      const projectDir = projectDirOfFile(file);
+      const metricsFile = projectDir ? path.join(projectDir, ".modu", "metrics.json") : undefined;
+      if (metricsFile && existsSync(metricsFile)) {
+        try {
+          metrics = parseMetricsFile(JSON.parse(readFileSync(metricsFile, "utf8"))).metrics;
+        } catch (error) {
+          errors.push(`项目 metrics.json 无法读取：${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      if (errors.length === 0) errors.push(...parseChartsFile(raw, metrics).errors);
+    } else if (kind === "api") {
+      let models: ReturnType<typeof parseModelsFile> = [];
+      const projectDir = projectDirOfFile(file);
+      const modelsFile = projectDir ? path.join(projectDir, ".modu", "models.json") : undefined;
+      if (modelsFile && existsSync(modelsFile)) {
+        try {
+          models = parseModelsFile(JSON.parse(readFileSync(modelsFile, "utf8")), "models.json");
+        } catch (error) {
+          errors.push(`项目 models.json 无法读取：${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      if (errors.length === 0) {
+        const verdict = validateApiSpec(raw, models);
+        errors.push(...verdict.errors);
+        notices.push(...verdict.warnings);
       }
     } else {
       try {

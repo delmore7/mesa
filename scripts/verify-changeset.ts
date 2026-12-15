@@ -36,7 +36,7 @@ const { createProposal, hashOfFile, hashOfValue, listProposals, readProposal } =
 const { handleChangeCreate, handleChangeDecision, handleChangeGet, handleChangeList } = await import(
   `${root}modu-server/src/proposalApi.ts`
 );
-const { applyChangeSet, rollbackChangeSet } = await import(`${root}modu-server/src/changeApply.ts`);
+const { applyChangeSet, rollbackChangeSet, validateChangeItems } = await import(`${root}modu-server/src/changeApply.ts`);
 
 /**
  * 测试辅助：给提案播种一条「passed」判决（内容哈希按当前 items 现算）。
@@ -207,7 +207,7 @@ const ctx = (projectDir: string, overrides: Record<string, unknown> = {}) => ({
 console.log("\n[1] 信封校验（§5.1）");
 {
   check("合法信封零问题", validateChangeSet(envelope()).length === 0, validateChangeSet(envelope()));
-  check("kind 白名单是 8 类", CHANGE_ITEM_KINDS.length === 8, CHANGE_ITEM_KINDS);
+  check("kind 白名单是 11 类（含 metric/chart/api）", CHANGE_ITEM_KINDS.length === 11, CHANGE_ITEM_KINDS);
   check("version 必须是 1", validateChangeSet(envelope({ version: 2 })).some((p: string) => p.includes("version")));
   check("id 必须是 cs- 前缀", validateChangeSet(envelope({ id: "orders-budget" })).some((p: string) => p.includes("id 不合法")));
   check("id 不许路径分隔（防文件名注入）", validateChangeSet(envelope({ id: "cs-../../etc/passwd" })).some((p: string) => p.includes("id 不合法")));
@@ -1540,7 +1540,67 @@ console.log("\n[11] 按 kind 内容校验：应用器与 modu check 是同一份
   check("租约：心跳超 5 分钟视为陈旧并回收", fresh.ok && stale.ok && (stale.reaped ?? 0) >= 1, stale);
 }
 
+// ---------------------------------------------------------------- 分析 / 对外接口 kind 与单一写者
+{
+  const project = makeProject("ir");
+  const modu = path.join(project, ".modu");
+  writeFileSync(
+    path.join(modu, "models.json"),
+    JSON.stringify([{ version: 1, id: "orders", table: "orders", title: "订单", columns: [{ name: "amount", type: "number" }, { name: "status", type: "string" }] }]),
+  );
+  const metric = { version: 1, id: "metric.orders.total", title: "订单额", table: "modu_app.orders", measure: { agg: "sum", column: "amount" }, dimensions: ["status"], permission: "analytics.orders.read" };
+  const chart = { version: 1, id: "chart.orders.by-status", title: "按状态", metric: "metric.orders.total", chart: "bar", x: "status" };
+  const api = {
+    version: 1,
+    basePath: "/v1",
+    enabled: true,
+    resources: [{ name: "orders", table: "modu_app.orders", fields: ["id", "amount", "status"], filters: ["status"] }],
+  };
+  writeFileSync(path.join(modu, "metrics.json"), JSON.stringify([metric]));
+  const verdictOf = (kind: string, target: string, after: unknown) =>
+    validateChangeItems([{ kind, target, beforeHash: null, after }], project);
+  check("metric kind：合法指标清单过校验", verdictOf("metric", ".modu/metrics.json", [metric]).length === 0, verdictOf("metric", ".modu/metrics.json", [metric]));
+  check(
+    "metric kind：非 modu_app 表被拒",
+    verdictOf("metric", ".modu/metrics.json", [{ ...metric, table: "public.orders" }]).some((m) => m.includes("modu_app")),
+  );
+  check("chart kind：引用缺失指标被拒", verdictOf("chart", ".modu/charts.json", [{ ...chart, metric: "metric.ghost" }]).some((m) => m.includes("metric 引用不存在")));
+  check(
+    "chart kind：维度不在指标白名单被拒",
+    verdictOf("chart", ".modu/charts.json", [{ ...chart, x: "amount" }]).some((m) => m.includes("不在指标")),
+  );
+  check(
+    "api kind：合法对外接口声明过校验",
+    verdictOf("api", ".modu/api.json", api).length === 0,
+    verdictOf("api", ".modu/api.json", api),
+  );
+  check(
+    "api kind：暴露不存在的表被拒",
+    verdictOf("api", ".modu/api.json", { ...api, resources: [{ ...api.resources[0], table: "modu_app.missing" }] }).length > 0,
+  );
+
+  const { runMetric, runChart } = await import(`${root}modu-server/src/analyticsCli.ts`);
+  const { runApi } = await import(`${root}modu-server/src/apiCli.ts`);
+  const input = (name: string, value: unknown) => {
+    const file = path.join(tmp, name);
+    writeFileSync(file, JSON.stringify(value));
+    return file;
+  };
+  const okMetric = await runMetric(["apply", "--project", project, "--file", input("metrics-ok.json", [metric]), "--json"]);
+  check("modu metric apply：校验通过并写入 metrics.json", okMetric === 0 && existsSync(path.join(modu, "metrics.json")), okMetric);
+  const okChart = await runChart(["apply", "--project", project, "--file", input("charts-ok.json", [chart]), "--json"]);
+  check("modu chart apply：跨文件对账通过并写入 charts.json", okChart === 0 && existsSync(path.join(modu, "charts.json")), okChart);
+  const okApi = await runApi(["apply", "--project", project, "--file", input("api-ok.json", api), "--json"]);
+  check("modu api apply：校验通过并写入 api.json", okApi === 0 && existsSync(path.join(modu, "api.json")), okApi);
+  const badMetric = await runMetric(["apply", "--project", project, "--file", input("metrics-bad.json", [{ ...metric, table: "public.orders" }]), "--json"]);
+  const metricAfter = JSON.parse(readFileSync(path.join(modu, "metrics.json"), "utf8"));
+  check("modu metric apply：坏内容不写盘（原子性）", badMetric === 1 && metricAfter[0].table === "modu_app.orders", badMetric);
+  const badChart = await runChart(["apply", "--project", project, "--file", input("charts-bad.json", [{ ...chart, metric: "metric.ghost" }]), "--json"]);
+  check("modu chart apply：坏引用不写盘", badChart === 1);
+}
+
 rmSync(tmp, { recursive: true, force: true });
+
 
 console.log(`\nChangeSet / 提案端点 / 驾驶舱：${passed} 项通过${failed > 0 ? `、${failed} 项失败` : ""}`);
 if (failed > 0) {

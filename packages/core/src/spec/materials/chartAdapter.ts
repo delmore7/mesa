@@ -25,6 +25,15 @@ interface EchartsInstanceLike {
   setOption(option: unknown): void;
   resize(): void;
   dispose(): void;
+  on(event: string, handler: (params: unknown) => void): void;
+}
+
+export interface ChartPick {
+  name?: unknown;
+  seriesName?: string;
+  value?: unknown;
+  dataIndex?: number;
+  seriesIndex?: number;
 }
 
 /** 按需注册的模块缓存（首次渲染时加载一次，之后所有 Chart 实例共享） */
@@ -90,13 +99,15 @@ export async function ensureMap(mapName: string, geoJson: unknown): Promise<void
  * 薄封装：init / setOption / ResizeObserver / dispose。
  * 不引第三方 React 封装：它只包这四件事，却要跟着别人的发布节奏升级。
  */
-export function useEChart(option: unknown): {
+export function useEChart(option: unknown, onPick?: (pick: ChartPick) => void): {
   containerRef: React.MutableRefObject<HTMLDivElement | null>;
   ready: boolean;
 } {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<EchartsInstanceLike | undefined>(undefined);
   const observerRef = useRef<ResizeObserver | undefined>(undefined);
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
   const [ready, setReady] = useState(false);
 
   /*
@@ -115,6 +126,22 @@ export function useEChart(option: unknown): {
       if (!chartRef.current) {
         const instance = echarts.init(containerRef.current);
         chartRef.current = instance;
+        instance.on("click", (params: unknown) => {
+          const p = (params ?? {}) as {
+            name?: unknown;
+            seriesName?: unknown;
+            value?: unknown;
+            dataIndex?: unknown;
+            seriesIndex?: unknown;
+          };
+          pickRef.current?.({
+            name: p.name,
+            ...(typeof p.seriesName === "string" ? { seriesName: p.seriesName } : {}),
+            value: p.value,
+            ...(typeof p.dataIndex === "number" ? { dataIndex: p.dataIndex } : {}),
+            ...(typeof p.seriesIndex === "number" ? { seriesIndex: p.seriesIndex } : {}),
+          });
+        });
         observerRef.current = new ResizeObserver(() => instance.resize());
         observerRef.current.observe(containerRef.current);
         setReady(true);

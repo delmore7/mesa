@@ -15,6 +15,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseChartsFile, parseMetricsFile } from "../packages/core/src/analytics/metrics.ts";
+import { findChartSpec, metricChartShape } from "../packages/core/src/analytics/chartData.ts";
+import { chartContract } from "../packages/core/src/spec/contracts/chart.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -56,6 +58,7 @@ try {
           { name: "amount", type: "number" },
           { name: "status", type: "string" },
           { name: "region", type: "string" },
+          { name: "created_at", type: "date" },
         ],
       },
     ]),
@@ -99,6 +102,17 @@ try {
       { version: 1, id: "metric.orders.count", title: "订单数", table: "modu_app.orders", measure: { agg: "count" }, permission: "analytics.orders.read" },
       { version: 1, id: "metric.orders.sum-region", title: "分区订单额", table: "modu_app.orders", measure: { agg: "sum", column: "amount" }, dimensions: ["region", "status"], permission: "analytics.orders.read" },
       { version: 1, id: "metric.orders.avg-paid", title: "已支付均价", table: "modu_app.orders", measure: { agg: "avg", column: "amount" }, filter: { status: "eq.paid" }, permission: "analytics.orders.read" },
+      {
+        version: 1,
+        id: "metric.orders.regional",
+        title: "区域订单额（可过滤/按时间分桶）",
+        table: "modu_app.orders",
+        measure: { agg: "sum", column: "amount" },
+        dimensions: ["region"],
+        filterable: ["region"],
+        timeField: "created_at",
+        permission: "analytics.orders.read",
+      },
     ]),
   );
   writeFileSync(
@@ -121,6 +135,8 @@ try {
     for (const [org, owner, amount, status, region] of rows) {
       await db.query(`insert into modu_app.orders (org_id, owner_id, amount, status, region) values ($1,$2,$3,$4,$5)`, [org, owner, amount, status, region]);
     }
+    await db.query("update modu_app.orders set created_at = date '2026-01-15' where region = 'A'");
+    await db.query("update modu_app.orders set created_at = date '2026-02-15' where region = 'B'");
 
     console.log("=== 1. 三个真实指标闭环 ===");
     const count = await service.runMetricQuery("u-mgr", { metric: "metric.orders.count" });
@@ -145,6 +161,106 @@ try {
     service.metrics.push({ version: 1, id: "metric.external", title: "外部表", table: "public.modu_param", measure: { agg: "count" }, permission: "analytics.orders.read" });
     const unsupported = await expectCode(() => service.runMetricQuery("u-mgr", { metric: "metric.external" }), "ANALYTICS_PUSHDOWN_UNSUPPORTED");
     check("非 modu_app 段指标 → ANALYTICS_PUSHDOWN_UNSUPPORTED", unsupported.matched, unsupported.error);
+
+    console.log("=== 3.2 语义层：filterable / 时间粒度 / Top-N ===");
+    const filterable = await service.runMetricQuery("u-mgr", { metric: "metric.orders.regional", filter: { region: "eq.B" } });
+    check(
+      "filterable 白名单列可作为请求过滤（region=eq.B → 500）",
+      filterable.rows.length === 1 && Number(filterable.rows[0]!.value) === 500,
+      filterable,
+    );
+    const notFilterable = await expectCode(
+      () => service.runMetricQuery("u-mgr", { metric: "metric.orders.sum-region", filter: { region: "eq.B" } }),
+      "ANALYTICS_FILTER_INVALID",
+    );
+    check("未声明 filterable 的列作为过滤 → ANALYTICS_FILTER_INVALID", notFilterable.matched, notFilterable.error);
+    const monthly = await service.runMetricQuery("u-mgr", { metric: "metric.orders.regional", granularity: "month" });
+    const monthlyTotal = monthly.rows.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
+    check(
+      "granularity=month：按 created_at 分桶（列名保持 timeField，合计 650）",
+      monthly.columns[0] === "created_at" && monthly.rows.length >= 2 && monthlyTotal === 650,
+      monthly,
+    );
+    const noTime = await expectCode(
+      () => service.runMetricQuery("u-mgr", { metric: "metric.orders.sum-region", granularity: "month" }),
+      "ANALYTICS_GRANULARITY_INVALID",
+    );
+    check("未声明 timeField 的指标带 granularity → ANALYTICS_GRANULARITY_INVALID", noTime.matched, noTime.error);
+    const top = await service.runMetricQuery("u-mgr", {
+      metric: "metric.orders.sum-region",
+      dimensions: ["region"],
+      order: "value-desc",
+      limit: 1,
+    });
+    check(
+      "Top-N：order=value-desc + limit=1 → 只回最大区域 B(500)",
+      top.rows.length === 1 && top.rows[0]!.region === "B" && Number(top.rows[0]!.value) === 500,
+      top,
+    );
+    const badOrder = await expectCode(
+      () => service.runMetricQuery("u-mgr", { metric: "metric.orders.sum-region", order: "nope" }),
+      "ANALYTICS_QUERY_INVALID",
+    );
+    check("非法 order → ANALYTICS_QUERY_INVALID", badOrder.matched, badOrder.error);
+
+    console.log("=== 3.1 指标 → 图表接线 ===");
+    const metricShape = metricChartShape(
+      { columns: ["region", "status", "value"], rows: byRegion.rows },
+      undefined,
+    );
+    check(
+      "metricChartShape：xField 缺省取第一个维度列，rows 原样保留",
+      metricShape.xField === "region" && metricShape.rows.length === byRegion.rows.length,
+      metricShape.xField,
+    );
+    check(
+      "metricChartShape：显式 xField 优先；无维度时退回 value",
+      metricChartShape({ columns: ["value"], rows: [] }).xField === "value"
+        && metricChartShape({ columns: ["region", "value"], rows: [] }, "region").xField === "region",
+    );
+    const chartProps = chartContract.props.parse({
+      metric: "metric.orders.sum-region",
+      dimensions: ["region", "status"],
+      metricFilter: { status: "eq.paid" },
+    }) as { metric?: string; dimensions?: string[]; metricFilter?: Record<string, string> };
+    check(
+      "Chart 契约接受 metric 模式（metric/dimensions/metricFilter）",
+      chartProps.metric === "metric.orders.sum-region"
+        && chartProps.dimensions?.join(",") === "region,status"
+        && chartProps.metricFilter?.status === "eq.paid",
+      chartProps,
+    );
+    const badChartProps = chartContract.props.safeParse({ metric: "m", metricFilter: { status: 1 } });
+    check("Chart 契约拒绝非字符串 metricFilter 值", badChartProps.success === false);
+    const dynamicFilterProps = chartContract.props.safeParse({
+      metric: "m",
+      metricFilter: { status: { $state: "/selectedStatus" } },
+    });
+    check(
+      "Chart 契约接受表达式 metricFilter（联动/切片器用）",
+      dynamicFilterProps.success === true,
+      dynamicFilterProps.success ? undefined : dynamicFilterProps.error.issues,
+    );
+    const chartEvents = (chartContract as { events?: Array<{ name: string }> }).events ?? [];
+    check(
+      "Chart 契约声明 select 事件（点击图表→state/signal）",
+      chartEvents.some((event) => event.name === "select"),
+      chartEvents,
+    );
+    const resolved = findChartSpec(
+      [{ id: "chart.orders.by-region", title: "分区域", metric: "metric.orders.sum-region", chart: "bar", x: "region" }],
+      "chart.orders.by-region",
+    );
+    check(
+      "findChartSpec：按 id 解析 ChartSpec（metric/x/chart）",
+      resolved?.metric === "metric.orders.sum-region" && resolved.x === "region" && resolved.chart === "bar",
+      resolved,
+    );
+    check("findChartSpec：不存在/形状不完整返回 undefined", findChartSpec([{ id: "x" }], "x") === undefined && findChartSpec([], "nope") === undefined);
+    const chartGranularity = chartContract.props.safeParse({ metric: "m", granularity: "month" });
+    check("Chart 契约接受 granularity（时间分桶）", chartGranularity.success === true);
+    const chartSpecProps = chartContract.props.parse({ chartSpec: "chart.orders.by-region" }) as { chartSpec?: string };
+    check("Chart 契约接受 chartSpec 引用", chartSpecProps.chartSpec === "chart.orders.by-region", chartSpecProps);
 
     console.log("=== 4. IR 校验（fail-closed）===");
     const badMetric = parseMetricsFile([{ version: 1, id: "x.bad", title: "坏", table: "orders", measure: { agg: "sum" }, permission: "p" }]);

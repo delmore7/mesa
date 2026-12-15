@@ -1148,7 +1148,14 @@ export class CommandService {
    */
   async runMetricQuery(
     actor: string,
-    request: { metric: string; dimensions?: string[]; filter?: Record<string, string> },
+    request: {
+      metric: string;
+      dimensions?: string[];
+      filter?: Record<string, string>;
+      granularity?: string;
+      order?: string;
+      limit?: number;
+    },
   ): Promise<{ columns: string[]; rows: Array<Record<string, unknown>> }> {
     if (!request || typeof request.metric !== "string" || request.metric.trim() === "") {
       throw new AnalyticsError("ANALYTICS_METRIC_MISSING", "缺 metric（先 GET /api/analytics/metrics 看可用指标）");
@@ -1167,20 +1174,43 @@ export class CommandService {
     if (!this.projectDb) {
       throw new AnalyticsError("ANALYTICS_NO_PROJECT_DB", "项目库未就绪（项目无 models 或未迁移）");
     }
-    // 维度：只能取指标的 dimensions 子集（防临时拼维度绕列策略）
-    const dims = request.dimensions ?? metric.dimensions ?? [];
-    for (const dim of dims) {
-      if (!(metric.dimensions ?? []).includes(dim)) {
+    // 时间粒度：仅当指标声明了 timeField；桶由服务端生成（date_trunc），请求只能选档位
+    const granularity = request.granularity;
+    if (granularity !== undefined) {
+      if (granularity !== "day" && granularity !== "week" && granularity !== "month") {
+        throw new AnalyticsError("ANALYTICS_GRANULARITY_INVALID", `granularity 只能是 day/week/month，收到：${String(granularity)}`);
+      }
+      if (!metric.timeField) {
+        throw new AnalyticsError("ANALYTICS_GRANULARITY_INVALID", `指标 ${metric.id} 未声明 timeField，不能做时间分桶`);
+      }
+    }
+    // 维度：只能取指标的 dimensions 子集（防临时拼维度绕列策略）；声明了 timeField 的指标允许按它分组
+    const requested = (request.dimensions ?? metric.dimensions ?? []).slice();
+    for (const dim of requested) {
+      if (!(metric.dimensions ?? []).includes(dim) && dim !== metric.timeField) {
         throw new AnalyticsError("ANALYTICS_DIMENSION_INVALID", `维度 ${dim} 不在指标 ${metric.id} 的 dimensions 白名单（请求只能收窄）`);
       }
     }
+    // 带粒度时把 timeField 放进分组（若未请求）；时间列放最前（图表默认 xField 取第一个维度）
+    const dims = requested;
+    if (granularity && metric.timeField && !dims.includes(metric.timeField)) dims.unshift(metric.timeField);
     // 静态过滤：请求只能覆盖既有键（收窄），不能引入新列
     const mergedFilter: Record<string, string> = { ...(metric.filter ?? {}) };
+    const allowedFilterKeys = new Set([...Object.keys(metric.filter ?? {}), ...(metric.filterable ?? [])]);
     for (const [key, value] of Object.entries(request.filter ?? {})) {
-      if (!(key in mergedFilter)) {
-        throw new AnalyticsError("ANALYTICS_FILTER_INVALID", `过滤列 ${key} 不在指标 ${metric.id} 的静态 filter 里（请求只能收窄）`);
+      if (!allowedFilterKeys.has(key)) {
+        throw new AnalyticsError(
+          "ANALYTICS_FILTER_INVALID",
+          `过滤列 ${key} 不在指标 ${metric.id} 的 filter/ filterable 白名单里（请求只能收窄）`,
+        );
       }
       mergedFilter[key] = String(value);
+    }
+    if (request.order !== undefined && request.order !== "value-asc" && request.order !== "value-desc") {
+      throw new AnalyticsError("ANALYTICS_QUERY_INVALID", `order 只能是 value-asc/value-desc，收到：${String(request.order)}`);
+    }
+    if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 1000)) {
+      throw new AnalyticsError("ANALYTICS_QUERY_INVALID", "limit 必须是 1..1000 的整数");
     }
     // 行级数据范围：同一 filter builder（scopeWhere）；不可下推条件显式降级
     const params: unknown[] = [];
@@ -1224,11 +1254,21 @@ export class CommandService {
     const aggregate = agg === "count" && !metric.measure.column
       ? "count(*)"
       : `${AGGREGATES[agg]}("${metric.measure.column}")`;
-    const groupBy = dims.length > 0 ? ` group by ${dims.map((dim) => `"${dim}"`).join(", ")}` : "";
-    const orderBy = dims.length > 0 ? ` order by ${dims.map((dim) => `"${dim}"`).join(", ")}` : "";
+    const timeField = metric.timeField;
+    const timeBucket = granularity && timeField ? `date_trunc('${granularity}', "${timeField}")::date` : undefined;
+    const selectDims = dims.map((dim) => (timeBucket && dim === timeField ? `${timeBucket} as "${dim}"` : `"${dim}"`));
+    const groupDims = dims.map((dim) => (timeBucket && dim === timeField ? timeBucket : `"${dim}"`));
+    const groupBy = dims.length > 0 ? ` group by ${groupDims.join(", ")}` : "";
+    const orderBy =
+      request.order !== undefined
+        ? ` order by value ${request.order === "value-desc" ? "desc" : "asc"}`
+        : dims.length > 0
+          ? ` order by ${groupDims.join(", ")}`
+          : "";
+    const limitSql = request.limit !== undefined ? ` limit ${request.limit}` : "";
     const whereSql = where.length > 0 ? ` where ${where.join(" and ")}` : "";
-    const selectList = `${dims.map((dim) => `"${dim}"`).join(", ")}${dims.length > 0 ? ", " : ""}${aggregate} as value`;
-    const sql = `select ${selectList} from "${schema}"."${table}"${whereSql}${groupBy}${orderBy}`;
+    const selectList = `${selectDims.join(", ")}${selectDims.length > 0 ? ", " : ""}${aggregate} as value`;
+    const sql = `select ${selectList} from "${schema}"."${table}"${whereSql}${groupBy}${orderBy}${limitSql}`;
     const db = asSqlDatabase(this.projectDb as never);
     const result = await db.query<Record<string, unknown>>(sql, params);
     return { columns, rows: result.rows };

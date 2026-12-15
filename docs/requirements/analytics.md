@@ -35,6 +35,8 @@
     "measure": { "agg": "sum", "column": "amount" },   // agg ∈ AGGREGATES 词表（与 pgliteQuery 同源）
     "dimensions": ["status", "region"], // 可选；分组列（≤3，防爆炸）
     "filter": { "status": "eq.paid" },  // 可选；PostgREST 风格静态过滤（列=eq.值，白名单算子）
+    "filterable": ["region"],           // 可选；请求期可过滤列白名单（切片器/联动用；未声明只能覆盖静态 filter 键）
+    "timeField": "created_at",          // 可选；声明后请求可带 granularity=day|week|month 做时间分桶
     "permission": "modu.metric.orders.total.read"  // 资源权限码（iam rolePermissions 对账）
   }
 ]
@@ -104,25 +106,36 @@ actor → authorizer.permission(metric.permission, actor)   // 403 无权限（�
 | `ANALYTICS_SCOPE_UNSUPPORTED` | 查询期 | 当前 actor 的数据范围无法编译为聚合前 WHERE——换角色或改指标定义 |
 | `ANALYTICS_METRIC_MISSING` | 查询期 / check | metric/chart 引用不存在（check 期对账，见 §2） |
 | `ANALYTICS_DIMENSION_INVALID` | 查询期 | 请求的分组维度不在指标 dimensions 白名单（防临时拼维度绕列策略） |
+| `ANALYTICS_GRANULARITY_INVALID` | 查询期 | granularity 非 day/week/month，或指标未声明 timeField |
+| `ANALYTICS_QUERY_INVALID` | 查询期 | order 非 value-asc/value-desc，或 limit 非 1..1000 整数 |
 | `METRIC_INVALID` / `CHART_INVALID` | 启动期 / check | 清单结构/词表/跨文件引用失败（fail-closed 拒载） |
 
 ## 4. 执行器与端点
 
-- 装配：CommandService 持有 metrics/charts（`.modu/` 装载，与 approvals/schedules 同模式）；
-  修改走单一写者（提案/应用），无独立写通道。
+- 装配：CommandService 持有 metrics/charts（`.modu/` 装载，与 approvals/schedules 同模式）。
+  修改走单一写者：`modu metric apply` / `modu chart apply`（校验→备份→原子写；chart 与当前指标对账），
+  或 ChangeSet kind `metric`/`chart` 经 `modu change apply`；`modu validate --kind metric|chart` 可先 dry-run。
 - 端点（只读）：
   - `GET /api/analytics/metrics` → 可见指标清单（id/title/dimensions/chart 引用计数）；
-  - `POST /api/analytics/query` `{ metric, dimensions?, filter? }` → 聚合行集
-    `{ columns, rows: [{ <dim…>, value }] }`；
+  - `POST /api/analytics/query` `{ metric, dimensions?, filter?, granularity?, order?, limit? }` → 聚合行集
+    `{ columns, rows: [{ <dim…>, value }] }`；`granularity` 需指标声明 timeField，时间桶列为该字段名；
+    `order=value-desc` + `limit` 即 Top-N（limit 1..1000）；请求 filter 可用静态 filter 键或 `filterable` 白名单列；
+  - `GET /api/resources` → 当前 actor 可读的模型资源清单（按 IAM 过滤，只回元数据；供 RAG schema 命中裁剪）；
   - 多应用前缀 `/api/app/<id>/analytics/...`（与既有装配同模式）。
 - 请求期维度/过滤是**白名单子集**（只能收窄，不能引入新列——§3.3 `ANALYTICS_DIMENSION_INVALID`）；
 - 审计：每次查询落数据访问日志（与数据代理同一条审计通路）。
 
 ## 5. ChartSpec 消费
 
-- 页面经 Chart 物料按 ChartSpec id 取数：物料发起 `/api/analytics/query`（metric 来自 ChartSpec），
-  按 `x`/`y` 映射 bar/line/pie 渲染；物料不再自带取数逻辑（「页面回到 Chart 物料客户端取数」
-  的回滚形态即现状，ChartSpec 是升格）；
+- `Chart` 物料已支持**指标模式**（`metric` + 可选 `dimensions` / `metricFilter`）：物料发起
+  `POST /api/analytics/query`，`xField` 缺省取第一个维度列（无维度退回 `value`），`yFields` 取
+  `value`；权限/行级范围/下推全在服务端，请求期维度/过滤只能收窄；错误（如
+  `ANALYTICS_FORBIDDEN`）直接显示在物料内。纯映射规则在 `analytics/chartData.ts`，门禁
+  `verify:analytics` 有断言；
+- `Chart` 支持 `chartSpec`（`.modu/charts.json` 的图表 id）：先读 `/api/analytics/metrics` 解析
+  metric/x/chart，再按指标模式取数渲染；真实 server 的浏览器验收见 `verify:chart-browser`;
+- 页面也可直接用 Chart 的 `metric` props 声明指标图；`granularity` 支持日/周/月分桶；
+- Chart 增 `select` 事件（点击类目/系列 → `{ xField, xValue, seriesName?, value? }`），页面绑 state/signal；`metricFilter` 接受 `$state`/`$template` 表达式，用于图表联动/切片器（该列需在指标的 `filterable` 或静态 `filter` 中声明）。
 - ChartSpec.check 期校验 x ∈ metric.dimensions（防渲染期 404）。
 
 ## 6. 门禁与退出条件（verify:analytics）

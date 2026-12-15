@@ -17,7 +17,7 @@ export const chartContract = defineContract({
   title: "图表",
   category: "chart",
   description:
-    "图表（line/area/bar/hbar/scatter/pie/funnel/gauge/radar/heatmap/treemap/sparkline）。数据双模式：v1 rows 由动作喂（$state），v2 声明 data 自取数（与 DataStat 同模式）。xField 是维度字段，yFields 是一个或多个度量字段（多序列）。",
+    "图表（line/area/bar/hbar/scatter/pie/funnel/gauge/radar/heatmap/treemap/sparkline）。数据三模式：metric 走分析执行器按指标聚合（优先），v1 rows 由动作喂（$state），v2 声明 data 自取数（与 DataStat 同模式）。xField 是维度字段，yFields 是一个或多个度量字段（多序列）。",
   props: z.object({
     /**
      * 图表类型。全部映射到 ECharts 内置序列，**不新增依赖**：
@@ -51,6 +51,27 @@ export const chartContract = defineContract({
     data: dataSourceSchema.optional(),
     /** 数据行（v1 受控）；常写 { "$state": "/…" } */
     rows: z.array(rowSchema).optional(),
+    /**
+     * 指标模式（优先于 data/rows）：MetricSpec id。
+     * 物料自己调 `/api/analytics/query`，权限/行级范围/下推全在服务端；请求期维度/过滤只能收窄。
+     */
+    metric: z.string().optional(),
+    /**
+     * ChartSpec 模式（最高优先）：`.modu/charts.json` 里的图表 id。
+     * 物料先读 `/api/analytics/metrics` 解析出 metric/x/chart，再按指标模式取数渲染；
+     * metric/x 以 ChartSpec 为准，metricFilter 仍可用于联动筛选。
+     */
+    chartSpec: z.string().optional(),
+    /** 指标模式：时间粒度分桶（指标需声明 timeField）；日/周/月 */
+    granularity: z.enum(["day", "week", "month"]).optional(),
+    /** 指标模式：请求期分组维度（必须是该指标 dimensions 的子集；缺省用指标全部维度） */
+    dimensions: z.array(z.string()).optional(),
+    /**
+     * 指标模式：请求期过滤（覆盖指标静态 filter 的既有键，值格式 `<算子>.<值>`，如 `eq.paid`）。
+     * 值也可以是表达式（如 `{ "$state": "/selectedStatus" }`）——图表联动/切片器用；
+     * 求值后必须是字符串，服务端仍按白名单收窄。
+     */
+    metricFilter: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.unknown())])).optional(),
     /** 维度字段（x 轴 / 扇区名） */
     xField: z.string().optional(),
     /** 度量字段，一个或多个（多序列）；pie 时取第一个 */
@@ -93,6 +114,13 @@ export const chartContract = defineContract({
      */
     yAxisLabels: z.array(z.string()).optional(),
   }),
+  events: [
+    {
+      name: "select",
+      description: "点击图形元素（类目/系列）抛出选择；可绑到 state/signal 驱动其他图表筛选",
+      payload: "{ xField, xValue, seriesName?, value?, dataIndex?, seriesIndex? }",
+    },
+  ],
 });
 
 /**

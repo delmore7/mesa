@@ -20,6 +20,9 @@ import { validateMenuItems } from "@modu/core/lowcode/menuSchema.ts";
 import { parseModelsFile } from "@modu/core/models/modelFile.ts";
 import { validateModelSpec } from "@modu/core/models/types.ts";
 import { validateTheme } from "@modu/core/theme/spec.ts";
+import { parseChartsFile, parseMetricsFile, type MetricSpec } from "@modu/core/analytics/metrics.ts";
+import { validateApiSpec } from "@modu/core/api/spec.ts";
+import type { ModelSpec } from "@modu/core/models/types.ts";
 
 /** 校验结果（与 check.ts 的 Section 语义一致：errors 阻塞、warnings 只提示） */
 export interface FileVerdict {
@@ -96,6 +99,29 @@ export function validateModelsFile(raw: unknown): FileVerdict {
     }
   });
   return { errors, warnings: [] };
+}
+
+// ---------------------------------------------------------------- metrics.json / charts.json / api.json
+
+/** 指标清单（.modu/metrics.json）：与分析执行器装载同一份 parseMetricsFile（fail-closed） */
+export function validateMetricsFile(raw: unknown): FileVerdict {
+  const parsed = parseMetricsFile(raw);
+  return { errors: parsed.errors, warnings: [] };
+}
+
+/**
+ * 图表清单（.modu/charts.json）：引用校验需要当前/候选指标清单，由调用方传入。
+ * 不做磁盘读取——与上面的纯函数纪律一致（跨文件由 apply/check 装配）。
+ */
+export function validateChartsFile(raw: unknown, metrics: readonly MetricSpec[]): FileVerdict {
+  const parsed = parseChartsFile(raw, metrics);
+  return { errors: parsed.errors, warnings: [] };
+}
+
+/** 对外接口声明（.modu/api.json）：字段引用校验需要项目模型，由调用方传入 */
+export function validateApiFile(raw: unknown, models: readonly ModelSpec[]): FileVerdict {
+  const verdict = validateApiSpec(raw, models);
+  return { errors: verdict.errors, warnings: verdict.warnings };
 }
 
 // ---------------------------------------------------------------- menus.json

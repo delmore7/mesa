@@ -1370,14 +1370,42 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
           title: metric.title,
           dimensions: metric.dimensions ?? [],
           table: metric.table,
+          measure: metric.measure,
+          filter: metric.filter ?? {},
+          filterable: metric.filterable ?? [],
+          ...(metric.timeField ? { timeField: metric.timeField } : {}),
+          permission: metric.permission,
           charts: service.charts.filter((chart) => chart.metric === metric.id).map((chart) => chart.id),
         });
       }
     }
     return reply.send({ ok: true, metrics: visible, charts: service.charts.filter((chart) => visible.some((metric) => metric.id === chart.metric)) });
   });
+  /**
+   * 当前 actor 可读的资源清单（只回模型元数据，不含行数据）。
+   * 给 RAG/工具面做权限过滤用：schema 摘要命中后按这里的 resource 白名单裁剪。
+   */
+  const dataResources = (service: CommandService): any => (async (
+    request: { headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const actor = await resolveActorOrAnonymous(request, service);
+    if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "资源清单需要认证" } });
+    const resources: Array<Record<string, unknown>> = [];
+    for (const model of loadProjectModels(service.projectDir)) {
+      const resource = `modu_app.${model.table}`;
+      const permission = resourcePermission(resource, "read");
+      if (!(await service.authorizer.allow(permission, actor))) continue;
+      if (!service.authorizer.resourceAllowed(resource, actor)) continue;
+      resources.push({ resource, table: model.table, title: model.title });
+    }
+    return reply.send({ ok: true, resources });
+  });
   const analyticsQuery = (service: CommandService): any => (async (
-    request: { headers: Record<string, unknown>; body?: { metric?: unknown; dimensions?: unknown; filter?: unknown } },
+    request: {
+      headers: Record<string, unknown>;
+      body?: { metric?: unknown; dimensions?: unknown; filter?: unknown; granularity?: unknown; order?: unknown; limit?: unknown };
+    },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
   ) => {
     const actor = await resolveActorOrAnonymous(request, service);
@@ -1390,6 +1418,9 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
         ...(body.filter && typeof body.filter === "object" && !Array.isArray(body.filter)
           ? { filter: Object.fromEntries(Object.entries(body.filter as Record<string, unknown>).filter(([, value]) => typeof value === "string").map(([key, value]) => [key, value as string])) }
           : {}),
+        ...(typeof body.granularity === "string" ? { granularity: body.granularity } : {}),
+        ...(typeof body.order === "string" ? { order: body.order } : {}),
+        ...(typeof body.limit === "number" ? { limit: body.limit } : {}),
       });
       return reply.send({ ok: true, ...result });
     } catch (error) {
@@ -1409,7 +1440,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     historyGet, historyExport, historyPrune,
     notificationsGet, notificationSend, notificationRead, notificationReadAll,
     notificationPrefsGet, notificationPrefsPut,
-    analyticsMetrics, analyticsQuery,
+    analyticsMetrics, analyticsQuery, dataResources,
     wfDefinitionLifecycle, wfMigrate,
     wfTasksList, wfMessage, wfTimersRun, wfComment, wfTerminate, wfList, wfUrge, wfTerminateBulk, wfArchive,
     wfClaim,

@@ -37,6 +37,13 @@ export interface MetricSpec {
   dimensions?: string[];
   /** 静态过滤：列 → `<算子>.<值>`（算子 ∈ METRIC_FILTER_OPERATORS） */
   filter?: Record<string, string>;
+  /**
+   * 请求期可过滤列白名单（除静态 filter 已有键之外）：
+   * 切片器/图表联动按这些列过滤时才放行；未声明的列仍拒绝（防临时拼维度绕列策略）。
+   */
+  filterable?: string[];
+  /** 时间列（声明后请求可带 granularity=day|week|month 做分桶） */
+  timeField?: string;
   /** 资源权限码（指标默认非公开；verify 与 iam rolePermissions 对账） */
   permission: string;
 }
@@ -147,6 +154,24 @@ export function validateMetric(raw: unknown): { spec?: MetricSpec; errors: strin
       if (Object.keys(filter).length === 0) filter = undefined;
     }
   }
+  let filterable: string[] | undefined;
+  if (item.filterable !== undefined) {
+    if (!Array.isArray(item.filterable)) {
+      errors.push("filterable 必须是数组（可请求过滤的列白名单）");
+    } else {
+      const cleaned: string[] = [];
+      for (const column of item.filterable) {
+        if (typeof column !== "string" || !IDENT.test(column)) errors.push(`filterable 里的列名非法：${String(column)}`);
+        else if (!cleaned.includes(column)) cleaned.push(column);
+      }
+      if (cleaned.length > 0) filterable = cleaned;
+    }
+  }
+  let timeField: string | undefined;
+  if (item.timeField !== undefined) {
+    if (typeof item.timeField !== "string" || !IDENT.test(item.timeField)) errors.push(`timeField 列名非法：${String(item.timeField)}`);
+    else timeField = item.timeField;
+  }
   if (typeof item.permission !== "string" || item.permission.trim() === "") errors.push("permission 必填（指标默认非公开）");
   if (errors.length > 0) return { errors };
   return {
@@ -159,6 +184,8 @@ export function validateMetric(raw: unknown): { spec?: MetricSpec; errors: strin
       measure: { agg: agg!, ...(column ? { column } : {}) },
       ...(dimensions ? { dimensions } : {}),
       ...(filter ? { filter } : {}),
+      ...(filterable ? { filterable } : {}),
+      ...(timeField ? { timeField } : {}),
       permission: (item.permission as string).trim(),
     },
   };

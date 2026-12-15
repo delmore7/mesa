@@ -20,6 +20,7 @@ import { modelOptimisticLockOf } from "../models/db.ts";
 import { getImpl, getMaterial } from "./catalog.ts";
 import { readPath, resolveProps, resolveValue, truthy } from "./expr.ts";
 import { compileSignals } from "./signals.ts";
+import { migrateSpec } from "./migrate.ts";
 import { createSpecRuntime, type CommandInvokeResult, type SpecRuntime } from "./runtime.ts";
 import type { PrefsAdapter } from "./prefs.ts";
 import type { PageSpecV2 } from "./types.ts";
@@ -74,7 +75,11 @@ export interface SpecRendererProps {
 export function SpecRenderer({ spec, onRuntime, footer, onSelectElement, selectedId, onDragElement, onContextMenuElement, isWritableDataSource, runCommand, runApprovalSubmit, deliverNotification, shareRecord, mbelFunctions, prefs }: SpecRendererProps): ReactNode {
   // 编译命名信号：把 $signal 展开成 $state（/__signals/<name>），并灌 initial 值。
   // 幂等：重复编译结果不变。没有 signals 的页面原样返回。
-  const compiled = useMemo(() => compileSignals(spec), [spec]);
+  /*
+   * 先编译信号，再跑已注册的 spec 迁移：初始 state 的历史写法 `{ "/x": 1 }` 必须规整成嵌套键
+   * （否则 readPath("/x") 找不到初值——初值有意义的页面会静默丢状态，如切片器默认值）。
+   */
+  const compiled = useMemo(() => migrateSpec(compileSignals(spec)).spec, [spec]);
   // MBEL 内核懒加载（business-logic.md §7）：含 $expr 的元素在就绪前渲染 loading 态；
   // 就绪后 isKernelReady 翻转 → 本组件重渲 → 表达式重算。**禁止**在 bootstrap 无条件预载
   // （会把 570KB wasm 压进所有页面首屏，而绝大多数页面不含表达式）。

@@ -24,6 +24,7 @@ import path from "node:path";
 import { advance, type ChangeItem, type ChangeSet } from "@modu/core/proposal/changeSet.ts";
 import { resolveTarget, describeTarget } from "@modu/core/proposal/target.ts";
 import { isPageSpecV2 } from "@modu/core/spec/types.ts";
+import { parseChartsFile, parseMetricsFile } from "@modu/core/analytics/metrics.ts";
 
 import { readEnvRegistry } from "./envs.ts";
 import { countSuperAdmins, validateIamAuth, type IamFile } from "./iamWrite.ts";
@@ -31,8 +32,11 @@ import { readIamSourceConfig } from "./projectConfig.ts";
 import {
   LOGIC_FILES,
   validateDatasourcesFile,
+  validateApiFile,
+  validateChartsFile,
   validateLogicFile,
   validateMenuFile,
+  validateMetricsFile,
   validateModelsFile,
   validateSchedulesFile,
   validateThemeFile,
@@ -41,6 +45,7 @@ import {
 import { appendProposalAudit, hashOfFile, hashOfValue, readProposal, saveProposal } from "./proposalStore.ts";
 // 目录布局的读取只此一份：应用器要在写盘前看见「同一 id 是否已经落在兄弟模块文件里」
 import { LOGIC_KINDS, readKind, type LogicKind } from "./logicFiles.ts";
+import { loadProjectModels } from "./logicService.ts";
 
 export interface ApplyInput {
   /** 提案所在项目目录（提案始终随项目走；`--target uat` 只是写入落点不同） */
@@ -212,6 +217,44 @@ function validateByKind(item: ChangeItem, targetDir: string): FileVerdict {
       return single("datasources.json", validateDatasourcesFile(item.after));
     case "model":
       return single("models.json", validateModelsFile(item.after));
+    case "metric": {
+      const verdict = single("metrics.json", validateMetricsFile(item.after));
+      if (verdict.errors.length > 0) return verdict;
+      /*
+       * 指标变更可能让既有 charts.json 的引用失效（删了指标/维度、改了 x）。
+       * 应用前把「既有图表」也过一遍同一校验器：批准后写进去的一定过 check。
+       */
+      const chartsFile = path.join(targetDir, ".modu", "charts.json");
+      if (existsSync(chartsFile)) {
+        try {
+          const metrics = parseMetricsFile(item.after).metrics;
+          const charts = parseChartsFile(JSON.parse(readFileSync(chartsFile, "utf8")), metrics);
+          if (charts.errors.length > 0) {
+            return {
+              errors: charts.errors.map((message) => `既有 charts.json 将失效：${message}`),
+              warnings: verdict.warnings,
+            };
+          }
+        } catch (error) {
+          return { errors: [`既有 charts.json 无法读取：${error instanceof Error ? error.message : String(error)}`], warnings: verdict.warnings };
+        }
+      }
+      return verdict;
+    }
+    case "chart": {
+      const metricsFile = path.join(targetDir, ".modu", "metrics.json");
+      let metrics: ReturnType<typeof parseMetricsFile>["metrics"] = [];
+      if (existsSync(metricsFile)) {
+        try {
+          metrics = parseMetricsFile(JSON.parse(readFileSync(metricsFile, "utf8"))).metrics;
+        } catch {
+          metrics = [];
+        }
+      }
+      return single("charts.json", validateChartsFile(item.after, metrics));
+    }
+    case "api":
+      return single("api.json", validateApiFile(item.after, loadProjectModels(targetDir)));
     case "theme":
       return single("theme.json", validateThemeFile(item.after));
     case "schedule":

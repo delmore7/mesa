@@ -1896,6 +1896,7 @@ export async function startServer(): Promise<void> {
     { suffix: "notifications/:id/read", method: "post", make: (s) => H.notificationRead(s) },
     { suffix: "automations/:id/run", method: "post", make: (s) => H.automationRun(s) },
     { suffix: "analytics/metrics", method: "get", make: (s) => H.analyticsMetrics(s) },
+    { suffix: "resources", method: "get", make: (s) => H.dataResources(s) },
     // 原生工作流（N2）：按需加载——清单声明（kind 插件）经 Pro 启动器注入 MODU_WORKFLOW_NATIVE=1 才挂出；
     // 不启用 = 零存在（workflow-native.md「零依赖、按需」）
     ...(process.env.MODU_WORKFLOW_NATIVE === "1"

@@ -14,6 +14,9 @@ import { defineMaterial } from "../catalog.ts";
 import { toFilters } from "./dataSource.tsx";
 import { ensureMap, useEChart } from "./chartAdapter.ts";
 import { chartContract } from "../contracts/chart.ts";
+import { getServerUrl, getToken } from "../../server/config.ts";
+import { appApiPrefix } from "../../datasources/proxyProvider.ts";
+import { findChartSpec, metricChartShape, type ChartSpecRef } from "../../analytics/chartData.ts";
 
 /** props.data 的形状（与 contracts/data.ts 的 dataSourceSchema 对应） */
 interface DataSpec {
@@ -299,9 +302,135 @@ function buildOption(props: Record<string, unknown>, rows: Array<Record<string, 
 
 export const Chart = defineMaterial({
   ...chartContract,
-  impl: ({ props }) => {
+  impl: ({ props, emit }) => {
     const data = readData(props);
     const v1Rows = (props.rows as Array<Record<string, unknown>> | undefined) ?? [];
+    const metricId = typeof props.metric === "string" && props.metric.trim() !== "" ? props.metric.trim() : undefined;
+    const metricDimensions = Array.isArray(props.dimensions) ? (props.dimensions as string[]) : undefined;
+    const metricFilter =
+      props.metricFilter && typeof props.metricFilter === "object"
+        ? (props.metricFilter as Record<string, string>)
+        : undefined;
+    const filterKey = JSON.stringify(metricFilter ?? null);
+    const granularity = typeof props.granularity === "string" ? props.granularity : undefined;
+    const chartSpecId = typeof props.chartSpec === "string" && props.chartSpec.trim() !== "" ? props.chartSpec.trim() : undefined;
+
+    /*
+     * ChartSpec 模式：先读可见指标清单解析图表定义（metric/x/chart），解析结果再走下面的指标查询。
+     * 图表定义是快照（charts.json）——服务端按当前 actor 过滤，找不到即明确报错。
+     */
+    const [specState, setSpecState] = useState<{ spec?: ChartSpecRef; loading: boolean; error?: string }>({ loading: false });
+    useEffect(() => {
+      if (!chartSpecId) {
+        setSpecState({ loading: false });
+        return;
+      }
+      const controller = new AbortController();
+      setSpecState({ loading: true });
+      const server = getServerUrl().replace(/\/+$/, "");
+      const token = getToken();
+      void (async () => {
+        try {
+          const response = await fetch(`${server}${appApiPrefix()}/analytics/metrics`, {
+            headers: { accept: "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+            signal: controller.signal,
+          });
+          const body = (await response.json().catch(() => ({}))) as {
+            ok?: boolean;
+            charts?: unknown;
+            error?: { code?: string; message?: string };
+          };
+          if (!response.ok || body.ok === false) {
+            const code = body.error?.code;
+            throw Object.assign(new Error(body.error?.message ?? `HTTP ${response.status}`), { code });
+          }
+          const spec = findChartSpec(body.charts, chartSpecId);
+          if (!spec) throw Object.assign(new Error(`ChartSpec 不存在或当前 actor 不可见：${chartSpecId}`), { code: "ANALYTICS_CHART_MISSING" });
+          if (controller.signal.aborted) return;
+          setSpecState({ loading: false, spec });
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          const failure = error as { code?: string; message?: string };
+          setSpecState({
+            loading: false,
+            error: `${failure.code ? `${failure.code}：` : ""}${failure.message ?? "ChartSpec 解析失败"}`,
+          });
+        }
+      })();
+      return () => controller.abort();
+    }, [chartSpecId]);
+
+    const effectiveMetricId = specState.spec?.metric ?? metricId;
+    const effectiveDimensions = specState.spec ? [specState.spec.x] : metricDimensions;
+    const dimensionsKey = JSON.stringify(effectiveDimensions ?? null);
+
+    /*
+     * 指标模式：走分析执行器（权限/行级范围/聚合下推全在服务端）。
+     * 返回的 columns 是「维度列 + 固定 value」，xField 的缺省规则在 metricChartShape 里。
+     */
+    const [metricState, setMetricState] = useState<{
+      rows: Array<Record<string, unknown>>;
+      columns: string[];
+      loading: boolean;
+      error?: string;
+    }>({ rows: [], columns: [], loading: false });
+    useEffect(() => {
+      if (!effectiveMetricId || (chartSpecId && !specState.spec && !specState.error)) {
+        if (!effectiveMetricId) setMetricState({ rows: [], columns: [], loading: false });
+        else setMetricState((previous) => (previous.loading ? previous : { rows: [], columns: [], loading: true }));
+        return;
+      }
+      const controller = new AbortController();
+      setMetricState({ rows: [], columns: [], loading: true });
+      const server = getServerUrl().replace(/\/+$/, "");
+      const token = getToken();
+      void (async () => {
+        try {
+          const response = await fetch(`${server}${appApiPrefix()}/analytics/query`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              ...(token ? { authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              metric: effectiveMetricId,
+              ...(effectiveDimensions ? { dimensions: effectiveDimensions } : {}),
+              ...(metricFilter ? { filter: metricFilter } : {}),
+              ...(granularity ? { granularity } : {}),
+            }),
+            signal: controller.signal,
+          });
+          const body = (await response.json().catch(() => ({}))) as {
+            ok?: boolean;
+            rows?: unknown;
+            columns?: unknown;
+            error?: { code?: string; message?: string };
+          };
+          if (!response.ok || body.ok === false) {
+            const code = body.error?.code;
+            throw Object.assign(new Error(body.error?.message ?? `HTTP ${response.status}`), { code });
+          }
+          if (!Array.isArray(body.rows)) throw new Error("指标查询返回缺少 rows");
+          if (controller.signal.aborted) return;
+          setMetricState({
+            rows: body.rows as Array<Record<string, unknown>>,
+            columns: Array.isArray(body.columns) ? (body.columns as string[]) : [],
+            loading: false,
+          });
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          const failure = error as { code?: string; message?: string };
+          setMetricState({
+            rows: [],
+            columns: [],
+            loading: false,
+            error: `${failure.code ? `${failure.code}：` : ""}${failure.message ?? "指标查询失败"}`,
+          });
+        }
+      })();
+      return () => controller.abort();
+      // dimensions/filter 用序列化后的键做依赖：props 每次渲染可能是新对象，但值没变不该重查
+    }, [effectiveMetricId, dimensionsKey, filterKey, granularity, chartSpecId, specState.spec, specState.error]);
 
     const filters = useMemo(() => toFilters(data?.filter), [data?.filter]);
     const { result, query } = useList<BaseRecord>({
@@ -311,10 +440,27 @@ export const Chart = defineMaterial({
       sorters: data?.sort,
       pagination: { currentPage: 1, pageSize: data?.pageSize ?? 1000, mode: "server" },
       meta: data?.select ? { select: data.select } : undefined,
-      queryOptions: { enabled: Boolean(data), refetchOnWindowFocus: false },
+      queryOptions: { enabled: Boolean(data) && !effectiveMetricId, refetchOnWindowFocus: false },
     });
 
-    const rows = data ? ((result?.data ?? []) as Array<Record<string, unknown>>) : v1Rows;
+    const metricMode = Boolean(effectiveMetricId);
+    const rows = metricMode ? metricState.rows : data ? ((result?.data ?? []) as Array<Record<string, unknown>>) : v1Rows;
+    const chartXField = specState.spec?.x ?? (typeof props.xField === "string" ? props.xField : undefined);
+    const metricShape = useMemo(
+      () =>
+        metricMode
+          ? metricChartShape({ columns: metricState.columns, rows: metricState.rows }, chartXField)
+          : undefined,
+      [metricMode, metricState.columns, metricState.rows, chartXField],
+    );
+    const chartProps = metricMode
+      ? {
+          ...props,
+          ...(specState.spec
+            ? { type: specState.spec.chart, xField: specState.spec.x, yFields: ["value"] }
+            : { xField: metricShape?.xField }),
+        }
+      : props;
     const isMap = (props.type as string) === "map";
     /*
      * 地图数据就位之前不能 init：echarts 的 map 系列在注册前渲染会画出一张空图，
@@ -344,22 +490,38 @@ export const Chart = defineMaterial({
       };
     }, [isMap, props.mapData, props.mapName, props.mapUrl]);
 
-    const option = useMemo(() => buildOption(props, rows), [props, rows]);
-    const { containerRef, ready } = useEChart(mapReady ? option : undefined);
+    const option = useMemo(() => buildOption(chartProps, rows), [chartProps, rows]);
+    const { containerRef, ready } = useEChart(mapReady ? option : undefined, (pick) => {
+      const xField = typeof chartProps.xField === "string" && chartProps.xField !== "" ? chartProps.xField : "name";
+      emit("select", {
+        xField,
+        xValue: pick.name,
+        ...(pick.seriesName === undefined ? {} : { seriesName: pick.seriesName }),
+        ...(pick.value === undefined ? {} : { value: pick.value }),
+        ...(pick.dataIndex === undefined ? {} : { dataIndex: pick.dataIndex }),
+        ...(pick.seriesIndex === undefined ? {} : { seriesIndex: pick.seriesIndex }),
+      });
+    });
 
-    if (!data && v1Rows.length === 0) {
+    const chartError = specState.error ?? metricState.error;
+    if (chartError) {
+      return <Typography.Text type="danger">{chartError}</Typography.Text>;
+    }
+
+    if (!metricMode && !data && v1Rows.length === 0) {
       return (
         <Typography.Text type="secondary">
-          请在属性面板为「图表」配置数据（v2 自取数声明 data，或 v1 由动作写入 rows）
+          请在属性面板为「图表」配置数据（chartSpec 图表引用 / metric 指标 / v2 自取数 data / v1 由动作写入 rows）
         </Typography.Text>
       );
     }
 
+    const loading = specState.loading || (metricMode ? metricState.loading : Boolean(data) && query.isLoading);
     return (
-      <Spin spinning={Boolean(data) && query.isLoading && !ready}>
+      <Spin spinning={loading && !ready}>
         <div style={{ position: "relative", height: Number(props.height ?? 320) }}>
           <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
-          {!query.isLoading && rows.length === 0 ? (
+          {!loading && rows.length === 0 ? (
             <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无数据" />
             </div>
