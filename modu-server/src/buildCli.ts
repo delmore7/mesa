@@ -7,6 +7,8 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validateSpec } from "@modu/core/spec/catalog.ts";
+import { parseMetricsFile } from "@modu/core/analytics/metrics.ts";
+import { validateDrillBindings, type DrillCatalog } from "@modu/core/spec/drill.ts";
 import "@modu/core/spec/contracts/index.ts";
 import "@modu/core/pages/materials/refineContracts.ts";
 import { validateTheme } from "@modu/core/theme/spec.ts";
@@ -72,6 +74,10 @@ export async function runBuild(argv: string[]): Promise<number> {
     const specsDir = path.join(moduDir, "specs");
     const pages: Array<Record<string, unknown>> = [];
     const errors: string[] = [];
+    const parsedMetrics = parseMetricsFile(readJson(moduDir, "metrics.json", []));
+    const drillCatalog: DrillCatalog = Object.fromEntries(
+      parsedMetrics.metrics.map((metric) => [metric.id, metric.hierarchies ? { hierarchies: metric.hierarchies } : {}]),
+    );
     if (existsSync(specsDir)) {
       for (const file of readdirSync(specsDir).filter((name) => name.endsWith(".json")).sort()) {
         let spec: Record<string, unknown>;
@@ -82,7 +88,9 @@ export async function runBuild(argv: string[]): Promise<number> {
           continue;
         }
         const verdict = validateSpec(spec as never);
+        const drillErrors = validateDrillBindings(spec as never, drillCatalog);
         if (verdict.errors.length > 0) errors.push(`${file}：${verdict.errors.slice(0, 3).join("；")}`);
+        else if (drillErrors.length > 0) errors.push(`${file}：${drillErrors.slice(0, 3).join("；")}`);
         else pages.push(spec);
       }
     }

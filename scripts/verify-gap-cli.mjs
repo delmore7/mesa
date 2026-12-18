@@ -140,6 +140,10 @@ try {
   const afterPipe = JSON.parse(run(["gap", "list", "--project", projectDir, "--json"]));
   const badSource = runFail(["gap", "add", "--project", projectDir, "--title", "X", "--problem", "Y", "--proposal", "Z", "--source", "docs/nope.md", "--json"]);
   check("gap add：source 指向不存在的文件直接拒", badSource.status !== 0 && badSource.stderr.includes("source 不存在"), badSource.stderr.slice(-200));
+  const outsideFile = path.join(tmp, "outside.md");
+  writeFileSync(outsideFile, "# 项目外文件\n");
+  const escapedSource = runFail(["gap", "add", "--project", projectDir, "--title", "X3", "--problem", "Y3", "--proposal", "Z3", "--source", outsideFile, "--json"]);
+  check("gap add：source 越出项目根（绝对路径）直接拒", escapedSource.status !== 0 && escapedSource.stderr.includes("必须是项目内文件"), escapedSource.stderr.slice(-200));
   const badStatus = runFail(["gap", "add", "--project", projectDir, "--title", "X2", "--problem", "Y2", "--proposal", "Z2", "--status", "delivered", "--json"]);
   check("gap add：新建只能 open（其余状态由平台回填）", badStatus.status !== 0 && badStatus.stderr.includes("只能是 open"), badStatus.stderr.slice(-200));
   const afterBad = JSON.parse(run(["gap", "list", "--project", projectDir, "--json"]));

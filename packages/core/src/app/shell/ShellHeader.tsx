@@ -31,6 +31,7 @@ import { BUILD_SURFACE, currentSurface, SURFACE_LABEL } from "../../surface/inde
 
 import { useTheme } from "../../theme/store.ts";
 import type { BreadcrumbEntry } from "./breadcrumb.ts";
+import { ThemeSwitcher } from "./ThemeSwitcher.tsx";
 
 export interface ShellHeaderProps {
   app: AppManifest;
@@ -127,6 +128,7 @@ export function ShellHeader({
 
       {skin ? (
         <Space size={12} style={{ flexShrink: 0 }}>
+          <ThemeSwitcher />
           {chrome?.envTag ? (
             <Tag color="warning" style={{ marginInlineEnd: 0 }}>{chrome.envTag}</Tag>
           ) : null}
@@ -168,6 +170,7 @@ export function ShellHeader({
         </Space>
       ) : (
       <Space size={8} style={{ flexShrink: 0 }}>
+        <ThemeSwitcher />
         {/*
           应用切换：**只属于 studio**。
           studio 是配置台，一个部署要管多个项目（同源 `?app=` 承载），实施者需要在这里切。

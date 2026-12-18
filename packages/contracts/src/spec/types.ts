@@ -234,6 +234,13 @@ export type ActionSpec =
       into?: StatePath;
     }
   | { kind: "resource.export"; rows: ValueExpr; filename?: ValueExpr; columns?: string[]; columnMap?: Record<string, string>; fetchAll?: boolean; resource?: string; dataSource?: string; filter?: Record<string, ValueExpr>; select?: string; pageSize?: number; maxRows?: number; into?: StatePath }
+  /**
+   * 下钻：把 PageSpec.drills 声明的上下文推进一层 / 回退一层 / 跳到某个祖先深度。
+   * 路径由运行时统一维护，过滤和分组维度由路径派生；不要在 state.set 里手写 /__drills/**。
+   */
+  | { kind: "drill.enter"; context: string; value: ValueExpr }
+  | { kind: "drill.back"; context: string }
+  | { kind: "drill.to"; context: string; depth: ValueExpr }
   /** 顺序执行（事件里通常直接给数组，这里用于嵌套组合） */
   | { kind: "sequence"; actions: ActionSpec[] };
 
@@ -288,6 +295,25 @@ export interface PageSpecV2 {
    * 因此 v1 的页面完全不受影响，spec 的 diff 也干净。
    */
   signals?: Record<string, SignalSpec>;
+  /**
+   * 命名的下钻上下文（可选）：绑定一个指标层级，由运行时维护路径并派生当前维度/过滤/标题片段。
+   * Chart 的 `drill: "<context>"` 与 DrillNav 的 `context` 引用它；路径可选同步到 URL。
+   */
+  drills?: Record<string, DrillSpec>;
+}
+
+/** 页面里一个下钻上下文的声明（层级本身在 MetricSpec.hierarchies 里，单源不复制） */
+export interface DrillSpec {
+  /** 引用 metrics.json 里的指标 id */
+  metric: string;
+  /** 引用该指标的 hierarchy 名 */
+  hierarchy: string;
+  /** 根节点的展示名（缺省“全部”），用于标题/面包屑 */
+  rootLabel?: string;
+  /** 固定继承的过滤条件（值可为表达式）；祖先路径上的过滤由 runtime 追加/覆盖 */
+  filter?: Record<string, ValueExpr>;
+  /** 是否把路径同步到 URL，缺省 true */
+  url?: boolean;
 }
 
 /** 一个命名信号的声明 */

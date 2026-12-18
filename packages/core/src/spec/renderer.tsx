@@ -21,9 +21,27 @@ import { getImpl, getMaterial } from "./catalog.ts";
 import { readPath, resolveProps, resolveValue, truthy } from "./expr.ts";
 import { compileSignals } from "./signals.ts";
 import { migrateSpec } from "./migrate.ts";
+import {
+  compileDrills,
+  resolveDrillPlans,
+  type DrillCatalog,
+  type DrillPlans,
+  type DrillSnapshot,
+} from "./drill.ts";
+import { getServerUrl, getToken } from "../server/config.ts";
+import { appApiPrefix } from "../datasources/proxyProvider.ts";
 import { createSpecRuntime, type CommandInvokeResult, type SpecRuntime } from "./runtime.ts";
 import type { PrefsAdapter } from "./prefs.ts";
 import type { PageSpecV2 } from "./types.ts";
+
+export interface DrillUrlBridge {
+  /** 首次创建 runtime 时的 URL 路径（只取一次） */
+  initial?: DrillSnapshot;
+  /** 当前 URL 路径（浏览器前进/后退时变化 → 回放到 runtime） */
+  current?: DrillSnapshot;
+  /** runtime 路径变化 → 宿主写 URL/history */
+  onNavigate?: (snapshot: DrillSnapshot, intent: "enter" | "back" | "to") => void;
+}
 
 export interface SpecRendererProps {
   spec: PageSpecV2;
@@ -70,16 +88,115 @@ export interface SpecRendererProps {
    * 不提供 = 只认内置函数（与引入 UDF 之前一致）。
    */
   mbelFunctions?: MbelFunctions | null;
+  /** 下钻路径的 URL/history 桥（由 SpecPageHost 注入；预览不传 = 仅内存） */
+  drillUrl?: DrillUrlBridge;
 }
 
-export function SpecRenderer({ spec, onRuntime, footer, onSelectElement, selectedId, onDragElement, onContextMenuElement, isWritableDataSource, runCommand, runApprovalSubmit, deliverNotification, shareRecord, mbelFunctions, prefs }: SpecRendererProps): ReactNode {
+type CoreRendererProps = SpecRendererProps & { drillPlans?: DrillPlans };
+
+function hasDrillSpecs(spec: PageSpecV2): boolean {
+  return Boolean(spec.drills && Object.keys(spec.drills).length > 0);
+}
+
+export function SpecRenderer(props: SpecRendererProps): ReactNode {
+  if (!hasDrillSpecs(props.spec)) return <SpecRendererCore {...props} />;
+  return <DrillSpecLoader {...props} />;
+}
+
+/** 页面含 drills 时先取当前 actor 可见的指标目录（层级定义的单源在 MetricSpec） */
+function DrillSpecLoader(props: SpecRendererProps): ReactNode {
+  const specId = props.spec.id;
+  const [state, setState] = useState<{ loading: boolean; catalog?: DrillCatalog; error?: string }>({ loading: true });
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ loading: true });
+    const server = getServerUrl().replace(/\/+$/, "");
+    const token = getToken();
+    void (async () => {
+      try {
+        const response = await fetch(`${server}${appApiPrefix()}/analytics/metrics`, {
+          headers: { accept: "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+          signal: controller.signal,
+        });
+        const body = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          metrics?: unknown;
+          error?: { code?: string; message?: string };
+        };
+        if (!response.ok || body.ok === false) {
+          throw Object.assign(new Error(body.error?.message ?? `HTTP ${response.status}`), { code: body.error?.code });
+        }
+        const catalog: DrillCatalog = {};
+        for (const item of Array.isArray(body.metrics) ? body.metrics : []) {
+          if (!item || typeof item !== "object") continue;
+          const metric = item as { id?: unknown; hierarchies?: unknown };
+          if (typeof metric.id !== "string" || !metric.hierarchies || typeof metric.hierarchies !== "object") continue;
+          catalog[metric.id] = { hierarchies: metric.hierarchies as DrillCatalog[string]["hierarchies"] };
+        }
+        if (controller.signal.aborted) return;
+        setState({ loading: false, catalog });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const failure = error as { code?: string; message?: string };
+        setState({
+          loading: false,
+          error: `${failure.code ? `${failure.code}：` : ""}${failure.message ?? "指标目录加载失败"}`,
+        });
+      }
+    })();
+    return () => controller.abort();
+  }, [specId]);
+
+  const catalog = state.catalog;
+  const resolved = useMemo(
+    () => (catalog ? resolveDrillPlans(props.spec, catalog) : { plans: {}, errors: [] as string[] }),
+    [props.spec, catalog],
+  );
+  if (state.loading) {
+    return (
+      <div style={{ padding: "12px 0", textAlign: "center" }}>
+        <Spin size="small" />
+        <Typography.Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
+          下钻层级加载中…
+        </Typography.Text>
+      </div>
+    );
+  }
+  if (state.error) {
+    return <Alert type="error" showIcon message="下钻元数据加载失败" description={state.error} />;
+  }
+  if (resolved.errors.length > 0) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="下钻配置有误"
+        description={
+          <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+            {resolved.errors.map((message) => (
+              <li key={message}>
+                <Typography.Text code style={{ fontSize: 12 }}>
+                  {message}
+                </Typography.Text>
+              </li>
+            ))}
+          </ul>
+        }
+      />
+    );
+  }
+  return <SpecRendererCore {...props} drillPlans={resolved.plans} />;
+}
+
+function SpecRendererCore({ spec, onRuntime, footer, onSelectElement, selectedId, onDragElement, onContextMenuElement, isWritableDataSource, runCommand, runApprovalSubmit, deliverNotification, shareRecord, mbelFunctions, prefs, drillPlans, drillUrl }: CoreRendererProps): ReactNode {
   // 编译命名信号：把 $signal 展开成 $state（/__signals/<name>），并灌 initial 值。
   // 幂等：重复编译结果不变。没有 signals 的页面原样返回。
   /*
    * 先编译信号，再跑已注册的 spec 迁移：初始 state 的历史写法 `{ "/x": 1 }` 必须规整成嵌套键
    * （否则 readPath("/x") 找不到初值——初值有意义的页面会静默丢状态，如切片器默认值）。
    */
-  const compiled = useMemo(() => migrateSpec(compileSignals(spec)).spec, [spec]);
+  const withDrills = useMemo(() => compileDrills(spec, drillPlans), [spec, drillPlans]);
+  const compiled = useMemo(() => migrateSpec(compileSignals(withDrills)).spec, [withDrills]);
   // MBEL 内核懒加载（business-logic.md §7）：含 $expr 的元素在就绪前渲染 loading 态；
   // 就绪后 isKernelReady 翻转 → 本组件重渲 → 表达式重算。**禁止**在 bootstrap 无条件预载
   // （会把 570KB wasm 压进所有页面首屏，而绝大多数页面不含表达式）。
@@ -104,6 +221,10 @@ export function SpecRenderer({ spec, onRuntime, footer, onSelectElement, selecte
 
   const latest = useRef({ message });
   latest.current.message = message;
+  const initialDrillsRef = useRef<DrillSnapshot | undefined>(undefined);
+  if (initialDrillsRef.current === undefined) initialDrillsRef.current = drillUrl?.initial;
+  const drillNavigateRef = useRef(drillUrl?.onNavigate);
+  drillNavigateRef.current = drillUrl?.onNavigate;
 
   const runtime = useMemo(
     () =>
@@ -139,13 +260,25 @@ export function SpecRenderer({ spec, onRuntime, footer, onSelectElement, selecte
         runCommand,
         runApprovalSubmit,
         mbelFunctions,
+        ...(drillPlans ? { drillPlans } : {}),
+        ...(initialDrillsRef.current ? { initialDrills: initialDrillsRef.current } : {}),
+        onDrillChange: (snapshot, intent) => {
+          drillNavigateRef.current?.(snapshot, intent);
+        },
         ...(prefs ? { prefs } : {}),
       }),
-    [compiled, pickProvider, queryClient, isWritableDataSource, runCommand, runApprovalSubmit, deliverNotification, shareRecord, mbelFunctions, prefs],
+    [compiled, pickProvider, queryClient, isWritableDataSource, runCommand, runApprovalSubmit, deliverNotification, shareRecord, mbelFunctions, prefs, drillPlans],
   );
 
   // 状态快照：state 对象每次写入都会换新引用，正好作为 useSyncExternalStore 的快照
   const state = useSyncExternalStore(runtime.subscribe, runtime.getState, runtime.getState);
+
+  // URL 前进/后退：宿主把当前 URL 路径传进来，回放到 runtime（runtime 会深比较，同值 no-op）
+  const currentDrillsKey = drillUrl?.current ? JSON.stringify(drillUrl.current) : "";
+  useEffect(() => {
+    if (!drillUrl?.current) return;
+    runtime.restoreDrills?.(drillUrl.current);
+  }, [currentDrillsKey, runtime]);
 
   useEffect(() => {
     onRuntime?.(runtime);

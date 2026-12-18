@@ -19,6 +19,15 @@ import type { CrudFilter, CrudSort, DataProvider } from "@refinedev/core";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { readPath, resolveValue, truthy, writePath, type EvalContext } from "./expr.ts";
+import {
+  DRILL_ROOT_KEY,
+  deriveDrillStates,
+  normalizeDrillFrames,
+  normalizeDrillSnapshot,
+  urlDrillSnapshot,
+  type DrillPlans,
+  type DrillSnapshot,
+} from "./drill.ts";
 import { loadPref, savePref, type PrefsAdapter } from "./prefs.ts";
 import { rowsToCsv } from "./export.ts";
 import { platformIssue } from "../errors/messages.ts";
@@ -199,6 +208,12 @@ export interface SpecRuntimeOptions {
   mbelFunctions?: MbelFunctions | null;
   /** 保存视图适配器：有服务端时注入（异步）；缺省走浏览器 localStorage/内存 */
   prefs?: PrefsAdapter;
+  /** 下钻计划（compile 前由 PageSpec.drills + 指标层级解析得到）；不传 = 无下钻 */
+  drillPlans?: DrillPlans;
+  /** 初始下钻路径（URL 深链/测试注入）；运行时按层级前缀规整 */
+  initialDrills?: DrillSnapshot;
+  /** 下钻路径变化回调（只带 url=true 的上下文）；宿主用它推 URL/history */
+  onDrillChange?: (snapshot: DrillSnapshot, intent: "enter" | "back" | "to") => void;
   /** watch 级联最大深度 */
   maxCascade?: number;
 }
@@ -216,6 +231,9 @@ export interface SpecRuntime {
   subscribe: (listener: () => void) => () => void;
   run: (actions: ActionSpec | ActionSpec[] | undefined, event?: Record<string, unknown>) => Promise<void>;
   reset: () => void;
+  /** URL/history 回放：只恢复路径，不触发 onDrillChange */
+  restoreDrills?: (snapshot: DrillSnapshot) => void;
+  getDrills?: () => DrillSnapshot;
   /** 执行日志：手册页/调试用 */
   getLog: () => string[];
 }
@@ -256,8 +274,29 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
   const dataProviderName = options.dataProviderName ?? "default";
   const maxCascade = options.maxCascade ?? 8;
 
-  const freshState = (): Record<string, unknown> => ({ ...(spec.state ?? {}) });
-  let state = freshState();
+  const drillPlans = options.drillPlans ?? {};
+  const hasDrills = Object.keys(drillPlans).length > 0;
+  let drillFrames: DrillSnapshot = normalizeDrillSnapshot(drillPlans, options.initialDrills ?? {});
+  const drillEvalContext = (base: Record<string, unknown>): EvalContext => ({
+    get: (path) => readPath(base, path),
+    labels: spec.labels,
+    functions: options.mbelFunctions ?? null,
+  });
+  const stripDerived = (value: Record<string, unknown>): Record<string, unknown> => {
+    if (!hasDrills) return value;
+    const { [DRILL_ROOT_KEY]: _ignored, ...rest } = value;
+    return rest;
+  };
+  const deriveInto = (base: Record<string, unknown>): Record<string, unknown> => {
+    const plain = stripDerived(base);
+    if (!hasDrills) return plain;
+    return {
+      ...plain,
+      [DRILL_ROOT_KEY]: deriveDrillStates(drillPlans, drillFrames, drillEvalContext(plain)),
+    };
+  };
+  const freshBaseState = (): Record<string, unknown> => ({ ...(spec.state ?? {}) });
+  let state = deriveInto(freshBaseState());
   let version = 0;
   const listeners = new Set<() => void>();
   const log: string[] = [];
@@ -281,7 +320,13 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
   });
 
   const setState = (path: string, value: unknown): void => {
-    state = writePath(state, path, value);
+    state = deriveInto(writePath(state, path, value));
+  };
+  const drillSnapshotForUrl = (): DrillSnapshot => urlDrillSnapshot(drillPlans, drillFrames);
+  const framesKey = (snapshot: DrillSnapshot): string => JSON.stringify(normalizeDrillSnapshot(drillPlans, snapshot));
+  const applyDrillFrames = (next: DrillSnapshot): void => {
+    drillFrames = normalizeDrillSnapshot(drillPlans, next);
+    state = deriveInto(state);
   };
 
   // spec 值/表达式的求值失败是规格层问题（$expr 形状错、MBEL 语法错——business-logic.md §3.2.4）
@@ -343,6 +388,77 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
     const ctx = contextFor(event);
     try {
       switch (action.kind) {
+        case "drill.enter": {
+          const plan = drillPlans[action.context];
+          if (!plan) {
+            note(`drill.enter 未知上下文 ${action.context}`);
+            return;
+          }
+          const frames = normalizeDrillFrames(plan, drillFrames[action.context]);
+          if (frames.length >= plan.levels.length - 1) {
+            note(`drill.enter ${action.context} 已到末层`);
+            return;
+          }
+          const rawValue = evalValue(action.value, ctx);
+          if (rawValue === null || rawValue === undefined || typeof rawValue === "object") {
+            note(`drill.enter ${action.context} 点击值无效`);
+            return;
+          }
+          const value = String(rawValue).trim();
+          if (value === "") {
+            note(`drill.enter ${action.context} 点击值为空`);
+            return;
+          }
+          const next = [...frames, { field: plan.levels[frames.length]!.field, value }];
+          applyDrillFrames({ ...drillFrames, [action.context]: next });
+          note(`drill.enter ${action.context} → ${value}`);
+          options.onDrillChange?.(drillSnapshotForUrl(), "enter");
+          return afterMutation();
+        }
+        case "drill.back": {
+          const plan = drillPlans[action.context];
+          if (!plan) {
+            note(`drill.back 未知上下文 ${action.context}`);
+            return;
+          }
+          const frames = normalizeDrillFrames(plan, drillFrames[action.context]);
+          if (frames.length === 0) {
+            note(`drill.back ${action.context} 已在根层`);
+            return;
+          }
+          const next = frames.slice(0, -1);
+          const all: DrillSnapshot = { ...drillFrames };
+          if (next.length > 0) all[action.context] = next;
+          else delete all[action.context];
+          applyDrillFrames(all);
+          note(`drill.back ${action.context}`);
+          options.onDrillChange?.(drillSnapshotForUrl(), "back");
+          return afterMutation();
+        }
+        case "drill.to": {
+          const plan = drillPlans[action.context];
+          if (!plan) {
+            note(`drill.to 未知上下文 ${action.context}`);
+            return;
+          }
+          const frames = normalizeDrillFrames(plan, drillFrames[action.context]);
+          const rawDepth = evalValue(action.depth, ctx);
+          const numericDepth = typeof rawDepth === "number" ? rawDepth : Number(rawDepth);
+          if (!Number.isInteger(numericDepth)) {
+            note(`drill.to ${action.context} 深度非整数`);
+            return;
+          }
+          const target = Math.max(0, Math.min(frames.length, numericDepth));
+          if (target === frames.length) return;
+          const next = frames.slice(0, target);
+          const all: DrillSnapshot = { ...drillFrames };
+          if (next.length > 0) all[action.context] = next;
+          else delete all[action.context];
+          applyDrillFrames(all);
+          note(`drill.to ${action.context} depth=${target}`);
+          options.onDrillChange?.(drillSnapshotForUrl(), "to");
+          return afterMutation();
+        }
         case "state.set": {
           const value = evalValue(action.value, ctx);
           setState(action.path, value);
@@ -360,8 +476,8 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
           return afterMutation();
         }
         case "state.reset": {
-          if (action.path) setState(action.path, readPath(freshState(), action.path));
-          else state = freshState();
+          if (action.path) setState(action.path, readPath(freshBaseState(), action.path));
+          else state = deriveInto(freshBaseState());
           note(`state.reset ${action.path ?? "(all)"}`);
           return afterMutation();
         }
@@ -942,10 +1058,20 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
     },
     run: runActions,
     reset: () => {
-      state = freshState();
+      drillFrames = normalizeDrillSnapshot(drillPlans, options.initialDrills ?? {});
+      state = deriveInto(freshBaseState());
       for (const watcher of watchers) lastSeen.set(watcher.key, readPath(state, watcher.path));
       emit();
     },
+    restoreDrills: (snapshot: DrillSnapshot) => {
+      if (!hasDrills) return;
+      const next = normalizeDrillSnapshot(drillPlans, snapshot);
+      if (framesKey(next) === framesKey(drillFrames)) return;
+      drillFrames = next;
+      state = deriveInto(state);
+      emit();
+    },
+    getDrills: () => urlDrillSnapshot(drillPlans, drillFrames),
     getLog: () => [...log],
   };
 }

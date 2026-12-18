@@ -11,6 +11,7 @@ import "./data.tsx";
 import "./dataSource.tsx";
 // v2.4：图表（echarts 动态 import，不进主 bundle）与流程展示物料
 import "./chart.tsx";
+import "./drillNav.tsx";
 import "./flow.tsx";
 import "./action.tsx";
 import "./business.tsx";

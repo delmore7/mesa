@@ -17,7 +17,7 @@
 import { createPublicKey, verify as cryptoVerify } from "node:crypto";
 import { Buffer } from "node:buffer";
 
-import { verifyLicense, type LicenseCheck } from "./verify.ts";
+import { verifyLicense, type LicenseCheck, type VerifyOptions } from "./verify.ts";
 
 /**
  * 发行主钥的编译期注入点（bun --define 只能替换「未声明全局标识符」，所以走 declare const）：
@@ -31,6 +31,15 @@ declare const EMBEDDED_ISSUER_KEY_INJECTED: string | undefined;
 /** 发行主钥（base64，32 字节 Ed25519 raw）。构建期注入；源码缺省空。 */
 export const EMBEDDED_ISSUER_PUBLIC_KEY: string =
   typeof EMBEDDED_ISSUER_KEY_INJECTED === "string" ? EMBEDDED_ISSUER_KEY_INJECTED : "";
+
+/**
+ * 内置桌面试用钥（trial key）的编译期注入点。它只能验 `trial:true` 的 payload
+ * （见 verifyLicense 的 requireTrial）；配套私钥可以随桌面试用包分发，正式发行主钥私钥绝不进包。
+ */
+declare const EMBEDDED_TRIAL_KEY_INJECTED: string | undefined;
+
+export const EMBEDDED_TRIAL_PUBLIC_KEY: string =
+  typeof EMBEDDED_TRIAL_KEY_INJECTED === "string" ? EMBEDDED_TRIAL_KEY_INJECTED : "";
 
 export const REVOCATION_SCHEMA = "mesa-revocation/1";
 export const KEY_ROTATION_SCHEMA = "mesa-key-rotation/1";
@@ -54,6 +63,8 @@ export interface RevocationList {
 export interface VerifierKeySet {
   /** 参与 license/清单验签的公钥（base64）；主钥在前，retireAt 后主钥被剔除 */
   keys: string[];
+  /** 内置试用钥（base64 raw Ed25519）；只用于验 trial license，且强制 payload.trial === true */
+  trialKeys: string[];
   /** 主钥（embedded 或外部输入） */
   primary: string;
   /** 发行版（内置非空）时被忽略的外部输入来源，供 CLI 打警告 */
@@ -111,16 +122,37 @@ export function effectiveNow(localIso: string, lastSeenIso?: string): string {
 }
 
 /** 多钥验 license：逐把尝试，任何一把在役钥过即过（轮换并行期的语义）。 */
-export function verifyLicenseAny(license: string, keys: string[], nowIso: string): LicenseCheck {
+export function verifyLicenseAny(license: string, keys: string[], nowIso: string, options: VerifyOptions = {}): LicenseCheck {
   let last: LicenseCheck | undefined;
   for (const key of keys) {
-    const result = verifyLicense(license, key, nowIso);
+    const result = verifyLicense(license, key, nowIso, options);
     if (result.ok) return result;
     last = result;
     // 形状类错误（非签名失败）换钥匙也不会变好，直接短路
     if (result.reason && !result.reason.includes("签名验证失败") && !result.reason.includes("公钥")) break;
   }
   return last ?? { ok: false, reason: "没有可用的验签公钥" };
+}
+
+/**
+ * 按钥角色验签：先用发行主钥（含轮换钥），失败再尝试内置 trial 钥（强制 trial license）。
+ * 内置 trial 私钥若随桌面包分发并被提取，最坏只能伪造受 trialDays/能力白名单封顶的试用 license。
+ */
+export function verifyLicenseWithKeyset(
+  license: string,
+  keyset: VerifierKeySet,
+  nowIso: string,
+  options: VerifyOptions = {},
+): LicenseCheck {
+  const primary = verifyLicenseAny(license, keyset.keys, nowIso, options);
+  if (primary.ok) return primary;
+  const trialKeys = keyset.trialKeys ?? [];
+  if (trialKeys.length > 0) {
+    const trialTry = verifyLicenseAny(license, trialKeys, nowIso, { ...options, requireTrial: true });
+    if (trialTry.ok) return trialTry;
+    if (typeof primary.reason === "string" && primary.reason.includes("签名验证失败") && trialTry.reason) return trialTry;
+  }
+  return primary;
 }
 
 // ---------------------------------------------------------------- 轮换凭证
@@ -224,6 +256,7 @@ export function verifyRevocationList(text: string, keys: string[], nowIso: strin
  */
 export function resolveVerifierKeys(opts: {
   embedded?: string;
+  embeddedTrial?: string;
   external?: string;
   installed?: string;
   rotationText?: string;
@@ -232,6 +265,7 @@ export function resolveVerifierKeys(opts: {
   const warnings: string[] = [];
   const ignoredExternal: string[] = [];
   const embedded = (opts.embedded ?? EMBEDDED_ISSUER_PUBLIC_KEY).trim();
+  const embeddedTrial = (opts.embeddedTrial ?? EMBEDDED_TRIAL_PUBLIC_KEY).trim();
   const external = opts.external?.trim() || undefined;
   const installed = opts.installed?.trim() || undefined;
   const primary = embedded || external || installed || "";
@@ -256,5 +290,10 @@ export function resolveVerifierKeys(opts: {
   if (primary) {
     keys = rotation ? (primaryRetired ? [rotation.newPublicKey] : [primary, rotation.newPublicKey]) : [primary];
   }
-  return { keys, primary, ignoredExternal, rotation, primaryRetired, warnings };
+  let trialKeys: string[] = [];
+  if (embeddedTrial) {
+    if (isBase64Bytes(embeddedTrial, 32)) trialKeys = [embeddedTrial];
+    else warnings.push("内置 trial 验签钥形状非法（应为 32 字节 base64）——已忽略");
+  }
+  return { keys, trialKeys, primary, ignoredExternal, rotation, primaryRetired, warnings };
 }

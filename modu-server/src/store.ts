@@ -860,8 +860,10 @@ export class PgliteUnitOfWork implements UnitOfWork {
    * 的既有路径保持不变，段边界显式化见 realTableOf 注记与 parseResource 白名单。
    */
   private targetOf(resource: string): TableTarget | undefined {
-    if (!this.tables || !resource.startsWith("modu_app.")) return undefined;
-    return resolveTarget(this.tables, resource);
+    if (!this.tables) return undefined;
+    // modu_app.<table> 未建模要显式报错（不回落骨架表）；模型 id 是别名（buildTableIndex 已收录）
+    if (resource.startsWith("modu_app.")) return resolveTarget(this.tables, resource);
+    return this.tables.get(resource);
   }
 
   async begin(): Promise<void> {}

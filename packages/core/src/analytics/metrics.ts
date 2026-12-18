@@ -26,6 +26,18 @@ export interface MetricMeasure {
   column?: string;
 }
 
+export interface MetricHierarchyLevel {
+  field: string;
+  label?: string;
+  /** 可选分析提示：这一层下钻要回答什么问题（给页面/DrillNav 展示） */
+  note?: string;
+}
+
+export interface MetricHierarchy {
+  title?: string;
+  levels: MetricHierarchyLevel[];
+}
+
 export interface MetricSpec {
   version: 1;
   id: string;
@@ -35,6 +47,11 @@ export interface MetricSpec {
   measure: MetricMeasure;
   /** 分组列（≤3，防爆炸）；请求期只能取子集（收窄不扩张） */
   dimensions?: string[];
+  /**
+   * 命名层级（下钻用）：每层字段必须来自 dimensions，除叶层外必须在 filterable 里。
+   * 只描述语义，不改 SQL；下钻 = 按当前层 field 分组 + 按所有祖先 field 过滤。
+   */
+  hierarchies?: Record<string, MetricHierarchy>;
   /** 静态过滤：列 → `<算子>.<值>`（算子 ∈ METRIC_FILTER_OPERATORS） */
   filter?: Record<string, string>;
   /**
@@ -128,6 +145,66 @@ export function validateMetric(raw: unknown): { spec?: MetricSpec; errors: strin
       if (cleaned.length > 0) dimensions = cleaned;
     }
   }
+  let hierarchies: Record<string, MetricHierarchy> | undefined;
+  if (item.hierarchies !== undefined) {
+    if (!isObject(item.hierarchies)) {
+      errors.push("hierarchies 必须是对象（层级名 → { title?, levels }）");
+    } else {
+      const cleaned: Record<string, MetricHierarchy> = {};
+      const dimSet = new Set(dimensions ?? []);
+      for (const [name, rawHierarchy] of Object.entries(item.hierarchies)) {
+        if (!/^[a-z][a-z0-9_-]{0,62}$/.test(name)) {
+          errors.push(`hierarchies 的层级名非法：${name}（[a-z][a-z0-9_-]）`);
+          continue;
+        }
+        if (!isObject(rawHierarchy)) {
+          errors.push(`hierarchies.${name} 必须是对象（{ title?, levels }）`);
+          continue;
+        }
+        if (rawHierarchy.title !== undefined && (typeof rawHierarchy.title !== "string" || rawHierarchy.title.trim() === "")) {
+          errors.push(`hierarchies.${name}.title 必须是非空字符串`);
+        }
+        const rawLevels = rawHierarchy.levels;
+        if (!Array.isArray(rawLevels)) {
+          errors.push(`hierarchies.${name}.levels 必须是数组`);
+          continue;
+        }
+        if (rawLevels.length < 2) {
+          errors.push(`hierarchies.${name}.levels 至少两层（下钻需要父层 → 子层）`);
+        }
+        const levels: MetricHierarchyLevel[] = [];
+        const seenFields = new Set<string>();
+        rawLevels.forEach((rawLevel, levelIndex) => {
+          const at = `hierarchies.${name}.levels[${levelIndex}]`;
+          if (!isObject(rawLevel)) {
+            errors.push(`${at} 必须是对象（{ field, label?, note? }）`);
+            return;
+          }
+          const field = typeof rawLevel.field === "string" ? rawLevel.field.trim() : "";
+          if (!IDENT.test(field)) errors.push(`${at}.field 列名非法：${String(rawLevel.field)}`);
+          if (seenFields.has(field)) errors.push(`${at}.field 重复：${field}`);
+          seenFields.add(field);
+          if (field && !dimSet.has(field)) errors.push(`${at}.field "${field}" 不在指标 dimensions 里`);
+          if (rawLevel.label !== undefined && (typeof rawLevel.label !== "string" || rawLevel.label.trim() === "")) {
+            errors.push(`${at}.label 必须是非空字符串`);
+          }
+          if (rawLevel.note !== undefined && (typeof rawLevel.note !== "string" || rawLevel.note.trim() === "")) {
+            errors.push(`${at}.note 必须是非空字符串`);
+          }
+          levels.push({
+            field,
+            ...(typeof rawLevel.label === "string" && rawLevel.label.trim() !== "" ? { label: rawLevel.label.trim() } : {}),
+            ...(typeof rawLevel.note === "string" && rawLevel.note.trim() !== "" ? { note: rawLevel.note.trim() } : {}),
+          });
+        });
+        cleaned[name] = {
+          ...(typeof rawHierarchy.title === "string" && rawHierarchy.title.trim() !== "" ? { title: rawHierarchy.title.trim() } : {}),
+          levels,
+        };
+      }
+      if (Object.keys(cleaned).length > 0) hierarchies = cleaned;
+    }
+  }
   let filter: Record<string, string> | undefined;
   if (item.filter !== undefined) {
     if (!isObject(item.filter)) {
@@ -167,6 +244,16 @@ export function validateMetric(raw: unknown): { spec?: MetricSpec; errors: strin
       if (cleaned.length > 0) filterable = cleaned;
     }
   }
+  // 祖先层必须能作为请求期过滤列（否则下钻到子层时父级范围无法下推）；放在 filterable 解析后统一检查。
+  if (hierarchies) {
+    for (const [name, hierarchy] of Object.entries(hierarchies)) {
+      hierarchy.levels.slice(0, -1).forEach((level, index) => {
+        if (level.field && !(filterable ?? []).includes(level.field)) {
+          errors.push(`hierarchies.${name}.levels[${index}].field "${level.field}" 必须在 filterable 里（祖先过滤列白名单）`);
+        }
+      });
+    }
+  }
   let timeField: string | undefined;
   if (item.timeField !== undefined) {
     if (typeof item.timeField !== "string" || !IDENT.test(item.timeField)) errors.push(`timeField 列名非法：${String(item.timeField)}`);
@@ -183,6 +270,7 @@ export function validateMetric(raw: unknown): { spec?: MetricSpec; errors: strin
       table,
       measure: { agg: agg!, ...(column ? { column } : {}) },
       ...(dimensions ? { dimensions } : {}),
+      ...(hierarchies ? { hierarchies } : {}),
       ...(filter ? { filter } : {}),
       ...(filterable ? { filterable } : {}),
       ...(timeField ? { timeField } : {}),

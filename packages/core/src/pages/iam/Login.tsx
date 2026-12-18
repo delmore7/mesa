@@ -8,13 +8,21 @@
  * 账号清单来自项目 iam.json 的授权数据。本机已有该用户口令记录的 → 密码登录；
  * 没有的（项目目录刚拷到本机）→ 测试直登。正式认证等服务端阶段。
  */
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { Alert, Button, Card, Divider, Form, Input, Space, Table, Tag, Typography } from "antd";
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
 
 import { DEMO_ACCOUNTS, SEED_PASSWORD, iamStore, useIam } from "../../iam/store.ts";
 import { getConfigSource } from "../../config/configSource.ts";
-import { getServerUrl, isServerAuthDisabled, isServerMode, setToken } from "../../server/config.ts";
+import {
+  fetchDemoAccounts,
+  getServerUrl,
+  isServerAuthDisabled,
+  isServerMode,
+  setToken,
+  type DemoLoginAccount,
+  type DemoLoginHints,
+} from "../../server/config.ts";
 import { getApp } from "../../apps/store.ts";
 import type { IamUser } from "../../iam/model.ts";
 import { currentBrand } from "../../theme/brand.ts";
@@ -30,12 +38,14 @@ export function Login(): ReactElement {
   const [form] = Form.useForm<LoginValues>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [demoHints, setDemoHints] = useState<DemoLoginHints | undefined>();
   const iam = useIam();
   // 配置源在 bootstrap（渲染前）就已切好，这里读一次即可
   const projectMode = getConfigSource().kind === "workspace" || getConfigSource().kind === "hub";
   // 品牌位（theming.md §5.2）：登录页不再写死 "Oct Modu"
   const { tokens } = useTheme();
-  const brandName = tokens.brand.name ?? currentBrand(projectMode ? getApp().title : undefined);
+  const app = getApp();
+  const brandName = tokens.brand.name ?? currentBrand(projectMode ? app.title : undefined);
 
   /*
    * 服务端模式：口令必须由 serve 校验（`POST /api/auth/login` → JWT），**不能**回落到浏览器本地库。
@@ -44,6 +54,25 @@ export function Login(): ReactElement {
    * `isServerAuthDisabled()` 为真时（开发态逃生口）不设登录门，与 routes 的判定保持一致。
    */
   const serverMode = isServerMode() && !isServerAuthDisabled();
+
+  /*
+   * 服务端模式下的演示登录提示：项目带 .modu/demo-login.json 时由公开端点返回默认账号、
+   * 统一演示口令与角色账号；预填默认账号密码，点击「填入」可切换不同权限账号验证。
+   * 普通项目没有该文件 → 端点 enabled:false → 页面不显示任何账号/口令（不暴露 iam.json）。
+   */
+  useEffect(() => {
+    if (!serverMode) return;
+    let cancelled = false;
+    void fetchDemoAccounts().then((hints) => {
+      if (cancelled || !hints.enabled) return;
+      setDemoHints(hints);
+      const account = hints.accounts.find((item) => item.username === hints.defaultUsername) ?? hints.accounts[0];
+      form.setFieldsValue({ username: account?.username ?? hints.defaultUsername, password: hints.password });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [serverMode, form]);
 
   const onFinish = async (values: LoginValues): Promise<void> => {
     setSubmitting(true);
@@ -71,7 +100,11 @@ export function Login(): ReactElement {
          * 拿到令牌后**重载一次**：登出态下路由已经停在 `#/`，再 applyHref("#/") 是 no-op，
          * 而 IAM 门只在渲染期判令牌——不重载就会停在登录页（表单都填着、也没有报错，最难查）。
          * 重载后 bootstrap 带着 token 重启，路由直接进应用。改密引导由路由层处理。
+         * 同时把落地 hash 指向项目声明的 defaultRoute（桌面 serve --dist 时页面项目
+         * 没有 dashboard，停在 #/ 只会看到「该应用未配置总览页」的空壳落地页）。
          */
+        const target = app.defaultRoute || "/";
+        if (["", "#", "#/", "#/login"].includes(window.location.hash)) window.location.hash = `#${target}`;
         window.location.reload();
         return;
       }
@@ -91,6 +124,11 @@ export function Login(): ReactElement {
   const passwordLogin = (user: IamUser): void => {
     setError(undefined);
     form.setFieldsValue({ username: user.username, password: "" });
+  };
+
+  const fillDemoAccount = (account: DemoLoginAccount): void => {
+    setError(undefined);
+    form.setFieldsValue({ username: account.username, password: demoHints?.password ?? "" });
   };
 
   return (
@@ -142,13 +180,65 @@ export function Login(): ReactElement {
         </Card>
 
         {serverMode ? (
-          <Card size="small" title="服务端登录">
-            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 0 }}>
-              口令由服务端（<Typography.Text code>{getServerUrl()}</Typography.Text>）校验，登录后拿到 JWT。
-              账号在 <Typography.Text code>.modu/iam.json</Typography.Text>，口令摘要只存服务端凭据表。
-              首次部署用 <Typography.Text code>modu admin credential set</Typography.Text> 设初始口令。
-            </Typography.Paragraph>
-          </Card>
+          demoHints?.enabled ? (
+            <Card size="small" title="演示账号（点击填入）">
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8, lineHeight: 1.6 }}>
+                默认账号 <Typography.Text code>{demoHints.defaultUsername}</Typography.Text>，统一口令{" "}
+                <Typography.Text code>{demoHints.password || "（见项目说明）"}</Typography.Text>。
+                不同账号对应不同角色与数据范围，可切换账号验证权限：
+              </Typography.Paragraph>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 300, overflowY: "auto" }}>
+                {demoHints.accounts.map((account) => (
+                  <div
+                    key={account.username}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      padding: "7px 9px",
+                      border: "1px solid #f0f0f0",
+                      borderRadius: 6,
+                      background: account.username === demoHints.defaultUsername ? "#f6ffed" : "#fafafa",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+                        <Typography.Text code>{account.username}</Typography.Text>
+                        <Tag color={account.username === demoHints.defaultUsername ? "green" : "blue"} style={{ marginInlineEnd: 0 }}>
+                          {account.role || "演示账号"}
+                        </Tag>
+                        {account.username === demoHints.defaultUsername ? (
+                          <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                            默认
+                          </Tag>
+                        ) : null}
+                        {account.nickname ? (
+                          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                            {account.nickname}
+                          </Typography.Text>
+                        ) : null}
+                      </div>
+                      {account.note ? (
+                        <div style={{ fontSize: 11, color: "#8c8c8c", lineHeight: 1.55, marginTop: 2 }}>{account.note}</div>
+                      ) : null}
+                    </div>
+                    <Button size="small" onClick={() => fillDemoAccount(account)} style={{ flex: "none" }}>
+                      填入
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            <Card size="small" title="服务端登录">
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 0 }}>
+                口令由服务端（<Typography.Text code>{getServerUrl()}</Typography.Text>）校验，登录后拿到 JWT。
+                账号在 <Typography.Text code>.modu/iam.json</Typography.Text>，口令摘要只存服务端凭据表。
+                首次部署用 <Typography.Text code>modu admin credential set</Typography.Text> 设初始口令。
+              </Typography.Paragraph>
+            </Card>
+          )
         ) : projectMode ? (
           <Card size="small" title="项目账号" styles={{ body: { paddingTop: 8 } }}>
             <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>

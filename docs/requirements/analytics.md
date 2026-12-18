@@ -16,6 +16,7 @@
 | 内化 | 外接 |
 |---|---|
 | 指标语义层（MetricSpec）、聚合查询（对自有项目库下推）、图表 IR（ChartSpec） | OLAP / 自助 SQL / 大文件导出 / 非自有数据源的聚合下推 |
+| 声明式、固定层级的下钻（MetricSpec.hierarchies + PageSpec.drills） | 透视/交叉表、任意维度自由探索、外部 BI |
 
 反模式红线：不做自助 SQL 平台；不给终端用户自由聚合表达式；指标只读导出（回滚形态）。
 
@@ -66,6 +67,52 @@
 - 跨文件：ChartSpec.metric 必须引用存在的 MetricSpec（check 期对账）；
 - `permission` 必填（指标默认非公开）；`modu check` 不读 iam 语义，`verify:analytics` 对账授权
   （与插件权限码同一 `covered()` 口径）。
+
+### 2.1 下钻层级（hierarchies）与页面上下文（PageSpec.drills）
+
+层级是**指标语义**的一部分，不复制到页面：
+
+```jsonc
+{
+  "hierarchies": {
+    "geo": {
+      "title": "区域到城市",
+      "levels": [
+        { "field": "region", "label": "区域", "note": "先找掉量的大区" },
+        { "field": "city", "label": "城市" }
+      ]
+    }
+  }
+}
+```
+
+校验：层级至少 2 层；字段不重复且 ∈ `dimensions`；除叶层外所有字段 ∈ `filterable`（下钻时作为祖先 `eq` 过滤）。
+维度上限仍为 3；指标聚合/过滤词表不变。
+
+页面用 `drills` 声明一次分析上下文，Chart / DrillNav 只需引用它：
+
+```jsonc
+"drills": {
+  "geo": {
+    "metric": "metric.tickets.online",
+    "hierarchy": "geo",
+    "rootLabel": "全国",
+    "filter": { "channel": { "$template": "eq.${/channel}" } },
+    "url": true
+  }
+}
+```
+
+- 运行时维护 `frames`（已选父级）并在只读命名空间 `/__drills/<ctx>` 派生 `dimensions` / `filter` /
+  `scopeText` / `current{field,label,note?}` / `breadcrumb` / `canBack` / `canDrillDown`；
+- 动作 `drill.enter` / `drill.back` / `drill.to` 由 `Chart drill` 与 `DrillNav` 自动绑定，也可显式编排；
+- 子层查询仍是 `POST /api/analytics/query`：当前层字段分组 + 基线过滤 + 所有祖先 `eq.<值>`；权限/行级范围不变；
+- 截断路径即清空下级过滤；同上下文多图共享路径；
+- `url` 默认 true：路径以 `?drill=<encoded JSON>` 存在 hash 路由，刷新/分享/浏览器前进后退可恢复，根路径省略；
+- `GET /api/analytics/metrics` 的可见指标项透出 `hierarchies`（供页面运行时解析层级）；
+- 页面内校验：Chart `drill` 不得与手写查询属性并存；drill 动作/DrillNav/Chart 引用未声明上下文报错；
+  `state` 或 `state.set/merge/reset` 写 `/__drills/**` 报错（保留命名空间只读）。
+- 约束：只支持声明式线性层级，不扩维度上限、不跨表、不新增比率/派生指标；异常检测/自动归因仍不做。
 
 三件套完整性：只有 schema 没有执行器是文档；只有执行器没有校验器是隐患。
 

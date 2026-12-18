@@ -63,6 +63,8 @@ export interface LicenseMeta {
   installedAt?: string;
   /** 时间锚（单调）：验签成功 / sync 拿到 serverTime 时推进；effectiveNow = max(本机时钟, lastSeenAt) */
   lastSeenAt?: string;
+  /** 试用起点（仅 trial license）：首次安装写入，重装/覆盖保留最小值，不从模板重建 */
+  trialStartedAt?: string;
   /** 安装来源（包路径或 "manual"），只作排查线索，不参与校验 */
   source?: string;
   customer?: string;

@@ -32,7 +32,7 @@ import { nativeKernel, nativeProblem } from "./nativeKernel.ts";
 import {
   effectiveNow,
   resolveVerifierKeys,
-  verifyLicenseAny,
+  verifyLicenseWithKeyset,
   verifyRevocationList,
 } from "@modu/core/license/trust.ts";
 import { readRevocationText, readRotationText, touchLastSeen } from "./licenseStore.ts";
@@ -231,7 +231,7 @@ export async function startServer(): Promise<void> {
       console.error("[modu-server] license 无效：缺少验签公钥");
       if (process.env.MODU_LICENSE_STRICT === "1") process.exit(1);
     } else {
-      const check = verifyLicenseAny(license, licenseKeyset.keys, effectiveNow(new Date().toISOString(), undefined));
+      const check = verifyLicenseWithKeyset(license, licenseKeyset, effectiveNow(new Date().toISOString(), undefined));
       let revoked = false;
       if (check.ok) {
         const revocationText = readRevocationText();
@@ -1283,6 +1283,48 @@ export async function startServer(): Promise<void> {
     });
   };
   app.post<{ Body: { username?: string; password?: string } }>("/api/auth/login", loginHandler(adminService) as never);
+
+  /*
+   * 演示登录提示（公开、无鉴权）：只有项目显式带 `.modu/demo-login.json` 才返回内容。
+   * 该文件由桌面示例打包流程生成（账号只含页面演示账号，口令为演示口令）；普通/生产项目没有
+   * 这个文件 → enabled:false，不会暴露 iam.json 或任何凭据。文件不存在/损坏一律静默停用。
+   */
+  app.get("/api/auth/demo-accounts", async (_request, reply) => {
+    const handle = soleHandle();
+    if (!handle) return reply.send({ ok: true, enabled: false, accounts: [] });
+    try {
+      const file = path.join(handle.entry.dir, ".modu", "demo-login.json");
+      if (!existsSync(file)) return reply.send({ ok: true, enabled: false, accounts: [] });
+      const raw = JSON.parse(readFileSync(file, "utf8")) as {
+        enabled?: boolean;
+        password?: unknown;
+        defaultUsername?: unknown;
+        accounts?: Array<{ username?: unknown; nickname?: unknown; role?: unknown; note?: unknown }>;
+      };
+      if (!raw || raw.enabled === false || !Array.isArray(raw.accounts)) {
+        return reply.send({ ok: true, enabled: false, accounts: [] });
+      }
+      const accounts = raw.accounts
+        .filter((item) => item && typeof item.username === "string" && item.username)
+        .map((item) => ({
+          username: item.username as string,
+          ...(typeof item.nickname === "string" && item.nickname ? { nickname: item.nickname } : {}),
+          role: typeof item.role === "string" ? item.role : "",
+          note: typeof item.note === "string" ? item.note : "",
+        }));
+      if (accounts.length === 0) return reply.send({ ok: true, enabled: false, accounts: [] });
+      reply.header("cache-control", "no-store");
+      return reply.send({
+        ok: true,
+        enabled: true,
+        password: typeof raw.password === "string" ? raw.password : "",
+        defaultUsername: typeof raw.defaultUsername === "string" ? raw.defaultUsername : accounts[0].username,
+        accounts,
+      });
+    } catch {
+      return reply.send({ ok: true, enabled: false, accounts: [] });
+    }
+  });
 
   /*
    * `POST /api/auth/refresh` —— 滑动续期（v2.11 ③，server-runtime.md §1 早就写了这条路，

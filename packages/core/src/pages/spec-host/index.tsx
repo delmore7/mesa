@@ -4,13 +4,15 @@
  * 从 SpecPages.tsx 拆出来的原因：编排列表（SpecPageList）依赖 PRESETS（恢复预设、播种），
  * 属于配置台能力；而渲染器是业务台必需。拆开后 workbench 构建不会把 presets 带进产物。
  */
-import { useMemo, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { Card, Result, Space, Typography } from "antd";
 
 import { validateSpec } from "../../spec/catalog.ts";
 import type { MbelFunctions } from "../../mbel/functions.ts";
 import { SpecFallback, SpecErrors, SpecRenderer } from "../../spec/renderer.tsx";
 import { createServerPrefs } from "../../server/prefs.ts";
+import { decodeDrillParam, encodeDrillParam, type DrillSnapshot } from "../../spec/drill.ts";
+import { parseHash, useHashLocation } from "../../router/hashRouter.tsx";
 
 const serverPrefs = createServerPrefs();
 import { useSpec } from "../../spec/store.ts";
@@ -40,6 +42,41 @@ export function SpecPageHost({
   mbelFunctions?: MbelFunctions | null;
 }): ReactElement {
   const spec = useSpec(id);
+  const location = useHashLocation();
+  const queryString = location.query.toString();
+  const currentDrills = useMemo(() => decodeDrillParam(location.query.get("drill")), [queryString]);
+  const initialDrills = useRef(currentDrills).current;
+  useEffect(() => {
+    const previous = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    if ((previous as { moduDrill?: { pageId?: string } }).moduDrill?.pageId === id) return;
+    window.history.replaceState(
+      { ...(previous as Record<string, unknown>), moduDrill: { pageId: id, depth: 0 } },
+      "",
+      window.location.href,
+    );
+  }, [id]);
+  const drillNavigate = (snapshot: DrillSnapshot, intent: "enter" | "back" | "to") => {
+    const historyState = window.history.state as { moduDrill?: { pageId?: string; depth?: number } } | null;
+    if (intent === "back" && historyState?.moduDrill?.pageId === id && Number(historyState.moduDrill.depth) > 0) {
+      window.history.back();
+      return;
+    }
+    const current = parseHash(window.location.hash);
+    const params = new URLSearchParams(current.query.toString());
+    const encoded = encodeDrillParam(snapshot);
+    if (encoded) params.set("drill", encoded);
+    else params.delete("drill");
+    const search = params.toString();
+    const nextHref = `#${current.pathname}${search ? `?${search}` : ""}`;
+    const depth = Object.values(snapshot).reduce(
+      (max, frames) => Math.max(max, Array.isArray(frames) ? frames.length : 0),
+      0,
+    );
+    const markerDepth = intent === "back" ? 0 : depth;
+    const prior = window.history.state && typeof window.history.state === "object" ? (window.history.state as Record<string, unknown>) : {};
+    window.history.pushState({ ...prior, moduDrill: { pageId: id, depth: markerDepth } }, "", nextHref);
+    window.dispatchEvent(new Event("hashchange"));
+  };
   const validation = useMemo(() => (spec ? validateSpec(spec) : undefined), [spec]);
   /*
    * 页面自带 PageHeader 时不再渲染平台标题行：
@@ -88,7 +125,7 @@ export function SpecPageHost({
           </Typography.Text>
         </Card>
       ) : (
-        <SpecRenderer spec={spec} isWritableDataSource={isWritableDataSource} runCommand={runCommand} runApprovalSubmit={runApprovalSubmit} deliverNotification={deliverNotification} shareRecord={shareRecord} mbelFunctions={mbelFunctions} prefs={serverPrefs} />
+        <SpecRenderer spec={spec} isWritableDataSource={isWritableDataSource} runCommand={runCommand} runApprovalSubmit={runApprovalSubmit} deliverNotification={deliverNotification} shareRecord={shareRecord} mbelFunctions={mbelFunctions} prefs={serverPrefs} drillUrl={{ initial: initialDrills, current: currentDrills, onNavigate: drillNavigate }} />
       )}
     </Space>
   );

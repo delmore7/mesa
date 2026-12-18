@@ -880,20 +880,22 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
     }
     return { actor };
   };
-  /** 设计器静态页（零依赖原生设计器；随 MODU_WORKFLOW_NATIVE 按需挂出） */
-  const DESIGNER_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "designer");
+  /** 设计器静态页（零依赖原生设计器；随 MODU_WORKFLOW_NATIVE 按需挂出）
+   *  资源目录：MODU_DESIGNER_DIR（打包/桌面运行时指定）→ 仓库内 designer/。 */
+  const DESIGNER_DIR = process.env.MODU_DESIGNER_DIR?.trim()
+    ? path.resolve(process.env.MODU_DESIGNER_DIR.trim())
+    : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "designer");
   const wfDesignerPage = (service: CommandService, name: "process-designer" | "form-designer"): any => (async (
     request: { headers: Record<string, unknown>; query?: Record<string, string> },
     reply: { code: (status: number) => { send: (body: unknown) => unknown }; type: (value: string) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown; header: (name: string, value: string) => unknown },
   ) => {
-    // 设计器外壳不含数据，本地开发（MODU_AUTH_DISABLED=1）允许匿名加载；生产仍要求认证
-    if (process.env.MODU_AUTH_DISABLED !== "1") {
-      const actor = await resolveActorOrAnonymous(request, service);
-      if (!actor) return reply.code(401).send({ ok: false, error: { code: "UNAUTHENTICATED", message: "设计器需要认证" } });
-    }
+    // 设计器外壳是纯静态 HTML（不含任何数据；所有数据接口仍各自 wfGuard 鉴权），允许匿名加载以便 iframe 嵌入。
+    void service;
+    void request;
     const file = path.join(DESIGNER_DIR, `${name}.html`);
-    if (!existsSync(file)) return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_MISSING", message: `设计器资源缺失：${name}` } });
+    if (!existsSync(file)) return reply.code(404).send({ ok: false, error: { code: "WF_DESIGNER_MISSING", message: `设计器资源缺失：${name}（目录 ${DESIGNER_DIR}）` } });
     reply.header("content-type", "text/html; charset=utf-8");
+    reply.header("cache-control", "no-cache");
     return reply.type("text/html").send(readFileSync(file, "utf8"));
   });
 
@@ -1371,6 +1373,7 @@ export function createBusinessHandlers(deps: BusinessHandlerDeps) {
           dimensions: metric.dimensions ?? [],
           table: metric.table,
           measure: metric.measure,
+          ...(metric.hierarchies ? { hierarchies: metric.hierarchies } : {}),
           filter: metric.filter ?? {},
           filterable: metric.filterable ?? [],
           ...(metric.timeField ? { timeField: metric.timeField } : {}),

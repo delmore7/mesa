@@ -31,7 +31,7 @@ import { parseManifest } from "../apps/manifestFile.ts";
 import { themeStore } from "../theme/store.ts";
 import { WorkspaceConfigSource, type WorkspaceLoadIssue } from "./workspaceSource.ts";
 import { getConfigSource, initConfig, setConfigSource } from "./configSource.ts";
-import { fetchHubConfig, hubConfigFailure, hubEndpoint, HubConfigSource, releaseConfig } from "./hubSource.ts";
+import { configEndpointForServer, fetchHubConfig, hubConfigFailure, hubEndpoint, HubConfigSource, releaseConfig } from "./hubSource.ts";
 import { getServerBinding, initServerConnection, probeServerAuth } from "../server/config.ts";
 
 export interface BootstrapResult {
@@ -109,7 +109,16 @@ export async function bootstrapConfig(): Promise<BootstrapResult> {
       setConfigSource(new HubConfigSource(appId, released, getConfigSource()));
       hubMode = { appId, specs: released.pages.length };
     }
-    const endpoint = released ? undefined : hubEndpoint();
+    /*
+     * serve --dist 形态（桌面版）：HTML 注入 __MODU_SERVER_URL__=/__srv__ 与 __MODU_APP_ID__，
+     * URL 上没有任何 ?project/?server/?hub 参数；只走 hubEndpoint() 会返回 undefined，
+     * 结果就是「登录成功但配置没拉到 → 0 菜单/0 页面，只剩总览壳」。这里用已解析的
+     * server 绑定兜底同一个只读 /__modu/config 端点（单应用 /__modu/config 或多应用
+     * /api/app/<appId>/__modu/config）。
+     */
+    const endpoint = released
+      ? undefined
+      : (hubEndpoint() ?? (binding.url ? configEndpointForServer(binding.url, binding.appId) : undefined));
     if (endpoint) {
       const config = await fetchHubConfig(endpoint);
       if (config) {

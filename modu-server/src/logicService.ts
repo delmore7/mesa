@@ -2465,6 +2465,9 @@ export class CommandService {
     if (!current) return { ok: false, error: { code: "APPROVAL_STEP_MISSING", message: "当前审批步骤不存在" } };
     if (!current.approvers?.includes(actor)) return { ok: false, error: { code: "APPROVAL_FORBIDDEN", message: "只有当前审批人可以转交" } };
     if (current.decisions?.[actor] !== undefined) return { ok: false, error: { code: "APPROVAL_ALREADY_DECIDED", message: "已投票后不能再转交" } };
+    if (current.decisions?.[to] !== undefined) {
+      return { ok: false, error: { code: "APPROVAL_TARGET_ALREADY_DECIDED", message: "转交目标已在本审批步骤投过票，换一个审批人" } };
+    }
     current.approvers = [...new Set([...current.approvers.filter((item) => item !== actor), to])];
     delete current.approver;
     current.transferredFrom = [...(current.transferredFrom ?? []), actor];

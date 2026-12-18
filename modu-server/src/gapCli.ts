@@ -19,7 +19,7 @@
  *     内容没变则 proposalId 不变，relay 幂等返回同一 issue（重试不会重复建单）。
  */
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 
@@ -519,10 +519,16 @@ function cmdAdd(argv: string[]): number {
   }
   if (impact.length === 0) errors.push("impact 必填（受影响应用；项目缺 .modu/project.json 时需用 --impact 指定）");
 
-  // source 必须指向真实文件：写错路径比不写更糟，平台侧会当成证据
+  // source 必须指向项目内的真实文件：写错路径比不写更糟，平台侧会当成证据；
+  // 绝对路径 / ../ 越界同样拒绝（「项目内相对路径」是契约，不是提示）
   if (source) {
     const sourcePath = path.resolve(projectDir, source.split("#")[0]);
-    if (!existsSync(sourcePath)) errors.push(`source 不存在：${source}（相对项目根；必须是真实文件）`);
+    const relative = path.relative(projectDir, sourcePath);
+    if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+      errors.push(`source 必须是项目内文件：${source}（不允许绝对路径或越出项目根）`);
+    } else if (!existsSync(sourcePath) || !statSync(sourcePath).isFile()) {
+      errors.push(`source 不存在：${source}（相对项目根；必须是真实文件）`);
+    }
   }
 
   if (errors.length > 0) return fail("缺口记录未通过校验", 1, errors);

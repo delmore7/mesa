@@ -1328,7 +1328,11 @@ async function main(): Promise<void> {
         columns: [{ name: "biz_date", type: "date" }],
       };
       await migrateProjectTables(dateDb, [dateModel]);
-      const target = buildTableIndex([dateModel]).get(`${MODEL_APP_SCHEMA}.date_probe`)!;
+      const dateIndex = buildTableIndex([dateModel]);
+      const target = dateIndex.get(`${MODEL_APP_SCHEMA}.date_probe`)!;
+      check("V11 模型 id 是 persist.resource 别名（与 modu_app.<table> 解析到同一张表）", () => {
+        assert.equal(dateIndex.get("date_probe"), target);
+      });
       // 命令把业务日当 Date 传（本地零点 2026-12-03）——落库必须还是同一天
       const localMidnight = new Date(2026, 11, 3);
       await dateDb.query(`insert into "${MODEL_APP_SCHEMA}"."date_probe" (id, "biz_date") values ($1, $2)`, [

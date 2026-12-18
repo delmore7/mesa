@@ -115,6 +115,10 @@ export interface WfDefinition {
   key: string;
   name: string;
   version: string;
+  /** 展示元数据（流程库分组/卡片用，仅 UI 用途，不参与执行） */
+  category?: string;
+  description?: string;
+  icon?: string;
   nodes: WfNode[];
   edges: WfEdge[];
   /** 定义级设置（N5：业务日历；N8d：触发） */
@@ -223,6 +227,9 @@ export function validateDefinition(def: WfDefinition): WfProblem[] {
   if (!def || def.schemaVersion !== "1.0") push("INVALID_SCHEMA", "schemaVersion 必须是 1.0");
   if (typeof def?.key !== "string" || def.key === "") push("MISSING_KEY", "key 必填");
   if (typeof def?.version !== "string" || def.version === "") push("MISSING_VERSION", "version 必填");
+  for (const field of ["category", "description", "icon"] as const) {
+    if (def?.[field] !== undefined && typeof def[field] !== "string") push("INVALID_META", `${field} 必须是字符串`);
+  }
   if (def?.settings?.allowWithdraw !== undefined && typeof def.settings.allowWithdraw !== "boolean") {
     push("INVALID_SETTINGS", "settings.allowWithdraw 必须是布尔值");
   }
@@ -512,7 +519,7 @@ export async function saveDefinition(db: SqlDatabase, def: WfDefinition, status:
 export async function listDefinitions(
   db: SqlDatabase,
   options: { key?: string; q?: string; status?: string; limit?: number; offset?: number } = {},
-): Promise<Array<{ key: string; version: string; status: WfDefinitionStatus; name: string }>> {
+): Promise<Array<{ key: string; version: string; status: WfDefinitionStatus; name: string; category?: string; description?: string; icon?: string }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
   if (options.key) {
@@ -532,8 +539,10 @@ export async function listDefinitions(
   params.push(Math.max(options.offset ?? 0, 0));
   const offsetParam = params.length;
   const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
-  const result = await db.query<{ key: string; version: string; status: WfDefinitionStatus; name: string }>(
-    `select key, version, status, definition->>'name' as name from modu_rt.wf_definitions ${where} order by created_at desc limit $${limitParam} offset $${offsetParam}`,
+  const result = await db.query<{ key: string; version: string; status: WfDefinitionStatus; name: string; category?: string; description?: string; icon?: string }>(
+    `select key, version, status, definition->>'name' as name, definition->>'category' as category,
+            definition->>'description' as description, definition->>'icon' as icon
+       from modu_rt.wf_definitions ${where} order by created_at desc limit $${limitParam} offset $${offsetParam}`,
     params,
   );
   return result.rows;
@@ -1563,7 +1572,7 @@ export async function listTasks(
 export async function listInstances(
   db: SqlDatabase,
   options: { businessKey?: string; status?: string; definitionKey?: string; limit?: number } = {},
-): Promise<Array<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number }>> {
+): Promise<Array<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number; initiator?: string | null; created_at?: string; updated_at?: string }>> {
   const conditions: string[] = [];
   const params: unknown[] = [];
   if (options.businessKey) {
@@ -1580,8 +1589,8 @@ export async function listInstances(
   }
   params.push(Math.min(Math.max(options.limit ?? 50, 1), 200));
   const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
-  const result = await db.query<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number }>(
-    `select id, definition_key, business_key, status, current_node, round from modu_rt.wf_instances ${where} order by created_at desc limit $${params.length}`,
+  const result = await db.query<{ id: string; definition_key: string; business_key: string; status: string; current_node: string | null; round: number; initiator?: string | null; created_at?: string; updated_at?: string }>(
+    `select id, definition_key, business_key, status, current_node, round, initiator, created_at, updated_at from modu_rt.wf_instances ${where} order by created_at desc limit $${params.length}`,
     params,
   );
   return result.rows;

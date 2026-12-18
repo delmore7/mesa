@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.0",
+  "key": "purchase-request",
+  "name": "采购申请",
+  "version": "1.0.0",
+  "category": "采购",
+  "description": "主管审批后，金额不低于 5000 元报总经理终审。",
+  "icon": "🛒",
+  "nodes": [
+    { "id": "start", "type": "start", "name": "发起" },
+    {
+      "id": "lead",
+      "type": "approval",
+      "name": "采购主管审批",
+      "config": { "assignees": [{ "source": "role", "value": "purchase_lead" }], "mode": "any" }
+    },
+    { "id": "amountCheck", "type": "condition", "name": "金额判断" },
+    {
+      "id": "gm",
+      "type": "approval",
+      "name": "总经理终审",
+      "config": { "assignees": [{ "source": "role", "value": "super_admin" }], "mode": "any" }
+    },
+    { "id": "end", "type": "end", "name": "结束" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "lead" },
+    { "id": "e2", "source": "lead", "target": "amountCheck" },
+    {
+      "id": "e3",
+      "source": "amountCheck",
+      "target": "gm",
+      "condition": { "schemaVersion": "1.0", "dialect": "standard", "source": "form.amount >= 5000" }
+    },
+    { "id": "e4", "source": "amountCheck", "target": "end", "isDefault": true },
+    { "id": "e5", "source": "gm", "target": "end" }
+  ],
+  "formSpec": {
+    "version": 1,
+    "fields": [
+      { "name": "title", "label": "采购标题", "type": "text", "required": true, "maxLength": 120 },
+      { "name": "amount", "label": "预算金额（元）", "type": "number", "required": true, "min": 1 },
+      { "name": "category", "label": "采购品类", "type": "select", "required": true, "options": [
+        { "value": "device", "label": "设备" },
+        { "value": "material", "label": "耗材" },
+        { "value": "service", "label": "服务" }
+      ] },
+      { "name": "reason", "label": "申请事由", "type": "textarea", "required": false, "maxLength": 500 }
+    ]
+  },
+  "layout": {
+    "nodes": {
+      "start": { "x": 60, "y": 40 },
+      "lead": { "x": 60, "y": 160 },
+      "amountCheck": { "x": 60, "y": 280 },
+      "gm": { "x": 240, "y": 400 },
+      "end": { "x": 60, "y": 520 }
+    }
+  }
+}

@@ -15,7 +15,23 @@ export interface LicensePayload {
   issuedAt?: string;
   expiresAt?: string;
   features?: string[];
+  /** 试用标记：true 时验签端额外执行试用封顶（天数、显式能力白名单、硬截止）。 */
+  trial?: boolean;
+  /** 试用天数（从安装位首次使用起算），上限 TRIAL_MAX_DAYS。 */
+  trialDays?: number;
   [key: string]: unknown;
+}
+
+/** 试用 license 的验签端封顶。签发脚本写错也过不了客户端校验（不是只靠签发方自觉）。 */
+export const TRIAL_MAX_DAYS = 30;
+export const TRIAL_ALLOWED_FEATURES = ["mcp"];
+export const TRIAL_ALLOWED_PLUGINS = ["cockpit", "approvals", "datasource", "extension.signed"];
+
+export interface VerifyOptions {
+  /** 安装位首次写入的试用起点（单调，不因重复安装回退）。缺省仅做结构与硬截止校验（如安装前验签/离线查看）。 */
+  trialStartedAt?: string;
+  /** 由专门的内置 trial key 验签时置 true：只接受 trial license，绝不能签出正式授权。 */
+  requireTrial?: boolean;
 }
 
 export interface LicenseCheck {
@@ -46,6 +62,7 @@ export function verifyLicense(
   license: string,
   publicKey: string,
   nowIso: string = new Date().toISOString(),
+  options: VerifyOptions = {},
 ): LicenseCheck {
   const text = String(license ?? "").trim();
   const dot = text.indexOf(".");
@@ -102,6 +119,48 @@ export function verifyLicense(
     if (Number.isNaN(now)) return fail("now 不是合法 RFC3339");
     if (now > Date.parse(payload.expiresAt)) {
       return fail(`license 已过期（expiresAt=${payload.expiresAt}）`);
+    }
+  }
+
+  if (options.requireTrial === true && payload.trial !== true) {
+    return fail("trial key 只能签 trial license（payload 缺少 trial:true）");
+  }
+
+  if (payload.trial === true) {
+    const trialDays = payload.trialDays;
+    if (typeof trialDays !== "number" || !Number.isInteger(trialDays) || trialDays < 1 || trialDays > TRIAL_MAX_DAYS) {
+      return fail(`trial license 的 trialDays 必须是 1..${TRIAL_MAX_DAYS} 的整数`);
+    }
+    if (typeof payload.expiresAt !== "string" || Number.isNaN(Date.parse(payload.expiresAt))) {
+      return fail("trial license 必须带硬截止 expiresAt");
+    }
+    const features = Array.isArray(payload.features) ? payload.features : [];
+    for (const feature of features) {
+      if (typeof feature !== "string" || !TRIAL_ALLOWED_FEATURES.includes(feature)) {
+        return fail(`trial license 含未授权 feature：${String(feature)}（允许：${TRIAL_ALLOWED_FEATURES.join(",")}）`);
+      }
+    }
+    const limits = payload.limits && typeof payload.limits === "object" && !Array.isArray(payload.limits)
+      ? (payload.limits as { plugins?: unknown })
+      : undefined;
+    const plugins = Array.isArray(limits?.plugins) ? limits.plugins : undefined;
+    if (!plugins || plugins.length === 0) return fail("trial license 必须在 limits.plugins 显式列出授权插件");
+    for (const plugin of plugins) {
+      if (typeof plugin !== "string" || !TRIAL_ALLOWED_PLUGINS.includes(plugin)) {
+        return fail(`trial license 含未授权插件：${String(plugin)}（允许：${TRIAL_ALLOWED_PLUGINS.join(",")}）`);
+      }
+    }
+    if (options.trialStartedAt !== undefined) {
+      const startedMs = Date.parse(options.trialStartedAt);
+      const nowMs = Date.parse(nowIso);
+      if (Number.isNaN(startedMs)) return fail("trial license 的试用起点不是合法时间");
+      if (Number.isNaN(nowMs)) return fail("now 不是合法 RFC3339");
+      const trialEnd = startedMs + trialDays * 86_400_000;
+      if (nowMs > trialEnd) {
+        return fail(
+          `trial license 试用期已结束（${trialDays} 天，自 ${new Date(startedMs).toISOString()} 起算；安装位锚 ${options.trialStartedAt}）`,
+        );
+      }
     }
   }
 

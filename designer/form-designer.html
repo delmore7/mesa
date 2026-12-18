@@ -340,7 +340,14 @@ function showIssues(lines) {
 }
 async function api(path, options) {
   const devActor = localStorage.getItem("modu-actor") || "";
-  const response = await fetch(base + path, { headers: { "content-type": "application/json", ...(devActor ? { "x-modu-actor": devActor } : {}) }, ...options });
+  let token = "";
+  try { token = sessionStorage.getItem("modu_server_jwt") || localStorage.getItem("modu_server_jwt") || ""; } catch { token = ""; }
+  const authHeaders = {
+    "content-type": "application/json",
+    ...(devActor ? { "x-modu-actor": devActor } : {}),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  };
+  const response = await fetch(base + path, { ...options, headers: { ...authHeaders, ...(options?.headers || {}) } });
   const text = await response.text();
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { status: response.status, body };

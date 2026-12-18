@@ -67,7 +67,7 @@ export function buildTableIndex(models: ModelSpec[]): Map<string, TableTarget> {
       if (column.type === "boolean") booleanColumns.add(name);
       if (column.type === "date") dateColumns.add(name);
     }
-    index.set(`${MODEL_APP_SCHEMA}.${table}`, {
+    const target: TableTarget = {
       schema: MODEL_APP_SCHEMA,
       table,
       columns,
@@ -75,7 +75,11 @@ export function buildTableIndex(models: ModelSpec[]): Map<string, TableTarget> {
       booleanColumns,
       dateColumns,
       versioned: model.optimisticLock === true,
-    });
+    };
+    index.set(`${MODEL_APP_SCHEMA}.${table}`, target);
+    // 模型 id 也是 persist.resource 的合法写法：校验期接受 ids，执行期必须解析到同一张表，
+    // 不能静默落进骨架表（pending-persist-resource.md）
+    if (model.id && !index.has(model.id)) index.set(model.id, target);
   }
   // N:M 连接表也是可写业务表（命令用 persist.insert/delete 维护关系），
   // 列固定为 from_key/to_key；类型只影响 json/boolean 的写前归一。

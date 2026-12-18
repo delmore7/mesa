@@ -15,6 +15,7 @@ import { z, type ZodTypeAny } from "zod";
 
 import { collectExprRefs, exprKeyErrors, isExpr, listComputed } from "./expr.ts";
 import { validateSignals } from "./signals.ts";
+import { DRILL_STATE_PREFIX, isReservedDrillPath, validateDrillDeclarations } from "./drill.ts";
 import type { ActionSpec, ElementSpec, PageSpecV2 } from "./types.ts";
 import { QUERY_CONDITION_OPS } from "./types.ts";
 
@@ -174,6 +175,9 @@ export const ACTION_KINDS = new Set<ActionSpec["kind"]>([
   "resource.invalidate",
   "resource.export",
   "resource.share",
+  "drill.enter",
+  "drill.back",
+  "drill.to",
 ]);
 
 /** sequence 里的写动作统计（>1 个写动作 = 在页面里拼事务，反模式） */
@@ -187,6 +191,7 @@ function checkActions(
   actions: ActionSpec | ActionSpec[] | undefined,
   where: string,
   result: SpecValidation,
+  drillContexts: ReadonlySet<string> = new Set(),
 ): void {
   const list = actions === undefined ? [] : Array.isArray(actions) ? actions : [actions];
   list.forEach((action, index) => {
@@ -204,6 +209,9 @@ function checkActions(
       id?: unknown;
       where?: unknown;
       actions?: ActionSpec[];
+      context?: unknown;
+      depth?: unknown;
+      value?: unknown;
     } | null;
 
     if (!loose || typeof loose !== "object") {
@@ -301,11 +309,28 @@ function checkActions(
     if ((kind === "state.set" || kind === "state.merge") && typeof loose.path !== "string") {
       result.errors.push(`${at}: ${kind} 缺少 path`);
     }
+    if ((kind === "state.set" || kind === "state.merge") && typeof loose.path === "string"
+      && isReservedDrillPath(loose.path)) {
+      result.errors.push(`${at}: ${kind} 不能写 ${loose.path}（/__drills/** 是运行时派生的只读下钻状态）`);
+    }
+    if (kind === "state.reset" && typeof loose.path === "string"
+      && isReservedDrillPath(loose.path)) {
+      result.errors.push(`${at}: state.reset 不能写 ${loose.path}（/__drills/** 是运行时派生的只读下钻状态）`);
+    }
+    if (kind === "drill.enter" || kind === "drill.back" || kind === "drill.to") {
+      if (typeof loose.context !== "string" || loose.context === "") {
+        result.errors.push(`${at}: ${kind} 缺少 context（PageSpec.drills 的 key）`);
+      } else if (!drillContexts.has(loose.context)) {
+        result.errors.push(`${at}: ${kind} 引用了未声明的下钻上下文 ${loose.context}`);
+      }
+      if (kind === "drill.enter" && loose.value === undefined) result.errors.push(`${at}: drill.enter 缺少 value（点击值表达式）`);
+      if (kind === "drill.to" && loose.depth === undefined) result.errors.push(`${at}: drill.to 缺少 depth（目标父级层数表达式）`);
+    }
     if (kind === "if") {
       if (loose.when === undefined) result.errors.push(`${at}: if 缺少 when（条件表达式）`);
       if (!Array.isArray(loose.then)) result.errors.push(`${at}: if 缺少 then（动作数组）`);
-      checkActions(loose.then as ActionSpec[] | undefined, `${at}.then`, result);
-      if (loose.else !== undefined) checkActions(loose.else as ActionSpec[], `${at}.else`, result);
+      checkActions(loose.then as ActionSpec[] | undefined, `${at}.then`, result, drillContexts);
+      if (loose.else !== undefined) checkActions(loose.else as ActionSpec[], `${at}.else`, result, drillContexts);
     }
     if (kind === "resource.create" || kind === "resource.update") {
       if (typeof loose.resource !== "string") result.errors.push(`${at}: ${kind} 缺少 resource`);
@@ -345,7 +370,7 @@ function checkActions(
             `（应改用 command.invoke 走插槽管道，business-logic.md §3.4）`,
         );
       }
-      checkActions(loose.actions, `${at}.actions`, result);
+      checkActions(loose.actions, `${at}.actions`, result, drillContexts);
     }
   });
 }
@@ -406,6 +431,10 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
   if (spec.root && !spec.elements?.[spec.root]) errors.push(`root 指向不存在的元素：${spec.root}`);
 
   const ids = new Set(Object.keys(spec.elements ?? {}));
+  const drillResult = validateDrillDeclarations(spec);
+  errors.push(...drillResult.errors);
+  warnings.push(...drillResult.warnings);
+  const drillContexts = new Set(Object.keys(spec.drills ?? {}));
 
   /*
    * 可达性：从 root 沿 children / slots 走一遍，登记真正会被渲染的元素。
@@ -439,6 +468,29 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
       warnings.push(
         `${at}: 未被任何父元素的 children / slots 引用，页面不会渲染它——它的 mount 与 events 都不会生效`,
       );
+    }
+
+    {
+      const props = element.props ?? {};
+      if (element.type === "Chart" && props.drill !== undefined) {
+        if (typeof props.drill !== "string" || props.drill === "") {
+          errors.push(`${at}.props.drill 必须是非空字符串（PageSpec.drills 的 key）`);
+        } else if (!drillContexts.has(props.drill)) {
+          errors.push(`${at}.props.drill 引用了未声明的下钻上下文 ${props.drill}`);
+        }
+        for (const conflict of ["metric", "dimensions", "xField", "metricFilter", "chartSpec", "granularity", "yFields", "colorField"]) {
+          if (props[conflict] !== undefined) {
+            errors.push(`${at}.props.${conflict}: 配置 drill 后由运行时接管查询，不能再手写 ${conflict}`);
+          }
+        }
+      }
+      if (element.type === "DrillNav") {
+        if (typeof props.context !== "string" || props.context === "") {
+          errors.push(`${at}.props.context 必须是非空字符串（PageSpec.drills 的 key）`);
+        } else if (!drillContexts.has(props.context)) {
+          errors.push(`${at}.props.context 引用了未声明的下钻上下文 ${props.context}`);
+        }
+      }
     }
 
     for (const childId of element.children ?? []) {
@@ -529,12 +581,12 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
       }
     }
 
-    checkActions(element.mount, `${at}.mount`, { errors, warnings });
+    checkActions(element.mount, `${at}.mount`, { errors, warnings }, drillContexts);
     for (const [path, actions] of Object.entries(element.watch ?? {})) {
-      checkActions(actions, `${at}.watch["${path}"]`, { errors, warnings });
+      checkActions(actions, `${at}.watch["${path}"]`, { errors, warnings }, drillContexts);
     }
     for (const [event, actions] of Object.entries(element.events ?? {})) {
-      checkActions(actions, `${at}.events.${event}`, { errors, warnings });
+      checkActions(actions, `${at}.events.${event}`, { errors, warnings }, drillContexts);
     }
   }
 
@@ -543,6 +595,12 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
   const refs = { paths: new Set<string>(), computed: new Set<string>() };
   collectExprRefs(spec.elements, refs);
   for (const path of refs.paths) {
+    if (path.startsWith(DRILL_STATE_PREFIX)) {
+      const context = path.slice(DRILL_STATE_PREFIX.length).split("/")[0] ?? "";
+      if (context && drillContexts.has(context)) continue;
+      errors.push(`表达式引用了未声明的下钻上下文：${path}`);
+      continue;
+    }
     // 声明的键可能是完整路径（"/filter/from"）或它的前缀（"/filter"），两者都算已声明。
     // 早期只比对第一段（"/filter"），导致显式声明了 "/filter/from" 仍被误报。
     const segments = path.split("/").filter(Boolean);

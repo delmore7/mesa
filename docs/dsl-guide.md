@@ -373,6 +373,64 @@ N:M 不适用（会复制主行）；平铺列不能过滤/排序。
 对比直接 `$state`：不用「先在 A 的动作里写到 /selected，再让 B 监听 /selected」两处思考，
 编辑器里**一次连线**完成，改名时引用一起改。编辑器信号面板有 SVG 连线图（广播源 → 消费者）。
 
+### 3.5.1 下钻 drills：层级、路径与上下文
+
+下钻是 PageSpec 的一等语义：**层级定义在 MetricSpec，上下文声明在 PageSpec.drills，路径由运行时维护**。
+组件不各自记层级；Chart 只需要 `"drill": "<context>"`，DrillNav 只需要 `"context": "<context>"`。
+
+```jsonc
+// .modu/metrics.json（指标侧：声明可走的层级；祖先列必须在 filterable）
+{
+  "id": "metric.tickets.online",
+  "dimensions": ["region", "city", "channel"],
+  "filterable": ["region", "city", "channel"],
+  "hierarchies": {
+    "geo": {
+      "title": "区域到城市",
+      "levels": [
+        { "field": "region", "label": "区域", "note": "先找掉量的大区" },
+        { "field": "city", "label": "城市" },
+        { "field": "channel", "label": "渠道" }
+      ]
+    }
+  }
+}
+
+// .modu/specs/tickets.json（页面侧）
+{
+  "version": 2,
+  "id": "tickets",
+  "state": { "channel": "在线" },
+  "drills": {
+    "geo": {
+      "metric": "metric.tickets.online",
+      "hierarchy": "geo",
+      "rootLabel": "全国",
+      "filter": { "channel": { "$template": "eq.${/channel}" } }
+    }
+  },
+  "elements": {
+    "title": {
+      "type": "Text",
+      "props": { "text": { "$template": "9月${/__drills/geo/scopeText}各${/__drills/geo/current/label}在线工单量" } }
+    },
+    "nav": { "type": "DrillNav", "props": { "context": "geo" } },
+    "chart": { "type": "Chart", "props": { "type": "bar", "drill": "geo", "height": 320 } }
+  }
+}
+```
+
+规则与语义：
+
+- `drills.<ctx>` 绑定 `metric + hierarchy`，可选 `rootLabel`、`filter`（基线过滤，值可为 `$state`/`$template` 表达式）、`url`（缺省 `true`）。
+- `Chart` 写 `drill` 后由 `compileDrills` 接管 `metric/dimensions/metricFilter`，`select` 自动追加 `drill.enter`；不能再手写 `metric`、`dimensions`、`xField`、`metricFilter`、`chartSpec`、`granularity`、`yFields`、`colorField`。
+- `DrillNav` 的面包屑/是否可返回/层级 `note` 由运行时注入；点面包屑触发 `drill.to`，返回触发 `drill.back`。
+- 新增动作：`drill.enter {context,value}`、`drill.back {context}`、`drill.to {context,depth}`。一般页面不用手写——由 `drill`/`DrillNav` 自动绑定；需要自定义按钮时可直接用这三个动作。
+- 运行时只读命名空间 `/__drills/<ctx>` 暴露：`dimensions`（当前层字段）、`filter`（基线 + 祖先 `eq.<值>`）、`scopeText`（当前父级值路径，根层=rootLabel）、`current {field,label,note?}`、`path`、`depth`/`canBack`/`canDrillDown`/`breadcrumb`。**禁止**用 `state.set` 写 `/__drills/**`。
+- 每个子层仍走普通 `/api/analytics/query`：当前层字段 `GROUP BY` + 祖先 `eq` 过滤，权限/行级下推不变。回退、面包屑跳转只是截断路径，所以下级过滤自动清空，不存在残留旧值。
+- `url: true` 的上下文把路径同步到 hash 路由的 `?drill=<encoded JSON>`；刷新/分享恢复同一层，浏览器前进后退恢复对应路径；根路径不写参数。
+- 只支持**声明的线性层级**：层级层数受指标 `dimensions`（≤3）约束；不支持跨表/任意维度自由钻取（仍属外部 BI）。
+
 ## 3.6 物料目录（catalog）
 
 物料分三类 + 一层白名单，契约（zod）与实现分离——契约是纯数据（Node 可加载，CLI/CI/MCP 复用），实现只在浏览器注册：
@@ -382,7 +440,7 @@ N:M 不适用（会复制主行）；平铺列不能过滤/排序。
 | 布局 | `Stack` `Row` `Col` `Card` `Tabs` `Text` `Section` `Modal` `Drawer` `Tooltip`（v2.6） | `close`（弹层） | 分区/弹层布局；Section 支撑「分区页面」模板；Tooltip 把子元素包成悬浮触发体（`title` 可绑 `$state`，`placement`/`trigger`/`maxWidth`）；Drawer 有 `extra`/`footer` 插槽 + `placement`（详情抽屉模板：点行「详情」右侧看明细） |
 | 数据（v2 自取数） | `DataSelect` `DataList` `DataTable` `DataDetail`（`record` 可直出选中行） `DataStat` | `change` / `rowClick` / `rowAction`（v2.4） | 组件声明 `data: { dataSource?, resource, select?, filter?, sort?, pageSize? }` **自己取数**，选中/变化自动广播信号；DataTable 支持 `columnStyle` 列渲染词汇（tag/tags/avatar/link/number/currency/progress/date/datetime）与 `rowActions` 行操作，`summary` 出表尾合计 |
 | 表单（v2.3/v2.7/v2.8） | `DataForm` `Upload` `TreeSelect` `DateRangePicker` | `submit` / `change` | 采集字段值抛 `submit`（payload: `values`），**本身不发请求**；v2.4 起字段有类型，v2.7 增 switch/checkbox/radio，v2.8 再增 dateRange/datetime/time/password/search/tags/autoComplete/rate/slider/color；v2.9 增 `relation`（选项来自数据表，多选时值为 id 数组；M2M 用 `delete.where + insertMany` 同事务替换连接表，配方见 [authoring-recipes.md §IF-7](requirements/authoring-recipes.md)）；选项可来自静态 options、系统字典（`dict` code）或 `relation` 声明的数据表。Upload 只取元数据、绝不上传；与写动作/命令组合完成受控写入 |
-| 图表（v2.4） | `Chart` | — | line/bar/pie；数据双模式（v1 `rows` / v2 `data`）；`xField`/`yFields` 声明维度与序列，底层 echarts 动态加载；spec 词表不透传图表库 option |
+| 图表（v2.4） | `Chart` `DrillNav` | `select`（图表）；`back`/`select`（DrillNav） | `Chart` 支持指标/ChartSpec/data/rows 与 13 种类型；加 `drill` 后按 PageSpec 上下文下钻。`DrillNav` 展示下钻路径/返回/层级提示，只表现不取数 |
 | 展示（v2.4） | `Timeline` `Steps` | — | 纯展示：`items` 声明节点（title/description/color/status），Steps 加 `current` |
 | 状态与反馈（v2.7） | `Badge` `Progress` `Empty` `Result` `Skeleton` `Divider` `Collapse` `Image` | — | 计数/状态徽标、进度（percent 常绑 $state）、空态、结果页（403/404/500）、加载骨架、带文字分隔线、折叠面板、图片预览 |
 | 浮层（v2.6/v2.7） | `Tooltip` `Popover` | — | Tooltip 纯文本悬停；Popover 有 `content` 插槽，可放按钮/表单（可交互） |

@@ -22,6 +22,7 @@ import { validateDescriptorInput } from "@modu/core/datasources/operations.ts";
 import { parseModelsFile } from "@modu/core/models/modelFile.ts";
 import { validateModelSpec } from "@modu/core/models/types.ts";
 import { parseChartsFile, parseMetricsFile } from "@modu/core/analytics/metrics.ts";
+import { validateDrillBindings, type DrillCatalog } from "@modu/core/spec/drill.ts";
 import { validateApiSpec } from "@modu/core/api/spec.ts";
 import type { LogicBundle } from "@modu/core/logic/types.ts";
 import { validateBundle } from "./logicFiles.ts";
@@ -110,6 +111,34 @@ async function checkProjectManifest(dir: string, forceTheme: boolean) {
       for (const line of verdict.warnings) validation.warnings.push(`${themeRelative}：${line}`);
     } catch (error) {
       validation.errors.push(`${themeRelative}：JSON 解析失败（${error instanceof Error ? error.message : String(error)}）`);
+    }
+  }
+  // 下钻上下文跨文件校验：PageSpec.drills 引用的 metric/hierarchy 必须存在（与运行时 loader 同一份解析）。
+  const specsDir = path.join(base, ".modu", "specs");
+  if (existsSync(specsDir)) {
+    let catalog: DrillCatalog = {};
+    const metricsPath = path.join(base, ".modu", "metrics.json");
+    if (existsSync(metricsPath)) {
+      try {
+        const parsed = parseMetricsFile(JSON.parse(readFileSync(metricsPath, "utf8")));
+        if (parsed.errors.length === 0) {
+          catalog = Object.fromEntries(
+            parsed.metrics.map((metric) => [metric.id, metric.hierarchies ? { hierarchies: metric.hierarchies } : {}]),
+          );
+        }
+      } catch {
+        /* metrics.json 的 JSON 解析错误由指标检查负责；这里不重复报 */
+      }
+    }
+    for (const file of readdirSync(specsDir).filter((name) => name.endsWith(".json")).sort()) {
+      try {
+        const spec = JSON.parse(readFileSync(path.join(specsDir, file), "utf8"));
+        for (const message of validateDrillBindings(spec, catalog)) {
+          validation.errors.push(`specs/${file}：${message}`);
+        }
+      } catch {
+        /* spec JSON 解析错误由 spec 校验结果负责 */
+      }
     }
   }
   return { file: relative, auth: manifest.auth ?? "org", errors: validation.errors, warnings: validation.warnings };

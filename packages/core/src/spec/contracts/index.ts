@@ -11,6 +11,7 @@
 import "./layout.ts";
 import "./data.ts";
 import "./chart.ts";
+import "./drillNav.ts";
 import "./board.ts";
 import "./action.ts";
 import "./business.ts";

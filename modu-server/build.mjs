@@ -60,6 +60,12 @@ if (ISSUER_PUBLIC_KEY && !/^[A-Za-z0-9+/]+={0,2}$/.test(ISSUER_PUBLIC_KEY)) {
   console.error("[build] MESA_ISSUER_PUBLIC_KEY 不是合法 base64，拒绝注入");
   process.exit(1);
 }
+/** 内置桌面试用钥（可选）：只允许验 trial license（payload.trial === true），私钥可随试用包分发。 */
+const TRIAL_PUBLIC_KEY = (process.env.MESA_TRIAL_PUBLIC_KEY ?? "").trim();
+if (TRIAL_PUBLIC_KEY && !/^[A-Za-z0-9+/]+={0,2}$/.test(TRIAL_PUBLIC_KEY)) {
+  console.error("[build] MESA_TRIAL_PUBLIC_KEY 不是合法 base64，拒绝注入");
+  process.exit(1);
+}
 
 await esbuild.build({
   // 两个入口，同一份代码图：
@@ -90,6 +96,7 @@ await esbuild.build({
     // 注入必须发生在 esbuild 层：bun compile 时该标识符已被折叠，--define 迟了没用（实测）。
     // 与 __MODU_BUILD_VERSION__ 同款机制（version.ts 先例）。
     ...(ISSUER_PUBLIC_KEY ? { EMBEDDED_ISSUER_KEY_INJECTED: JSON.stringify(ISSUER_PUBLIC_KEY) } : {}),
+    ...(TRIAL_PUBLIC_KEY ? { EMBEDDED_TRIAL_KEY_INJECTED: JSON.stringify(TRIAL_PUBLIC_KEY) } : {}),
   },
   // 版次 seam：community 构建把企业面模块整体替换成 stub（enterprise 版不挂 plugin，走真实现）
   plugins: MODU_EDITION === "community" ? [editionSeamPlugin()] : [],

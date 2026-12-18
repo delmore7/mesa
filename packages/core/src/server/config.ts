@@ -153,6 +153,51 @@ export function clearToken(): void {
  * 回 `mustChangePassword` 是因为服务端会在「管理员刚重置过口令」时把这个标记带出来
  * （首登/重置引导）。登录本身不因此失败——阻断会让忘了新口令的人连改口令的入口都到不了。
  */
+export interface DemoLoginAccount {
+  username: string;
+  nickname?: string;
+  role: string;
+  note: string;
+}
+
+export interface DemoLoginHints {
+  enabled: boolean;
+  password: string;
+  defaultUsername: string;
+  accounts: DemoLoginAccount[];
+}
+
+/**
+ * 演示登录提示（公开端点，登录前调用）：只有项目带 `.modu/demo-login.json` 才返回账号列表。
+ * 普通/生产项目返回 enabled:false；网络不可达也静默停用，不影响正常登录。
+ */
+export async function fetchDemoAccounts(): Promise<DemoLoginHints> {
+  const empty: DemoLoginHints = { enabled: false, password: "", defaultUsername: "", accounts: [] };
+  try {
+    const response = await fetch(`${configuredUrl}/api/auth/demo-accounts`, { headers: { accept: "application/json" } });
+    if (!response.ok) return empty;
+    const data = (await response.json().catch(() => ({}))) as Partial<DemoLoginHints>;
+    if (!data || data.enabled !== true || !Array.isArray(data.accounts)) return empty;
+    const accounts = data.accounts
+      .filter((item): item is DemoLoginAccount => Boolean(item) && typeof item.username === "string" && item.username !== "")
+      .map((item) => ({
+        username: item.username,
+        ...(typeof item.nickname === "string" && item.nickname ? { nickname: item.nickname } : {}),
+        role: typeof item.role === "string" ? item.role : "",
+        note: typeof item.note === "string" ? item.note : "",
+      }));
+    if (accounts.length === 0) return empty;
+    return {
+      enabled: true,
+      password: typeof data.password === "string" ? data.password : "",
+      defaultUsername: typeof data.defaultUsername === "string" ? data.defaultUsername : accounts[0].username,
+      accounts,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export async function login(
   username: string,
   password: string,

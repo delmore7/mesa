@@ -25,6 +25,8 @@ export interface LoadedLicense {
   /** 验签通过的 payload（Pro 从中取 customer/features/limits） */
   payload: Record<string, unknown>;
   licenseFile: string;
+  /** 本次验签使用的公钥（base64 raw）：Pro 启动器注入给 base serve 的 license 复验用 */
+  publicKey: string;
   /** 非致命警告（忽略外部公钥、吊销清单缺失/过期等） */
   warnings: string[];
 }
@@ -77,7 +79,7 @@ export function loadLicense(opts: { licenseFile?: string; publicKey?: string } =
   }
   const licenseText = explicitFile ? readFileSync(licenseFile, "utf8").trim() : installed!.license;
   const now = effectiveNow(new Date().toISOString(), installed?.meta?.lastSeenAt);
-  const result = evaluateInstalled(licenseText, keyset, now);
+  const result = evaluateInstalled(licenseText, keyset, now, installed?.meta?.trialStartedAt);
   if (!result.ok) {
     const revoked = typeof result.reason === "string" && result.reason.includes("LICENSE_REVOKED");
     return {
@@ -93,6 +95,7 @@ export function loadLicense(opts: { licenseFile?: string; publicKey?: string } =
     ok: true,
     payload: result.payload as Record<string, unknown>,
     licenseFile,
+    publicKey: keyset.primary,
     warnings: result.revocation.warnings,
   };
 }

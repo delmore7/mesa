@@ -77,6 +77,12 @@ const SharePage = lazy(() =>
 const ApprovalsPage = lazy(() =>
   import("@modu/core/pages/approvals/index.tsx").then((m) => ({ default: m.ApprovalsPage })),
 );
+const WorkflowCenterPage = lazy(() =>
+  import("@modu/core/pages/workflow/index.tsx").then((m) => ({ default: m.WorkflowCenterPage })),
+);
+const WorkflowDesignerFrame = lazy(() =>
+  import("@modu/core/pages/workflow/DesignerFrame.tsx").then((m) => ({ default: m.WorkflowDesignerFrame })),
+);
 const HistoryPage = lazy(() =>
   import("@modu/core/pages/history/index.tsx").then((m) => ({ default: m.HistoryPage })),
 );
@@ -185,6 +191,22 @@ function resolveWorkbenchRoute(): ReactElement {
   if (first === "attachments") return <PageLoading><AttachmentsPage /></PageLoading>;
   if (first === "share" && second) return <PageLoading><SharePage token={second} /></PageLoading>;
   if (first === "approvals") return <PageLoading><ApprovalsPage /></PageLoading>;
+  // 流程中心 + 原生流程/表单设计器外壳（MESA 原生工作流；数据接口由服务端 modu.workflow.* 鉴权）
+  if (first === "workflow") {
+    if (second === "design" || second === "form") {
+      return (
+        <PageLoading>
+          <WorkflowDesignerFrame
+            kind={second === "design" ? "process" : "form"}
+            def={location.query.get("def") ?? undefined}
+            version={location.query.get("version") ?? undefined}
+            readonly={location.query.get("readonly") === "1"}
+          />
+        </PageLoading>
+      );
+    }
+    return <PageLoading><WorkflowCenterPage /></PageLoading>;
+  }
   if (first === "history") return <PageLoading><HistoryPage /></PageLoading>;
   if (first === "print-templates") return <PageLoading><PrintTemplatesPage /></PageLoading>;
   if (first === "params") return <ParamsPage />;

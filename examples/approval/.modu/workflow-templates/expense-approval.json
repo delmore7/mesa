@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0",
+  "key": "expense-approval",
+  "name": "费用报销",
+  "version": "1.0.0",
+  "category": "财务",
+  "description": "主管审批后，金额不低于 1000 元加财务复核，否则直接通过。",
+  "icon": "🧾",
+  "nodes": [
+    { "id": "start", "type": "start", "name": "发起" },
+    {
+      "id": "lead",
+      "type": "approval",
+      "name": "主管审批",
+      "config": { "assignees": [{ "source": "role", "value": "purchase_lead" }], "mode": "any" }
+    },
+    { "id": "amountCheck", "type": "condition", "name": "金额判断" },
+    {
+      "id": "finance",
+      "type": "approval",
+      "name": "财务复核",
+      "config": { "assignees": [{ "source": "role", "value": "finance_lead" }], "mode": "any" }
+    },
+    { "id": "end", "type": "end", "name": "结束" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "lead" },
+    { "id": "e2", "source": "lead", "target": "amountCheck" },
+    {
+      "id": "e3",
+      "source": "amountCheck",
+      "target": "finance",
+      "condition": { "schemaVersion": "1.0", "dialect": "standard", "source": "form.amount >= 1000" }
+    },
+    { "id": "e4", "source": "amountCheck", "target": "end", "isDefault": true },
+    { "id": "e5", "source": "finance", "target": "end" }
+  ],
+  "formSpec": {
+    "version": 1,
+    "fields": [
+      { "name": "kind", "label": "费用类型", "type": "select", "required": true, "options": [
+        { "value": "travel", "label": "差旅" },
+        { "value": "office", "label": "办公" },
+        { "value": "other", "label": "其他" }
+      ] },
+      { "name": "amount", "label": "报销金额（元）", "type": "number", "required": true, "min": 0 },
+      { "name": "reason", "label": "报销事由", "type": "textarea", "required": true, "maxLength": 500 }
+    ]
+  },
+  "layout": {
+    "nodes": {
+      "start": { "x": 60, "y": 40 },
+      "lead": { "x": 60, "y": 160 },
+      "amountCheck": { "x": 60, "y": 280 },
+      "finance": { "x": 240, "y": 400 },
+      "end": { "x": 60, "y": 520 }
+    }
+  }
+}

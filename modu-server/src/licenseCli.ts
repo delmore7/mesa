@@ -21,7 +21,7 @@ import {
   effectiveNow,
   resolveVerifierKeys,
   verifyKeyRotation,
-  verifyLicenseAny,
+  verifyLicenseWithKeyset,
   verifyRevocationList,
   type RevocationList,
   type VerifierKeySet,
@@ -137,7 +137,19 @@ function describe(payload: Payload): Record<string, unknown> {
     features: payload.features,
     limits: payload.limits,
     ...(payload.graceDays !== undefined ? { graceDays: payload.graceDays } : {}),
+    ...(payload.trial === true
+      ? { trial: true, trialDays: payload.trialDays }
+      : {}),
   };
+}
+
+function trialEndsAt(payload: Payload, startedAt: string | undefined): string | undefined {
+  if (payload.trial !== true || !startedAt) return undefined;
+  const startedMs = Date.parse(startedAt);
+  const expiresMs = typeof payload.expiresAt === "string" ? Date.parse(payload.expiresAt) : NaN;
+  const days = typeof payload.trialDays === "number" ? payload.trialDays : NaN;
+  if (Number.isNaN(startedMs) || Number.isNaN(expiresMs) || !Number.isFinite(days)) return undefined;
+  return new Date(Math.min(expiresMs, startedMs + days * 86_400_000)).toISOString();
 }
 
 function summarize(payload: Payload): string {
@@ -195,8 +207,9 @@ export function evaluateInstalled(
   licenseText: string,
   keyset: VerifierKeySet,
   now: string,
+  trialStartedAt?: string,
 ): { ok: true; payload: Payload; revocation: RevocationVerdict } | { ok: false; reason: string; revocation?: RevocationVerdict } {
-  const check = verifyLicenseAny(licenseText, keyset.keys, now);
+  const check = verifyLicenseWithKeyset(licenseText, keyset, now, trialStartedAt ? { trialStartedAt } : {});
   if (!check.ok) return { ok: false, reason: check.reason ?? "验签失败" };
   const payload = parseLicensePayload(check.payload);
   if (!payload) return { ok: false, reason: "载荷不是 JSON 对象" };
@@ -240,7 +253,7 @@ function runCheck(argv: string[]): number {
 
   // --now 模拟「本机时钟」，仍受 lastSeenAt 锚约束（effectiveNow = max）
   const now = effectiveNow(flag(argv, "--now") ?? new Date().toISOString(), installed?.meta?.lastSeenAt);
-  const result = evaluateInstalled(readFileSync(licenseFile, "utf8").trim(), keyset, now);
+  const result = evaluateInstalled(readFileSync(licenseFile, "utf8").trim(), keyset, now, installed?.meta?.trialStartedAt);
 
   if (json) {
     // stdout 只放 JSON：警告进 warnings 字段（调用方一个 JSON 拿全，stderr 不产生解析噪音）
@@ -342,7 +355,20 @@ function runInstall(argv: string[]): number {
     license,
     publicKey,
     // 验签过的 payload 覆盖包里的摘要：包被改过时以签名为准
-    meta: { ...(meta ?? {}), ...describe(payload), source: pkg } as LicenseMeta,
+    meta: {
+      ...(meta ?? {}),
+      ...describe(payload),
+      source: pkg,
+      // 试用起点只在首次安装时写入；覆盖安装保留原锚，不能靠重装拉长试用期。
+      ...(payload.trial === true
+        ? {
+            trialStartedAt:
+              existing?.meta?.trialStartedAt && !Number.isNaN(Date.parse(existing.meta.trialStartedAt))
+                ? existing.meta.trialStartedAt
+                : new Date().toISOString(),
+          }
+        : {}),
+    } as LicenseMeta,
   });
 
   if (json) {
@@ -371,7 +397,7 @@ function runStatus(argv: string[]): number {
     return 2;
   }
   const now = effectiveNow(new Date().toISOString(), installed.meta?.lastSeenAt);
-  const result = evaluateInstalled(installed.license, keyset, now);
+  const result = evaluateInstalled(installed.license, keyset, now, installed.meta?.trialStartedAt);
 
   if (json) {
     console.log(
@@ -384,6 +410,14 @@ function runStatus(argv: string[]): number {
           installedAt: installed.meta?.installedAt,
           lastSeenAt: installed.meta?.lastSeenAt,
           source: installed.meta?.source,
+          ...(result.ok && result.payload.trial === true
+            ? {
+                trial: true,
+                trialDays: result.payload.trialDays,
+                trialStartedAt: installed.meta?.trialStartedAt,
+                trialEndsAt: trialEndsAt(result.payload, installed.meta?.trialStartedAt),
+              }
+            : {}),
           keys: { count: keyset.keys.length, rotation: keyset.rotation ? { retireAt: keyset.rotation.retireAt, primaryRetired: keyset.primaryRetired } : undefined },
           ...(result.revocation?.report ? { revocation: result.revocation.report } : {}),
           warnings: result.revocation?.warnings ?? [],

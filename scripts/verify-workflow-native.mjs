@@ -46,6 +46,7 @@ import {
   withdrawInstance,
   applyDataPatch,
   listInstances,
+  listDefinitions,
   resumeMessage,
   terminateInstance,
   runTimers,
@@ -435,6 +436,14 @@ try {
     }
     check("表单必填校验：缺 reason → WF_FORM_INVALID", formError?.code === "WF_FORM_INVALID", String(formError));
     const formRun = await startInstance(db, formDef, { businessKey: "WF-N6-FORM", data: { amount: 100, reason: "采购", secret: "内部" }, initiator: "u1", resolver });
+    // 流程库展示元数据 + 实例列表扩展字段（流程中心用）
+    const metaDef = { ...formDef, key: "meta-flow", version: "1.0.0", category: "人事", description: "元数据", icon: "📄" };
+    await saveDefinition(db, metaDef);
+    const metaList = (await listDefinitions(db, { key: "meta-flow" }))[0];
+    check("定义展示元数据随定义往返（category/description/icon）", metaList?.category === "人事" && metaList?.description === "元数据" && metaList?.icon === "📄", metaList);
+    check("元数据字段类型校验 → INVALID_META", validateDefinition({ ...formDef, key: "bad-meta", version: "1.0.0", category: 123 }).map((problem) => problem.code).includes("INVALID_META"));
+    const listedInst = (await listInstances(db, { businessKey: "WF-N6-FORM" }))[0];
+    check("实例列表带 initiator/created_at", listedInst?.initiator === "u1" && !Number.isNaN(new Date(listedInst?.created_at).getTime()), listedInst);
 
     let forbidden;
     try {

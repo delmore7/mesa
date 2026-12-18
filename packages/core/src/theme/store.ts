@@ -64,6 +64,32 @@ export function readStoredTheme(): ThemeSpec | undefined {
 }
 
 /**
+ * 来源 2b：浏览器本地主题覆盖（演示版可写通道）。
+ *
+ * serve --dist / hub 模式下 `.modu/` 是只读快照，ConfigSource.write 不会落盘；
+ * 主题切换是演示的一部分，所以把用户当前选择按「项目 id」存进 localStorage，
+ * 优先级在运行期注入之后、项目 theme.json 之前；刷新/重启仍保持。生产配置仍以
+ * `.modu/theme.json` 为准（删除本地覆盖即可回到项目主题）。
+ */
+function themeOverrideKey(): string {
+  try {
+    return `modu.theme.override.${getApp().id ?? "default"}`;
+  } catch {
+    return "modu.theme.override.default";
+  }
+}
+
+export function readLocalThemeOverride(): ThemeSpec | undefined {
+  try {
+    const raw = localStorage.getItem(themeOverrideKey());
+    if (!raw) return undefined;
+    return parseThemeSpec(JSON.parse(raw) as unknown);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * 来源 3：manifest 快捷方式合并（仅映射 brand.logo 与 colors.primary，theming.md §7）。
  *
  * `🧩` 是 scaffold/parseManifest 的缺省占位（不是用户选择），视为未设置。
@@ -107,7 +133,7 @@ class ThemeStore {
 
   /** bootstrap 里、React 渲染前调用（保证首屏就是正确主题） */
   hydrate(): void {
-    this.spec = readRuntimeTheme() ?? readStoredTheme() ?? DEFAULT_THEME_SPEC;
+    this.spec = readRuntimeTheme() ?? readLocalThemeOverride() ?? readStoredTheme() ?? DEFAULT_THEME_SPEC;
     this.rebuild();
   }
 
@@ -135,6 +161,11 @@ class ThemeStore {
       getConfigSource().write("theme", next);
     } catch (error) {
       console.warn("[modu] 主题写入失败（仅本次会话生效）：", error);
+    }
+    try {
+      localStorage.setItem(themeOverrideKey(), JSON.stringify(next));
+    } catch {
+      // 无 localStorage（极少数嵌入环境）：仍保留本次会话生效
     }
     this.rebuild();
   }

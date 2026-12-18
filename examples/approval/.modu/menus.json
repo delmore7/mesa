@@ -18,7 +18,10 @@
     "path": "/pages/purchase-list",
     "order": 41,
     "enabled": true,
-    "permission": { "obj": "modu.page.purchase-list.read", "act": "read" },
+    "permission": {
+      "obj": "modu.page.purchase-list.read",
+      "act": "read"
+    },
     "createdAt": 1730000000000,
     "updatedAt": 1730000000000
   },
@@ -30,7 +33,10 @@
     "path": "/pages/purchase-records",
     "order": 42,
     "enabled": true,
-    "permission": { "obj": "modu.page.purchase-records.read", "act": "read" },
+    "permission": {
+      "obj": "modu.page.purchase-records.read",
+      "act": "read"
+    },
     "createdAt": 1730000000000,
     "updatedAt": 1730000000000
   },
@@ -42,7 +48,55 @@
     "path": "/approvals",
     "order": 43,
     "enabled": true,
-    "permission": { "obj": "modu.page.approvals.read", "act": "read" },
+    "permission": {
+      "obj": "modu.page.approvals.read",
+      "act": "read"
+    },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-center",
+    "parentId": "m-appr",
+    "label": "流程中心",
+    "kind": "link",
+    "path": "/workflow",
+    "order": 44,
+    "enabled": true,
+    "permission": {
+      "obj": "modu.page.workflow.read",
+      "act": "read"
+    },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-designer",
+    "parentId": "m-appr",
+    "label": "流程设计器",
+    "kind": "link",
+    "path": "/workflow/design",
+    "order": 45,
+    "enabled": true,
+    "permission": {
+      "obj": "modu.page.workflow.read",
+      "act": "read"
+    },
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  {
+    "id": "m-appr-form-designer",
+    "parentId": "m-appr",
+    "label": "流程表单设计器",
+    "kind": "link",
+    "path": "/workflow/form",
+    "order": 46,
+    "enabled": true,
+    "permission": {
+      "obj": "modu.page.workflow.read",
+      "act": "read"
+    },
     "createdAt": 1730000000000,
     "updatedAt": 1730000000000
   }

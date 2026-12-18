@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0",
+  "key": "leave-approval",
+  "name": "请假审批",
+  "version": "1.0.0",
+  "category": "人事",
+  "description": "员工提交请假申请，由采购主管审批后完成。",
+  "icon": "🌴",
+  "nodes": [
+    { "id": "start", "type": "start", "name": "发起" },
+    {
+      "id": "lead",
+      "type": "approval",
+      "name": "主管审批",
+      "config": { "assignees": [{ "source": "role", "value": "purchase_lead" }], "mode": "any" }
+    },
+    { "id": "end", "type": "end", "name": "结束" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "lead" },
+    { "id": "e2", "source": "lead", "target": "end" }
+  ],
+  "formSpec": {
+    "version": 1,
+    "fields": [
+      { "name": "leaveType", "label": "请假类型", "type": "select", "required": true, "options": [
+        { "value": "annual", "label": "年假" },
+        { "value": "personal", "label": "事假" },
+        { "value": "sick", "label": "病假" }
+      ] },
+      { "name": "days", "label": "请假天数", "type": "number", "required": true, "min": 0.5, "max": 30 },
+      { "name": "reason", "label": "请假事由", "type": "textarea", "required": true, "maxLength": 500, "placeholder": "请说明请假原因" }
+    ]
+  },
+  "layout": {
+    "nodes": {
+      "start": { "x": 60, "y": 40 },
+      "lead": { "x": 60, "y": 160 },
+      "end": { "x": 60, "y": 280 }
+    }
+  }
+}

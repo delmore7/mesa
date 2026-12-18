@@ -1,6 +1,7 @@
 /**
  * 动作物料：把"用户点击"变成 spec 里的动作（事件钩子）。
  */
+import { useEffect, useState } from "react";
 import { Button as AntButton, DatePicker, Input as AntInput, InputNumber, Select as AntSelect, Space } from "./ui.ts";
 import { buttonContract, buttonsContract, inputContract, selectContract } from "../contracts/action.ts";
 import { defineMaterial } from "../catalog.ts";
@@ -35,6 +36,16 @@ export const Input = defineMaterial({
   impl: ({ props, emit }) => {
     const inputType = String(props.inputType ?? "text");
     const width = props.width ? Number(props.width) : undefined;
+    /*
+     * 受控/非受控兼容：老 PageSpec 的 Input 只写了 change 事件、没有 value 绑定；
+     * 以前这里渲染 value="" 会让输入框永远空白（用户「输入不了设备码」）。有 value 绑定时
+     * 跟随外部状态；没有绑定（undefined）时用组件内部草稿，输入照常显示并照常抛 change。
+     */
+    const external = typeof props.value === "string" ? props.value : undefined;
+    const [inner, setInner] = useState(external ?? "");
+    useEffect(() => {
+      if (external !== undefined) setInner(external);
+    }, [external]);
 
     if (inputType === "date") {
       return (
@@ -64,8 +75,12 @@ export const Input = defineMaterial({
         allowClear={Boolean(props.allowClear)}
         disabled={Boolean(props.disabled)}
         placeholder={props.placeholder ? String(props.placeholder) : undefined}
-        value={typeof props.value === "string" ? props.value : ""}
-        onChange={(event) => emit("change", { value: event.target.value })}
+        value={inner}
+        onChange={(event) => {
+          const next = event.target.value;
+          setInner(next);
+          emit("change", { value: next });
+        }}
       />
     );
   },

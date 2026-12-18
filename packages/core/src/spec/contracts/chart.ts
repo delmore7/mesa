@@ -57,6 +57,12 @@ export const chartContract = defineContract({
      */
     metric: z.string().optional(),
     /**
+     * 下钻上下文（PageSpec.drills 的 key）。写上后由编译器接管 metric/dimensions/metricFilter，
+     * 点击自动 drill.enter，下一层按当前层级字段分组并继承祖先过滤；
+     * 不能再手写 metric/dimensions/xField/metricFilter/chartSpec/granularity。
+     */
+    drill: z.string().optional(),
+    /**
      * ChartSpec 模式（最高优先）：`.modu/charts.json` 里的图表 id。
      * 物料先读 `/api/analytics/metrics` 解析出 metric/x/chart，再按指标模式取数渲染；
      * metric/x 以 ChartSpec 为准，metricFilter 仍可用于联动筛选。
