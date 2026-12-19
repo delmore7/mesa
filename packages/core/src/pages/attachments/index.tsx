@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Popconfirm, Space, Table, Tag, Typography, message } from "antd";
 
 import { isServerMode, serverFetch } from "../../server/config.ts";
+import { AttachmentPreviewModal } from "./AttachmentPreviewModal.tsx";
 
 interface AttachmentRow {
   id: string;
@@ -15,6 +16,7 @@ interface AttachmentRow {
 
 export function AttachmentsPage(): React.ReactElement {
   const [rows, setRows] = useState<AttachmentRow[]>([]);
+  const [preview, setPreview] = useState<AttachmentRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -55,6 +57,7 @@ export function AttachmentsPage(): React.ReactElement {
   };
 
   return (
+    <>
     <Card title="附件" loading={loading && rows.length === 0} extra={<Button onClick={() => void load()}>刷新</Button>}>
       {error ? <Alert type="error" showIcon message={error} /> : null}
       <Table<AttachmentRow>
@@ -68,9 +71,10 @@ export function AttachmentsPage(): React.ReactElement {
           { title: "时间", dataIndex: "created_at", width: 190 },
           {
             title: "操作",
-            width: 160,
+            width: 220,
             render: (_: unknown, row) => (
               <Space>
+                <Button size="small" onClick={() => setPreview(row)}>预览</Button>
                 <Button size="small" onClick={() => void download(row)}>下载</Button>
                 <Popconfirm title="删除这个附件？" onConfirm={() => void remove(row)}>
                   <Button size="small" danger>删除</Button>
@@ -81,5 +85,14 @@ export function AttachmentsPage(): React.ReactElement {
         ]}
       />
     </Card>
+    <AttachmentPreviewModal
+      key={preview?.id ?? "closed"}
+      attachment={preview}
+      onClose={() => setPreview(null)}
+      onDownload={() => {
+        if (preview) void download(preview);
+      }}
+    />
+    </>
   );
 }

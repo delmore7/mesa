@@ -414,6 +414,9 @@ const CORE_SERVER_SAFE = [
   // 引 contracts）随之进白名单；仅 CLI 动词路径消费，serve 请求热路径不触。
   // zod 是 props 契约的表达语言，为 R6B 第二个依赖例外（argon2id 先例），逐文件显式列出。
   "packages/core/src/spec/catalog.ts",
+  // 下钻路径纯函数：catalog 与 server 的 validate/build 共用；只运行期 import expr.ts，
+  // 其余 analytics/metrics 与 types 均为 type-only（TS 擦除）。
+  "packages/core/src/spec/drill.ts",
   "packages/core/src/spec/contracts/",
   "packages/core/src/pages/materials/refineContracts.ts",
   "packages/core/src/dsltest/",
@@ -490,6 +493,8 @@ const R6B_ALLOWED_DEPS = {
   "packages/core/src/spec/contracts/feedback.ts": ["zod"],
   // M7：看板/甘特的契约（与其它 contracts 同一形态：props 是 zod 词汇）
   "packages/core/src/spec/contracts/board.ts": ["zod"],
+  // DrillNav 物料契约（下钻面包屑）：与其它 contracts 同一形态，props 用 zod 词汇。
+  "packages/core/src/spec/contracts/drillNav.ts": ["zod"],
   "packages/core/src/pages/materials/refineContracts.ts": ["zod"],
   // cockpit 视图契约已迁 contracts；core 仅做纯类型/常量的单一出口（contracts 自身零第三方依赖）。
   "packages/core/src/cockpit/types.ts": ["@modu/contracts/cockpit/types"],

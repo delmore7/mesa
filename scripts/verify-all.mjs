@@ -65,6 +65,8 @@ const SEQ = [
   "verify:layout",
   "verify:credential",
   "verify:attach-s3",
+  "verify:attach-preview",
+  "verify:attach-preview-browser",
   "verify:ai",
   "verify:workspace",
   "verify:system",

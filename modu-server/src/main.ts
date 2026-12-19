@@ -59,6 +59,8 @@ import {
   handleAttachmentDelete,
   handleAttachmentDownload,
   handleAttachmentList,
+  handleAttachmentPreviewContent,
+  handleAttachmentPreviewTicket,
   handleAttachmentUpload,
   type AttachmentContext,
   type AttachmentDb,
@@ -513,10 +515,13 @@ export async function startServer(): Promise<void> {
        * 拿到 200 却读不到总数——分页器于是永远显示「当前页行数」，
        * 而服务端明明数过（F2 就是这么漏掉的）。
        */
-      reply.header("access-control-expose-headers", "content-range,x-modu-total,x-modu-next-cursor");
+      reply.header(
+        "access-control-expose-headers",
+        "content-range,accept-ranges,content-length,content-disposition,content-type,x-modu-total,x-modu-next-cursor",
+      );
       if (request.method === "OPTIONS") {
         reply.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-        reply.header("access-control-allow-headers", "authorization,content-type,x-modu-actor");
+        reply.header("access-control-allow-headers", "authorization,content-type,x-modu-actor,range,x-modu-preview-ticket");
         reply.header("access-control-max-age", "600");
         return reply.code(204).send();
       }
@@ -1634,9 +1639,53 @@ export async function startServer(): Promise<void> {
     return reply.code(out.status).send(out.body);
   };
 
+  const attachmentPreviewTicketRoute = async (
+    request: { params?: { appId?: string; id?: string }; headers: Record<string, unknown> },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+  ) => {
+    const target = iamTarget(request.params?.appId);
+    if (!target.handle) return reply.code(target.error!.status).send(target.error!.body);
+    const actor = await resolveActor(request, target.handle.service);
+    const out = await handleAttachmentPreviewTicket(
+      attachmentCtx(target.handle, actor),
+      String(request.params?.id ?? ""),
+    );
+    return reply.code(out.status).send(out.body);
+  };
+
+  const attachmentPreviewContentRoute = async (
+    request: { params?: { appId?: string }; headers: Record<string, unknown> },
+    reply: {
+      code: (status: number) => { send: (body: unknown) => unknown };
+      header: (name: string, value: string) => void;
+      send: (body: unknown) => unknown;
+    },
+  ) => {
+    const target = iamTarget(request.params?.appId);
+    if (!target.handle) return reply.code(target.error!.status).send(target.error!.body);
+    const range = typeof request.headers.range === "string" ? request.headers.range : undefined;
+    const ticket = typeof request.headers["x-modu-preview-ticket"] === "string"
+      ? request.headers["x-modu-preview-ticket"]
+      : "";
+    /*
+     * 此处不解析 Bearer：短票据即能力，身份/权限在签发时已判定；
+     * handler 仍会用票据绑定的 actor 逐次复核读权限（撤权在 TTL 内立即生效）。
+     */
+    const out = await handleAttachmentPreviewContent(
+      attachmentCtx(target.handle, undefined),
+      ticket,
+      range,
+    );
+    for (const [name, value] of Object.entries(out.headers ?? {})) reply.header(name, value);
+    if (out.stream) return reply.code(out.status).send(out.stream);
+    return reply.code(out.status).send(out.body);
+  };
+
   app.post("/api/attachments", attachmentUploadRoute as never);
   app.get("/api/attachments", attachmentListRoute as never);
   app.delete("/api/attachments/:id", attachmentDeleteRoute as never);
+  app.post("/api/attachments/:id/preview", attachmentPreviewTicketRoute as never);
+  app.get("/api/preview/content", attachmentPreviewContentRoute as never);
   app.post("/api/share", shareCreate as never);
   app.get("/api/share/:token", shareOpen as never);
   app.delete("/api/share/:id", shareRevoke as never);
@@ -1648,6 +1697,8 @@ export async function startServer(): Promise<void> {
   app.get("/api/app/:appId/attachments", attachmentListRoute as never);
   app.delete("/api/app/:appId/attachments/:id", attachmentDeleteRoute as never);
   app.get("/api/app/:appId/attachments/:id", attachmentDownloadRoute as never);
+  app.post("/api/app/:appId/attachments/:id/preview", attachmentPreviewTicketRoute as never);
+  app.get("/api/app/:appId/preview/content", attachmentPreviewContentRoute as never);
 
   /**
    * 审计过滤参数解析：`GET /api/logic/audit` 与 `GET /api/logic/audit/export` **同一套语义**。

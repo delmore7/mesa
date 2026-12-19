@@ -17,6 +17,7 @@
  * search_path。
  */
 import { PGlite } from "@electric-sql/pglite";
+import { assertPgliteDataDirCompatible } from "./pgliteExt.ts";
 import { Pool } from "pg";
 
 import {
@@ -293,6 +294,7 @@ export function openProjectDb(key: string, dataDir: string, options: OpenProject
           } satisfies ProjectDb;
         })()
     : (async (): Promise<ProjectDb> => {
+      assertPgliteDataDirCompatible(dataDir);
       const db = await PGlite.create({ dataDir, parsers: pgliteDateParsers });
       await db.waitReady;
       return {

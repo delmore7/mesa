@@ -287,13 +287,37 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
     const { [DRILL_ROOT_KEY]: _ignored, ...rest } = value;
     return rest;
   };
+  // ponytail: 派生状态每次状态写入全量重算（纯内存、无请求）；若派生链变重再做按路径依赖缓存
+  const computeDerived = (base: Record<string, unknown>): Record<string, unknown> => {
+    const derivedSpec = spec.derived;
+    if (!derivedSpec || Object.keys(derivedSpec).length === 0) return base;
+    let out = base;
+    for (const [path, expr] of Object.entries(derivedSpec)) {
+      const ctx: EvalContext = {
+        get: (pointer) => readPath(out, pointer),
+        labels: spec.labels,
+        functions: options.mbelFunctions ?? null,
+      };
+      let value: unknown;
+      try {
+        value = resolveValue(expr, ctx);
+      } catch {
+        // 派生求值失败不炸整页：写 undefined，表达式错误由渲染期可见表达式块给出
+        value = undefined;
+      }
+      out = writePath(out, path, value);
+    }
+    return out;
+  };
   const deriveInto = (base: Record<string, unknown>): Record<string, unknown> => {
     const plain = stripDerived(base);
-    if (!hasDrills) return plain;
-    return {
-      ...plain,
-      [DRILL_ROOT_KEY]: deriveDrillStates(drillPlans, drillFrames, drillEvalContext(plain)),
-    };
+    const withDrills = hasDrills
+      ? {
+          ...plain,
+          [DRILL_ROOT_KEY]: deriveDrillStates(drillPlans, drillFrames, drillEvalContext(plain)),
+        }
+      : plain;
+    return computeDerived(withDrills);
   };
   const freshBaseState = (): Record<string, unknown> => ({ ...(spec.state ?? {}) });
   let state = deriveInto(freshBaseState());
@@ -301,6 +325,8 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
   const listeners = new Set<() => void>();
   const log: string[] = [];
   let cascadeDepth = 0;
+  /** 防抖序号：同一 (resource, into) 的连续触发只让最后一次执行 */
+  const debounceSeq = new Map<string, number>();
 
   const emit = (): void => {
     version += 1;
@@ -481,6 +507,77 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
           note(`state.reset ${action.path ?? "(all)"}`);
           return afterMutation();
         }
+        case "state.push": {
+          const current = readPath(state, action.path);
+          const list = Array.isArray(current) ? current : [];
+          const value = evalValue(action.value, ctx);
+          const next = Array.isArray(value) ? [...list, ...value] : [...list, value];
+          setState(action.path, next);
+          note(`state.push ${action.path}（${next.length} 项）`);
+          return afterMutation();
+        }
+        case "state.updateAt": {
+          const current = readPath(state, action.path);
+          if (!Array.isArray(current)) {
+            note(`state.updateAt ${action.path} 跳过（不是数组）`);
+            return;
+          }
+          const rawIndex = evalValue(action.index, ctx);
+          const index = typeof rawIndex === "number" ? rawIndex : Number(rawIndex);
+          if (!Number.isInteger(index) || index < 0 || index >= current.length) {
+            note(`state.updateAt ${action.path} 跳过（下标无效：${String(rawIndex)}）`);
+            return;
+          }
+          const value = evalValue(action.value, ctx);
+          const next = [...current];
+          const existing = next[index];
+          next[index] = action.merge && isPlainObject(existing) && isPlainObject(value)
+            ? { ...existing, ...value }
+            : value;
+          setState(action.path, next);
+          note(`state.updateAt ${action.path}[${index}]`);
+          return afterMutation();
+        }
+        case "state.removeAt": {
+          const current = readPath(state, action.path);
+          if (!Array.isArray(current)) {
+            note(`state.removeAt ${action.path} 跳过（不是数组）`);
+            return;
+          }
+          const rawIndex = evalValue(action.index, ctx);
+          const index = typeof rawIndex === "number" ? rawIndex : Number(rawIndex);
+          if (!Number.isInteger(index) || index < 0 || index >= current.length) {
+            note(`state.removeAt ${action.path} 跳过（下标无效：${String(rawIndex)}）`);
+            return;
+          }
+          setState(action.path, current.filter((_, itemIndex) => itemIndex !== index));
+          note(`state.removeAt ${action.path}[${index}]`);
+          return afterMutation();
+        }
+        case "state.move": {
+          const current = readPath(state, action.path);
+          if (!Array.isArray(current)) {
+            note(`state.move ${action.path} 跳过（不是数组）`);
+            return;
+          }
+          const rawFrom = evalValue(action.from, ctx);
+          const rawTo = evalValue(action.to, ctx);
+          const from = typeof rawFrom === "number" ? rawFrom : Number(rawFrom);
+          const to = typeof rawTo === "number" ? rawTo : Number(rawTo);
+          if (
+            !Number.isInteger(from) || !Number.isInteger(to) ||
+            from < 0 || from >= current.length || to < 0 || to >= current.length || from === to
+          ) {
+            note(`state.move ${action.path} 跳过（下标无效：${String(rawFrom)} → ${String(rawTo)}）`);
+            return;
+          }
+          const next = [...current];
+          const [moved] = next.splice(from, 1);
+          next.splice(to, 0, moved);
+          setState(action.path, next);
+          note(`state.move ${action.path}[${from} → ${to}]`);
+          return afterMutation();
+        }
 
         case "pref.load": {
           const key = `modu.pref.${spec.id}.${action.key}`;
@@ -597,6 +694,16 @@ export function createSpecRuntime(options: SpecRuntimeOptions): SpecRuntime {
           return afterMutation();
         }
         case "resource.list": {
+          if (typeof action.debounceMs === "number" && action.debounceMs > 0) {
+            const key = `${action.dataSource ?? dataProviderName}::${action.resource}::${action.into}`;
+            debounceSeq.set(key, (debounceSeq.get(key) ?? 0) + 1);
+            const seq = debounceSeq.get(key);
+            await new Promise((resolveWait) => setTimeout(resolveWait, action.debounceMs));
+            if (debounceSeq.get(key) !== seq) {
+              note(`resource.list ${action.resource} 防抖跳过（已触发更新一次查询）`);
+              return;
+            }
+          }
           const filters: CrudFilter[] = [];
           const relationFilters: Array<{ relation: string; field: string; op: QueryCondition["op"]; value: unknown }> = [];
           let unset = false;

@@ -18,9 +18,13 @@ export const THEME_PRESETS: readonly ThemePreset[] = ["default", "cyan", "violet
 export type ThemeRadius = 2 | 6 | 10;
 export const THEME_RADII: readonly ThemeRadius[] = [2, 6, 10];
 
-/** 密度档位：compact → antd componentSize "small" */
-export type ThemeDensity = "compact" | "default";
-export const THEME_DENSITIES: readonly ThemeDensity[] = ["compact", "default"];
+/** 密度档位：compact → antd componentSize "small"；comfortable 为 default 的别名 */
+export type ThemeDensity = "compact" | "default" | "comfortable";
+export const THEME_DENSITIES: readonly ThemeDensity[] = ["compact", "comfortable", "default"];
+
+/** 阴影档位（v2.12）：none / sm（卡片轻阴影）/ md（悬浮层） */
+export type ThemeShadow = "none" | "sm" | "md";
+export const THEME_SHADOWS: readonly ThemeShadow[] = ["none", "sm", "md"];
 
 /**
  * 排版档位（P3，2026-11-04）。白名单字符串，不是自由字体/字号配置：
@@ -100,6 +104,8 @@ export interface ThemeSpec {
   surfaces?: Partial<ThemeSurfaces>;
   radius?: ThemeRadius;
   density?: ThemeDensity;
+  /** 阴影档位（v2.12，缺省 none = 旧视觉） */
+  shadow?: ThemeShadow;
   typography?: ThemeTypography;
   layout?: ThemeLayout;
   brand?: Partial<ThemeBrand>;
@@ -113,6 +119,7 @@ export interface ThemeTokens {
   surfaces: ThemeSurfaces;
   radius: ThemeRadius;
   density: ThemeDensity;
+  shadow: ThemeShadow;
   typography: {
     preset: ThemeTypography;
     uiFont: string;
@@ -244,6 +251,7 @@ export function resolveThemeTokens(spec: ThemeSpec): ThemeTokens {
     surfaces: { ...LAYOUT_DEFAULT_SURFACES[layout], ...spec.surfaces },
     radius: spec.radius ?? base.radius,
     density: spec.density ?? "default",
+    shadow: THEME_SHADOWS.includes(spec.shadow as never) ? (spec.shadow as ThemeShadow) : "none",
     typography: {
       preset: typography,
       uiFont: UI_FONT,

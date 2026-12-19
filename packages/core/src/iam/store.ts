@@ -13,7 +13,8 @@ import { getToken, isServerAuthDisabled, isServerMode } from "../server/config.t
 import { getConfigSource } from "../config/configSource.ts";
 import {
   buildOrgTree,
-  effectivePermissions,
+  effectivePermissionFor,
+  permissionCodesOf,
   emptyIamState,
   hasPermission,
   isSuperAdmin,
@@ -242,11 +243,18 @@ class IamStore {
     return hasPermission(this.state, userId, code);
   }
 
+  /** 当前用户生效的权限码快照（含通配授权原文；供 PageSpec 前置权限判定与排查） */
+  permissions(): string[] {
+    const userId = this.currentUserId();
+    if (!userId) return [];
+    return permissionCodesOf(this.state, userId);
+  }
+
   /** 当前用户对某权限码的数据范围 */
   scopeOf(code: string): DataScope | undefined {
     const userId = this.currentUserId();
     if (!userId) return undefined;
-    return effectivePermissions(this.state, userId).get(code)?.scope;
+    return effectivePermissionFor(this.state, userId, code)?.scope;
   }
 
   /**
@@ -261,7 +269,7 @@ class IamStore {
     if (tier === "none") return { orgIds: null, ownerOnly: false };
     const userId = this.currentUserId();
     if (!userId) return { orgIds: [], ownerOnly: true };
-    const granted = effectivePermissions(this.state, userId).get(code);
+    const granted = effectivePermissionFor(this.state, userId, code);
     if (!granted) return { orgIds: [], ownerOnly: true };
     if (tier === "password") return { orgIds: null, ownerOnly: false };
     const user = this.state.users.find((item) => item.id === userId);

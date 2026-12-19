@@ -59,6 +59,8 @@ create table modu_rt.modu_memory (
 ```
 modu memory append --project <目录> --scope project|user|task --key <k> --value <json|-> [--source <s>] [--actor <a>] [--json]
 modu memory list   --project <目录> [--scope <s>] [--key <k>] [--query <text>] [--limit <n>] [--json]
+modu memory search --project <目录> --query <自然语言> [--limit <n>] [--min-score <0..1>] [--json]   # B4.2 可选语义
+modu memory reindex --project <目录> [--json]   # B4.2 补齐/刷新当前模型向量
 modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
 ```
 
@@ -66,8 +68,9 @@ modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
 - 审计：每次 append 落 `.modu/audit/admin.jsonl`（action=`memory.append`，entity=`memory`）；
 - 校验 fail-closed：scope 非法 / key 非法 / value 非 JSON → 拒写；
 - 存储后端随 `MODU_STORAGE_LAYOUT` / `MODU_PG_DSN` 走（dual：骨架库；single/DSN：同库三段）。
-- **唯一存储**：Pro MCP 的 `context_read/write/list` 自 2026-12-04 起是 base `modu memory` 的适配器（不再写 `.modu/mcp/context/` 文件卡片，旧卡片只读兜底）——记忆只有一套，写者仍是本 CLI。
+- **唯一存储**：Pro MCP 的 `context_read/write/list/search` 自 2026-12-04 起是 base `modu memory` 的适配器（不再写 `.modu/mcp/context/` 文件卡片，旧卡片只读兜底）——记忆只有一套，写者仍是本 CLI。
 - 全文检索（`--query`）：✅ 已实现（B4.1，2026-12-04），见 [memory-search.md](memory-search.md)（pg_trgm + GIN，PGlite/真 PG 双后端）。
+- 语义检索（`--semantic` / `memory search`）：✅ B4.2（2026-12-19）可选侧表 `modu_memory_vec` + pgvector + Ollama embedding；provider/后端不可用自动降级词法；Pro `context_search` 暴露自然语言检索。
 
 ## 4. 评测任务集（行为回归）
 
@@ -102,6 +105,6 @@ modu memory export --project <目录> [--scope <s>] [--out <file>] [--json]
   非法 scope/key → 拒写（fail-closed）。
 2. **评测任务集**：`eval/tasks/*.json` 全部任务 check 绿（同一任务集过同一道门）；
 3. **工具面**：`modu catalog --json` 可解析且条目 > 0。
-4. **检索（B4.1）**：`--query` 3 字/2 字命中、`%` 转义、空 query 拒用、PGlite `EXPLAIN` 走 `modu_memory_trgm_idx`——现共 14 断言全绿；真 PG 另跑 `verify:memory-pg`（9 断言）。
+4. **检索（B4.1/B4.2）**：`--query` 3 字/2 字命中、`%` 转义、空 query 拒用、PGlite `EXPLAIN` 走 `modu_memory_trgm_idx`、PGlite 0.6.3 pgvector 侧表存在——现共 15 断言全绿；真 PG 另跑 `verify:memory-pg`（15 断言，`MODU_EMBED_TEST=1` 时 16）。
 
 退出即 B4 / B4.1 退出条件（rollout-plan B4 / B4.1 行）；登记 `verify-all` SEQ。

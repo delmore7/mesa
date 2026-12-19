@@ -58,6 +58,24 @@
     },
     {
       "slot": "action",
+      "id": "drill.back",
+      "title": "drill.back",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "drill.enter",
+      "title": "drill.enter",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "drill.to",
+      "title": "drill.to",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
       "id": "if",
       "title": "if",
       "source": "catalog.ACTION_KINDS"
@@ -154,6 +172,24 @@
     },
     {
       "slot": "action",
+      "id": "state.move",
+      "title": "state.move",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.push",
+      "title": "state.push",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.removeAt",
+      "title": "state.removeAt",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
       "id": "state.reset",
       "title": "state.reset",
       "source": "catalog.ACTION_KINDS"
@@ -162,6 +198,12 @@
       "slot": "action",
       "id": "state.set",
       "title": "state.set",
+      "source": "catalog.ACTION_KINDS"
+    },
+    {
+      "slot": "action",
+      "id": "state.updateAt",
+      "title": "state.updateAt",
       "source": "catalog.ACTION_KINDS"
     },
     {
@@ -370,6 +412,12 @@
     },
     {
       "slot": "material",
+      "id": "DrillNav",
+      "title": "下钻导航",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
       "id": "Dropdown",
       "title": "下拉菜单",
       "source": "catalog.listMaterials"
@@ -570,6 +618,12 @@
       "slot": "material",
       "id": "Steps",
       "title": "步骤条",
+      "source": "catalog.listMaterials"
+    },
+    {
+      "slot": "material",
+      "id": "SubFormList",
+      "title": "可重复子表单",
       "source": "catalog.listMaterials"
     },
     {

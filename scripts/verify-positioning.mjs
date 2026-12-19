@@ -152,6 +152,8 @@ const EXEMPT = new Map([
   // 成本高且日常不产 dist-community。改 seam/常量/版次机制时手动跑（AGENTS §七 版次构建纪律）。
   ["verify:edition-build", "版次机制冻结（2026-11-18）：缺省 enterprise、永不构建社区版；改 seam/常量时手动跑"],
   ["verify:datastat:browser", "需要 workbench 构建产物 + 真实 chromium（夹具自备临时项目与 loopback 假上游，不依赖外部服务）"],
+  ["verify:chart-browser", "需要 workbench 构建产物 + chromium；起 serve+hub 验证指标图/浏览器联动；慢；按需跑"],
+  ["verify:drill-browser", "需要 workbench 构建产物 + chromium；验证下钻 DSL 的点击/路径/URL/历史恢复；慢；按需跑"],
   ["verify:api", "起真 serve 进程（纯后端 mode:api + /docs + API Key 鉴权 + 外部幂等键），占端口；改 apiV1/apiCli/api.json 时必跑"],
   ["verify:native", "需要 Rust 工具链（cargo/napi-rs）先 build:native"],
   ["verify:binary", "需要 bun 先 build:binary（跨平台产物在对应平台构建）"],

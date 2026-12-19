@@ -53,6 +53,7 @@ import {
 import { defineMaterial } from "../catalog.ts";
 import { mapCsvRows, type CsvMapping } from "../importMapping.ts";
 import { rbacStore } from "../../permission/store.ts";
+import { iamStore, useIam } from "../../iam/store.ts";
 import type { PermissionAction } from "../../permission/model.ts";
 
 const { RangePicker } = DatePicker;
@@ -183,10 +184,19 @@ function parsePerm(perm: string): { obj: string; act: PermissionAction } {
 export const Can = defineMaterial({
   ...canContract,
   impl: ({ props, children, slots }) => {
-    // 订阅 rbac 快照：策略/身份变化后重新判定
+    // 订阅 rbac + iam 快照：策略/身份变化后重新判定
     useSyncExternalStore(rbacStore.subscribe, rbacStore.getSnapshot, rbacStore.getSnapshot);
-    const { obj, act } = parsePerm(String(props.perm ?? "*:*"));
-    const allowed = obj === "*" && act === "read" ? true : rbacStore.can(obj, act);
+    useIam();
+    const perm = String(props.perm ?? "*:*");
+    const { obj, act } = parsePerm(perm);
+    // 平台权限码（modu.* / 业务命令码，不含 ":"）走 IAM（支持通配授权）；
+    // obj:act 形态保留给既有 rbac 策略（向后兼容）。
+    const allowed =
+      obj === "*" && act === "read"
+        ? true
+        : perm.includes(":")
+          ? rbacStore.can(obj, act)
+          : iamStore.can(perm);
     if (allowed) return <>{children}</>;
     if (props.hide !== false) return null;
     return <>{hasNodes(slots?.fallback) ? slots?.fallback : null}</>;

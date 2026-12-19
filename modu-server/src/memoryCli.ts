@@ -19,6 +19,7 @@ import { migrateRtSchema } from "./rtSchema.ts";
 import { openRawDb, type ServerDbOptions } from "./store.ts";
 import { flag, projectDir, readInput } from "./projectConfigCli.ts";
 import { appendAdminAuditSync } from "./iamWrite.ts";
+import { embedConfig, embedTexts, ensureMemoryVectors } from "./memorySemantic.ts";
 
 const SCOPES = ["project", "user", "task"] as const;
 type MemoryScope = (typeof SCOPES)[number];
@@ -80,6 +81,10 @@ function audit(dir: string, argv: string[], action: string, summary: string, ent
   });
 }
 
+function entryOf(row: MemoryRow): MemoryRow {
+  return { ...row, created_at: new Date(row.created_at).toISOString() };
+}
+
 async function runList(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const dir = projectDir(argv);
@@ -89,13 +94,18 @@ async function runList(argv: string[]): Promise<number> {
   const queryGiven = argv.includes("--query");
   const limitRaw = flag(argv, "limit");
   const limit = limitRaw ? Number(limitRaw) : 50;
+  const semantic = argv.includes("--semantic");
+  const minScoreRaw = flag(argv, "min-score");
   if (scope && !SCOPES.includes(scope as MemoryScope)) return emit(json, { ok: false, error: `--scope 非法：${scope}（允许 ${SCOPES.join(" / ")}）` }, 2);
   if (queryGiven && query.trim() === "") return emit(json, { ok: false, error: "--query 不能为空" }, 2);
   if (!Number.isInteger(limit) || limit <= 0 || limit > 500) return emit(json, { ok: false, error: "--limit 必须是 1..500 的整数" }, 2);
+  if (minScoreRaw) {
+    const parsed = Number(minScoreRaw);
+    if (!Number.isFinite(parsed) || parsed < -1 || parsed > 1) return emit(json, { ok: false, error: "--min-score 必须是 -1..1 的数字" }, 2);
+  }
   const label = projectLabel(dir);
   const { db, close } = await openMemoryDb(dir);
   try {
-    // 先按应用标签过滤：同一个库里的其它应用记忆对本次查询不可见（v13）
     const conditions: string[] = ["project_id = $1"];
     const params: unknown[] = [label];
     if (scope) {
@@ -106,19 +116,132 @@ async function runList(argv: string[]): Promise<number> {
       params.push(key);
       conditions.push(`key = $${params.length}`);
     }
-    if (query) {
-      // B4.1：子串检索；转义 LIKE 元字符，表达式与 GIN 索引逐字一致（memory-search.md §3.2）
-      params.push(`%${query.replace(/[\\%_]/g, "\\$&")}%`);
-      conditions.push(`(key || ' ' || value::text) ilike $${params.length}`);
+    const select = "select id, created_at, project_id, scope, key, value, source, actor from modu_rt.modu_memory";
+    const baseWhere = conditions.join(" and ");
+
+    const lexicalList = async (withQuery: boolean, whereBase: string[], paramsBase: unknown[]) => {
+      const where = [...whereBase];
+      const values = [...paramsBase];
+      if (withQuery && query) {
+        // B4.1：子串检索；转义 LIKE 元字符，表达式与 GIN 索引逐字一致（memory-search.md §3.2）
+        values.push(`%${query.replace(/[\\%_]/g, "\\$&")}%`);
+        where.push(`(key || ' ' || value::text) ilike $${values.length}`);
+      }
+      values.push(limit);
+      const result = await db.query<MemoryRow>(
+        `${select} where ${where.join(" and ")} order by created_at desc limit $${values.length}`,
+        values,
+      );
+      return result.rows.map(entryOf);
+    };
+
+    if (!semantic) {
+      const entries = await lexicalList(true, conditions, params);
+      return emit(json, { ok: true, count: entries.length, entries, summary: `${entries.length} 条记忆` }, 0);
     }
-    params.push(limit);
-    const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
-    const result = await db.query<MemoryRow>(
-      `select id, created_at, project_id, scope, key, value, source, actor from modu_rt.modu_memory ${where} order by created_at desc limit $${params.length}`,
-      params,
+    if (!query) {
+      const entries = await lexicalList(false, conditions, params);
+      return emit(json, { ok: true, count: entries.length, entries, mode: "lexical", degraded: true, reason: "--semantic 需要非空 --query", summary: `${entries.length} 条记忆` }, 0);
+    }
+
+    // B4.2：精确子串命中钉死在前，向量只补 tail；provider/后端不可用一律降级词法。
+    const pinned = await lexicalList(true, conditions, params);
+    const cfg = { ...embedConfig(), ...(minScoreRaw ? { minScore: Number(minScoreRaw) } : {}) };
+    const degraded = (reason: string) =>
+      emit(json, {
+        ok: true, count: pinned.length, entries: pinned.map((entry) => ({ ...entry, via: "exact" })),
+        mode: "lexical", degraded: true, reason, summary: `${pinned.length} 条记忆（语义降级）`,
+      }, 0);
+    if (pinned.length >= limit) {
+      return emit(json, {
+        ok: true, count: pinned.length, entries: pinned.map((entry) => ({ ...entry, via: "exact" })),
+        mode: "hybrid", degraded: false, model: cfg.model, summary: `${pinned.length} 条记忆`,
+      }, 0);
+    }
+
+    const candidates = await db.query<MemoryRow>(`${select} where ${baseWhere}`, params);
+    if (candidates.rows.length === 0) {
+      return emit(json, { ok: true, count: 0, entries: [], mode: "hybrid", degraded: false, model: cfg.model, summary: "0 条记忆" }, 0);
+    }
+
+    let indexed;
+    try {
+      indexed = await ensureMemoryVectors(db, candidates.rows, cfg);
+    } catch (error) {
+      return degraded(error instanceof Error ? error.message : String(error));
+    }
+    if (!indexed.ok) return degraded(indexed.reason ?? "EMBEDDING_FAILED");
+
+    let queryVector: number[];
+    try {
+      const embedded = await embedTexts([query], cfg);
+      if (embedded.dim !== indexed.dim) throw new Error(`EMBED_DIM_MISMATCH: query=${embedded.dim} index=${indexed.dim}`);
+      queryVector = embedded.vectors[0];
+    } catch (error) {
+      return degraded(error instanceof Error ? error.message : String(error));
+    }
+
+    const semWhere: string[] = ["m.project_id = $1", "v.model = $2", "v.dim = $3"];
+    const semParams: unknown[] = [label, cfg.model, indexed.dim];
+    if (scope) {
+      semParams.push(scope);
+      semWhere.push(`m.scope = $${semParams.length}`);
+    }
+    if (key) {
+      semParams.push(key);
+      semWhere.push(`m.key = $${semParams.length}`);
+    }
+    semParams.push(JSON.stringify(queryVector));
+    const vecParam = semParams.length;
+    semParams.push(cfg.minScore);
+    semWhere.push(`1 - (v.embedding <=> $${vecParam}::vector) >= $${semParams.length}`);
+    if (pinned.length > 0) {
+      semParams.push(pinned.map((entry) => entry.id));
+      semWhere.push(`not (m.id = any($${semParams.length}::text[]))`);
+    }
+    semParams.push(limit - pinned.length);
+    const semanticRows = await db.query<MemoryRow & { score: number }>(
+      `select m.id, m.created_at, m.project_id, m.scope, m.key, m.value, m.source, m.actor,
+              1 - (v.embedding <=> $${vecParam}::vector) as score
+       from modu_rt.modu_memory m
+       join modu_rt.modu_memory_vec v on v.memory_id = m.id
+       where ${semWhere.join(" and ")}
+       order by v.embedding <=> $${vecParam}::vector
+       limit $${semParams.length}`,
+      semParams,
     );
-    const entries = result.rows.map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() }));
-    return emit(json, { ok: true, count: entries.length, entries, summary: `${entries.length} 条记忆` }, 0);
+    const entries = [
+      ...pinned.map((entry) => ({ ...entry, via: "exact" })),
+      ...semanticRows.rows.map((row) => ({ ...entryOf(row), score: Number(row.score), via: "semantic" })),
+    ];
+    return emit(json, {
+      ok: true, count: entries.length, entries, mode: "hybrid", degraded: false,
+      model: cfg.model, minScore: cfg.minScore, summary: `${entries.length} 条记忆（混合检索）`,
+    }, 0);
+  } finally {
+    await close();
+  }
+}
+
+async function runReindex(argv: string[]): Promise<number> {
+  const json = argv.includes("--json");
+  const dir = projectDir(argv);
+  const label = projectLabel(dir);
+  const cfg = embedConfig();
+  const { db, close } = await openMemoryDb(dir);
+  try {
+    const rows = await db.query<{ id: string; key: string; value: unknown }>(
+      "select id, key, value from modu_rt.modu_memory where project_id = $1 order by created_at asc",
+      [label],
+    );
+    const result = await ensureMemoryVectors(db, rows.rows, cfg);
+    if (!result.ok) return emit(json, { ok: false, error: result.reason ?? "EMBEDDING_FAILED" }, 1);
+    return emit(json, {
+      ok: true, count: rows.rows.length, indexed: result.indexed, model: result.model, dim: result.dim,
+      summary: `已确保 ${rows.rows.length} 条记忆的向量（新增/更新 ${result.indexed} 条，模型 ${result.model}）`,
+    }, 0);
+  } catch (error) {
+    return emit(json, { ok: false, error: `语义索引失败：${error instanceof Error ? error.message : String(error)}` }, 1);
   } finally {
     await close();
   }
@@ -201,10 +324,12 @@ async function runExport(argv: string[]): Promise<number> {
 export async function runMemory(argv: string[]): Promise<number> {
   const sub = argv[0];
   if (sub === "list") return runList(argv.slice(1));
+  if (sub === "search") return runList(["--semantic", ...argv.slice(1)]);
+  if (sub === "reindex") return runReindex(argv.slice(1));
   if (sub === "append") return runAppend(argv.slice(1));
   if (sub === "export") return runExport(argv.slice(1));
   console.error(
-    "用法：modu memory <list [--query <text>] | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
+    "用法：modu memory <list [--query <text>] [--semantic] | search --query <自然语言> | reindex | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
   );
   return 2;
 }

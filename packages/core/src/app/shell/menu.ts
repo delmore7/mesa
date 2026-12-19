@@ -44,6 +44,8 @@ export interface MenuNodeItem {
   children?: MenuNodeItem[];
   /** 仅用于「组」——antd 的 `type: "group"` */
   type?: "group";
+  /** 仅提示、不可点击（如「当前角色无可访问页面」） */
+  disabled?: boolean;
 }
 
 export type MenuItems = MenuNodeItem[];
@@ -277,6 +279,7 @@ export function buildMenuItems(input: MenuBuildInput): MenuItems {
 
   const configById = new Map(configs.map((config) => [config.id, config]));
 
+  let permissionFilteredAny = false;
   const renderNodes = (nodes: MenuNode[]): MenuItems =>
     nodes.flatMap((node): MenuItems => {
       const icon = node.icon ?? undefined;
@@ -289,12 +292,18 @@ export function buildMenuItems(input: MenuBuildInput): MenuItems {
         const config = node.resourceId ? configById.get(node.resourceId) : undefined;
         const obj = config?.id ?? node.resourceId ?? node.id;
         if (!isResourceInScope(app, obj)) return [];
-        if (!canRead(obj)) return [];
+        if (!canRead(obj)) {
+          permissionFilteredAny = true;
+          return [];
+        }
         const key = config ? resourceKeyOf(config) : `/${obj}`;
         return [{ key, icon: icon ?? "TableOutlined", label: node.label }];
       }
       const obj = `/${normalizeRoute(node.path ?? "")}`;
-      if (!canRead(obj)) return [];
+      if (!canRead(obj)) {
+        permissionFilteredAny = true;
+        return [];
+      }
       if (!isSurfaceAllowed(surface, obj)) return [];
       const external = /^https?:\/\//i.test(node.path ?? "");
       const key = external ? node.path! : `/${normalizeRoute(node.path ?? "")}`;
@@ -310,6 +319,10 @@ export function buildMenuItems(input: MenuBuildInput): MenuItems {
   const custom = renderNodes(
     pruneForSider(filterMenuTree(menuTree, (obj) => canCode(obj))),
   );
+  // 菜单被权限全部过滤掉时给可读提示而不是静默消失（便于排查角色授权）
+  if (custom.length === 0 && permissionFilteredAny) {
+    custom.push({ key: "__menu-empty-hint", icon: "LockOutlined", label: "当前角色无可访问页面", disabled: true });
+  }
 
   /**
    * 页面编排（PageSpec v2）：按 spec.group 自动分组。

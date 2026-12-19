@@ -1,6 +1,6 @@
 {
   "name": "modu",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
@@ -47,6 +47,8 @@
     "verify:layout": "node scripts/verify-layout.mjs",
     "verify:credential": "node --no-warnings scripts/verify-credential.ts",
     "verify:attach-s3": "node --no-warnings scripts/verify-attach-s3.mjs",
+    "verify:attach-preview": "node --no-warnings scripts/verify-attach-preview.ts",
+    "verify:attach-preview-browser": "npm run build:workbench && node scripts/verify-attach-preview-browser.mjs",
     "verify:audit-sink": "node --no-warnings scripts/verify-audit-sink.ts",
     "verify:ai": "node --no-warnings scripts/verify-ai.ts",
     "verify:workspace": "node --no-warnings scripts/verify-workspace.ts",
@@ -159,6 +161,7 @@
   "devDependencies": {
     "@types/node": "^26.6.5",
     "fast-check": "^4.10.2",
+    "jszip": "^3.10.2",
     "playwright": "^1.64.1"
   },
   "dependencies": {

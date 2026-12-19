@@ -106,8 +106,12 @@ try {
   try {
     const { PGlite } = await import("@electric-sql/pglite");
     const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
-    const memDb = await PGlite.create({ dataDir: path.join(modu, ".data", "system"), extensions: { pg_trgm } });
+    const { vector } = await import("@electric-sql/pglite-pgvector");
+    const memDb = await PGlite.create({ dataDir: path.join(modu, ".data", "system"), extensions: { pg_trgm, vector } });
     try {
+      const vecTable = await memDb.query("select to_regclass('modu_rt.modu_memory_vec') as name");
+      const vecExt = await memDb.query("select extname from pg_extension where extname = 'vector'");
+      check("B4.2：PGlite pgvector 扩展加载且 modu_memory_vec 侧表存在", Boolean(vecTable.rows[0]?.name) && vecExt.rows.length === 1, { table: vecTable.rows[0]?.name, ext: vecExt.rows[0]?.extname });
       // 3 行数据时规划器选 Seq Scan 是合理的（v13 加列后 estimate 又变了）；
       // 这里断言的是「索引可用于该谓词」，与 verify:memory-pg 同口径：关 seqscan 再看计划。
       await memDb.query("set enable_seqscan = off");

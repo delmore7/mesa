@@ -181,6 +181,12 @@ export const RT_MIGRATIONS: { version: number; sql: string }[] = [
     // 标签过滤 + 时间倒序的复合索引：列表/导出都按 (project_id, created_at desc) 走。
     sql: `create index if not exists modu_memory_project_idx on modu_rt.modu_memory (project_id, created_at desc)`,
   },
+  {
+    version: 15,
+    // B4.2 记忆语义检索：pgvector 派生侧表（主表/导出/审计不动）。vector 不绑维度，按 model+dim 过滤；
+    // pgvector 不可用（PGlite 0.5.13 / 未安装扩展的 PG）→ notice 跳过，调用方降级词法。
+    sql: `do $rt$ begin begin create extension if not exists vector; execute 'create table if not exists modu_rt.modu_memory_vec (memory_id text not null references modu_rt.modu_memory(id) on delete cascade, model text not null, dim int not null, content_hash text not null, embedding vector not null, updated_at timestamptz not null default now(), primary key (memory_id, model))'; execute 'create index if not exists modu_memory_vec_model_idx on modu_rt.modu_memory_vec (model, dim)'; exception when others then raise notice 'pgvector unavailable: semantic memory search disabled'; end; end $rt$`,
+  },
 ];
 
 /**

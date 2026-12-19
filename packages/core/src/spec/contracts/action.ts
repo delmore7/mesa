@@ -14,6 +14,12 @@ export const buttonContract = defineContract({
     type: z.enum(["default", "primary", "dashed", "link", "text"]).default("default"),
     danger: z.boolean().default(false),
     disabled: z.boolean().default(false),
+    /** 禁用原因：与 disabled 一起用时作为 tooltip 显示，说明「为什么不能点」 */
+    disabledReason: z.string().optional(),
+    /** 所需平台权限码（单个或数组，全部满足才可用）；与后端 403 同源（iamStore.can） */
+    requires: z.union([z.string(), z.array(z.string())]).optional(),
+    /** 无权限时是否直接隐藏（缺省 false = 置灰并显示原因） */
+    hideWhenDenied: z.boolean().default(false),
     block: z.boolean().default(false),
     size: z.enum(["small", "middle", "large"]).default("middle"),
   }),

@@ -260,8 +260,11 @@ check("CSS 变量覆盖全部约定名，且与 tokens 同值", () => {
   assert.equal(vars["--modu-sider-width"], "224px");
   assert.equal(vars["--modu-header-height"], "56px");
   assert.equal(vars["--modu-content-padding"], "24px");
+  assert.equal(vars["--modu-shadow"], "none");
+  assert.equal(vars["--modu-font-size-sm"], "11px");
+  assert.equal(vars["--modu-font-size-lg"], "17px");
   // 反向：不允许多余变量名（防止两通道漂移）
-  assert.equal(Object.keys(vars).length, 24);
+  assert.equal(Object.keys(vars).length, 27);
 });
 
 // ---------------------------------------------------------------- D. 校验器（断言 4）

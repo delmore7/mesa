@@ -20,6 +20,7 @@ import {
   FolderOpenOutlined,
   FundOutlined,
   HomeOutlined,
+  LockOutlined,
   MenuOutlined,
   MobileOutlined,
   RobotOutlined,
@@ -50,6 +51,7 @@ export const ICONS: Record<string, ReactNode> = {
   MobileOutlined: <MobileOutlined />,
   FundOutlined: <FundOutlined />,
   EyeOutlined: <EyeOutlined />,
+  LockOutlined: <LockOutlined />,
 };
 
 /** 取图标；未注册的名字返回 undefined（由调用方决定兜底） */

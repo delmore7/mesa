@@ -52,7 +52,7 @@ async function loadCasbin(): Promise<CasbinModule> {
 }
 
 import {
-  effectivePermissions,
+  effectivePermissionFor,
   isSuperAdmin,
   type DataScope,
   type IamOrg,
@@ -131,6 +131,19 @@ m = g(r.sub, p.sub) && (p.obj == "*" || keyMatch2(r.obj, p.obj))
 
 const SUPER_ADMIN_CODE = "super_admin";
 
+/**
+ * 把权限码里的 glob 通配（`*`）转成 casbin keyMatch2 可消费的正则片段：
+ * `modu.page.*` / `modu.page.person-*` 与前端 matchPermissionCode 同语义。
+ * 单独 `*` 是 casbin 的超管通配，原样保留。
+ */
+function policyPattern(code: string): string {
+  if (!code.includes("*") || code === "*") return code;
+  return code
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+}
+
 type CasbinEnforcer = Awaited<ReturnType<CasbinModule["newSyncedEnforcer"]>>;
 
 /** casbin 策略行：g = 用户→角色；p = 角色→权限码 + super_admin 通配 */
@@ -141,7 +154,7 @@ function policyLines(state: IamState | null): string[] {
     if (role.code === SUPER_ADMIN_CODE) lines.push(`p, ${role.id}, *`);
   }
   for (const grant of state.rolePermissions) {
-    lines.push(`p, ${grant.roleId}, ${grant.permissionCode}`);
+    lines.push(`p, ${grant.roleId}, ${policyPattern(grant.permissionCode)}`);
   }
   for (const link of state.userRoles) {
     lines.push(`g, ${link.userId}, ${link.roleId}`);
@@ -323,7 +336,7 @@ export async function createAuthorizer(projectDir?: string, loader?: IamFileLoad
 
     scopeConditions(permission, actor, opts) {
       const state = iam.current().state;
-      const grant = state && permission ? effectivePermissions(state, actor).get(permission) : undefined;
+      const grant = state && permission ? effectivePermissionFor(state, actor, permission) : undefined;
       const options: ScopeFieldOptions = { orgField: "org_id", ownerField: grant?.scopeField ?? "owner_id", userId: actor, ...opts };
       // effectivePermissions 已把「角色 × 权限码」归并为最宽档：{ scope, orgIds }
       const scope = (grant?.scope ?? "tenant") as DataScope;
@@ -346,7 +359,7 @@ export async function createAuthorizer(projectDir?: string, loader?: IamFileLoad
     scopeOf(permission, actor) {
       const state = iam.current().state;
       if (!state || !permission) return undefined;
-      const grant = effectivePermissions(state, actor).get(permission);
+      const grant = effectivePermissionFor(state, actor, permission);
       return grant ? { scope: grant.scope as DataScope, scopeOrgIds: grant.orgIds } : undefined;
     },
 

@@ -19,6 +19,9 @@ import {
   tooltipContract,
 } from "../contracts/layout.ts";
 import { defineMaterial } from "../catalog.ts";
+import { useCallback, useEffect, useState } from "react";
+import { FormDirtyContext } from "./dirty.ts";
+import { iamStore, useIam } from "../../iam/store.ts";
 
 
 export const Stack = defineMaterial({
@@ -80,19 +83,28 @@ export const Card = defineMaterial({
   ),
 });
 
+function requiresCodes(requires: unknown): string[] {
+  if (Array.isArray(requires)) return requires.map(String).filter(Boolean);
+  return typeof requires === "string" && requires !== "" ? [requires] : [];
+}
+
 export const Tabs = defineMaterial({
     ...tabsContract,
   impl: ({ props, children, emit }) => {
-    const items = props.items as Array<{ key: string; label: string }>;
+    useIam();
+    const items = props.items as Array<{ key: string; label: string; requires?: string | string[] }>;
     const childArray = Array.isArray(children) ? children : [children];
+    const visible = items
+      .map((item, index) => ({ item, child: childArray[index] ?? null }))
+      .filter(({ item }) => requiresCodes(item.requires).every((code) => iamStore.can(code)));
     return (
       <AntTabs
         defaultActiveKey={props.defaultActiveKey as string | undefined}
         onChange={(key) => emit("change", { key })}
-        items={items.map((item, index) => ({
+        items={visible.map(({ item, child }) => ({
           key: item.key,
           label: item.label,
-          children: childArray[index] ?? null,
+          children: child,
         }))}
       />
     );
@@ -177,27 +189,93 @@ function openOf(value: unknown): boolean {
   return Boolean(value);
 }
 
+/**
+ * 脏数据拦截 + 异步确认 loading 的共用逻辑（Modal / Drawer）。
+ * 子 DataForm 通过 FormDirtyContext 标记未提交修改；关闭前先弹确认。
+ */
+function useDirtyGuard(
+  dirtyGuard: boolean,
+  open: boolean,
+  emit: (event: string, payload?: Record<string, unknown>) => void,
+  dirtyMessage: string,
+) {
+  const [dirty, setDirty] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setDirty(false);
+      setConfirmOpen(false);
+    }
+  }, [open]);
+  const markDirty = useCallback((value: boolean) => setDirty(value), []);
+  const requestClose = useCallback(() => {
+    if (dirtyGuard && dirty) {
+      setConfirmOpen(true);
+      return;
+    }
+    emit("close");
+  }, [dirtyGuard, dirty]);
+  const confirmNode = (
+    <AntModal
+      open={confirmOpen}
+      title="确认放弃修改？"
+      okText="放弃修改"
+      cancelText="继续编辑"
+      onOk={() => {
+        setConfirmOpen(false);
+        setDirty(false);
+        emit("close");
+      }}
+      onCancel={() => setConfirmOpen(false)}
+    >
+      <Typography.Text>{dirtyMessage}</Typography.Text>
+    </AntModal>
+  );
+  return { markDirty, requestClose, confirmNode };
+}
+
 export const Modal = defineMaterial({
   ...modalContract,
   impl: ({ props, children, slots, emit }) => {
     const footerNodes = slots?.footer;
     const hasFooter = Array.isArray(footerNodes) ? footerNodes.length > 0 : footerNodes !== undefined && footerNodes !== null;
+    const confirmLoading = Boolean(props.confirmLoading);
+    const modalOpen = openOf(props.open);
+    const { markDirty, requestClose, confirmNode } = useDirtyGuard(
+      Boolean(props.dirtyGuard),
+      modalOpen,
+      emit,
+      String(props.dirtyMessage ?? "有未保存的修改，确定要关闭吗？"),
+    );
+    const builtInFooter = (
+      <Space>
+        <Button onClick={requestClose} disabled={confirmLoading}>{String(props.cancelText ?? "取消")}</Button>
+        <Button type="primary" loading={confirmLoading} onClick={() => emit("ok")}>
+          {String(props.okText ?? "确定")}
+        </Button>
+      </Space>
+    );
     return (
-      <AntModal
-        open={openOf(props.open)}
-        title={props.title as string | undefined}
-        width={props.width as number}
-        onCancel={() => emit("close")}
-        footer={
-          hasFooter
-            ? footerNodes
-            : props.showFooter
-              ? <Button type="primary" onClick={() => emit("close")}>{String(props.okText ?? "确定")}</Button>
-              : null
-        }
-      >
-        {children}
-      </AntModal>
+      <FormDirtyContext.Provider value={{ markDirty }}>
+        <AntModal
+          open={modalOpen}
+          title={props.title as string | undefined}
+          width={props.width as number}
+          destroyOnHidden={Boolean(props.destroyOnHidden)}
+          style={{ maxWidth: "calc(100vw - 16px)", top: 24 }}
+          onCancel={requestClose}
+          footer={
+            hasFooter
+              ? footerNodes
+              : props.showFooter
+                ? builtInFooter
+                : null
+          }
+        >
+          {children}
+        </AntModal>
+        {confirmNode}
+      </FormDirtyContext.Provider>
     );
   },
 });
@@ -209,21 +287,43 @@ export const Drawer = defineMaterial({
     const footerNodes = slots?.footer;
     const hasExtra = Array.isArray(extraNodes) ? extraNodes.length > 0 : extraNodes !== undefined && extraNodes !== null;
     const hasFooter = Array.isArray(footerNodes) ? footerNodes.length > 0 : footerNodes !== undefined && footerNodes !== null;
+    const confirmLoading = Boolean(props.confirmLoading);
+    const drawerOpen = openOf(props.open);
+    const { markDirty, requestClose, confirmNode } = useDirtyGuard(
+      Boolean(props.dirtyGuard),
+      drawerOpen,
+      emit,
+      String(props.dirtyMessage ?? "有未保存的修改，确定要关闭吗？"),
+    );
+    // 移动端全屏（短边 < 640px 直接占满），桌面按 width
+    const mobile = typeof window !== "undefined" && window.innerWidth < 640;
+    const builtInFooter = (
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, position: "sticky", bottom: 0 }}>
+        <Button onClick={requestClose} disabled={confirmLoading}>{String(props.cancelText ?? "取消")}</Button>
+        <Button type="primary" loading={confirmLoading} onClick={() => emit("ok")}>
+          {String(props.okText ?? "确定")}
+        </Button>
+      </div>
+    );
     return (
-      <AntDrawer
-        open={openOf(props.open)}
-        title={props.title as string | undefined}
-        width={props.width as number}
-        placement={props.placement as "right"}
-        closable={props.closable !== false}
-        maskClosable={props.maskClosable !== false}
-        destroyOnHidden={Boolean(props.destroyOnHidden)}
-        extra={hasExtra ? extraNodes : undefined}
-        footer={hasFooter ? footerNodes : undefined}
-        onClose={() => emit("close")}
-      >
-        {children}
-      </AntDrawer>
+      <FormDirtyContext.Provider value={{ markDirty }}>
+        <AntDrawer
+          open={drawerOpen}
+          title={props.title as string | undefined}
+          width={mobile ? "100%" : (props.width as number)}
+          height={mobile ? "100%" : undefined}
+          placement={props.placement as "right"}
+          closable={props.closable !== false}
+          maskClosable={props.maskClosable !== false}
+          destroyOnHidden={Boolean(props.destroyOnHidden)}
+          extra={hasExtra ? extraNodes : undefined}
+          footer={hasFooter ? footerNodes : props.showFooter ? builtInFooter : undefined}
+          onClose={requestClose}
+        >
+          {children}
+        </AntDrawer>
+        {confirmNode}
+      </FormDirtyContext.Provider>
     );
   },
 });

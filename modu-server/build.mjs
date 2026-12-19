@@ -144,12 +144,28 @@ if (!existsSync(pgTrgmAsset)) {
   process.exit(1);
 }
 cpSync(pgTrgmAsset, path.join(distDir, "pg_trgm.bin"));
+// B4.2 pgvector：外挂包 @electric-sql/pglite-pgvector 的资源用 new URL("./vector.tar.gz", import.meta.url)，
+// 同样复制为单扩展名 vector.bin 并改写；二进制态由 pgliteExt 从 Bun.embeddedFiles 解包。
+const pgVectorDist = path.dirname(
+  createRequire(path.join(root, "package.json")).resolve("@electric-sql/pglite-pgvector"),
+);
+const vectorAsset = path.join(pgVectorDist, "vector.tar.gz");
+if (!existsSync(vectorAsset)) {
+  console.error(`[build] 找不到 PGlite 扩展资产：${vectorAsset}——检查 @electric-sql/pglite-pgvector 版本`);
+  process.exit(1);
+}
+cpSync(vectorAsset, path.join(distDir, "vector.bin"));
 for (const bundleName of ["modu.mjs", "modu-api.mjs"]) {
   const bundleFile = path.join(distDir, bundleName);
   const bundleCode = readFileSync(bundleFile, "utf8");
-  const rewritten = bundleCode.replace(/["'`]\.\.\/pg_trgm\.tar\.gz["'`]/g, '"./pg_trgm.bin"');
-  if (rewritten === bundleCode) {
+  const withTrgm = bundleCode.replace(/["'`]\.\.\/pg_trgm\.tar\.gz["'`]/g, '"./pg_trgm.bin"');
+  if (withTrgm === bundleCode) {
     console.error(`[build] ${bundleName} 里找不到 ../pg_trgm.tar.gz 引用——contrib 未被内联，检查 store.ts/logicService.ts 的 import`);
+    process.exit(1);
+  }
+  const rewritten = withTrgm.replace(/["'`]\.\/vector\.tar\.gz["'`]/g, '"./vector.bin"');
+  if (rewritten === withTrgm) {
+    console.error(`[build] ${bundleName} 里找不到 ./vector.tar.gz 引用——pgvector 未被内联，检查 pgliteExt.ts 的 import`);
     process.exit(1);
   }
   writeFileSync(bundleFile, rewritten);

@@ -5,10 +5,10 @@
  * （或 v2 data 自取数，见 dataSource.tsx），物料内部不写数据源。
  * v2.4（materials.md §1）：DataTable 列渲染词汇 + 行操作；DataForm 字段类型 + 字典。
  */
-import { Alert, AutoComplete, Avatar, Button, Checkbox, ColorPicker, DatePicker, Descriptions as AntDescriptions, Empty, Form as AntForm, Input, InputNumber, Progress, Radio, Rate, Select, Slider, Space, Spin, Statistic, Switch, Table, Tag, TimePicker, Tooltip, Typography, Upload, UploadOutlined } from "./ui.ts";
+import { Alert, AutoComplete, Avatar, Button, Checkbox, ColorPicker, DatePicker, Descriptions as AntDescriptions, Dropdown, Empty, Form as AntForm, Input, InputNumber, Progress, Radio, Rate, Select, Slider, Space, Spin, Statistic, Switch, Table, Tabs, Tag, TimePicker, Tooltip, Typography, Upload, UploadOutlined, ArrowDownOutlined, ArrowUpOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, EllipsisOutlined, EyeOutlined, FileTextOutlined, LockOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, StopOutlined } from "./ui.ts";
 import type { Rule } from "./ui.ts";
 import type { ColumnsType } from "./ui.ts";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useList, type BaseRecord } from "@refinedev/core";
 import { dayjs } from "./ui.ts";
 import { catalogStore } from "../../catalog/catalogStore.ts";
@@ -22,10 +22,12 @@ import {
   calloutContract,
   conditionNeedsKernel,
   dataFormContract,
+  subFormListContract,
   dataTableContract,
   descriptionsContract,
   evaluateFormCondition,
   formatForDisplay,
+  formFieldSchema,
   jsonViewerContract,
   parseFromDisplay,
   statContract,
@@ -34,6 +36,9 @@ import {
 import { ensureMbel, evalMbelSync, isKernelReady, subscribeKernel } from "../../mbel/bridge.ts";
 import { defineMaterial } from "../catalog.ts";
 import { aggregateRows, type SummaryAgg } from "../summary.ts";
+import { resolveValue } from "../expr.ts";
+import { iamStore, useIam } from "../../iam/store.ts";
+import { useFormDirty } from "./dirty.ts";
 import type { FormCondition, NumberDisplaySpec } from "../contracts/data.ts";
 
 /** columnStyleSchema 的实现侧形状（与契约保持同步） */
@@ -50,6 +55,11 @@ interface ColumnStyle {
   valueMap?: Record<string, string>;
   subField?: string;
   emptyText?: string;
+  slot?: string;
+  tooltipField?: string;
+  tooltip?: string;
+  fixed?: "left" | "right";
+  ellipsis?: boolean;
 }
 
 /** 头像色板：按文本稳定取色，同一个人/同一个值在任何页面颜色一致 */
@@ -198,9 +208,64 @@ function formatSummaryValue(value: number | undefined, precision?: number): stri
   return value.toLocaleString("zh-CN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** 行操作图标名 → 组件（只映射常用操作，未知名字不显示图标） */
+const ROW_ACTION_ICONS: Record<string, React.ReactNode> = {
+  EyeOutlined: <EyeOutlined />,
+  EditOutlined: <EditOutlined />,
+  DeleteOutlined: <DeleteOutlined />,
+  PlusOutlined: <PlusOutlined />,
+  CheckOutlined: <CheckOutlined />,
+  CloseOutlined: <CloseOutlined />,
+  ReloadOutlined: <ReloadOutlined />,
+  SettingOutlined: <SettingOutlined />,
+  FileTextOutlined: <FileTextOutlined />,
+  LockOutlined: <LockOutlined />,
+  StopOutlined: <StopOutlined />,
+};
+function rowActionIcon(name: unknown): React.ReactNode {
+  return typeof name === "string" ? ROW_ACTION_ICONS[name] : undefined;
+}
+function requiredCodesOf(requires: unknown): string[] {
+  if (Array.isArray(requires)) return requires.map(String).filter(Boolean);
+  return typeof requires === "string" && requires !== "" ? [requires] : [];
+}
+
+interface SortSpec {
+  field: string;
+  order: "asc" | "desc";
+}
+
+function normalizeSort(value: unknown): SortSpec[] {
+  if (value === null || value === undefined) return [];
+  const list = Array.isArray(value) ? value : [value];
+  const out: SortSpec[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const spec = item as { field?: unknown; order?: unknown };
+    if (typeof spec.field !== "string" || spec.field === "") continue;
+    out.push({ field: spec.field, order: spec.order === "desc" ? "desc" : "asc" });
+  }
+  return out;
+}
+
+interface RowActionSpec {
+  key: string;
+  label: string;
+  danger?: boolean;
+  when?: string;
+  icon?: string;
+  disabledWhen?: string;
+  disabledReason?: string;
+  requires?: string | string[];
+  hideWhenDenied?: boolean;
+  group?: "inline" | "more";
+}
+
 export const DataTable = defineMaterial({
     ...dataTableContract,
-  impl: ({ props, emit }) => {
+  impl: ({ props, emit, renderSlot }) => {
+    // 订阅 IAM：权限变化后行操作立即重算（与后端 403 同源）
+    useIam();
     const rows = (props.rows as Array<Record<string, unknown>>) ?? [];
     const table = typeof props.resource === "string" ? catalogStore.getTable(props.resource) : undefined;
     const columnNames =
@@ -209,30 +274,74 @@ export const DataTable = defineMaterial({
         ? [...new Set([...table.primaryKey, ...table.columns.slice(0, 8).map((column) => column.name)])]
         : [...new Set(rows.flatMap((row) => Object.keys(row)))]);
     const styleMap = (props.columnStyle as Record<string, ColumnStyle> | undefined) ?? {};
-    const rowActions = (props.rowActions as Array<{ key: string; label: string; danger?: boolean; when?: string }> | undefined) ?? [];
-    // 行操作的 when 按 env {row} 求值（approval G12）：表达式要 MBEL 内核（懒加载），就绪前先不渲染按钮
-    const rowActionNeedsKernel = rowActions.some((action) => typeof action.when === "string" && action.when !== "");
+    const rowActions = (props.rowActions as RowActionSpec[] | undefined) ?? [];
+    // 行操作的 when / disabledWhen 按 env {row} 求值（approval G12）：表达式要 MBEL 内核（懒加载），就绪前先不渲染按钮
+    const rowActionNeedsKernel = rowActions.some(
+      (action) =>
+        (typeof action.when === "string" && action.when !== "") ||
+        (typeof action.disabledWhen === "string" && action.disabledWhen !== ""),
+    );
     const kernelReady = useSyncExternalStore(subscribeKernel, isKernelReady, () => false);
     useEffect(() => {
       if (rowActionNeedsKernel && !kernelReady) void ensureMbel();
     }, [rowActionNeedsKernel, kernelReady]);
-    const visibleRowActions = (record: Record<string, unknown>) =>
-      rowActions.filter((action) => {
-        if (typeof action.when !== "string" || action.when === "") return true;
-        if (!kernelReady) return false;
-        try {
-          return evalMbelSync(action.when, { row: record }, null) === true;
-        } catch {
-          return false; // 表达式求值失败按「不显示」折平——服务端闸门仍是最终防线
+    const rowActionStates = (record: Record<string, unknown>): Array<{
+      action: RowActionSpec;
+      disabled: boolean;
+      reason?: string;
+    }> =>
+      rowActions.flatMap((action) => {
+        if (typeof action.when === "string" && action.when !== "") {
+          if (!kernelReady) return [];
+          try {
+            if (evalMbelSync(action.when, { row: record }, null) !== true) return [];
+          } catch {
+            return []; // 表达式求值失败按「不显示」折平——服务端闸门仍是最终防线
+          }
         }
+        const denied = requiredCodesOf(action.requires).filter((code) => !iamStore.can(code));
+        if (denied.length > 0 && action.hideWhenDenied !== false) return [];
+        let disabled = denied.length > 0;
+        let reason: string | undefined = denied.length > 0 ? `无权限：${denied.join("、")}` : undefined;
+        if (!disabled && typeof action.disabledWhen === "string" && action.disabledWhen !== "") {
+          if (kernelReady) {
+            try {
+              if (evalMbelSync(action.disabledWhen, { row: record }, null) === true) {
+                disabled = true;
+                reason = action.disabledReason ?? "当前不可用";
+              }
+            } catch {
+              // 表达式错误不置灰：仍可点击，由服务端裁决
+            }
+          }
+        }
+        return [{ action, disabled, reason }];
       });
     // v2.7：客户端排序（数字按数值，其余按字符串）；服务端排序仍由 action.sort 决定
     const sortable = new Set((props.sortable as string[] | undefined) ?? []);
+    // v2.13：固定列（columnStyle.<col>.fixed 优先，fixedColumns 为简写）
+    const fixedColumns = props.fixedColumns as { left?: string[]; right?: string[] } | undefined;
+    const fixedOf = (name: string): "left" | "right" | undefined =>
+      styleMap[name]?.fixed ??
+      (fixedColumns?.left?.includes(name) ? "left" : fixedColumns?.right?.includes(name) ? "right" : undefined);
+    // v2.13：排序态（受控 sort 优先；否则内部维护，defaultSort 为初始值）
+    const controlledSort = props.sort === undefined || props.sort === null ? undefined : normalizeSort(props.sort);
+    const [innerSort, setInnerSort] = useState<SortSpec[]>(() => controlledSort ?? normalizeSort(props.defaultSort));
+    const activeSort = controlledSort ?? innerSort;
+    const controlledSortKey = JSON.stringify(controlledSort ?? null);
+    useEffect(() => {
+      if (controlledSort) setInnerSort(controlledSort);
+    }, [controlledSortKey]);
+    const sortOrderOf = (name: string): "ascend" | "descend" | null => {
+      const hit = activeSort.find((item) => item.field === name);
+      return hit ? (hit.order === "asc" ? "ascend" : "descend") : null;
+    };
 
     const columns: ColumnsType<Record<string, unknown>> = columnNames.map((name) => {
       const meta = table?.columns.find((column) => column.name === name);
       const style = styleMap[name];
       return {
+        fixed: fixedOf(name),
         title: style?.title
           ? style.title
           : meta?.label
@@ -243,7 +352,9 @@ export const DataTable = defineMaterial({
         dataIndex: name,
         key: name,
         width: style?.width,
-        ellipsis: !style?.render && (meta?.kind === "text" || meta?.kind === "json"),
+        ellipsis: style?.ellipsis ?? (!style?.render && !style?.slot && (meta?.kind === "text" || meta?.kind === "json")),
+        sortOrder: sortable.has(name) ? sortOrderOf(name) : undefined,
+        sortDirections: sortable.has(name) ? (["ascend", "descend"] as const) : undefined,
         align: (style?.align ??
           (meta?.kind === "integer" || meta?.kind === "number" ? "right" : undefined)) as
           | "left"
@@ -251,18 +362,25 @@ export const DataTable = defineMaterial({
           | "right"
           | undefined,
         sorter: sortable.has(name)
-          ? (a: Record<string, unknown>, b: Record<string, unknown>) => {
-              const left = a[name];
-              const right = b[name];
-              if (typeof left === "number" && typeof right === "number") return left - right;
-              return String(left ?? "").localeCompare(String(right ?? ""), "zh-CN");
+          ? {
+              compare: (a: Record<string, unknown>, b: Record<string, unknown>) => {
+                const left = a[name];
+                const right = b[name];
+                if (typeof left === "number" && typeof right === "number") return left - right;
+                return String(left ?? "").localeCompare(String(right ?? ""), "zh-CN");
+              },
+              multiple: activeSort.length > 1 ? Math.max(1, activeSort.findIndex((item) => item.field === name) + 1) : undefined,
             }
           : undefined,
         render: (value: unknown, record: Record<string, unknown>) => {
           // 空值优先：render:"number" 会把 null 变成 Number(null)=0，
           // 于是「没填」在界面上成了一个具体的 0 —— 这是最容易被误读的一类错。
           const empty = value === null || value === undefined || value === "";
-          const main = empty ? (
+          const slotNode = style?.slot && renderSlot ? renderSlot(style.slot, { row: record }) : null;
+          const hasSlot = Array.isArray(slotNode) ? slotNode.length > 0 : Boolean(slotNode);
+          const main = hasSlot ? (
+            slotNode
+          ) : empty ? (
             <Typography.Text type="secondary">{style?.emptyText ?? "—"}</Typography.Text>
           ) : style?.render && style.render !== "auto" ? (
             renderStyledCell(value, record, style)
@@ -270,42 +388,95 @@ export const DataTable = defineMaterial({
             <ValueCell value={value} column={meta} schema={table?.schema ?? "public"} />
           );
           // 副文本取同一行的另一个字段（如「有效期至」下方的「剩 22 天」）
-          if (!style?.subField) return main;
-          const sub = record[style.subField];
-          if (sub === null || sub === undefined || sub === "") return main;
-          return (
-            <div>
-              <div>{main}</div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{String(sub)}</Typography.Text>
-            </div>
-          );
+          let content: React.ReactNode = main;
+          const sub = style?.subField ? record[style.subField] : undefined;
+          if (style?.subField && sub !== null && sub !== undefined && sub !== "") {
+            content = (
+              <div>
+                <div>{content}</div>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{String(sub)}</Typography.Text>
+              </div>
+            );
+          }
+          const tooltip =
+            style?.tooltip ??
+            (style?.tooltipField && record[style.tooltipField] !== undefined && record[style.tooltipField] !== null
+              ? String(record[style.tooltipField])
+              : undefined);
+          return tooltip ? <Tooltip title={tooltip}>{content}</Tooltip> : content;
         },
       };
     });
 
+    if (props.rowIndex) {
+      columns.unshift({
+        title: "#",
+        key: "__rowIndex",
+        width: 56,
+        align: "center",
+        render: (_: unknown, __: Record<string, unknown>, index: number) => index + 1,
+      });
+    }
     if (rowActions.length > 0) {
       columns.push({
         title: "操作",
         key: "__actions",
-        width: Math.max(72, rowActions.length * 64),
-        render: (_: unknown, record: Record<string, unknown>) => (
-          <Space size={0}>
-            {visibleRowActions(record).map((action) => (
+        fixed: props.rowActionsFixed ? "right" : undefined,
+        width: Math.max(72, Math.min(rowActions.length, 4) * 72 + 24),
+        render: (_: unknown, record: Record<string, unknown>, rowIndex: number) => {
+          const states = rowActionStates(record);
+          const fire = (action: RowActionSpec) => (event: { stopPropagation: () => void }) => {
+            event.stopPropagation(); // 行操作不触发 rowClick
+            emit("rowAction", { row: record, key: action.key, rowIndex });
+          };
+          const buttonOf = (state: { action: RowActionSpec; disabled: boolean; reason?: string }) => {
+            const { action, disabled, reason } = state;
+            const button = (
               <Button
                 key={action.key}
                 type="link"
                 size="small"
                 danger={Boolean(action.danger)}
-                onClick={(event) => {
-                  event.stopPropagation(); // 行操作不触发 rowClick
-                  emit("rowAction", { row: record, key: action.key });
-                }}
+                icon={rowActionIcon(action.icon)}
+                disabled={disabled}
+                onClick={fire(action)}
               >
                 {action.label}
               </Button>
-            ))}
-          </Space>
-        ),
+            );
+            return reason ? (
+              <Tooltip key={`${action.key}-tip`} title={reason}>
+                <span style={{ display: "inline-block", cursor: disabled ? "not-allowed" : undefined }}>{button}</span>
+              </Tooltip>
+            ) : (
+              button
+            );
+          };
+          const inlineStates = states.filter((state) => state.action.group !== "more");
+          const moreStates = states.filter((state) => state.action.group === "more");
+          const moreMenu = {
+            items: moreStates.map((state) => ({
+              key: state.action.key,
+              label: state.action.label,
+              icon: rowActionIcon(state.action.icon),
+              danger: Boolean(state.action.danger),
+              disabled: state.disabled,
+              onClick: () => emit("rowAction", { row: record, key: state.action.key, rowIndex }),
+            })),
+          };
+          return (
+            <Space size={0}>
+              {inlineStates.map(buttonOf)}
+              {moreStates.length > 0 ? (
+                <Dropdown menu={moreMenu} trigger={["click"]}>
+                  <Button type="link" size="small" icon={<EllipsisOutlined />}>
+                    更多
+                  </Button>
+                </Dropdown>
+              ) : null}
+            </Space>
+          );
+        },
       });
     }
 
@@ -343,7 +514,11 @@ export const DataTable = defineMaterial({
               : undefined
           }
           loading={Boolean(props.loading)}
-          scroll={{ x: (props.scrollX as number | undefined) ?? "max-content" }}
+          virtual={Boolean(props.virtual)}
+          scroll={{
+            x: (props.scrollX as number | undefined) ?? "max-content",
+            ...(props.virtual ? { y: Number(props.height ?? 480) } : {}),
+          }}
           // 空态文案：显式 emptyText 优先；没配就交给 antd 的 locale（壳语言，project.json#locale）
           locale={{
             emptyText: props.emptyText !== undefined
@@ -373,8 +548,22 @@ export const DataTable = defineMaterial({
               ? { pageSize: props.pageSize as number, size: "small", showSizeChanger: false }
               : false
           }
-          onRow={(record) => ({
-            onClick: () => emit("rowClick", { row: record }),
+          onChange={(_pagination, _filters, sorter, extra) => {
+            if (extra.action !== "sort") return;
+            const raw = Array.isArray(sorter) ? sorter : [sorter];
+            const next = raw
+              .map((item) => ({
+                field: String((item as { field?: unknown; columnKey?: unknown }).field ?? (item as { columnKey?: unknown }).columnKey ?? ""),
+                order: ((item as { order?: string | null }).order === "descend" ? "desc" : "asc") as "asc" | "desc",
+                active: Boolean((item as { order?: string | null }).order),
+              }))
+              .filter((item) => item.active && item.field !== "")
+              .map(({ field, order }) => ({ field, order }));
+            if (props.sort === undefined || props.sort === null) setInnerSort(next);
+            emit("sortChange", { sort: next[0] ?? null, sorters: next });
+          }}
+          onRow={(record, index) => ({
+            onClick: () => emit("rowClick", { row: record, rowIndex: Number(index ?? 0) }),
             style: { cursor: "pointer" },
           })}
         />
@@ -487,6 +676,8 @@ export const Callout = defineMaterial({
 interface FormFieldSpec {
   name: string;
   label?: string;
+  /** 分组名（多分组时 DataForm 以 Tabs 渲染） */
+  group?: string;
   required?: boolean;
   type?:
     | "text" | "number" | "date" | "textarea" | "select"
@@ -504,6 +695,8 @@ interface FormFieldSpec {
     valueField?: string;
     multiple?: boolean;
     pageSize?: number;
+    /** 级联过滤：字段名 → 值 / { $form: "父字段名" } */
+    filter?: Record<string, unknown>;
   };
   // 任务 I：字段约束（语义与判据写在 contracts/data.ts 的契约注释里，这里只做渲染与预检）
   min?: number;
@@ -542,14 +735,52 @@ function numberDisplayOf(field: FormFieldSpec): NumberDisplaySpec | undefined {
  * 为什么单独组件而不是在 FieldControl 里塞 hook：useList 必须无条件调用，
  * 且只对关系字段生效；把 hook 放在字段分支里会违反 hooks 规则。
  */
-function RelationField({ field, ...bind }: { field: FormFieldSpec } & Record<string, unknown>): React.ReactElement {
+function RelationField({
+  field,
+  formValues,
+  ...bind
+}: { field: FormFieldSpec; formValues?: Record<string, unknown> } & Record<string, unknown>): React.ReactElement {
   const relation = field.relation;
+  const form = formValues ?? {};
+  const resolvedFilter: Record<string, unknown> = {};
+  for (const [key, expr] of Object.entries(relation?.filter ?? {})) {
+    let value: unknown;
+    try {
+      value = resolveValue(expr, { get: () => undefined, form });
+    } catch {
+      value = undefined;
+    }
+    if (value !== undefined && value !== null && value !== "") resolvedFilter[key] = value;
+  }
+  const filterKey = JSON.stringify(resolvedFilter);
+  const filters = Object.entries(resolvedFilter).map(([fieldName, value]) => ({
+    field: fieldName,
+    operator: "eq" as const,
+    value,
+  }));
   const { result, query } = useList<BaseRecord>({
     resource: relation?.resource ?? "",
     dataProviderName: relation?.dataSource,
+    filters: filters.length > 0 ? filters : undefined,
     pagination: { currentPage: 1, pageSize: relation?.pageSize ?? 100, mode: "server" },
     queryOptions: { enabled: Boolean(relation?.resource), refetchOnWindowFocus: false },
   });
+  const multiple = relation?.multiple === true;
+  const onChange = bind.onChange as ((value: unknown) => void) | undefined;
+  const currentValue = bind.value;
+  // 级联：父字段变化 → 清空旧选中值，等新筛选下的选项回来再选
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    if (!relation || !onChange) return;
+    const empty =
+      currentValue === undefined ||
+      currentValue === null ||
+      currentValue === "" ||
+      (Array.isArray(currentValue) && currentValue.length === 0);
+    if (!empty) onChange(multiple ? [] : undefined);
+  }, [filterKey]);
   if (!relation) {
     return <Typography.Text type="secondary">请为「{field.label ?? field.name}」配置关系数据表</Typography.Text>;
   }
@@ -561,12 +792,12 @@ function RelationField({ field, ...bind }: { field: FormFieldSpec } & Record<str
   }));
   return (
     <Select
-      mode={relation.multiple === true ? "multiple" : undefined}
+      mode={multiple ? "multiple" : undefined}
       style={{ width: "100%", minWidth: 160 }}
       allowClear
       showSearch
       optionFilterProp="label"
-      loading={query.isLoading}
+      loading={query.isLoading || query.isFetching}
       placeholder={(field.placeholder as string | undefined) ?? `选择${field.label ?? labelField}`}
       options={options}
       {...bind}
@@ -613,10 +844,14 @@ function AttachmentField({ field, ...bind }: { field: FormFieldSpec } & Record<s
   );
 }
 
-function FieldControl({ field, ...bind }: { field: FormFieldSpec } & Record<string, unknown>): React.ReactElement {
+function FieldControl({
+  field,
+  formValues,
+  ...bind
+}: { field: FormFieldSpec; formValues?: Record<string, unknown> } & Record<string, unknown>): React.ReactElement {
   const type = field.type ?? "text";
   if (type === "relation") {
-    return <RelationField field={field} {...bind} />;
+    return <RelationField field={field} formValues={formValues} {...bind} />;
   }
   if (type === "file") {
     return <AttachmentField field={field} {...bind} />;
@@ -748,11 +983,50 @@ function rulesOf(field: FormFieldSpec, required: boolean, label: string, readonl
   return rules;
 }
 
+/** fieldsFrom 动态字段归一化：支持 DataForm 字段 schema 原样数组，也兼容 lab_rtpl 的 {key,label,type,req,grp,dict,unit} 形状 */
+function dynamicFieldsOf(source: unknown): FormFieldSpec[] {
+  let raw: unknown = source;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+  const out: FormFieldSpec[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const sourceItem = item as Record<string, unknown>;
+    const normalized =
+      typeof sourceItem.name === "string"
+        ? sourceItem
+        : typeof sourceItem.key === "string"
+          ? {
+              ...sourceItem,
+              name: sourceItem.key,
+              required: sourceItem.req === true || sourceItem.required === true,
+              group: sourceItem.group ?? sourceItem.grp,
+            }
+          : sourceItem;
+    const parsed = formFieldSchema.safeParse(normalized);
+    if (parsed.success) out.push(parsed.data as FormFieldSpec);
+    else console.warn("[modu/spec] fieldsFrom 跳过无效字段：", normalized, parsed.error.issues);
+  }
+  return out;
+}
+
 export const DataForm = defineMaterial({
   ...dataFormContract,
   impl: ({ props, emit }) => {
-    const fields = (props.fields as FormFieldSpec[]) ?? [];
+    const staticFields = (props.fields as FormFieldSpec[]) ?? [];
+    const dynamicFields = dynamicFieldsOf(props.fieldsFrom);
+    const fields: FormFieldSpec[] = [...staticFields, ...dynamicFields];
     const initialValues = (props.initialValues as Record<string, unknown>) ?? {};
+    const dirty = useFormDirty();
+    const serverErrors = (props.errors as Record<string, string> | undefined) ?? {};
+    const serverErrorsKey = JSON.stringify(serverErrors);
+    const submitting = Boolean(props.loading);
     // 订阅系统骨架快照：字典就绪后 select 选项自动刷新（spec 里只有 dict 引用名）
     useSystem();
 
@@ -781,7 +1055,15 @@ export const DataForm = defineMaterial({
       applyingInitial.current = true;
       form.setFieldsValue(initialValues);
       applyingInitial.current = false;
+      dirty?.markDirty(false);
     }, [initialKey, form, initialValues]);
+
+    // 服务端字段级错误映射：显示在对应字段下（顶部摘要见渲染区）
+    useEffect(() => {
+      const names = Object.keys(serverErrors);
+      if (names.length === 0) return;
+      form.setFields(names.map((name) => ({ name, errors: [serverErrors[name] ?? ""] })));
+    }, [serverErrorsKey, form]);
 
     /*
      * 表达式形态的联动条件要 MBEL 内核（与页面 `$expr` 同一个，懒加载）。
@@ -863,36 +1145,8 @@ export const DataForm = defineMaterial({
         </div>
       );
     }
-    return (
-      <AntForm
-        form={form}
-        layout={props.layout as "vertical" | "horizontal" | "inline"}
-        initialValues={initialValues}
-        disabled={Boolean(props.disabled)}
-        /*
-         * 用户改值时把当前表单值抛给页面，给「表单外」的联动预览用（如编号规则的
-         * 模板/示例号实时渲染）。页面 state 不写回就看不到联动——这是表单外的组件
-         * 唯一能拿到当前值的通道。没有 change 事件的页面不受影响。
-         */
-        onValuesChange={(_changed, allValues) => {
-          if (applyingInitial.current) return;
-          emit("change", { values: allValues });
-        }}
-        onFinish={(submitted: Record<string, unknown>) => {
-          /*
-           * 隐藏的字段不进 payload。antd 把值留在 store 里，直接 emit 会把一个
-           * 「页面上根本看不见的值」当成用户填的东西写进库——收掉它，
-           * 需要它参与写入的表单就不该用 visibleIf 隐藏它。
-           */
-          const visibleNames = new Set(visibleFields.map((field) => field.name));
-          const valuesOut: Record<string, unknown> = {};
-          for (const [key, value] of Object.entries(submitted)) {
-            if (visibleNames.has(key)) valuesOut[key] = value;
-          }
-          emit("submit", { values: valuesOut });
-        }}
-      >
-        {visibleFields.map((field) => {
+    const renderFieldList = (list: FormFieldSpec[]) =>
+      list.map((field) => {
           const label = field.label ?? field.name;
           /*
            * 三个联动位走同一套判定（见上面的 verdictOf）：藏字段已由 visibleFields 做完，
@@ -956,15 +1210,282 @@ export const DataForm = defineMaterial({
                  * 提交时照样进 payload（只读 = 不能改，不是不提交）。整表 disabled 与字段级
                  * readonly 是两件事——前者连提交按钮都不给点，后者只锁这一格。
                  */
-                <FieldControl field={field} disabled={readonly} />
+                <FieldControl field={field} disabled={readonly} formValues={values} />
+              )}
+            </AntForm.Item>
+          );
+      });
+
+    const grouped = visibleFields.some((field) => (field.group ?? "").trim() !== "");
+    const groupMap = new Map<string, FormFieldSpec[]>();
+    for (const field of visibleFields) {
+      const key = (field.group ?? "").trim() || "基本信息";
+      const list = groupMap.get(key) ?? [];
+      list.push(field);
+      groupMap.set(key, list);
+    }
+    const errorEntries = Object.entries(serverErrors);
+    return (
+      <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        {errorEntries.length > 0 ? (
+          <Alert
+            type="error"
+            showIcon
+            message={`提交未成功：${errorEntries.length} 个字段需要修正`}
+            description={
+              <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+                {errorEntries.map(([name, message]) => (
+                  <li key={name}>
+                    {visibleFields.find((field) => field.name === name)?.label ?? name}：{message}
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        ) : null}
+      <AntForm
+        form={form}
+        layout={props.layout as "vertical" | "horizontal" | "inline"}
+        initialValues={initialValues}
+        disabled={Boolean(props.disabled)}
+        onValuesChange={(_changed, allValues) => {
+          if (applyingInitial.current) return;
+          dirty?.markDirty(true);
+          emit("change", { values: allValues });
+        }}
+        onFinish={(submitted: Record<string, unknown>) => {
+          if (submitting) return;
+          const visibleNames = new Set(visibleFields.map((field) => field.name));
+          const valuesOut: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(submitted)) {
+            if (visibleNames.has(key)) valuesOut[key] = value;
+          }
+          dirty?.markDirty(false);
+          emit("submit", { values: valuesOut });
+        }}
+      >
+        {grouped ? (
+          <Tabs
+            items={[...groupMap.entries()].map(([key, list]) => ({
+              key,
+              label: key,
+              forceRender: true,
+              children: <>{renderFieldList(list)}</>,
+            }))}
+          />
+        ) : (
+          renderFieldList(visibleFields)
+        )}
+        <Button type="primary" htmlType="submit" loading={submitting} disabled={submitting}>
+          {String(props.submitLabel ?? "提交")}
+        </Button>
+      </AntForm>
+      </Space>
+    );
+  },
+});
+
+
+// ---------------------------------------------------------------- v2.12：可重复子表单
+
+/**
+ * 一行子表单：独立 AntForm 实例维护校验与草稿；值变化向上抛给 SubFormList。
+ * 关键：外部 value 变化（加载/重置/删除）时同步到表单，但用户输入触发的 emit 不回写，
+ * 避免光标/输入被父层 round-trip 冲掉。
+ */
+function SubFormRow({
+  fields,
+  value,
+  disabled,
+  onChange,
+  onRemove,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
+  index,
+  titleField,
+}: {
+  fields: FormFieldSpec[];
+  value: Record<string, unknown>;
+  disabled: boolean;
+  onChange: (next: Record<string, unknown>) => void;
+  onRemove: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  index: number;
+  titleField?: string;
+}): React.ReactElement {
+  const [form] = AntForm.useForm();
+  const externalKey = JSON.stringify(value);
+  const appliedKey = useRef(externalKey);
+  useEffect(() => {
+    if (appliedKey.current === externalKey) return;
+    appliedKey.current = externalKey;
+    form.setFieldsValue(value);
+  }, [externalKey, form, value]);
+  const watched = AntForm.useWatch([], form) as Record<string, unknown> | undefined;
+  const rowValues = { ...value, ...(watched ?? {}) };
+  const title = titleField && rowValues[titleField] ? String(rowValues[titleField]) : `第 ${index + 1} 项`;
+  return (
+    <div style={{ border: "1px solid var(--modu-border)", borderRadius: "var(--modu-radius, 6px)", padding: 12, marginBottom: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <Typography.Text strong>{title}</Typography.Text>
+        <Space size={4}>
+          {canMoveUp ? (
+            <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={disabled} onClick={onMoveUp} aria-label="上移" />
+          ) : null}
+          {canMoveDown ? (
+            <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={disabled} onClick={onMoveDown} aria-label="下移" />
+          ) : null}
+          <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={disabled} onClick={onRemove} aria-label="删除" />
+        </Space>
+      </div>
+      <AntForm
+        form={form}
+        initialValues={value}
+        disabled={disabled}
+        layout="vertical"
+        onValuesChange={(_changed, allValues) => {
+          appliedKey.current = JSON.stringify(allValues);
+          onChange(allValues);
+        }}
+      >
+        {fields.map((field) => {
+          const label = field.label ?? field.name;
+          const readonly = field.readonly === true;
+          const rules = rulesOf(field, field.required === true, label, readonly);
+          return (
+            <AntForm.Item
+              key={field.name}
+              name={field.name}
+              label={label}
+              rules={rules.length > 0 ? rules : undefined}
+              valuePropName={field.type === "switch" ? "checked" : "value"}
+            >
+              {field.type === "select" ? (
+                <Select
+                  style={{ width: "100%" }}
+                  placeholder={field.placeholder}
+                  allowClear
+                  disabled={readonly}
+                  options={
+                    field.options && field.options.length > 0
+                      ? field.options
+                      : field.dict
+                        ? systemStore.dictOptions(field.dict).map((item) => ({ label: item.label, value: item.value }))
+                        : []
+                  }
+                />
+              ) : field.type === "checkbox" ? (
+                <Checkbox.Group
+                  options={
+                    field.options && field.options.length > 0
+                      ? field.options
+                      : field.dict
+                        ? systemStore.dictOptions(field.dict).map((item) => ({ label: item.label, value: item.value }))
+                        : []
+                  }
+                  disabled={readonly}
+                />
+              ) : field.type === "radio" ? (
+                <Radio.Group
+                  options={
+                    field.options && field.options.length > 0
+                      ? field.options
+                      : field.dict
+                        ? systemStore.dictOptions(field.dict).map((item) => ({ label: item.label, value: item.value }))
+                        : []
+                  }
+                  disabled={readonly}
+                />
+              ) : (
+                <FieldControl field={field} disabled={readonly} formValues={rowValues} />
               )}
             </AntForm.Item>
           );
         })}
-        <Button type="primary" htmlType="submit">
-          {String(props.submitLabel ?? "提交")}
-        </Button>
       </AntForm>
+    </div>
+  );
+}
+
+export const SubFormList = defineMaterial({
+  ...subFormListContract,
+  impl: ({ props, emit }) => {
+    useSystem();
+    const itemFields = (props.itemFields as FormFieldSpec[]) ?? [];
+    const external = (props.value as Array<Record<string, unknown>>) ?? [];
+    const disabled = Boolean(props.disabled);
+    const maxItems = typeof props.maxItems === "number" ? props.maxItems : undefined;
+    const movable = props.movable !== false;
+    const [rows, setRows] = useState<Array<Record<string, unknown>>>(external);
+    const externalKey = JSON.stringify(external);
+    const appliedExternalKey = useRef(externalKey);
+    useEffect(() => {
+      if (appliedExternalKey.current === externalKey) return;
+      appliedExternalKey.current = externalKey;
+      setRows(external);
+    }, [externalKey]);
+    const commit = (next: Array<Record<string, unknown>>) => {
+      setRows(next);
+      appliedExternalKey.current = JSON.stringify(next);
+      emit("change", { value: next });
+    };
+    const add = () => {
+      if (disabled) return;
+      if (maxItems !== undefined && rows.length >= maxItems) return;
+      const defaults: Record<string, unknown> = {};
+      for (const field of itemFields) {
+        if (field.type === "switch") defaults[field.name] = false;
+        else if (field.type === "checkbox" || field.type === "tags") defaults[field.name] = [];
+        else if (field.type === "number" || field.type === "slider" || field.type === "rate") defaults[field.name] = undefined;
+      }
+      const next = [...rows, { ...defaults, ...(props.defaultItem as Record<string, unknown> | undefined ?? {}) }];
+      commit(next);
+    };
+    return (
+      <div style={{ width: "100%" }}>
+        {rows.length === 0 ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={String(props.emptyText ?? "暂无数据")} />
+        ) : (
+          rows.map((row, index) => (
+            <SubFormRow
+              key={index}
+              fields={itemFields}
+              value={row}
+              disabled={disabled}
+              index={index}
+              titleField={typeof props.titleField === "string" ? props.titleField : undefined}
+              canMoveUp={movable && index > 0}
+              canMoveDown={movable && index < rows.length - 1}
+              onMoveUp={() => {
+                if (index <= 0) return;
+                const next = [...rows];
+                const [moved] = next.splice(index, 1);
+                next.splice(index - 1, 0, moved);
+                commit(next);
+              }}
+              onMoveDown={() => {
+                if (index >= rows.length - 1) return;
+                const next = [...rows];
+                const [moved] = next.splice(index, 1);
+                next.splice(index + 1, 0, moved);
+                commit(next);
+              }}
+              onRemove={() => commit(rows.filter((_, itemIndex) => itemIndex !== index))}
+              onChange={(nextRow) => {
+                commit(rows.map((item, itemIndex) => (itemIndex === index ? nextRow : item)));
+              }}
+            />
+          ))
+        )}
+        <Button type="dashed" icon={<PlusOutlined />} disabled={disabled || (maxItems !== undefined && rows.length >= maxItems)} onClick={add} style={{ width: "100%" }}>
+          {String(props.addLabel ?? "新增一行")}
+        </Button>
+      </div>
     );
   },
 });

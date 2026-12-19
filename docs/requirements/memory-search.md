@@ -1,6 +1,6 @@
 # 记忆全文检索：pg_trgm + GIN（已实现）
 
-> 状态：✅ **已实现（2026-12-04）**。PGlite 与真 PG 双后端、同一迁移与 SQL；pg_trgm + GIN；扩展不可用降级顺序扫描。门禁：`verify:harness` 14 断言（含 5 条检索）、`verify:memory-pg` 9 断言（真 PG）、`verify:binary` 58 断言（二进制内嵌）。
+> 状态：✅ **已实现（2026-12-04，B4.1；B4.2 语义检索 2026-12-19）**。PGlite 与真 PG 双后端、同一迁移与 SQL；pg_trgm + GIN；B4.2 起 PGlite 0.6.3 + `@electric-sql/pglite-pgvector@0.1.3` 与 PG pgvector 同一侧表/查询；扩展不可用降级词法。门禁：`verify:harness` 15 断言、`verify:memory-pg` 15 断言（+`MODU_EMBED_TEST=1` 时 16）、`verify:binary` 覆盖内嵌扩展资产。
 > 上游：[harness.md](harness.md)（B4 记忆载体）· `rollout-plan` B1（rt 段）/ **B4.1**。不改表结构、不改 append-only 语义。
 
 ## 0. 一句话
@@ -101,7 +101,7 @@ node modu-server/src/cli.ts memory list --project . --query HH --json
 
 纪律不变：记忆只承载一句话约束；全量结论仍住 `docs/project.md` / `business.md`（§5.5 强制登记 + git review），`modu memory` 不做第二事实源。
 
-MCP 侧同样落到这张表：Pro 的 `context_read/write/list` 自 2026-12-04 起是 `modu memory` 的适配器（旧 `.modu/mcp/context/` 文件卡片只读兜底），检索口径与本文一致。
+MCP 侧同样落到这张表：Pro 的 `context_read/write/list` 自 2026-12-04 起是 `modu memory` 的适配器（旧 `.modu/mcp/context/` 文件卡片只读兜底），检索口径与本文一致。B4.2 起新增 `context_search`，以自然语言调用 `modu memory search --semantic`。
 
 ### 3.7 索引生效边界（PGlite 0.5.13 实测，2026-12-04）
 
@@ -130,7 +130,7 @@ GIN 索引退化为顺序扫描（ILIKE 结果仍正确）。库的 `lc_ctype` �
 
 ## 5. 门禁（已落地）
 
-`verify:harness` 14 断言（原 9 + 检索 5），2026-12-04 全绿：
+`verify:harness` 15 断言（原 9 + 检索 5 + B4.2 PGlite pgvector 1），全绿：
 
 1. `--query` 3 字中文子串命中（`probe.search`）；
 2. 2 字中文命中（顺序扫描回退，验证降级正确）；
@@ -148,7 +148,7 @@ GIN 索引退化为顺序扫描（ILIKE 结果仍正确）。库的 `lc_ctype` �
 |---|---|---|
 | 迁移 v12：pg_trgm + 表达式 GIN | `modu-server/src/rtSchema.ts` | PGlite/真 PG 均建出 `modu_memory_trgm_idx` |
 | PGlite 扩展桥（含二进制内嵌解包） | `modu-server/src/pgliteExt.ts` + `store.ts` / `logicService.ts` | `verify:binary` 原生启动通过 |
-| `--query` 检索 + 转义 + fail-closed | `modu-server/src/memoryCli.ts`、`cli.ts` | `verify:harness` 14/14 |
+| `--query` 检索 + 转义 + fail-closed | `modu-server/src/memoryCli.ts`、`cli.ts` | `verify:harness` 14/14（B4.2 后 15/15） |
 | 构建：复制改写 + 二进制内嵌 | `modu-server/build.mjs`、`build.binary.mjs` | `dist/pg_trgm.bin`；三平台二进制 |
 | 真 PG 开发环境 | `docker/pg-compose.yml`、`npm run dev:pg` | `verify:memory-pg` 9/9 |
 | 门禁 | `scripts/verify-harness.mjs`、`scripts/verify-memory-pg.mjs` | 上述三者 |
@@ -159,7 +159,7 @@ GIN 索引退化为顺序扫描（ILIKE 结果仍正确）。库的 `lc_ctype` �
 
 ## 7. 反目标（本方案明确不做）
 
-- 不做语义/向量检索、embedding、rerank；
+- B4.1 原范围不做语义/向量检索；B4.2（2026-12-19）起以**可选侧表 + 显式 `--semantic`/`memory search`** 接入 pgvector，默认词法路径不变；仍不做 rerank；
 - 不做相关性排序（`similarity()` / `word_similarity()`）；
 - 不引入中文分词器（zhparser/pg_jieba）或外部搜索引擎（ES/Meilisearch）；
 - 不改 append-only 与 `modu_memory` 表结构（纯表达式索引）；
@@ -172,3 +172,36 @@ GIN 索引退化为顺序扫描（ILIKE 结果仍正确）。库的 `lc_ctype` �
 | 1 | 索引表达式 | **合并单表达式索引** `(key || ' ' || value::text) gin_trgm_ops`（不拆 `key`、`value` 两列） |
 | 2 | 产物体积 | **接受 +15 KB**：`pg_trgm.tar.gz` 随 dist 分发，按 §3.4 复制 + 改写 |
 | 3 | 短词回退 | **接受顺序扫描**：2 字中文与含标点长模式不走索引，结果语义不变；量级不足时再议（触发条件见 §3.7） |
+
+
+## 9. 语义检索（B4.2，2026-12-19）
+
+目标：让 agent 用自然语言问记忆也能找回；不改变记忆主表、append-only、导出与审计口径。
+
+### 9.1 存储
+
+- 迁移 v15 建立派生侧表 `modu_rt.modu_memory_vec(memory_id, model, dim, content_hash, embedding vector, updated_at, primary key(memory_id, model))`；
+- `modu_memory` 主表**不加列**；向量由 `MODU_EMBED_URL`（默认本机 Ollama `http://127.0.0.1:11434`）/ `MODU_EMBED_MODEL`（默认 `qwen3-embedding:0.6b`）生成；
+- 后端：PG 用 pgvector；PGlite 0.6.3 + `@electric-sql/pglite-pgvector@0.1.3`（扩展注册在 `pgliteExt.ts`，`vector.tar.gz` 随 dist/二进制内嵌）；pgvector 不可用（旧 PGlite / 未安装扩展的 PG）时迁移只 notice 跳过，`--semantic` 降级词法并返回 `degraded:true`；不改默认 `list --query` 行为；
+- **PGlite 升级注意**：0.6.3 内嵌 PostgreSQL 19，旧 0.5.x 写下的 PG18 `.modu/.data` 目录不能直接打开；启动时会给出明确迁移提示。先用 `pglite-migrate`（旧引擎 0.5.x + 新引擎 0.6.3，目标先建 `pg_trgm`/`vector` 扩展后 `reconstructSchema`）逻辑迁移，再替换目录；本地已有 PGlite 数据目录已迁移并保留 `*.pg18-bak-*` 备份。
+- 写入主表不等待 embedding：`memory search --semantic` 懒补齐/刷新当前模型向量，或显式 `modu memory reindex --project <目录>`；`content_hash` 用于识别文本变化；换模型按 `model` 隔离，不混算。
+
+### 9.2 检索
+
+```bash
+modu memory search --project <目录> --query "<自然语言问题>" [--limit <n>] [--min-score <0..1>] [--json]
+# 等价：modu memory list --query ... --semantic
+modu memory reindex --project <目录> [--json]
+```
+
+1. **精确钉死**：ILKE 子串命中的历史 `pg_trgm` 路径优先，`via:"exact"`；
+2. **语义补 tail**：其余候选按 `1 - (embedding <=> query_vector)` 排序，`via:"semantic"` 带 `score`，低于 `minScore`（默认 0.35，可用 `--min-score` / `MODU_EMBED_MIN_SCORE` 校准）丢弃；
+3. 仍按 `project_id` / `scope` / `key` 过滤；查询失败、模型缺失、超时均返回词法结果并标 `mode:"lexical", degraded:true, reason`；
+4. 当前规模用精确余弦扫描；HNSW 等 ANN 索引到记忆量 2–3k 以上再按模型维度另立迁移（不做在 v15 里，避免绑死模型维度）。
+
+### 9.3 门禁与边界
+
+- `verify:memory-pg` 现为 15 断言（新增语义降级与 v15 侧表断言）；设 `MODU_EMBED_TEST=1` 且本机 Ollama 可用时再跑 1 条 live 语义召回（共 16 断言）；
+- 记忆实验（15 条真实 mesa 记忆）实测：`pg_trgm ILIKE` 精确 6/6、改写 0/8；向量改写 8/8（见 `dsh-plugins/docs/RAG-CAPABILITY-EVAL.md` 与 DECISION）；
+- 语义腿会误召「同域无答案」问题，不把 `minScore` 当作弃答判定；grounded answer 仍需 `memory_answer` / 人工判断；
+- 禁止把向量写回主表或 `modu memory export` JSONL（派生物可重建）。

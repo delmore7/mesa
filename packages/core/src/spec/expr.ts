@@ -37,6 +37,8 @@ const EXPR_OPERATORS: Record<string, readonly string[]> = {
   $cond: ["$then", "$else"],
   $computed: [],
   $expr: ["env"],
+  /** 读表单当前字段值（v2.12）：仅在表单内求值；表单外渲染期保留表达式对象交由表单内解析 */
+  $form: [],
 };
 
 export interface EvalContext {
@@ -48,6 +50,8 @@ export interface EvalContext {
   row?: unknown;
   /** 页面文案词典（PageSpec.labels）；$t 用 */
   labels?: Record<string, string>;
+  /** 当前表单字段值（DataForm/SubFormList 内求值 relation.filter 时注入） */
+  form?: Record<string, unknown>;
   /** 项目表达式函数集（functions.json）；$expr 可调用其中函数 */
   functions?: MbelFunctions | null;
 }
@@ -196,6 +200,13 @@ export function resolveValue(value: unknown, ctx: EvalContext): unknown {
     if (!ctx.event) return undefined;
     if (key === "" || key === ".") return ctx.event;
     return ctx.event[key];
+  }
+  if ("$form" in expr) {
+    // 表单外的渲染期求值拿不到表单当前值：保留表达式对象，交给表单内按当前值解析
+    if (!ctx.form) return { ...expr };
+    const key = String(expr.$form);
+    if (key === "" || key === ".") return ctx.form;
+    return readPath(ctx.form, key.startsWith("/") ? key : `/${key}`);
   }
   if ("$row" in expr) {
     return ctx.row;
@@ -654,4 +665,67 @@ registerComputed("attachmentUrl", (args) => {
     ? `/api/app/${encodeURIComponent(appId)}/attachments/${encodeURIComponent(id)}`
     : `/api/attachments/${encodeURIComponent(id)}`;
   return `${base}${path}`;
+});
+
+/**
+ * 声明式派生 selector（v2.12）：`{ "$computed": "select", "args": { rows, where, sort, groupBy, fields, limit } }`。
+ * 纯客户端、无请求；依赖的 state 变化后由 runtime 重新求值（derived 状态也走这里）。
+ * where 支持 `{ field, op, value }[]`（eq/neq/in/contains/startsWith/gt/gte/lt/lte/isNull）或 `{ field: value }` 等值映射。
+ */
+function compareSelector(a: unknown, b: unknown): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a ?? "").localeCompare(String(b ?? ""), "zh-CN");
+}
+
+function matchesSelector(row: Record<string, unknown>, condition: { field: string; op?: string; value?: unknown }): boolean {
+  const actual = row[condition.field];
+  switch (condition.op ?? "eq") {
+    case "neq": return actual !== condition.value;
+    case "in": return Array.isArray(condition.value) && condition.value.some((item) => item === actual);
+    case "contains": return String(actual ?? "").includes(String(condition.value ?? ""));
+    case "startsWith": return String(actual ?? "").startsWith(String(condition.value ?? ""));
+    case "gt": return compareSelector(actual, condition.value) > 0;
+    case "gte": return compareSelector(actual, condition.value) >= 0;
+    case "lt": return compareSelector(actual, condition.value) < 0;
+    case "lte": return compareSelector(actual, condition.value) <= 0;
+    case "isNull": return actual === null || actual === undefined || actual === "";
+    default: return actual === condition.value;
+  }
+}
+
+registerComputed("select", (args) => {
+  const source = Array.isArray(args.rows) ? (args.rows as Array<Record<string, unknown>>) : [];
+  let rows = [...source];
+  if (Array.isArray(args.where)) {
+    const conditions = args.where as Array<{ field: string; op?: string; value?: unknown }>;
+    rows = rows.filter((row) => conditions.every((condition) => condition && typeof condition.field === "string" && matchesSelector(row, condition)));
+  } else if (isPlainObject(args.where)) {
+    const entries = Object.entries(args.where);
+    rows = rows.filter((row) => entries.every(([field, value]) => row[field] === value));
+  }
+  if (Array.isArray(args.sort)) {
+    const specs = args.sort as Array<{ field: string; order?: "asc" | "desc" }>;
+    rows.sort((a, b) => {
+      for (const spec of specs) {
+        if (!spec || typeof spec.field !== "string") continue;
+        const order = compareSelector(a[spec.field], b[spec.field]);
+        if (order !== 0) return spec.order === "desc" ? -order : order;
+      }
+      return 0;
+    });
+  }
+  if (Array.isArray(args.fields)) {
+    const fields = (args.fields as unknown[]).map(String);
+    rows = rows.map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])));
+  }
+  if (typeof args.limit === "number" && args.limit >= 0) rows = rows.slice(0, args.limit);
+  if (typeof args.groupBy === "string" && args.groupBy !== "") {
+    const groups: Record<string, Array<Record<string, unknown>>> = {};
+    for (const row of rows) {
+      const key = String(row[args.groupBy] ?? "");
+      (groups[key] ??= []).push(row);
+    }
+    return groups;
+  }
+  return rows;
 });

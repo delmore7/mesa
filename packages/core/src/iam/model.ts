@@ -443,9 +443,65 @@ export function effectivePermissions(
   return result;
 }
 
-/** 是否拥有某权限码（不考虑数据范围） */
+/**
+ * 权限码通配匹配：`*`（任意段）与前缀通配（如 `modu.page.*`、`modu.page.person-*`）。
+ *
+ * 与后端 casbin 的 keyMatch2 同口径：服务端把通配码转写成等价正则后再匹配，
+ * 这里用同一套 glob 语义，保证菜单/按钮的前置判定与后端 403 同源。
+ */
+export function matchPermissionCode(pattern: string, code: string): boolean {
+  if (pattern === code || pattern === "*") return true;
+  if (!pattern.includes("*")) return false;
+  const escaped = pattern
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  try {
+    return new RegExp(`^${escaped}$`).test(code);
+  } catch {
+    return false;
+  }
+}
+
+export type EffectivePermission = {
+  scope: DataScope;
+  orgIds?: string[];
+  scopeField?: string;
+  scopeRelation?: IamRolePermission["scopeRelation"];
+};
+
+/** 某权限码的最宽授权（支持通配授权；无授权 = undefined） */
+export function effectivePermissionFor(state: IamState, userId: string, code: string): EffectivePermission | undefined {
+  const roleIds = new Set(rolesOf(state, userId));
+  let result: EffectivePermission | undefined;
+  for (const grant of state.rolePermissions) {
+    if (!roleIds.has(grant.roleId)) continue;
+    if (!matchPermissionCode(grant.permissionCode, code)) continue;
+    if (!result || SCOPE_RANK[grant.dataScope] > SCOPE_RANK[result.scope]) {
+      result = {
+        scope: grant.dataScope,
+        orgIds: grant.scopeOrgIds,
+        scopeField: grant.scopeField,
+        scopeRelation: grant.scopeRelation,
+      };
+    }
+  }
+  return result;
+}
+
+/** 用户当前生效的权限码（含通配授权本身，供前端权限快照/按钮提示用） */
+export function permissionCodesOf(state: IamState, userId: string): string[] {
+  const roleIds = new Set(rolesOf(state, userId));
+  const codes = new Set<string>();
+  for (const grant of state.rolePermissions) {
+    if (roleIds.has(grant.roleId)) codes.add(grant.permissionCode);
+  }
+  return [...codes].sort();
+}
+
+/** 是否拥有某权限码（不考虑数据范围；支持通配授权） */
 export function hasPermission(state: IamState, userId: string, code: string): boolean {
-  return effectivePermissions(state, userId).has(code);
+  return effectivePermissionFor(state, userId, code) !== undefined;
 }
 
 /** 是否超管（任一角色带 super_admin code 且拥有 STUDIO_PERMISSION） */

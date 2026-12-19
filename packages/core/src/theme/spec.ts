@@ -14,6 +14,7 @@ import {
   THEME_LAYOUTS,
   THEME_PRESETS,
   THEME_RADII,
+  THEME_SHADOWS,
   THEME_TYPOGRAPHIES,
   type ThemeColors,
   type ThemeSpec,
@@ -43,6 +44,7 @@ const SPEC_KEYS = new Set([
   "surfaces",
   "radius",
   "density",
+  "shadow",
   "typography",
   "layout",
   "brand",
@@ -144,6 +146,12 @@ export function parseThemeSpec(raw: unknown): ThemeSpec | undefined {
     density = rec.density as ThemeSpec["density"];
   }
 
+  let shadow: ThemeSpec["shadow"];
+  if (rec.shadow !== undefined) {
+    if (typeof rec.shadow !== "string" || !(THEME_SHADOWS as readonly string[]).includes(rec.shadow)) return undefined;
+    shadow = rec.shadow as ThemeSpec["shadow"];
+  }
+
   let typography: ThemeSpec["typography"];
   if (rec.typography !== undefined) {
     if (typeof rec.typography !== "string" || !(THEME_TYPOGRAPHIES as readonly string[]).includes(rec.typography)) {
@@ -214,6 +222,7 @@ export function parseThemeSpec(raw: unknown): ThemeSpec | undefined {
     ...(surfaces ? { surfaces } : {}),
     ...(radius !== undefined ? { radius } : {}),
     ...(density ? { density } : {}),
+    ...(shadow ? { shadow } : {}),
     ...(typography ? { typography } : {}),
     ...(layout ? { layout } : {}),
     ...(brand ? { brand } : {}),

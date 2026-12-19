@@ -1,4 +1,4 @@
-# modu 开发用真 PG（B4.1 记忆检索 / DSN 双后端验收）
+# modu 开发用真 PG（B4.1 记忆检索 / B4.2 pgvector 语义检索 / DSN 双后端验收）
 #
 #   npm run dev:pg          # 起（等 healthcheck 通过）
 #   npm run dev:pg:down     # 停（保留数据卷）
@@ -16,7 +16,7 @@ name: modu-dev-pg
 
 services:
   pg:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: modu
       POSTGRES_PASSWORD: modu

@@ -68,6 +68,7 @@ async function startStub() {
         auth: String(req.headers.authorization ?? ""),
         sha: String(req.headers["x-amz-content-sha256"] ?? ""),
         host: String(req.headers.host ?? ""),
+        range: String(req.headers.range ?? ""),
         bytes: body.length,
         payloadSha: createHash("sha256").update(body).digest("hex"),
       });
@@ -87,6 +88,24 @@ async function startStub() {
         if (!hit) {
           res.statusCode = 404;
           res.end();
+          return;
+        }
+        const range = req.headers.range;
+        if (range) {
+          const match = /^bytes=(\d+)-(\d*)$/.exec(String(range));
+          const start = match ? Number(match[1]) : -1;
+          const end = match && match[2] !== "" ? Math.min(Number(match[2]), hit.length - 1) : hit.length - 1;
+          if (start < 0 || start >= hit.length || end < start) {
+            res.statusCode = 416;
+            res.setHeader("content-range", `bytes */${hit.length}`);
+            res.end();
+            return;
+          }
+          const slice = hit.subarray(start, end + 1);
+          res.statusCode = 206;
+          res.setHeader("content-range", `bytes ${start}-${end}/${hit.length}`);
+          res.setHeader("content-length", String(slice.length));
+          res.end(slice);
           return;
         }
         res.statusCode = 200;
@@ -216,6 +235,19 @@ try {
 
   console.log("\nD. 读取：新前缀命中");
   check("GET 命中返回字节一致", (await store.get("2026/11/att-1-a.txt"))?.toString() === "hello");
+
+  console.log("\nD2. 预览 Range：只取需要的字节，签名包含 range");
+  const rangeRead = await store.read("2026/11/att-1-a.txt", { start: 1, end: 3 });
+  const rangeChunks = [];
+  for await (const chunk of rangeRead?.body ?? []) rangeChunks.push(chunk);
+  const rangeGet = stub.requests.filter((r) => r.method === "GET").at(-1);
+  check("read Range 返回 206 + 精确切片 + content-range",
+    rangeRead?.status === 206 && Buffer.concat(rangeChunks).toString() === "ell" && rangeRead.contentRange === "bytes 1-3/5",
+    { status: rangeRead?.status, body: Buffer.concat(rangeChunks).toString(), contentRange: rangeRead?.contentRange });
+  check("Range 请求头发出且参与 SigV4 签名",
+    rangeGet?.range === "bytes=1-3" && String(rangeGet?.auth).includes("range") && String(rangeGet?.auth).split("SignedHeaders=")[1]?.split(",")[0]?.includes("range"),
+    rangeGet && { range: rangeGet.range, auth: rangeGet.auth });
+  check("read 不存在对象 → undefined", (await store.read("2026/11/att-none.txt")) === undefined);
 
   console.log("\nE. 老对象：自动补 projectId 之前的那一层要能读回来");
   // 模拟升级前上传的对象：只在旧前缀（无项目段）下

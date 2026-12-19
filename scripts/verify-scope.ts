@@ -191,7 +191,7 @@ writeFileSync(
         version: 1,
         users: [
           { id: "admin", username: "admin", nickname: "超管", status: "active", createdAt: 0, updatedAt: 0 },
-          { id: "op-1", username: "op1", nickname: "运行工", status: "active", createdAt: 0, updatedAt: 0 },
+          { id: "op-1", username: "op1", nickname: "运行工", orgId: "o-a", status: "active", createdAt: 0, updatedAt: 0 },
         ],
         roles: [
           { id: "r-super", code: "super_admin", name: "超管", isBuiltin: true, isProtected: true },

@@ -292,8 +292,21 @@ function SpecRendererCore({ spec, onRuntime, footer, onSelectElement, selectedId
     mountedRef.current = new Set();
   }, [compiled.id]);
   useEffect(() => {
+    const mountCtx = { get: (path: string) => readPath(state, path), functions: mbelFunctions };
+    const activeOf = (element: (typeof compiled.elements)[string]): boolean => {
+      try {
+        if (element.when !== undefined && !truthy(resolveValue(element.when, mountCtx))) return false;
+        if (element.visible && !element.visible.every((item) => truthy(resolveValue(item, mountCtx)))) return false;
+        return true;
+      } catch {
+        return false;
+      }
+    };
     for (const [elementId, element] of Object.entries(compiled.elements)) {
       if (!element.mount) continue;
+      // 懒加载（v2.12）：mount 只在该元素条件成立（when/visible）时执行一次——
+      // Tabs/抽屉内的内容未展开前不发请求；状态翻转后生效，不重复执行。
+      if (!activeOf(element)) continue;
       const key = `${compiled.id}::${elementId}`;
       if (mountedRef.current.has(key)) continue;
       mountedRef.current.add(key);
@@ -305,9 +318,9 @@ function SpecRendererCore({ spec, onRuntime, footer, onSelectElement, selectedId
       });
       else run();
     }
-  }, [runtime, compiled, hasExpr]);
+  }, [runtime, compiled, hasExpr, state]);
 
-  const renderElement = (id: string): ReactNode => {
+  const renderElement = (id: string, extraCtx?: Record<string, unknown>): ReactNode => {
     const element = compiled.elements[id];
     if (!element) {
       return (
@@ -320,7 +333,7 @@ function SpecRendererCore({ spec, onRuntime, footer, onSelectElement, selectedId
       );
     }
 
-    const ctx = { get: (path: string) => readPath(state, path), functions: mbelFunctions };
+    const ctx = { get: (path: string) => readPath(state, path), functions: mbelFunctions, ...(extraCtx ?? {}) };
     // 表达式求值（when/visible/props）三态：正常 / 内核未就绪（loading）/ 求值错误（可读错误块）。
     // 错误必须让人看见——曾经的「未知算子静默恒真」正是缺了这一层（business-logic.md §3.2.0）。
     let hidden = false;
@@ -385,12 +398,16 @@ function SpecRendererCore({ spec, onRuntime, footer, onSelectElement, selectedId
       <Impl
         key={id}
         props={props}
-        children={(element.children ?? []).map(renderElement)}
+        children={(element.children ?? []).map((childId) => renderElement(childId))}
         slots={Object.fromEntries(
-          Object.entries(element.slots ?? {}).map(([name, ids]) => [name, ids.map(renderElement)]),
+          Object.entries(element.slots ?? {}).map(([name, ids]) => [name, ids.map((childId) => renderElement(childId))]),
         )}
         emit={(event, payload) => {
           void runtime.run(element.events?.[event], payload);
+        }}
+        renderSlot={(name, extra) => {
+          const slotIds = element.slots?.[name] ?? [];
+          return slotIds.map((slotId) => renderElement(slotId, extra));
         }}
         broadcast={(name, value) => {
           // 信号：写进 /__signals/<name>，其他组件通过 $signal 读（v2 组件通信）

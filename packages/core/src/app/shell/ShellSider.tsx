@@ -41,6 +41,7 @@ function toAntdItems(items: MenuItems): NonNullable<MenuProps["items"]> {
     icon: iconOfOrFallback(item.icon),
     label: item.label,
     type: item.type,
+    disabled: item.disabled,
     children: item.children ? (toAntdItems(item.children) as never) : undefined,
   })) as NonNullable<MenuProps["items"]>;
 }

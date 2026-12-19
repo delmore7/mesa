@@ -29,6 +29,11 @@ export interface MaterialProps {
   /** 抛出事件（事件名需在契约里声明） */
   emit: (event: string, payload?: Record<string, unknown>) => void;
   /**
+   * 按名字渲染一个具名插槽（v2.12，数据表格列插槽用）：extraCtx 会并入该插槽元素的求值环境
+   * （如 `{ row }` 让插槽内 `{ "$row": true }` 读到当前行）。
+   */
+  renderSlot?: (name: string, extraCtx?: Record<string, unknown>) => ReactNode;
+  /**
    * 广播命名信号（v2：组件间通信）。
    *
    * 数据组件选中/改变时调用它，值会写进 `/__signals/<name>`，
@@ -70,6 +75,8 @@ export interface ContractMeta {
   slots?: SlotContract[];
   /** 白名单：该物料内部允许使用 refine hooks 取数（如通用 CRUD 物料） */
   refineBacked?: boolean;
+  /** 允许元素 slots 出现任意名字（如 DataTable 的列级插槽） */
+  dynamicSlots?: boolean;
 }
 
 export interface ComponentContract extends ContractMeta {
@@ -158,6 +165,10 @@ export const ACTION_KINDS = new Set<ActionSpec["kind"]>([
   "state.set",
   "state.merge",
   "state.reset",
+  "state.push",
+  "state.updateAt",
+  "state.removeAt",
+  "state.move",
   "resource.list",
   "resource.get",
   "navigate",
@@ -317,6 +328,23 @@ function checkActions(
       && isReservedDrillPath(loose.path)) {
       result.errors.push(`${at}: state.reset 不能写 ${loose.path}（/__drills/** 是运行时派生的只读下钻状态）`);
     }
+    if (["state.push", "state.updateAt", "state.removeAt", "state.move"].includes(kind)) {
+      if (typeof loose.path !== "string" || loose.path === "") {
+        result.errors.push(`${at}: ${kind} 缺少 path`);
+      } else if (isReservedDrillPath(loose.path)) {
+        result.errors.push(`${at}: ${kind} 不能写 ${loose.path}（/__drills/** 是运行时派生的只读下钻状态）`);
+      }
+      const extra = action as unknown as { index?: unknown; from?: unknown; to?: unknown; value?: unknown };
+      if ((kind === "state.push" || kind === "state.updateAt") && extra.value === undefined) {
+        result.errors.push(`${at}: ${kind} 缺少 value`);
+      }
+      if ((kind === "state.updateAt" || kind === "state.removeAt") && extra.index === undefined) {
+        result.errors.push(`${at}: ${kind} 缺少 index`);
+      }
+      if (kind === "state.move" && (extra.from === undefined || extra.to === undefined)) {
+        result.errors.push(`${at}: state.move 缺少 from / to`);
+      }
+    }
     if (kind === "drill.enter" || kind === "drill.back" || kind === "drill.to") {
       if (typeof loose.context !== "string" || loose.context === "") {
         result.errors.push(`${at}: ${kind} 缺少 context（PageSpec.drills 的 key）`);
@@ -436,6 +464,18 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
   warnings.push(...drillResult.warnings);
   const drillContexts = new Set(Object.keys(spec.drills ?? {}));
 
+  if (spec.derived !== undefined) {
+    if (!spec.derived || typeof spec.derived !== "object" || Array.isArray(spec.derived)) {
+      errors.push("derived 必须是 路径 → 表达式 的对象");
+    } else {
+      for (const [path, expr] of Object.entries(spec.derived)) {
+        if (!path.startsWith("/")) errors.push(`derived["${path}"]: 路径必须以 / 开头`);
+        if (isReservedDrillPath(path)) errors.push(`derived["${path}"]: 不能写 /__drills/**（运行时派生的只读下钻状态）`);
+        exprKeyErrors(expr, `derived["${path}"]`, errors);
+      }
+    }
+  }
+
   /*
    * 可达性：从 root 沿 children / slots 走一遍，登记真正会被渲染的元素。
    *
@@ -517,7 +557,7 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
     }
 
     for (const [slotName, slotIds] of Object.entries(element.slots ?? {})) {
-      if (!contract.slots?.some((slot) => slot.name === slotName)) {
+      if (!contract.dynamicSlots && !contract.slots?.some((slot) => slot.name === slotName)) {
         errors.push(`${at}.slots.${slotName}: 物料 ${element.type} 未声明该插槽`);
       }
       for (const childId of slotIds) {
@@ -594,6 +634,7 @@ export function validateSpec(spec: PageSpecV2): SpecValidation {
   const declared = new Set(Object.keys(spec.state ?? {}));
   const refs = { paths: new Set<string>(), computed: new Set<string>() };
   collectExprRefs(spec.elements, refs);
+  if (spec.derived) collectExprRefs(spec.derived, refs);
   for (const path of refs.paths) {
     if (path.startsWith(DRILL_STATE_PREFIX)) {
       const context = path.slice(DRILL_STATE_PREFIX.length).split("/")[0] ?? "";

@@ -160,7 +160,7 @@ actor → authorizer.permission(metric.permission, actor)   // 403 无权限（�
 ## 4. 执行器与端点
 
 - 装配：CommandService 持有 metrics/charts（`.modu/` 装载，与 approvals/schedules 同模式）。
-  修改走单一写者：`modu metric apply` / `modu chart apply`（校验→备份→原子写；chart 与当前指标对账），
+  修改走单一写者：`modu metric apply` / `modu chart apply`（📋 规划中；校验→备份→原子写；chart 与当前指标对账），
   或 ChangeSet kind `metric`/`chart` 经 `modu change apply`；`modu validate --kind metric|chart` 可先 dry-run。
 - 端点（只读）：
   - `GET /api/analytics/metrics` → 可见指标清单（id/title/dimensions/chart 引用计数）；

@@ -2,24 +2,48 @@
  * 动作物料：把"用户点击"变成 spec 里的动作（事件钩子）。
  */
 import { useEffect, useState } from "react";
-import { Button as AntButton, DatePicker, Input as AntInput, InputNumber, Select as AntSelect, Space } from "./ui.ts";
+import { Button as AntButton, DatePicker, Input as AntInput, InputNumber, Select as AntSelect, Space, Tooltip } from "./ui.ts";
+import { iamStore, useIam } from "../../iam/store.ts";
 import { buttonContract, buttonsContract, inputContract, selectContract } from "../contracts/action.ts";
 import { defineMaterial } from "../catalog.ts";
 
 export const Button = defineMaterial({
     ...buttonContract,
-  impl: ({ props, emit }) => (
-    <AntButton
-      type={props.type as "primary"}
-      danger={Boolean(props.danger)}
-      disabled={Boolean(props.disabled)}
-      block={Boolean(props.block)}
-      size={props.size as "middle"}
-      onClick={() => emit("press", {})}
-    >
-      {String(props.label)}
-    </AntButton>
-  ),
+  impl: ({ props, emit }) => {
+    // 订阅 IAM 快照：登录/授权变化后按钮立即重算可用性（与后端 403 同源）
+    useIam();
+    const required = Array.isArray(props.requires)
+      ? props.requires.map(String)
+      : typeof props.requires === "string" && props.requires !== ""
+        ? [props.requires]
+        : [];
+    const denied = required.length > 0 && required.some((code) => !iamStore.can(code));
+    if (denied && props.hideWhenDenied) return null;
+    const disabled = denied || Boolean(props.disabled);
+    const reason = denied
+      ? `无权限：${required.filter((code) => !iamStore.can(code)).join("、")}`
+      : props.disabled
+        ? (props.disabledReason as string | undefined)
+        : undefined;
+    const button = (
+      <AntButton
+        type={props.type as "primary"}
+        danger={Boolean(props.danger)}
+        disabled={disabled}
+        block={Boolean(props.block)}
+        size={props.size as "middle"}
+        onClick={() => emit("press", {})}
+      >
+        {String(props.label)}
+      </AntButton>
+    );
+    if (!reason) return button;
+    return (
+      <Tooltip title={reason}>
+        <span style={{ display: "inline-block", cursor: disabled ? "not-allowed" : undefined }}>{button}</span>
+      </Tooltip>
+    );
+  },
 });
 
 export const Buttons = defineMaterial({

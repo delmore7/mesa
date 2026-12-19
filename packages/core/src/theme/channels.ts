@@ -65,6 +65,9 @@ export function cssVariablesOf(tokens: ThemeTokens): Record<string, string> {
     "--modu-sider-width": `${tokens.layout.siderWidth}px`,
     "--modu-header-height": `${tokens.layout.headerHeight}px`,
     "--modu-content-padding": `${tokens.layout.contentPadding}px`,
+    "--modu-shadow": tokens.shadow === "sm" ? "0 1px 2px rgba(0, 0, 0, 0.06)" : tokens.shadow === "md" ? "0 2px 8px rgba(0, 0, 0, 0.08)" : "none",
+    "--modu-font-size-sm": `${Math.max(10, tokens.typography.baseSize - 2)}px`,
+    "--modu-font-size-lg": `${tokens.typography.baseSize + 4}px`,
   };
 }
 

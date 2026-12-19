@@ -159,3 +159,41 @@ modu attachments migrate --project . --to s3 [--dry-run] [--json]   # 📋 规�
    在凭据错/不可达时为 `false` 并带 `error`（`npm run verify:attach-s3` 用桩覆盖三态）。
 4. `modu attachments migrate --dry-run`（📋 规划中）列出将迁移行数；真跑后 `storage` 全部为 `s3`，旧文件可按需清理。
 5. 大文件（>10MB）仍被 `MODU_ATTACHMENT_MAX_MB` 拒绝。
+
+## 10. 在线预览（✅ 2026-12-19 落地：只读内容预览，无重型转换服务）
+
+目标：PDF / 光栅图片 / Markdown / 纯文本 / DOCX / XLSX 在附件管理页直接查看；**只承诺内容可读，不承诺 Office 版式 1:1**。
+旧版 `.doc` / `.xls`、PPT、SVG/HTML/XML 和未知二进制一律回退下载；高保真/旧格式转换是后续可选的独立服务，不进入主进程。
+
+### 10.1 访问链
+
+1. `POST /api/attachments/:id/preview`（多应用：`/api/app/:appId/attachments/:id/preview`）
+   复用下载同一条读权限判定（`modu.attachment.read`，匿名档位 `auth:"none"` 才放行），
+   按读取对象前缀的魔数 + 扩展名嗅探类型，签发 256-bit 随机票据（默认 TTL 300s，进程内 Map、重启即失效）。
+   拒绝/不支持也会审计 `attachment.preview`。
+2. `GET /api/preview/content`（多应用：`/api/app/:appId/preview/content`）
+   票据放在 `x-modu-preview-ticket` 请求头，**不进 URL / 日志**；支持单段 `Range`，206/416 语义完整。
+   每次请求用票据绑定的 actor 复核读权限（撤权在 TTL 内生效），并校验项目归属（票据不跨应用）。
+3. S3/local 驱动都走流式读取（S3 发送签过名的 `Range`），PDF 由 pdf.js 以 `disableStream` + Range 按页取块，
+   不再把整个对象读进内存。对象存储桶保持私有，浏览器不持 MinIO 凭据，不做长期预签名直链。
+
+### 10.2 渲染与隔离
+
+| 类型 | 渲染 | 边界 |
+|---|---|---|
+| PDF | `pdfjs-dist`（固定用已修复 advisory 的 6.x）+ worker + Canvas | 不执行 PDF 内嵌脚本；关闭 XFA；不渲染可交互注释 DOM |
+| 图片 | 仅按魔数识别 png/jpeg/gif/webp/bmp | SVG 永不进入预览 |
+| Markdown | `markdown-it`（`html:false`）+ `DOMPurify` 白名单清洗 | 无脚本 `sandbox=""` iframe + CSP；外链图片/字体被 CSP 拦截 |
+| 纯文本 | UTF-8 解码 + HTML 转义后放入 `<pre>` | 超过 `MODU_PREVIEW_TEXT_MAX_KB`（默认 512）截断并提示下载 |
+| DOCX | `docx-preview` 渲染，输出只写进 `sandbox="allow-same-origin"`（不含 allow-scripts）的 iframe | 文档内事件/脚本不能执行；CSP `default-src 'none'` 阻止外部图片/字体；解析前查 ZIP 中央目录 |
+| XLSX | `read-excel-file` 在独立 Web Worker 解析，主线程只拿字符串表格 | 只展示缓存值，不算公式；最多 10 个工作表 / 每表 500 行 × 50 列 / 总计 6 万格；单元格截 2000 字符；ZIP 预检 |
+
+新增环境变量（都有安全默认值）：`MODU_PREVIEW_TICKET_TTL_S`（30–3600，默认 300）、`MODU_PREVIEW_TEXT_MAX_KB`（16–4096，默认 512）。
+
+### 10.3 门禁
+
+- `npm run verify:attach-preview`：类型嗅探、Range、票据签发/跨项目/撤权/过期、拒绝兜底、local/S3 Range 流式读取。
+- `npm run verify:attach-preview-browser`（先构建 workbench）：真实 `serve` + Chromium 跑通 PDF Markdown 图片 文本 DOCX XLSX 与 415 回退，
+  并断言 PDF 请求带 Range、票据不在 URL、Markdown 脚本未执行/外链图片被 CSP 拦截、DOCX iframe 无 allow-scripts。
+
+**明确不做**：OnlyOffice/Collabora、主进程内 LibreOffice、浏览器直连 MinIO、文档内远程资源拉取、在线编辑。

@@ -197,9 +197,9 @@ export function Login(): ReactElement {
                       justifyContent: "space-between",
                       gap: 8,
                       padding: "7px 9px",
-                      border: "1px solid #f0f0f0",
+                      border: "1px solid var(--modu-border)",
                       borderRadius: 6,
-                      background: account.username === demoHints.defaultUsername ? "#f6ffed" : "#fafafa",
+                      background: account.username === demoHints.defaultUsername ? "var(--modu-bg-layout)" : "transparent",
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
@@ -220,7 +220,7 @@ export function Login(): ReactElement {
                         ) : null}
                       </div>
                       {account.note ? (
-                        <div style={{ fontSize: 11, color: "#8c8c8c", lineHeight: 1.55, marginTop: 2 }}>{account.note}</div>
+                        <div style={{ fontSize: 11, color: "var(--modu-text-tertiary)", lineHeight: 1.55, marginTop: 2 }}>{account.note}</div>
                       ) : null}
                     </div>
                     <Button size="small" onClick={() => fillDemoAccount(account)} style={{ flex: "none" }}>

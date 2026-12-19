@@ -47,18 +47,30 @@ export const columnStyleSchema = z.object({
   subField: z.string().optional(),
   /** 空值占位文案（如「长期」）；不写则沿用「—」 */
   emptyText: z.string().optional(),
-});
+  /** 自定义单元格插槽名（v2.12）：对应元素 slots 里的同名插槽，插槽内可用 { "$row": true } 读当前行 */
+  slot: z.string().optional(),
+  /** 悬浮提示取同一行该字段的值 */
+  tooltipField: z.string().optional(),
+  /** 悬浮提示固定文案 */
+  tooltip: z.string().optional(),
+  /** 固定列（v2.13）：left/right 横向滚动时贴边固定（表头与数据单元格同步 sticky） */
+  fixed: z.enum(["left", "right"]).optional(),
+  /** 超长文本省略（配合列宽；fixed 列建议开启） */
+  ellipsis: z.boolean().optional(),
+}).strict();
 
 export const dataTableContract = defineContract({
   name: "DataTable",
   title: "数据表格",
   category: "data",
+  dynamicSlots: true,
   description:
     "展示一组记录。rows 通常来自 $state（由 resource.list 写入）。传 resource 可复用元数据做类型化渲染与中文表头。点行抛 rowClick；rowActions 声明行操作按钮（v2.4），点击抛 rowAction。total 绑定 resource.list 的 totalInto（v2.11 G3）：总数大于已显示行数时表格底部出现「按当前页」字样——截断结果不允许当全量呈现。",
   events: [
-    { name: "rowClick", description: "点击某一行", payload: "row: 该行完整数据" },
-    { name: "rowAction", description: "点击某个行操作按钮", payload: "row: 该行完整数据, key: 行操作标识" },
+    { name: "rowClick", description: "点击某一行", payload: "row: 该行完整数据, rowIndex: 行下标（0 起）" },
+    { name: "rowAction", description: "点击某个行操作按钮", payload: "row: 该行完整数据, key: 行操作标识, rowIndex: 行下标（0 起）" },
     { name: "selectionChange", description: "勾选行变化（selectable=true 时）", payload: "keys: 选中行 key 数组, rows: 选中行数据" },
+    { name: "sortChange", description: "表头排序变化（v2.13）：可写回状态并联动 resource.list.sort / pref.save", payload: "sort: 当前主排序 {field,order} 或 null, sorters: 排序数组" },
   ],
   props: z.object({
     rows: z.array(rowSchema).default([]),
@@ -66,7 +78,28 @@ export const dataTableContract = defineContract({
     /** 每列的显式渲染词汇（键 = 列名）；未声明的列落回 ValueCell 隐式格式化 */
     columnStyle: z.record(z.string(), columnStyleSchema).optional(),
     /** 行操作按钮（渲染在行尾）；点击抛 rowAction；danger 走红色危险态 */
-    rowActions: z.array(z.object({ key: z.string(), label: z.string(), danger: z.boolean().optional(), /** MBEL（env {row}）为真才渲染该按钮（approval G12；缺省恒显） */ when: z.string().optional() })).optional(),
+    rowActions: z
+      .array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          danger: z.boolean().optional(),
+          /** MBEL（env {row}）为真才渲染该按钮（approval G12；缺省恒显） */
+          when: z.string().optional(),
+          /** 图标名（antd 图标，如 EyeOutlined / EditOutlined / DeleteOutlined） */
+          icon: z.string().optional(),
+          /** MBEL（env {row}）为真时置灰 */
+          disabledWhen: z.string().optional(),
+          /** 置灰原因（tooltip 显示） */
+          disabledReason: z.string().optional(),
+          /** 所需平台权限码（单个或数组）；无权限时隐藏（hideWhenDenied=false 则置灰） */
+          requires: z.union([z.string(), z.array(z.string())]).optional(),
+          hideWhenDenied: z.boolean().optional(),
+          /** inline=直接显示；more=收进「更多」下拉 */
+          group: z.enum(["inline", "more"]).optional(),
+        }),
+      )
+      .optional(),
     resource: z.string().optional(),
     pageSize: z.number().int().min(1).max(500).optional(),
     /**
@@ -92,6 +125,31 @@ export const dataTableContract = defineContract({
     sortable: z.array(z.string()).optional(),
     /** 行选择（v2.8）：勾选列 + selectionChange 事件，配合 BulkBar 做批量操作 */
     selectable: z.boolean().default(false),
+    /** 虚拟滚动（v2.12）：大表只渲染可视区域行；需配合 height */
+    virtual: z.boolean().default(false),
+    /** 虚拟滚动视口高度（px） */
+    height: z.number().int().min(120).max(1200).optional(),
+    /** 是否显示行号列（v2.12） */
+    rowIndex: z.boolean().default(false),
+    /** 固定列简写（v2.13）：与 columnStyle.<col>.fixed 等价；columnStyle.fixed 优先 */
+    fixedColumns: z
+      .object({
+        left: z.array(z.string()).optional(),
+        right: z.array(z.string()).optional(),
+      })
+      .strict()
+      .optional(),
+    /** 操作列固定在右侧（v2.13，缺省 false） */
+    rowActionsFixed: z.boolean().default(false),
+    /** 默认排序（v2.13）：单个 {field,order} 或数组（多列按优先级）；表头显示排序态 */
+    defaultSort: z
+      .union([
+        z.object({ field: z.string(), order: z.enum(["asc", "desc"]).default("asc") }),
+        z.array(z.object({ field: z.string(), order: z.enum(["asc", "desc"]).default("asc") })).min(1),
+      ])
+      .optional(),
+    /** 受控排序（v2.13）：绑 state（数组或单个 {field,order}）；不写 = 组件内部维护 */
+    sort: z.unknown().optional(),
   }),
 });
 
@@ -415,23 +473,13 @@ export function parseFromDisplay(text: string, display: NumberDisplaySpec): numb
  * 但 spec 里的 DataForm 不携带目标资源/列，跨不过去，所以这一条由服务端列定义当裁判
  * （`numeric(18,2)` 收到三位小数会自己报错），前端 `precision` 只管输入框里的位数。
  */
-export const dataFormContract = defineContract({
-  name: "DataForm",
-  title: "数据表单",
-  category: "form",
-  description:
-    "采集字段值并在提交时抛出 submit 事件（payload: values 为字段名→值对象）。字段类型：text/number/date/textarea/select/switch/checkbox/radio/dateRange/datetime/time/password/search/tags/autoComplete/rate/slider/color；选项类字段的选项可来自静态 options 或系统字典。字段约束：min/max/step/precision（数值）、pattern/maxLength（文本）、unit/currency/format（展示与解析口径，Intl zh-CN）、requiredIf/visibleIf/readonlyIf（联动，值环境只有本表单字段，条件可写成结构化比较或 MBEL 表达式 expr）、readonly（静态只读，不挂必填预检）。与 resource.create/update 动作组合完成受控写入。",
-  events: [
-    { name: "submit", description: "提交表单", payload: "values: 字段名 → 值 的对象" },
-    { name: "change", description: "任一字段值变化（供表单外的联动预览读取；程序回填不触发）", payload: "values: 字段名 → 值 的对象" },
-  ],
-  props: z.object({
-    fields: z
-      .array(
-        z
+/** DataForm 字段 schema（运行时也用于校验 fieldsFrom 动态字段） */
+export const formFieldSchema = z
           .object({
             name: z.string(),
             label: z.string().optional(),
+            /** 分组名（多分组时 DataForm 以 Tabs 渲染，顺序按首次出现） */
+            group: z.string().optional(),
             required: z.boolean().default(false),
             /**
              * 字段控件类型（缺省 text）。
@@ -463,6 +511,11 @@ export const dataFormContract = defineContract({
               valueField: z.string().optional(),
               multiple: z.boolean().default(false),
               pageSize: z.number().int().min(1).max(200).optional(),
+              /**
+               * 级联过滤（v2.12）：字段 → 值表达式；值可为字面量或 { "$form": "字段名" }。
+               * 依赖的父字段变化时重取选项并清空当前值。
+               */
+              filter: z.record(z.string(), z.unknown()).optional(),
             }).optional(),
 
             // ---- 任务 I：字段约束（全可选）----
@@ -530,13 +583,61 @@ export const dataFormContract = defineContract({
           )
           .refine((field) => field.type !== "relation" || field.relation !== undefined, {
             message: "type=relation 必须给 relation: { resource, ... }（没有数据源的关系字段无法渲染）",
-          }),
-      )
-      .min(1),
+          });
+
+export const dataFormContract = defineContract({
+  name: "DataForm",
+  title: "数据表单",
+  category: "form",
+  description:
+    "采集字段值并在提交时抛出 submit 事件（payload: values 为字段名→值对象）。字段类型：text/number/date/textarea/select/switch/checkbox/radio/dateRange/datetime/time/password/search/tags/autoComplete/rate/slider/color；选项类字段的选项可来自静态 options 或系统字典。字段约束：min/max/step/precision（数值）、pattern/maxLength（文本）、unit/currency/format（展示与解析口径，Intl zh-CN）、requiredIf/visibleIf/readonlyIf（联动，值环境只有本表单字段，条件可写成结构化比较或 MBEL 表达式 expr）、readonly（静态只读，不挂必填预检）。与 resource.create/update 动作组合完成受控写入。",
+  events: [
+    { name: "submit", description: "提交表单", payload: "values: 字段名 → 值 的对象" },
+    { name: "change", description: "任一字段值变化（供表单外的联动预览读取；程序回填不触发）", payload: "values: 字段名 → 值 的对象" },
+  ],
+  props: z.object({
+    /** 静态字段（与 fieldsFrom 动态字段合并；两者都可只用其一） */
+    fields: z.array(formFieldSchema).default([]),
+    /** 动态字段来源（v2.12）：绑 state/resource.list 得到的字段数组，形状同 fields */
+    fieldsFrom: z.unknown().optional(),
     initialValues: z.record(z.string(), z.unknown()).optional(),
+    /** 提交中（绑 $state，如 /saving）：禁用提交并防重复点击 */
+    loading: z.boolean().default(false),
+    /** 服务端字段级错误映射（字段名 → 错误文案）：显示在对应字段下 + 顶部摘要 */
+    errors: z.record(z.string(), z.string()).optional(),
     submitLabel: z.string().default("提交"),
     layout: z.enum(["vertical", "horizontal", "inline"]).default("vertical"),
     disabled: z.boolean().default(false),
+  }),
+});
+
+/**
+ * SubFormList（v2.12）：可重复子表单（数组行增删改、上下移）。
+ * value 绑数组状态；每次增删改排序都抛 change（payload: value 为完整数组），
+ * spec 用 state.set 写回即可；itemFields 复用 DataForm 字段 schema，支持必填/类型校验。
+ */
+export const subFormListContract = defineContract({
+  name: "SubFormList",
+  title: "可重复子表单",
+  category: "form",
+  description:
+    "可重复子表单：value 绑定数组状态，itemFields 声明每行字段（同 DataForm 字段 schema），支持新增/删除/上下移动与逐项必填校验；任何修改抛 change（payload: value 为完整数组）。",
+  events: [
+    { name: "change", description: "数组内容变化", payload: "value: 新的完整数组" },
+  ],
+  props: z.object({
+    value: z.array(z.record(z.string(), z.unknown())).default([]),
+    itemFields: z.array(formFieldSchema).min(1),
+    addLabel: z.string().default("新增一行"),
+    maxItems: z.number().int().min(1).max(1000).optional(),
+    emptyText: z.string().default("暂无数据"),
+    disabled: z.boolean().default(false),
+    /** 是否允许上下移动（缺省 true） */
+    movable: z.boolean().default(true),
+    /** 新增行的初始值（不写则用各字段默认值） */
+    defaultItem: z.record(z.string(), z.unknown()).optional(),
+    /** 行标题字段（缺省「第 N 项」） */
+    titleField: z.string().optional(),
   }),
 });
 

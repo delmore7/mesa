@@ -76,6 +76,14 @@ export type ActionSpec =
   | { kind: "state.merge"; path: StatePath; value: ValueExpr }
   /** 重置状态（不传 path 则回到 spec 声明的初始状态） */
   | { kind: "state.reset"; path?: StatePath }
+  /** 数组状态动作（v2.12）：向 path 指向的数组 push 一个值（值为数组时展开追加） */
+  | { kind: "state.push"; path: StatePath; value: ValueExpr }
+  /** 替换（或 merge=true 时合并）数组指定下标的元素 */
+  | { kind: "state.updateAt"; path: StatePath; index: ValueExpr; value: ValueExpr; merge?: boolean }
+  /** 删除数组指定下标的元素 */
+  | { kind: "state.removeAt"; path: StatePath; index: ValueExpr }
+  /** 移动数组元素（from → to，按删除后再插入口径） */
+  | { kind: "state.move"; path: StatePath; from: ValueExpr; to: ValueExpr }
   /** 取列表 → 写入状态（走 refine dataProvider，与通用页同一套缓存） */
   | {
       kind: "resource.list";
@@ -155,6 +163,11 @@ export type ActionSpec =
        * 订阅同表的查询一起 refetch；`staleTime: 0` 只作用于这一次 fetch。
        */
       refresh?: boolean;
+      /**
+       * 防抖毫秒数（v2.12）：同一次动作短时间连续触发（如搜索输入逐字 change）时
+       * 只执行最后一次；默认 0 = 不防抖。
+       */
+      debounceMs?: number;
     }
   /** 取单条 → 写入状态 */
   | {
@@ -279,6 +292,11 @@ export interface PageSpecV2 {
   description?: string;
   /** 初始状态（JSON-Pointer -> 值） */
   state?: Record<StatePath, unknown>;
+  /**
+   * 声明式派生状态（v2.12）：路径 → 表达式；每次状态变化后按表达式求值写入，
+   * 供组件用 `$state` 读（如列表过滤/分组后的结果，替代重复取数）。
+   */
+  derived?: Record<StatePath, ValueExpr>;
   /** 页面文案词典（P2 i18n v1）：`{ "$t": "key", "default": "..." }` 的解析源 */
   labels?: Record<string, string>;
   /** 根元素 id */

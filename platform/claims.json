@@ -3465,6 +3465,33 @@
         "verify:trace"
       ],
       "note": "追溯回填（不追认内容）：0.5.1（page 1 起始）、0.5.2（staged 冲突重发）与 0.6.0 三个发布提交当时未带 claim 引用；01a3b0e 补的试用 license 与注册机制文档改了 platform/capabilities.json 也需归属。0.6.0 内容见发布提交：记忆一库多应用（L296）+ 提案链路（L294）+ 工作台配置来源（L295）。"
+    },
+    {
+      "id": "L298",
+      "kind": "delivered",
+      "title": "0.7.0 发布：附件在线预览 + PageSpec v2.12 + 记忆语义检索",
+      "status": "delivered",
+      "source": "docs/requirements/attachment-storage.md",
+      "gates": [
+        "verify:attach-preview",
+        "verify:attach-preview-browser",
+        "verify:npm",
+        "verify:docs",
+        "verify:trace"
+      ],
+      "note": "发布内容：①附件在线预览（PDF pdf.js + Range 流式、Markdown/纯文本/光栅图、DOCX docx-preview、XLSX Web Worker；短票据走 x-modu-preview-ticket 头且逐次复核权限，客户端 ZIP 预检，不支持类型回退下载；新增 verify:attach-preview / verify:attach-preview-browser）；②PageSpec v2.12（权限通配匹配与后端 keyMatch2 同源、表单字段派生/关联过滤/子表单、数组状态动作、列表插槽、Modal/Drawer 脏拦截、derived selector 与 resource.list 去重、主题 shadow/density token）；③记忆语义检索 B4.2（memory search/reindex、pgvector 侧表 + Ollama embedding、不可用降级词法，PG 镜像切 pgvector）；④发布门禁与文档计数同步，新增 verify:attach-preview* 后 verify:* 106 / verify:all 77。"
+    },
+    {
+      "id": "L299",
+      "kind": "delivered",
+      "title": "发布追溯回填：7b53acf / 9a3ef1b（下钻导航 + ChartSpec + 主题切换 + license 硬化）",
+      "status": "delivered",
+      "source": "docs/requirements/attachment-storage.md",
+      "gates": [
+        "verify:trace",
+        "verify:metrics"
+      ],
+      "note": "0.7.0 发布前全量门禁暴露的两条历史提交缺 Claim 尾注：7b53acf（下钻导航、工作流设计器/任务视图、主题切换、license 硬化）与 9a3ef1b（ChartSpec 渲染、指标语义、IR writers、浏览器 e2e）。内容已在各自提交正文；本条只做 refs/notes/claims 归属回填，不改写历史，不追认新内容。"
     }
   ]
 }

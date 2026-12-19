@@ -44,19 +44,19 @@ function check(name, condition, detail) {
   if (condition) { passed += 1; console.log(`  ✓ ${name}`); }
   else { failed += 1; failures.push(name); console.log(`  ✗ ${name}${detail === undefined ? "" : ` -> ${JSON.stringify(detail)?.slice(0, 300)}`}`); }
 }
-function runIn(projectDir, args) {
+function runIn(projectDir, args, extraEnv = {}) {
   try {
     const out = execFileSync(process.execPath, ["--no-warnings", cli, ...args, "--project", projectDir], {
       encoding: "utf8",
       timeout: 180_000,
-      env: { ...process.env, MODU_PG_DSN: dsn },
+      env: { ...process.env, MODU_PG_DSN: dsn, ...extraEnv },
     });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
   }
 }
-const run = (args) => runIn(project, args);
+const run = (args, extraEnv) => runIn(project, args, extraEnv);
 function readJson(out) {
   try {
     const start = out.indexOf("{");
@@ -81,6 +81,25 @@ try {
   const empty = run(["memory", "list", "--query", "", "--json"]);
   check("空 --query 拒用（退出码 2）", empty.code === 2, empty.code);
 
+  // B4.2：语义检索降级路径（不可达 provider 必须退回词法并保留精确命中）
+  const degraded = readJson(run(["memory", "search", "--query", "业务日", "--json"], {
+    MODU_EMBED_URL: "http://127.0.0.1:9",
+    MODU_EMBED_TIMEOUT_MS: "500",
+  }).out);
+  check("memory search：embedding 不可达时降级词法且精确命中保留",
+    degraded?.ok === true && degraded.mode === "lexical" && degraded.degraded === true
+      && degraded.entries?.some((entry) => entry.key === "biz.rule" && entry.via === "exact"),
+    { mode: degraded?.mode, degraded: degraded?.degraded, keys: degraded?.entries?.map((entry) => entry.key) });
+  if (process.env.MODU_EMBED_TEST === "1") {
+    const semantic = readJson(run(["memory", "search", "--query", "什么时候必须用固定格式写日期", "--json"]).out);
+    check("memory search [live]：自然语言语义命中 biz.rule（pgvector + embedding）",
+      semantic?.ok === true && semantic.mode === "hybrid" && semantic.degraded === false
+        && semantic.entries?.some((entry) => entry.key === "biz.rule" && entry.via === "semantic"),
+      { mode: semantic?.mode, degraded: semantic?.degraded, entries: semantic?.entries?.map((entry) => ({ key: entry.key, via: entry.via, score: entry.score })) });
+  } else {
+    console.log("  ⏭ 跳过语义召回实测（设 MODU_EMBED_TEST=1 且本机 Ollama 可用时运行）");
+  }
+
   check("审计：append 落 admin.jsonl", existsSync(path.join(modu, "audit", "admin.jsonl")) && readFileSync(path.join(modu, "audit", "admin.jsonl"), "utf8").includes("memory.append"));
 
   // 迁移 v13：一库多应用，靠 project_id 分账，标签之间互不可见
@@ -104,6 +123,10 @@ try {
     const names = idx.rows.map((row) => row.indexname);
     check("迁移 v12：modu_memory_trgm_idx 存在", names.includes("modu_memory_trgm_idx"), names);
     check("迁移 v14：modu_memory_project_idx 存在", names.includes("modu_memory_project_idx"), names);
+    const vec = await client.query("select to_regclass('modu_rt.modu_memory_vec') as name");
+    const vecExt = await client.query("select 1 from pg_extension where extname = 'vector'");
+    if (vecExt.rowCount > 0) check("迁移 v15：pgvector 可用时 modu_memory_vec 侧表存在", Boolean(vec.rows[0]?.name), vec.rows[0]?.name);
+    else check("迁移 v15：无 pgvector 时侧表可缺省（memory search 降级已验证）", vec.rows[0]?.name == null, vec.rows[0]?.name);
     await client.query("set enable_seqscan = off");
     const plan = await client.query("explain select id from modu_rt.modu_memory where (key || ' ' || value::text) ilike $1", ["%业务日%"]);
     const text = plan.rows.map((row) => row["QUERY PLAN"]).join(" | ");

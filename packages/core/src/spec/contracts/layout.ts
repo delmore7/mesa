@@ -80,7 +80,16 @@ export const tabsContract = defineContract({
   slots: [{ name: "default", description: "标签页内容，顺序与 items 对应" }],
   events: [{ name: "change", description: "切换标签页", payload: "key: 当前标签页 key" }],
   props: z.object({
-    items: z.array(z.object({ key: z.string(), label: z.string() })).min(1),
+    items: z
+      .array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          /** 所需平台权限码（可选）：不满足时该标签隐藏 */
+          requires: z.union([z.string(), z.array(z.string())]).optional(),
+        }),
+      )
+      .min(1),
     defaultActiveKey: z.string().optional(),
   }),
 });
@@ -139,7 +148,10 @@ export const modalContract = defineContract({
     { name: "default", description: "弹窗内容" },
     { name: "footer", description: "底部操作区（v2.6）：放按钮等；不填时按 showFooter 生成内置确认按钮" },
   ],
-  events: [{ name: "close", description: "请求关闭弹窗", payload: "{}" }],
+  events: [
+    { name: "close", description: "请求关闭弹窗", payload: "{}" },
+    { name: "ok", description: "点击内置确认按钮", payload: "{}" },
+  ],
   props: z.object({
     open: z.unknown(),
     title: z.string().optional(),
@@ -147,6 +159,14 @@ export const modalContract = defineContract({
     /** 是否显示内置确认按钮（默认只有关闭叉与遮罩）；footer 插槽优先 */
     showFooter: z.boolean().default(false),
     okText: z.string().default("确定"),
+    cancelText: z.string().default("取消"),
+    /** 异步确认 loading（绑 $state，如 /saving）：内置确认按钮进入 loading */
+    confirmLoading: z.boolean().default(false),
+    /** 脏数据离开确认（v2.12）：子 DataForm 有未提交修改时先确认再抛 close */
+    dirtyGuard: z.boolean().default(false),
+    dirtyMessage: z.string().default("有未保存的修改，确定要关闭吗？"),
+    /** 关闭即卸载内容 */
+    destroyOnHidden: z.boolean().default(false),
   }),
 });
 
@@ -170,7 +190,10 @@ export const drawerContract = defineContract({
     { name: "extra", description: "标题栏右侧操作区（如「上一条 / 下一条」「导出」）" },
     { name: "footer", description: "底部操作区（如「关闭」「保存」）" },
   ],
-  events: [{ name: "close", description: "请求关闭抽屉", payload: "{}" }],
+  events: [
+    { name: "close", description: "请求关闭抽屉", payload: "{}" },
+    { name: "ok", description: "点击内置确认按钮", payload: "{}" },
+  ],
   props: z.object({
     open: z.unknown(),
     title: z.string().optional(),
@@ -182,6 +205,15 @@ export const drawerContract = defineContract({
     maskClosable: z.boolean().default(true),
     /** 关闭即卸载内容（大表格/图表抽屉建议开） */
     destroyOnHidden: z.boolean().default(false),
+    /** 显示内置底部确认/取消（footer 插槽优先） */
+    showFooter: z.boolean().default(false),
+    okText: z.string().default("确定"),
+    cancelText: z.string().default("取消"),
+    /** 异步确认 loading（绑 $state，如 /saving） */
+    confirmLoading: z.boolean().default(false),
+    /** 脏数据离开确认（v2.12） */
+    dirtyGuard: z.boolean().default(false),
+    dirtyMessage: z.string().default("有未保存的修改，确定要关闭吗？"),
   }),
 });
 
