@@ -136,6 +136,7 @@ function help() {
   modu logic apply --project <dir> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] 替换一个逻辑键（校验+备份+原子写）
   modu proposal submit --project <dir> --file <changeset.json|-> [--json]  提案落盘（不应用配置）
   modu build --project <dir> --dist <workbench dist> [--out <dir>] [--server <url>] [--json] 发布静态包（配置内联）
+  modu package [--project <dir>] [--out <dir>] [--json]  打包纯净部署版 → <项目>/target/（排除开发期/运行态文件）
   modu generate --project <dir> --prompt <需求>  领域循环：生成→校验→修复→提案（--dry-run 零网络）
   modu work <start|list|show> --project <dir>   工作项：交付闭环的 join key（状态派生自提案）
   modu eval [--model <id>] [--dry-run]          离线基准评估（真模型；不进 CI）
@@ -813,7 +814,7 @@ const commands = {
  * （强制 --project 后同样走 forwardToServer），语义与报错提示都更准。
  * spawn 而不是 import：见 forwardToServer 注释。
  */
-const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "resource", "model", "license", "contract", "menu", "connector", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "generate", "work", "eval", "extension", "memory"]);
+const SERVER_COMMANDS = new Set(["serve", "hub", "admin", "backup", "restore", "env", "cockpit", "change", "release", "api", "resource", "model", "license", "contract", "menu", "connector", "datasource", "spec", "requirement", "catalog", "gap", "logic", "proposal", "build", "package", "generate", "work", "eval", "extension", "memory"]);
 
 /**
  * 运维入口：仓库态跑 `src/cli.ts`（源码即时生效），发布态跑 `dist/modu.mjs`（自包含 bundle）。

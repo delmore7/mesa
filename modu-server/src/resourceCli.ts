@@ -114,14 +114,14 @@ export async function runResource(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const projectDir = path.resolve(flag(argv, "project") ?? process.cwd());
   if (!["list", "describe"].includes(sub)) {
-    console.error("用法：modu resource <list|describe <id>> --project <目录> [--json]");
+    console.error("用法：mesa resource <list|describe <id>> --project <目录> [--json]");
     return 2;
   }
   const { resources, problems } = readResources(projectDir);
   if (sub === "describe") {
     const id = argv[1] && !argv[1].startsWith("--") ? argv[1] : undefined;
     if (!id) {
-      console.error("用法：modu resource describe <resource> --project <目录> [--json]");
+      console.error("用法：mesa resource describe <resource> --project <目录> [--json]");
       return 2;
     }
     const found = resources.find((item) => item.resource === id);

@@ -121,6 +121,7 @@ const SEQ = [
   "verify:ratelimit",
   "verify:observability",
   "verify:release",
+  "verify:package",
   "verify:audit-sink",
   "verify:runtime-host",
 ];

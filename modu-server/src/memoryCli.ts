@@ -329,7 +329,7 @@ export async function runMemory(argv: string[]): Promise<number> {
   if (sub === "append") return runAppend(argv.slice(1));
   if (sub === "export") return runExport(argv.slice(1));
   console.error(
-    "用法：modu memory <list [--query <text>] [--semantic] | search --query <自然语言> | reindex | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
+    "用法：mesa memory <list [--query <text>] [--semantic] | search --query <自然语言> | reindex | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json]",
   );
   return 2;
 }

@@ -18,6 +18,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RELEASE } from "./release-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const serverDir = path.join(root, "modu-server");
@@ -25,12 +26,8 @@ const npmDir = path.join(root, "npm");
 
 const allowPartial = process.argv.includes("--allow-partial");
 
-// 与 modu-server/build.binary.mjs 的 TARGETS 同源：目标 id / 发布目录 / 平台包名 / 单产物文件名
-const PLATFORMS = [
-  { id: "darwin", dir: "darwin-arm64", pkg: "modu-platform-darwin-arm64", files: ["modu-darwin-arm64"] },
-  { id: "linux", dir: "linux-x64", pkg: "modu-platform-linux-x64", files: ["modu-linux-x64"] },
-  { id: "windows", dir: "windows-x64", pkg: "modu-platform-windows-x64", files: ["modu-windows-x64.exe"] },
-];
+// 平台清单来自 release-config.mjs（与 build.binary / verify-npm 同一份事实源）
+const PLATFORMS = RELEASE.platforms;
 
 const nativeId = ({ "darwin arm64": "darwin", "linux x64": "linux", "win32 x64": "windows" })[
   `${process.platform} ${process.arch}`

@@ -498,7 +498,7 @@ export async function runCheck(argv: string[]): Promise<number> {
   const projectFlag = argv.indexOf("--project");
   const projectDir = projectFlag >= 0 ? path.resolve(argv[projectFlag + 1] ?? "") : "";
   if (!projectDir || !existsSync(path.join(projectDir, ".modu"))) {
-    console.error("用法：modu check --project <项目目录> [--fix]（目录里要有 .modu/）");
+    console.error("用法：mesa check --project <项目目录> [--fix]（目录里要有 .modu/）");
     return 1;
   }
 

@@ -23,7 +23,7 @@ function emit(json: boolean, payload: Record<string, unknown>, code: number): nu
 export async function runRequirement(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   if (argv[0] !== "submit") {
-    console.error("用法：modu requirement submit --project <目录> --file <json|-> [--force] [--json]");
+    console.error("用法：mesa requirement submit --project <目录> --file <json|-> [--force] [--json]");
     return 2;
   }
   const file = flag(argv, "file");

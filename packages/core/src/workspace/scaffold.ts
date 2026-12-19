@@ -183,6 +183,7 @@ const README = (manifest: ProjectManifest): string =>
 
 const GITIGNORE = `# 项目本地运行产物（配置本身要进版本库）
 dist/
+target/
 node_modules/
 *.log
 .DS_Store

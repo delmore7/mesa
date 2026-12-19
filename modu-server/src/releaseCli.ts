@@ -59,7 +59,7 @@ export async function runRelease(argv: string[]): Promise<number> {
 
   if (!existsSync(path.join(projectDir, ".modu"))) {
     console.error(`不是项目目录（缺 ${path.join(projectDir, ".modu")}）`);
-    console.error("用法：modu release show --project <目录> | modu release note --project <目录> --version <v> [--note …] [--force]");
+    console.error("用法：mesa release show --project <目录> | modu release note --project <目录> --version <v> [--note …] [--force]");
     return 1;
   }
 

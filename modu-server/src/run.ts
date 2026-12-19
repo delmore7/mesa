@@ -32,12 +32,16 @@
  *   modu extension  插件机制在 MESA Pro（edition-split S11）：基础包只指路（mesa-extension）
  *   modu proposal   submit：变化提案落 .modu/proposals/（不应用配置）
  *   modu build      把项目配置内联进 workbench 壳，产出 dist/ + release.json
+ *   modu package    把项目打成纯净部署包（缺省 <项目>/target/）：只带运行期配置，排除开发期/运行态文件
  *   modu validate   PageSpec v2 校验（与浏览器同一 validateSpec；L53 起实现住这，dispatcher 转发）
  *   modu test       DSL 测试工件（跑生产执行器；装配与 scripts/dsl-test 同源）
  *
  * 开发态：npm run dev:server（node src/main.ts 直跑，等价 modu serve）/ node src/cli.ts hub …
  * 产物态：node dist/modu.mjs [serve|hub] …；二进制态：./modu-<platform> [serve|hub] …
  */
+// 必须先于 edition.ts / registry 加载：MESA_* 环境变量统一桥接到历史 MODU_* 读取点
+import "./mesaEnv.ts";
+
 import path from "node:path";
 
 import { applyEditionFeatureCeiling } from "./edition.ts";
@@ -55,7 +59,7 @@ await registerServerFeatureDeclarations();
 
 /** 用法总表：help 与「未知命令」共用一份，避免两处漂移（L54） */
 const USAGE =
-  "用法：modu version [--json] | modu new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | modu [serve] [--project <项目目录>] [--dist <workbench dist>] | modu hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | modu check --project <目录> [--fix] | modu validate <file|dir|--presets> [--kind spec|page|menu|datasource|model|logic|metric|chart|api] [--json] | modu test <projectDir> [--json] [--report] | modu backup --project <目录> [--out <路径>] [--dsn <连接串>] | modu restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | modu env create <name> --project <目录> | modu env list --project <目录> | modu env promote <env> --project <目录> | modu work <start|list|show|attention> --project <目录> [--json] | modu cockpit --project <目录> [--port 5190] [--dist <目录>] [--api-only] | modu change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | modu release <show|note> --project <目录> [--version <v>] | modu pack <validate|verify|recipes> … [--json] | modu api <check|openapi|apply|clients|call> … [--project <目录>] | modu resource <list|describe <id>> --project <目录> [--json] | modu model <get|apply|migrate> --project <目录> [--file <json>] [--json] | modu metric apply --project <目录> --file <metrics.json|-> [--dry] [--json] | modu chart apply --project <目录> --file <charts.json|-> [--dry] [--json] | modu license <install <包>|verify [文件]|show [文件]|status|uninstall> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--force] [--json] | modu contract [--json] | modu menu replace --project <目录> --file <json|-> [--dry] [--json] | modu connector <list|show|validate> --project <目录> [--json] | modu datasource upsert --project <目录> --file <json|-> [--dry] [--json] | modu spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json] | modu requirement submit --project <目录> --file <json|-> [--force] [--json] | modu catalog [--json] | modu gap <list|report> --project <目录> [--out <file>] [--json] | modu gap add [--file <json|->] [--title ..] [--problem ..] [--proposal ..] [--priority P0..P3] [--frequency 1..5] [--source <路径>] [--impact a,b] [--json] | modu gap init [--app <id>] [--rotate] [--json] | modu gap submit <id|--file <信封>> [--dry-run] [--yes] [--relay <url>] [--json] | modu gap status <id> [--sync] [--json] | modu gap export <id> [--out <file>] [--markdown] | modu gap verify <file> [--json] | modu gap flush [--yes] [--relay <url>] [--json] | modu logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] | modu memory <list [--query <text>] [--semantic] | search --query <自然语言> | reindex | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json] | modu extension（指路 MESA Pro 的 mesa-extension；基础版不含插件机制） | modu proposal submit --project <目录> --file <changeset.json|-> [--json] | modu build --project <目录> --dist <workbench dist> [--out <目录>] [--server <url>] [--json] | modu mcp（指路 MESA Pro 的 mesa-mcp；基础包不含 MCP 本体） | modu help";
+  "用法：mesa version [--json] | mesa new --dir <目录> [--id <appId>] [--title <标题>] [--dry] [--json] | mesa [serve] [--project <项目目录>] [--dist <workbench dist>] | mesa hub --project <项目目录> [--port 3300] [--dist <workbench dist>] | mesa admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] | mesa admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <连接串>] | mesa check --project <目录> [--fix] | mesa validate <file|dir|--presets> [--kind spec|page|menu|datasource|model|logic|metric|chart|api] [--json] | mesa test <projectDir> [--json] [--report] | mesa backup --project <目录> [--out <路径>] [--dsn <连接串>] | mesa restore --project <目录> --from <文件> [--force] [--dsn <连接串>] | mesa env create <name> --project <目录> | mesa env list --project <目录> | mesa env promote <env> --project <目录> | mesa work <start|list|show|attention> --project <目录> [--json] | mesa cockpit --project <目录> [--port 5190] [--dist <目录>] [--api-only] | mesa change <list|show|verify|apply|rollback> --project <目录> --id <cs-...> [--target uat|prod] | mesa release <show|note> --project <目录> [--version <v>] | mesa pack <validate|verify|recipes> … [--json] | mesa api <check|openapi|apply|clients|call> … [--project <目录>] | mesa resource <list|describe <id>> --project <目录> [--json] | mesa model <get|apply|migrate> --project <目录> [--file <json>] [--json] | mesa metric apply --project <目录> --file <metrics.json|-> [--dry] [--json] | mesa chart apply --project <目录> --file <charts.json|-> [--dry] [--json] | mesa license <install <包>|verify [文件]|show [文件]|status|uninstall> [--public-key <base64>] [--public-key-file <文件>] [--now <RFC3339>] [--force] [--json] | mesa contract [--json] | mesa menu replace --project <目录> --file <json|-> [--dry] [--json] | mesa connector <list|show|validate> --project <目录> [--json] | mesa datasource upsert --project <目录> --file <json|-> [--dry] [--json] | mesa spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json] | mesa requirement submit --project <目录> --file <json|-> [--force] [--json] | mesa catalog [--json] | mesa gap <list|report> --project <目录> [--out <file>] [--json] | mesa gap add [--file <json|->] [--title ..] [--problem ..] [--proposal ..] [--priority P0..P3] [--frequency 1..5] [--source <路径>] [--impact a,b] [--json] | mesa gap init [--app <id>] [--rotate] [--json] | mesa gap submit <id|--file <信封>> [--dry-run] [--yes] [--relay <url>] [--json] | mesa gap status <id> [--sync] [--json] | mesa gap export <id> [--out <file>] [--markdown] | mesa gap verify <file> [--json] | mesa gap flush [--yes] [--relay <url>] [--json] | mesa logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json] | mesa memory <list [--query <text>] [--semantic] | search --query <自然语言> | reindex | append --scope project|user|task --key <k> --value <json|-> | export --out <file>> --project <目录> [--json] | mesa extension（指路 MESA Pro 的 mesa-extension；基础版不含插件机制） | mesa proposal submit --project <目录> --file <changeset.json|-> [--json] | mesa build --project <目录> --dist <workbench dist> [--out <目录>] [--server <url>] [--json] | mesa package [--project <目录>] [--out <目录>] [--json] | mesa mcp（指路 MESA Pro 的 mesa-mcp；基础包不含 MCP 本体） | mesa help";
 
 /**
  * 程序化入口：Pro 发行版在**同一进程**里组合 base 运行时（不再 spawn）。
@@ -75,8 +79,8 @@ export async function runCli(argv: string[]): Promise<number> {
 if (command === "version" || command === "--version" || command === "-v") {
   const { cliVersion } = await import("./version.ts");
   const version = cliVersion();
-  if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: true, name: "modu", version }, null, 2));
-  else console.log(`modu ${version}`);
+  if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: true, name: "mesa", version }, null, 2));
+  else console.log(`mesa ${version}`);
   process.exit(0);
 }
 
@@ -173,6 +177,9 @@ if (command === "new" || command === "create") {
 } else if (command === "build") {
   const { runBuild } = await import("./buildCli.ts");
   process.exitCode = await runBuild(process.argv.slice(3));
+} else if (command === "package") {
+  const { runPackage } = await import("./packageCli.ts");
+  process.exitCode = await runPackage(process.argv.slice(3));
 } else if (command === "generate" || command === "eval") {
   // 研发动词只走仓库态 dispatcher（scripts/modu.mjs）：它们要完整 catalog + zod，
   // R6a 纪律不允许服务端二进制背前端物料表（verify:logic 的 CORE_SERVER_SAFE）。
@@ -232,7 +239,7 @@ if (command === "new" || command === "create") {
   } else if (command === "extension") {
     // 插件机制全量在 MESA Pro（edition-split.md S11）：基础包只指路，不回死胡同
     const json = process.argv.includes("--json");
-    const message = "本发行版不含插件机制（Pro 发行版提供）：modu extension 在 MESA Pro（mesa-extension）";
+    const message = "本发行版不含插件机制（Pro 发行版提供）：mesa extension 在 MESA Pro（mesa-extension）";
     if (json) console.log(JSON.stringify({ ok: false, error: { code: "PLUGIN_UNSUPPORTED_IN_EDITION", message } }, null, 2));
     else {
       console.error(`✗ ${message}`);
@@ -242,8 +249,8 @@ if (command === "new" || command === "create") {
   } else if (command === "mcp") {
   // MCP 已迁 MESA Pro（open-core-split.md）：基础包只指路；
   // 这里特判指路，不回死胡同「未知命令」（L25）。
-  console.error("modu 基础包不含 MCP 本体：MCP 在 MESA Pro（mesa-mcp，stdio JSON-RPC）。");
-  console.error('安装 MESA Pro 后把 mesa-mcp 放进 PATH，或设置 MESA_MODU_BIN/MODU_BIN 指向 modu。');
+  console.error("mesa 基础包不含 MCP 本体：MCP 在 MESA Pro（mesa-mcp，stdio JSON-RPC）。");
+  console.error('安装 MESA Pro 后把 mesa-mcp 放进 PATH，或设置 MESA_MCP_BIN / MESA_MODU_BIN / MODU_BIN 指向 mesa-mcp。');
   process.exit(1);
 } else {
   console.error(`未知命令：${command}`);

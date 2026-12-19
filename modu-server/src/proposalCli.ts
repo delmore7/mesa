@@ -21,7 +21,7 @@ function emit(json: boolean, payload: Record<string, unknown>, code: number): nu
 export async function runProposal(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   if (argv[0] !== "submit") {
-    console.error("用法：modu proposal submit --project <目录> --file <changeset.json|-> [--json]");
+    console.error("用法：mesa proposal submit --project <目录> --file <changeset.json|-> [--json]");
     return 2;
   }
   const file = flag(argv, "file");

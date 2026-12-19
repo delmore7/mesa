@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { RELEASE } from "./release-config.mjs";
+
 const root = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const outFile = path.join(root, "modu-server", "dist", "release-manifest.json");
@@ -32,9 +34,7 @@ function artifact(rel) {
 }
 
 const artifacts = [
-  "npm/darwin-arm64/modu-darwin-arm64",
-  "npm/linux-x64/modu-linux-x64",
-  "npm/windows-x64/modu-windows-x64.exe",
+  ...RELEASE.platforms.map((platform) => `npm/${platform.dir}/${platform.outfile}`),
 ].map(artifact).filter(Boolean);
 const workbenchIndex = artifact("modu-workbench/dist/index.html");
 const catalog = JSON.parse(readFileSync(path.join(root, "platform", "catalog.json"), "utf8"));

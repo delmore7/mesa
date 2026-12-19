@@ -4,9 +4,10 @@
 
 一个应用 = 一份项目目录（`.modu/`）+ MESA 运行时。页面、菜单、模型、逻辑、数据源都是可校验、可版本化的配置，不是散落在代码里的状态。
 
-- 代码命名空间 0.x 仍为 `modu`（`modu` 命令、`.modu/`、`MODU_*`）；1.0 再统一为 MESA。
+- 0.8.0 起对外发布口径统一为 MESA：npm 包 `mesa-platform`、命令 `mesa`、环境变量 `MESA_*`；`mesa-platform` 不再提供 `modu` 命令别名，旧 `modu-platform*` 包停止发新版本。
+- 磁盘与内部兼容标识（项目目录 `.modu/`、工作区包 `@modu/*`、数据库 `modu_*` schema）暂时不变；新项目/新部署请按 MESA 口径书写。
 - 开源核心：Apache-2.0。MESA Pro：私有商业版，提供企业能力与高级内容。
-- 当前 base 不包含 MCP 本体；`modu mcp` 只指路 MESA Pro 的 `mesa-mcp`。
+- 当前 base 不包含 MCP 本体；`mesa mcp` 只指路 MESA Pro 的 `mesa-mcp`。
 
 ## 两个版次
 
@@ -34,7 +35,7 @@ packages/contracts/ 公开契约：base 与 Pro 的唯一共享 API
 1. **配置只存自有存储**，绝不写进接入数据源。
 2. **接入数据源默认只读**；写入必须经受控网关 + 白名单 + 审计。
 3. **配置必须可校验**：生成物走「校验 → diff → 应用」，非法配置不落盘。
-4. **单写者**：`.modu/` 只经 `modu` CLI 写；Pro 只编排，不另开写通道。
+4. **单写者**：`.modu/` 只经 `mesa` CLI 写；Pro 只编排，不另开写通道。
 5. **内核不认识业务**：业务通过物料、规则、数据包和扩展注册进来。
 
 ## 快速开始
@@ -50,11 +51,12 @@ npm run build:server           # 构建 server
 常用 CLI：
 
 ```bash
-modu new <dir> --id <appId> --title "<标题>"   # 建项目
-modu check --project <dir>                     # 交付态自检
-modu validate <file> --json                    # 校验配置
-modu serve --project <dir>                     # 起服务
-modu build --project <dir> --dist <workbench dist>  # 发布静态包
+mesa new <dir> --id <appId> --title "<标题>"   # 建项目
+mesa check --project <dir>                     # 交付态自检
+mesa validate <file> --json                    # 校验配置
+mesa serve --project <dir>                     # 起服务
+mesa build --project <dir> --dist <workbench dist>  # 发布静态包
+mesa package --project <dir>                   # 打包纯净部署版 → <dir>/target/
 ```
 
 ## 文档

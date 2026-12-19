@@ -1,9 +1,9 @@
 {
-  "name": "modu",
-  "version": "0.7.0",
+  "name": "mesa",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
-  "description": "Oct Modu · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
+  "description": "MESA · 低代码业务平台（server / workbench 两端 + cockpit 评审面）",
   "engines": {
     "node": ">=24"
   },
@@ -78,6 +78,7 @@
     "verify:platform": "node scripts/verify-platform.mjs",
     "verify:apps": "node scripts/verify-apps.mjs",
     "verify:release": "node scripts/verify-release.mjs",
+    "verify:package": "node scripts/verify-package.mjs",
     "verify:server": "npm run build:server && node scripts/verify-server.mjs",
     "verify:ratelimit": "node scripts/verify-ratelimit.mjs",
     "verify:observability": "node scripts/verify-observability.mjs",

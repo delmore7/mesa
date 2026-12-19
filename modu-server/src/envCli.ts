@@ -27,7 +27,7 @@ export async function runEnv(argv: string[]): Promise<number> {
 
   if (sub === "list") {
     if (!project) {
-      console.error("用法：modu env list --project <目录> [--json]");
+      console.error("用法：mesa env list --project <目录> [--json]");
       return 1;
     }
     const { entries, problems } = listEnvs(project);
@@ -52,7 +52,7 @@ export async function runEnv(argv: string[]): Promise<number> {
   if (sub === "promote") {
     const name = argv[1];
     if (!project || !name || name.startsWith("--")) {
-      console.error("用法：modu env promote <name> --project <目录> [--id <cs-...>]... [--dry-run] [--json]");
+      console.error("用法：mesa env promote <name> --project <目录> [--id <cs-...>]... [--dry-run] [--json]");
       return 1;
     }
     // `--id` 可重复：只晋升指定的几份提案（缺省 = 该环境下全部已应用的）
@@ -85,7 +85,7 @@ export async function runEnv(argv: string[]): Promise<number> {
   }
 
   if (sub !== "create") {
-    console.error("用法：modu env create <name> --project <目录> [--dir <目标>] [--force] [--dry-run] [--json]");
+    console.error("用法：mesa env create <name> --project <目录> [--dir <目标>] [--force] [--dry-run] [--json]");
     console.error("      modu env list --project <目录> [--json]");
     console.error("      modu env promote <name> --project <目录> [--id <cs-...>]... [--dry-run] [--json]");
     return 1;
@@ -93,7 +93,7 @@ export async function runEnv(argv: string[]): Promise<number> {
 
   const name = argv[1];
   if (!project || !name || name.startsWith("--")) {
-    console.error("用法：modu env create <name> --project <目录> [--dir <目标>] [--force] [--dry-run] [--json]");
+    console.error("用法：mesa env create <name> --project <目录> [--dir <目标>] [--force] [--dry-run] [--json]");
     return 1;
   }
 

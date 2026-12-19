@@ -154,7 +154,7 @@ export async function runAdmin(argv: string[]): Promise<number> {
     return iamCommand(rest);
   }
   console.error(
-    "用法：modu admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] [--dry-run] [--from spec|<dump.json>] | " +
+    "用法：mesa admin iam <get|validate|set|migrate> --project <目录> [--file <json|->] [--dry-run] [--from spec|<dump.json>] | " +
       "modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <url>]",
   );
   return 1;

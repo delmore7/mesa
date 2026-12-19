@@ -61,7 +61,7 @@ function writeWithBackup(projectDir: string, fileName: string, data: unknown): s
 
 async function applyKind(kind: "metric" | "chart", argv: string[]): Promise<number> {
   const name = kind === "metric" ? "metrics.json" : "charts.json";
-  const usage = `用法：modu ${kind} apply --project <目录> --file <${name} | -> [--dry] [--json]`;
+  const usage = `用法：mesa ${kind} apply --project <目录> --file <${name} | -> [--dry] [--json]`;
   const sub = argv[0] ?? "apply";
   if (sub !== "apply") {
     console.error(usage);

@@ -1,52 +1,62 @@
-# modu
+# mesa-platform
 
-modu 命令行：低代码业务平台的二进制命令面。**纯二进制分发**——本包不含任何源码，`npm install` 只下载当前平台的预编译单文件二进制。
+MESA 命令行：低代码业务平台的二进制命令面。**纯二进制分发**——本包不含任何源码，`npm install` 只下载当前平台的预编译单文件二进制。
 
-应用侧通过 modu 命令完成 MCP 启动、项目建立、研发、运维等全部活动。
+应用侧通过 `mesa` 命令完成项目建立、研发、运维等全部活动（MCP 在 `mesa-pro`）。
 
 ## 安装
 
 ```bash
-npm i -g modu-platform        # 全局命令 modu
-npx -y modu-platform <verb>   # 一次性执行（注意：包名是 modu-platform，不要用 npx modu）
+npm i -g mesa-platform        # 全局命令 mesa
+npx -y mesa-platform <verb>   # 一次性执行（注意：包名是 mesa-platform，不要用 npx mesa）
 ```
 
-> npm 上裸名 `modu` 是一个无关的第三方占位包（0.0.0，不可用），命令与包名的对应关系是：包 `modu-platform` → 命令 `modu`。
+> npm 上裸名 `mesa`、`mesa-cli` 已被无关的第三方包占用；命令与包名的对应关系是：包 `mesa-platform` → 命令 `mesa`。
+> 0.8.0 起 `mesa-platform` **只提供 `mesa` 命令**，不再提供 `modu` 别名；旧 `modu-platform*` 包停止发新版本（将 `npm deprecate` 指向新包）。
 
 ## 命令
 
-安装后 `modu` 是唯一入口（服务端子命令缺省 `serve`）：
+安装后 `mesa` 是主入口（服务端子命令缺省 `serve`）：
 
 | 动词 | 作用 |
 |---|---|
-| `modu new --dir <dir> [--id] [--title] [--dry] [--json]` | **造项目工程**（骨架与 studio「创建工程」同一份；不写 `iam.json`） |
-| `modu serve [--project <dir>]` | 服务端命令管道（缺省动词；`--project` 单应用，等价 `MODU_PROJECT_DIR`） |
-| `modu hub --project <dir> [--port] [--dist]` | 本地运行 hub：静态托管（缺省用二进制**内嵌壳**，零仓库起站；`--dist` 可覆盖）+ 只读配置端点 |
-| `modu check --project <dir>` | 交付态项目自检（`--fix` 剥离陈旧全量拷贝） |
-| `modu validate <file\|dir\|--presets>` | PageSpec 校验（与浏览器同一 validateSpec） |
-| `modu test <projectDir>` | DSL 测试工件（跑生产执行器） |
-| `modu admin iam <get\|validate\|set\|migrate>` | IAM 管理通道 |
-| `modu admin credential set --project <dir> --password <pw> [--username] [--dsn]` | **设初始口令**（打破「首个账号没口令登不进去」） |
-| `modu backup` / `modu restore` | 项目库备份 / 恢复 |
-| `modu env <create\|list\|promote>` | 派生环境（UAT / 预发） |
-| `modu cockpit --project <dir>` | API-only sidecar（Pro cockpit UI 的数据源；只绑 127.0.0.1） |
-| `modu change <list\|show\|apply\|rollback>` | 变更集管理 |
-| `modu release <show\|note>` | 发布记录 |
-| `modu mcp` | 指路 MESA Pro（MCP 本体在 `mesa-pro`） |
-| `modu help` / `modu --help` | 用法（缺少动词时也会打印） |
+| `mesa new --dir <dir> [--id] [--title] [--dry] [--json]` | **造项目工程**（骨架与 studio「创建工程」同一份；不写 `iam.json`） |
+| `mesa serve [--project <dir>]` | 服务端命令管道（缺省动词；`--project` 单应用，等价 `MESA_PROJECT_DIR`） |
+| `mesa hub --project <dir> [--port] [--dist]` | 本地运行 hub：静态托管（缺省用二进制**内嵌壳**，零仓库起站；`--dist` 可覆盖）+ 只读配置端点 |
+| `mesa check --project <dir>` | 交付态项目自检（`--fix` 剥离陈旧全量拷贝） |
+| `mesa package [--project <dir>] [--out <dir>] [--json]` | 打包纯净部署版到 `<项目>/target/`（只带运行期配置，排除 tests/proposals/.data 等） |
+| `mesa validate <file\|dir\|--presets>` | PageSpec 校验（与浏览器同一 validateSpec） |
+| `mesa test <projectDir>` | DSL 测试工件（跑生产执行器） |
+| `mesa admin iam <get\|validate\|set\|migrate>` | IAM 管理通道 |
+| `mesa admin credential set --project <dir> --password <pw> [--username] [--dsn]` | **设初始口令**（打破「首个账号没口令登不进去」） |
+| `mesa backup` / `mesa restore` | 项目库备份 / 恢复 |
+| `mesa env <create\|list\|promote>` | 派生环境（UAT / 预发） |
+| `mesa cockpit --project <dir>` | API-only sidecar（Pro cockpit UI 的数据源；只绑 127.0.0.1） |
+| `mesa change <list\|show\|apply\|rollback>` | 变更集管理 |
+| `mesa release <show\|note>` | 发布记录 |
+| `mesa mcp` | 指路 MESA Pro（MCP 本体在 `mesa-pro` / `mesa-mcp`） |
+| `mesa help` / `mesa --help` | 用法（缺少动词时也会打印） |
 
 ## 从零起一个应用（六条命令）
 
 ```bash
-modu new --dir ../demo-app --id demo-app --title "我的第一个应用"
-modu admin iam set --project ../demo-app --file iam.min.json   # 组织/角色/超管（可先 validate）
-modu admin credential set --project ../demo-app --password '改我'  # 只在 serve 停着时
-modu check --project ../demo-app
-MODU_PROJECT_DIR=../demo-app modu serve          # 业务 API，缺省 :5190
-modu hub --project ../demo-app --port 3300       # 工作台，另开一个终端
+mesa new --dir ../demo-app --id demo-app --title "我的第一个应用"
+mesa admin iam set --project ../demo-app --file iam.min.json   # 组织/角色/超管（可先 validate）
+mesa admin credential set --project ../demo-app --password '改我'  # 只在 serve 停着时
+mesa check --project ../demo-app
+MESA_PROJECT_DIR=../demo-app mesa serve          # 业务 API，缺省 :5190
+mesa hub --project ../demo-app --port 3300       # 工作台，另开一个终端
 ```
 
 打开 <http://127.0.0.1:3300> → 用上一步的账号登录（口令由服务端校验，拿到 JWT）。
+
+## 0.8.0（2026-12-19 发布）基础版切割到 mesa 口径
+
+- npm 主包由 `modu-platform` 改为 **`mesa-platform`**，平台包改为 `mesa-platform-<darwin-arm64|linux-x64|windows-x64>`；
+  旧的 `modu-platform*` 不再发新版本（已 `npm deprecate` 提示迁移，不 unpublish）。
+- 主命令改为 **`mesa`**，`mesa-platform` 只提供 `mesa` 这一个 bin，不再提供 `modu` 别名。
+- 环境变量对外统一写 **`MESA_*`**（`MESA_PROJECT_DIR`、`MESA_JWT_SECRET`、`MESA_S3_*` 等），旧的 `MODU_*` 仍被读取作为回退。
+- 磁盘上的 `.modu/` 项目目录、`@modu/*` 内部包名与数据库 `modu_*` schema 仍保持兼容，不在本次发布面切割内。
 
 ## 0.1.10（2026-11-19 发布）
 
@@ -248,43 +258,44 @@ export default async function (ctx) {
 **Silo**（MinIO 社区分支）是推荐镜像，但也支持 MinIO / OSS / COS / AWS S3。
 
 ```bash
-MODU_ATTACH_DRIVER=s3
-MODU_S3_ENDPOINT=http://127.0.0.1:9000
-MODU_S3_BUCKET=modu-attachments
-MODU_S3_REGION=us-east-1
-MODU_S3_ACCESS_KEY_REF=MODU_S3_ACCESS_KEY   # 只存「引用名」，值从环境进
-MODU_S3_SECRET_KEY_REF=MODU_S3_SECRET_KEY
-MODU_S3_FORCE_PATH_STYLE=true               # 已忽略：实现恒为 path-style（AWS 原生 S3 不可用）
-# MODU_S3_PREFIX=                           # 共享桶时的公共前缀；项目 id 由代码自动追加
+MESA_ATTACH_DRIVER=s3
+MESA_S3_ENDPOINT=http://127.0.0.1:9000
+MESA_S3_BUCKET=mesa-attachments
+MESA_S3_REGION=us-east-1
+MESA_S3_ACCESS_KEY_REF=MESA_S3_ACCESS_KEY   # 只存「引用名」，值从环境进
+MESA_S3_SECRET_KEY_REF=MESA_S3_SECRET_KEY
+MESA_S3_FORCE_PATH_STYLE=true               # 已忽略：实现恒为 path-style（AWS 原生 S3 不可用）
+# MESA_S3_PREFIX=                           # 共享桶时的公共前缀；项目 id 由代码自动追加
 ```
 
 **规则**
 
 - 配置不全**拒绝启动**（不会静默退回本地磁盘——那会让备份策略全错）
-- 对象 key 是 `{MODU_S3_PREFIX}{projectId}/yyyy/mm/…`（项目 id 取 `.modu/project.json`，自动补、
+- 对象 key 是 `{MESA_S3_PREFIX}{projectId}/yyyy/mm/…`（项目 id 取 `.modu/project.json`，自动补、
   不双拼、尾斜杠自动补）；自动补之前上传的对象读时回退旧前缀一次，升级不用搬
 - 读走服务端代理流（不把签名 URL 发给前端）；写失败返回 `502 ATTACHMENT_STORE_FAILED`
 - `/health` 的 `attachments` 是**真探测**（HEAD 专用对象，60s 缓存）：桶没了/凭据过期会给出
   `ready:false` + `error`，不再恒绿
-- 对象存储要**独立备份**：`modu backup` 只备份数据库，不含桶里的文件
+- 对象存储要**独立备份**：`mesa backup` 只备份数据库，不含桶里的文件
 - 多应用（`npm run apps`）把 env 写在清单的应用条目里；`env` 与 `serve.env` 等价（顶层优先），
   密钥用 `<VAR>_FILE` 指向项目内文件，启动器读内容注入
+- 旧部署里的 `MODU_*` 环境变量仍兼容读取；新部署统一使用 `MESA_*`（两者同时存在时 MESA 优先）
 
 ## MCP 配置
 
-MCP 已迁入 MESA Pro；基础包不含 MCP 本体。`modu mcp` 只打印指路（安装 `mesa-pro` 后使用 `mesa-mcp`）：
+MCP 已迁入 MESA Pro；基础包不含 MCP 本体。`mesa mcp` 只打印指路（安装 `mesa-pro` 后使用 `mesa-mcp`）：
 
 ```bash
-modu mcp   # → 提示使用 MESA Pro 的 mesa-mcp
+mesa mcp   # → 提示使用 MESA Pro 的 mesa-mcp
 ```
 
 ## 安装态能力边界
 
 本包是**纯二进制载体**，与仓库态 CLI 的边界：
 
-- `project_build` / `project_serve` 等需要仓库态的子进程工具明确拒绝（不假成功）——本地运行请用 `modu hub`；
-- `doctor` / `catalog` / `prompt` / `grow` / `drift` / `migrate` 等工程脚手架动词不在此载体（建项目用 `modu new`；校验与测试用 `modu validate` / `modu test`）；
-- 运行时无 Node 依赖要求——二进制自包含（PGlite / wasm 与 workbench 壳产物已内嵌，`modu hub` 不需要仓库里的 dist），Node 只用于执行本包的入口脚本。
+- `project_build` / `project_serve` 等需要仓库态的子进程工具明确拒绝（不假成功）——本地运行请用 `mesa hub`；
+- `doctor` / `catalog` / `prompt` / `grow` / `drift` / `migrate` 等工程脚手架动词不在此载体（建项目用 `mesa new`；校验与测试用 `mesa validate` / `mesa test`）；
+- 运行时无 Node 依赖要求——二进制自包含（PGlite / wasm 与 workbench 壳产物已内嵌，`mesa hub` 不需要仓库里的 dist），Node 只用于执行本包的入口脚本。
 
 ## 平台支持
 
@@ -292,11 +303,11 @@ modu mcp   # → 提示使用 MESA Pro 的 mesa-mcp
 
 | 包 | 平台 |
 |---|---|
-| `modu-platform-darwin-arm64` | macOS arm64 |
-| `modu-platform-linux-x64` | Linux x64 |
-| `modu-platform-windows-x64` | Windows x64 |
+| `mesa-platform-darwin-arm64` | macOS arm64 |
+| `mesa-platform-linux-x64` | Linux x64 |
+| `mesa-platform-windows-x64` | Windows x64 |
 
-不支持的平台会明确报错退出，不会假成功。平台包被跳过（`--omit=optional`）时，`modu` 会报出修复指引。
+不支持的平台会明确报错退出，不会假成功。平台包被跳过（`--omit=optional`）时，`mesa` 会报出修复指引。
 
 ## License
 

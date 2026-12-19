@@ -3492,6 +3492,22 @@
         "verify:metrics"
       ],
       "note": "0.7.0 发布前全量门禁暴露的两条历史提交缺 Claim 尾注：7b53acf（下钻导航、工作流设计器/任务视图、主题切换、license 硬化）与 9a3ef1b（ChartSpec 渲染、指标语义、IR writers、浏览器 e2e）。内容已在各自提交正文；本条只做 refs/notes/claims 归属回填，不改写历史，不追认新内容。"
+    },
+    {
+      "id": "L300",
+      "kind": "delivered",
+      "title": "基础版发布口径切割：mesa-platform / mesa 命令 / MESA_* 环境变量 + mesa package（0.8.0）",
+      "status": "delivered",
+      "source": "docs/requirements/cli-surface.md",
+      "gates": [
+        "verify:npm",
+        "verify:binary",
+        "verify:docs",
+        "verify:surfaces",
+        "verify:positioning",
+        "verify:package"
+      ],
+      "note": "0.8.0 起基础版对外统一 mesa 口径：npm 包 mesa-platform + mesa-platform-<platform>（旧 modu-platform* 停发新版本并 deprecate）；主 bin 只有 mesa（不再提供 modu 过渡别名）；平台二进制改名 mesa-<platform>；CLI 帮助/版本/用法输出改为 mesa；环境变量对外写 MESA_*，入口桥接 MESA_X → MODU_X（MESA 优先，历史 MODU_* 回退）。平台清单/包名集中到 scripts/release-config.mjs。.modu/、@modu/*、数据库 modu_* schema 保持兼容不在本次切割内。 同时合入项目打包功能：新增 mesa package（packageCli.ts，把项目打成纯净部署目录 <项目>/target/，排除 tests/proposals/.data 等，产物附带 mesa-package.json；verify:package 11 项通过）。"
     }
   ]
 }

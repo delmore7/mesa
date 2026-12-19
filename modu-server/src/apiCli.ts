@@ -152,7 +152,7 @@ async function runClients(argv: string[]): Promise<number> {
   const projectDir = path.resolve(arg(argv, "project", process.cwd()));
   if (action === "create") return runClientCreate(argv, projectDir);
   if (action !== "list") {
-    console.error("用法：modu api clients list --project <目录> [--json]");
+    console.error("用法：mesa api clients list --project <目录> [--json]");
     return 2;
   }
   const ctx = loadContext(projectDir);
@@ -180,7 +180,7 @@ async function runClientCreate(argv: string[], projectDir: string): Promise<numb
   const id = arg(argv, "id");
   const userId = arg(argv, "user");
   if (!id || !userId) {
-    console.error("用法：modu api client create --project <目录> --id <clientId> --user <iam userId> [--key-ref ENV] [--rpm N] [--resources a,b] [--commands x,y] [--write-iam]");
+    console.error("用法：mesa api client create --project <目录> --id <clientId> --user <iam userId> [--key-ref ENV] [--rpm N] [--resources a,b] [--commands x,y] [--write-iam]");
     return 2;
   }
   const keyRef = arg(argv, "key-ref", `MODU_API_KEY_${id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`);
@@ -282,7 +282,7 @@ async function runCall(argv: string[]): Promise<number> {
   const clientId = arg(argv, "client");
   const target = arg(argv, "path", "/v1/health");
   if (!clientId) {
-    console.error("用法：modu api call --project <目录> --client <id> --path /v1/tasks [--method GET|POST] [--data '<json>'] [--server http://127.0.0.1:5190]");
+    console.error("用法：mesa api call --project <目录> --client <id> --path /v1/tasks [--method GET|POST] [--data '<json>'] [--server http://127.0.0.1:5190]");
     return 2;
   }
   const ctx = loadContext(projectDir);
@@ -329,7 +329,7 @@ async function runApply(argv: string[]): Promise<number> {
   const file = arg(argv, "file");
   const dry = argv.includes("--dry");
   const json = argv.includes("--json");
-  const usage = "用法：modu api apply --project <目录> --file <api.json | -> [--dry] [--json]";
+  const usage = "用法：mesa api apply --project <目录> --file <api.json | -> [--dry] [--json]";
   if (!file) {
     if (json) console.log(JSON.stringify({ ok: false, error: { code: "USAGE", message: usage } }));
     else console.error(usage);
@@ -389,7 +389,7 @@ export async function runApi(argv: string[]): Promise<number> {
       return runCall(rest);
     default:
       console.error(
-        "用法：modu api <check|openapi|apply|clients|call> …\n" +
+        "用法：mesa api <check|openapi|apply|clients|call> …\n" +
           "  modu api check --project <目录> [--json]\n" +
           "  modu api openapi --project <目录> [--out <文件>]\n" +
           "  modu api apply --project <目录> --file <api.json | -> [--dry] [--json]\n" +

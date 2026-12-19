@@ -36,9 +36,9 @@ npm run dev            # 源码直跑 serve（Node 24 原生 TS；= modu serve�
 npm run hub -- --project ../my-shop   # 源码直跑 hub（窄例外 4）
 npm run build          # esbuild bundle+minify → dist/modu.mjs（serve/hub 子命令合一）+ 随产物 wasm 资产
 npm run start:dist     # 产物直跑（独立于 node_modules，可整目录复制分发）
-npm run build:binary   # bun compile 单文件二进制 → dist/bin/modu-<platform>（默认原生；all 出三平台，需外网）
-./dist/bin/modu-darwin-arm64 serve   # 单文件直接跑（wasm 已内嵌）
-./dist/bin/modu-darwin-arm64 hub --project ../my-shop --dist <workbench dist>
+npm run build:binary   # bun compile 单文件二进制 → dist/bin/mesa-<platform>（默认原生；all 出三平台，需外网）
+./dist/bin/mesa-darwin-arm64 serve   # 单文件直接跑（wasm 已内嵌）
+./dist/bin/mesa-darwin-arm64 hub --project ../my-shop --dist <workbench dist>
 ```
 
 产物纪律由 `npm run verify:server`（bundle：可启动/行为等价/无 sourcemap/独立于 node_modules）与

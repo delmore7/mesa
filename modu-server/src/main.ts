@@ -23,6 +23,7 @@
  *  - 形态 A（一体化）：本进程自托管 dist（`modu serve --dist <目录>` / MODU_SERVE_DIST），
  *    rewriteUrl 剥 /__srv__ 前缀命中自身 API，setNotFoundHandler 走静态 + SPA 回退 + HTML 注入。
  */
+import "./mesaEnv.ts";
 import Fastify from "fastify";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

@@ -138,6 +138,7 @@
 | spec 迁移 | `modu migrate <args>` | oneshot | gated-write | R | O | text | `npm run modu -- migrate` | ✅（安装态不可用，repoScriptEntry 显式报错） |
 | 外部工作流表单 | `modu compile-workflow <def.json> [--out]` | codegen | read | R | O | text | 无 npm 别名 | ✅ |
 | 前端构建 | `modu build --project <dir> --dist <workbench dist> [--out <dir>] [--server <url>] [--json]` | codegen | read | R I B | S | JSON+text | 同左（`--dist` 提供 workbench 壳；浏览器静态包与配置内联） | ✅ |
+| 项目打包 | `modu package [--project <dir>] [--out <dir>] [--json]` | codegen | read | R I B | S | JSON+text | 同左（纯净部署包 → `<项目>/target/`；校验后只带运行期配置与 jsondir 数据；排除 tests/proposals/.data 等开发期与运行态文件） | ✅ |
 | 服务端 | `modu serve [--project <项目目录>] [--dist <目录>]` | service | read | R I B | S | text | `npm run modu -- serve` | ✅ |
 | 本地 hub | `modu hub --project <dir> [--port] [--dist]` | service | read | R I B | S | text | `npm run modu -- hub` | ✅ |
 | 驾驶舱数据 sidecar | `modu cockpit --project <dir> [--port 5190] [--api-only]` | service | read | R I B | S | text | 只提供 API；Pro UI 通过 `mesa-cockpit` 消费 | ✅ |
@@ -284,17 +285,18 @@
 
 | 包 | 内容 | 角色 |
 |---|---|---|
-| `modu-platform`（`npm/cli`） | CJS wrapper `bin/modu.js` + README + LICENSE | 唯一 bin：`modu`；`optionalDependencies` 按平台分发；`npx modu-platform` 可用 |
-| `modu-platform-darwin-arm64` / `-linux-x64` / `-windows-x64` | modu + modu-mcp 双二进制 | os/cpu 门控，装哪个平台只下哪个（esbuild 式） |
+| `mesa-platform`（`npm/cli`） | CJS wrapper `bin/mesa.js` + README + LICENSE | 主 bin：`mesa`；`optionalDependencies` 按平台分发；`npx mesa-platform` 可用 |
+| `mesa-platform-darwin-arm64` / `-linux-x64` / `-windows-x64` | base 单二进制 | os/cpu 门控，装哪个平台只下哪个（esbuild 式） |
 
 构建链：`npm run build:npm`（workbench 壳产物重建（内嵌用，L51）→ esbuild 双 bundle → bun compile
 三平台双产物 → 拷贝进 `npm/<dir>/` → 根版本同步四包 →
 主包 optionalDependencies 按实际产物重写）。安装态门禁：`verify:npm`（四包 pack 零源码断言 → 干净目录安装 →
-wrapper 冒烟 → hub 内嵌壳起站（仓库路径零出现，L51）→ `modu mcp` 完整协议面）。wrapper 在 npm 态拦截 `mcp` 动词直达 `modu-mcp` 二进制，
-`{"command":"modu","args":["mcp"]}`（§3.1④）真正起 stdio 服务。
+wrapper 冒烟 → hub 内嵌壳起站（仓库路径零出现，L51）→ `mesa mcp` 指路断言，MCP 本体在 `mesa-pro` 的 `mesa-mcp`）。
 
-裸名 `modu` 在 registry 已被第三方占坑（0.0.0 死包），`@modu` org 名亦不可用（2026-11-14 实测），包名因此是非 scoped 的 `modu-platform`——
-bin 名仍是 `modu`，对外文档一律写 `npx modu-platform`。发布纪律见 AGENTS.md「npm 发布章程」。
+0.8.0 起基础版对外发布口径统一为 mesa（用户指令：基础版做切割，后续版本都 mesa 口径）：包名 `mesa-platform` + 三平台包，
+主 bin 只有 `mesa`（不再提供 `modu` 别名）；`MODU_*` 环境变量仍兼容读取（`MESA_*` 优先）；`npx mesa`/`npx mesa-cli` 已被第三方占坑，
+对外文档一律写 `npx mesa-platform`。旧 `modu-platform*` 不再发新版本，仅 `npm deprecate` 指向新包。
+发布纪律见 AGENTS.md「npm 发布章程」。
 
 **源码态 npm 包（§4.1–§4.2 记录的 P0.5 方案）已退役**：根 package.json 永久 private、
 `bin`/`files`/`prepublishOnly` 已删，`verify:install` 由 `verify:npm` 接替；
@@ -394,7 +396,7 @@ npm 安装态由 `verify:npm` 守护（零源码断言 + wrapper 冒烟 + MCP �
 | 歧义命令显式失败 | `modu check`（不带 `--project`）退出码 1，stderr 同时提到 `validate` 与 `check --project`。✅ `verify:cli`（源码态；安装态 `check` 是服务端子命令，走 §3.2 消歧后口径） |
 | 未知动词 | `modu <未知动词>` 退出码 1 且给出编辑距离最近的已知动词。✅ `verify:npm`（安装态实跑）+ 源码态实测 |
 | 干净目录可安装 | 四包 `npm pack` → 装进干净目录 → `backup --help` / `hub` 起停 / `mcp` 完整协议面跑通。✅ **`verify:npm` 全绿** |
-| `files` 零源码 | 主包只有 bin/modu.js + README/LICENSE/package.json；平台包只有双二进制 + 三件套——.ts/tsx、`packages/`、`scripts/`、`docs/` 一概不得出现，单二进制体积 50–200 MB 区间断言。✅ `verify:npm` ①② |
+| `files` 零源码 | 主包只有 bin/mesa.js + README/LICENSE/package.json；平台包只有双二进制 + 三件套——.ts/tsx、`packages/`、`scripts/`、`docs/` 一概不得出现，单二进制体积 50–200 MB 区间断言。✅ `verify:npm` ①② |
 
 **既有门禁随 P1/P2 的升级（全部已做）：**
 

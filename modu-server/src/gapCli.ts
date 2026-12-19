@@ -721,7 +721,7 @@ async function cmdSubmit(argv: string[]): Promise<number> {
       return failJson(
         json,
         "USAGE",
-        "用法：modu gap submit <id> [--dry-run] [--yes] [--relay <url>] | modu gap submit --file <envelope.json> [--yes]",
+        "用法：mesa gap submit <id> [--dry-run] [--yes] [--relay <url>] | modu gap submit --file <envelope.json> [--yes]",
         2,
       );
     }
@@ -920,7 +920,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const id = argv[0] ?? "";
   if (!id) {
-    return failJson(json, "USAGE", "用法：modu gap status <id> [--sync] [--json]", 2);
+    return failJson(json, "USAGE", "用法：mesa gap status <id> [--sync] [--json]", 2);
   }
   const found = resolveProposalFile(projectDir, id);
   if ("error" in found) return failJson(json, found.code, found.error, 1);
@@ -986,7 +986,7 @@ function cmdExport(argv: string[]): number {
   const projectDir = projectOf(argv);
   const id = argv[0] ?? "";
   if (!id) {
-    console.error("用法：modu gap export <id> [--out <file>] [--markdown] [--app <id>]");
+    console.error("用法：mesa gap export <id> [--out <file>] [--markdown] [--app <id>]");
     return 2;
   }
   const found = resolveProposalFile(projectDir, id);
@@ -1014,7 +1014,7 @@ function cmdExport(argv: string[]): number {
 function cmdVerify(argv: string[]): number {
   const file = argv[0] ?? "";
   if (!file) {
-    console.error("用法：modu gap verify <envelope.json> [--json]");
+    console.error("用法：mesa gap verify <envelope.json> [--json]");
     return 2;
   }
   const json = argv.includes("--json");
@@ -1068,7 +1068,7 @@ export async function runGap(argv: string[]): Promise<number> {
       return cmdFlush(rest);
     default:
       console.error(
-        "用法：modu gap <list|report|add|init|submit|status|export|verify|flush>\n" +
+        "用法：mesa gap <list|report|add|init|submit|status|export|verify|flush>\n" +
           "  list    --project <dir> [--json]\n" +
           "  report  --project <dir> [--out <file>] [--json]\n" +
           "  add     [--file <json|->] [--title ..] [--problem ..] [--proposal ..]\n" +

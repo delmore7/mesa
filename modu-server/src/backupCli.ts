@@ -25,7 +25,7 @@ export async function runBackup(argv: string[]): Promise<number> {
   const dryRun = argv.includes("--dry-run");
   const project = flag(argv, "--project");
   if (!project) {
-    console.error("用法：modu backup --project <项目目录> [--out <路径>] [--dsn <连接串>] [--dry-run] [--json]");
+    console.error("用法：mesa backup --project <项目目录> [--out <路径>] [--dsn <连接串>] [--dry-run] [--json]");
     console.error("      modu backup ls --project <项目目录> [--json]");
     return 1;
   }
@@ -76,7 +76,7 @@ export async function runRestore(argv: string[]): Promise<number> {
   const project = flag(argv, "--project");
   const from = flag(argv, "--from");
   if (!project || !from) {
-    console.error("用法：modu restore --project <项目目录> --from <备份文件> [--force] [--dsn <连接串>] [--dry-run] [--json]");
+    console.error("用法：mesa restore --project <项目目录> --from <备份文件> [--force] [--dsn <连接串>] [--dry-run] [--json]");
     return 1;
   }
   const result = await restoreProject({ projectDir: project, from, force: argv.includes("--force"), dryRun, dsn: flag(argv, "--dsn") });

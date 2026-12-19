@@ -68,7 +68,7 @@ function pickUser(iam: IamPickSource, label: string, wanted: string | undefined)
 export async function runCredential(argv: string[]): Promise<number> {
   const sub = argv[0] ?? "";
   if (sub !== "set") {
-    console.error("用法：modu admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <url>]");
+    console.error("用法：mesa admin credential set --project <目录> --password <口令> [--username <用户名>] [--dsn <url>]");
     return 1;
   }
   const flags = argv.slice(1);

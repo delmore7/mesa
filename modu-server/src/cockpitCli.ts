@@ -22,7 +22,7 @@ export async function runCockpit(argv: string[]): Promise<number> {
   const projectDir = path.resolve(flag("project") ?? process.cwd());
   if (!existsSync(path.join(projectDir, ".modu"))) {
     console.error(`不是项目目录（缺 ${path.join(projectDir, ".modu")}）`);
-    console.error("用法：modu cockpit --project <项目目录> [--port 5190] [--dist <前端构建目录>] [--workbench <业务端地址>] [--api-only]");
+    console.error("用法：mesa cockpit --project <项目目录> [--port 5190] [--dist <前端构建目录>] [--workbench <业务端地址>] [--api-only]");
     return 1;
   }
 

@@ -1,7 +1,12 @@
-# modu 部署指南（deploy）
+# MESA 部署指南（deploy）
 
 > 定位：**操作手册**——交付物清单、构建矩阵、安装步骤、运行形态、license 流程、升级与排查。
 > 需求与决策（威胁模型/分层/坑记录）见 [deployment.md](requirements/deployment.md)；纲领见 [AGENTS.md](../AGENTS.md)。
+>
+> **命名口径（0.8.0 起）**：基础版对外发布统一为 MESA——npm 包 `mesa-platform` + 三平台包、主命令 `mesa`、环境变量 `MESA_*`。
+> 文档中旧段落里的 `modu-platform`、`modu` 命令、`MODU_*` 环境变量与 `.modu/` 项目目录均为历史/内部兼容标识。
+> 新版本 `mesa-platform` 只提供 `mesa` 命令（不再提供 `modu` 别名），旧 `modu-platform*` 包停止发新版本；
+> 环境变量请写 `MESA_*`（`MODU_*` 仍被兼容读取，`MESA_*` 优先），新部署与新脚本统一按 `mesa` 口径书写。
 
 ---
 
@@ -10,7 +15,7 @@
 | 交付物 | 路径 | 形态 | 适用 |
 |---|---|---|---|
 | **bundle 产物** | `modu-server/dist/`（modu.mjs + wasm/data/绑定/casbin vendor） | 目录，Node 24 直跑 | 有 Node 环境的客户机；与二进制同源（行为等价由 `verify:server` 守护） |
-| **单文件二进制** | `modu-server/dist/bin/modu-<platform>` + `modu-mcp-<platform>` | 双产物单文件（内嵌 PGlite/MBEL wasm、Rust 原生绑定、casbin；modu-mcp 含 MCP stdio 服务，无原生绑定依赖） | 私有化交付首选；modu：`serve` / `hub` 子命令；modu-mcp：外部 agent 接入 |
+| **单文件二进制** | `modu-server/dist/bin/mesa-<platform>` + `modu-mcp-<platform>` | 双产物单文件（内嵌 PGlite/MBEL wasm、Rust 原生绑定、casbin；modu-mcp 含 MCP stdio 服务，无原生绑定依赖） | 私有化交付首选；mesa：`serve` / `hub` 子命令；modu-mcp：外部 agent 接入 |
 | **原生内核** | `packages/native/<platform>-<arch>/index.node` | .node（数据范围 + 生成内核；license 签发/校验助手，规范校验已迁 contracts） | 二进制内已内嵌；独立分发仅调试用 |
 | **workbench 前端** | `modu-workbench/dist/` | 静态目录（hub serve / 反代） | 随项目运行；**不含 sourcemap**（L146：map 是完整源码，永不出网——构建关闭 + 静态层 `isStaticBlocked` 双保险） |
 | **驾驶舱前端** | `modu-cockpit/dist/` | 静态目录（`modu cockpit --dist` 单进程起，只绑 127.0.0.1） | 实施者本机评审用；不是客户交付物 |
@@ -25,7 +30,7 @@
 npm install                      # workspace 链接
 npm run build:native             # cargo build --release → packages/native/<platform>-<arch>/index.node
 npm run build:server             # esbuild bundle+minify → modu-server/dist（含全部资产与绑定）
-npm run build:binary             # bun compile 双产物 → dist/bin/modu-<platform> + modu-mcp-<platform>（原生目标）
+npm run build:binary             # bun compile 双产物 → dist/bin/mesa-<platform> + modu-mcp-<platform>（原生目标）
 npm run build:binary all         # 三平台（需外网：bun 交叉编译要先下载目标运行时）
 npm run build:cockpit            # 驾驶舱前端 dist（可选，仅评审用）
 npm run build:workbench          # workbench 前端 dist
@@ -80,14 +85,31 @@ node modu-server/dist/modu.mjs                       # serve（缺省子命令�
 node modu-server/dist/modu.mjs hub --project ../my-shop
 
 # C. 二进制态（推荐交付形态，零依赖）
-./modu-darwin-arm64 serve                            # 服务端命令管道 + 数据代理 + 认证
-./modu-darwin-arm64 hub --project ../my-shop --dist /opt/modu/workbench-dist
+./mesa-darwin-arm64 serve                            # 服务端命令管道 + 数据代理 + 认证
+./mesa-darwin-arm64 hub --project ../my-shop --dist /opt/mesa/workbench-dist
 ```
 
 | 子命令 | 端口（缺省） | 职责 |
 |---|---|---|
 | `serve` | 5190（`VITE_PORT_SERVER`） | 命令管道（`POST /api/cmd/:name` 唯一写控制器）· 认证（JWT）· 数据代理（权限/ACL/字段/租户/范围下推）· 参数表 · 导入 · 重放 |
 | `hub` | 3300（`--port` / `MODU_HUB_PORT`） | 静态 serve workbench 产物 + 只读 `GET /__modu/config`（窄例外 4：只绑 127.0.0.1、Origin 校验、无写端点） |
+
+### 3.0 项目打包（`mesa package`）
+
+类似 `mvn package`：把当前 MESA 项目打成**纯净部署包**，缺省落到 `<项目>/target/`，产物本身就是一个可直接运行的项目目录。
+
+```bash
+mesa package                       # 在项目目录里：打包到 ./target/
+mesa package --project examples/shop [--out <目录>] [--json]
+mesa serve --project target        # 部署机上直接跑（先 mesa check 已通过）
+mesa hub --project target --port 3300
+```
+
+- **只带运行期需要的配置**：`.modu/` 下的配置、specs、seeds、templates、scripts、connectors、extensions、logic 等，以及 `datasources.json` 里 `jsondir` 声明的相对数据文件。
+- **不带开发期/运行态垃圾**：`.modu/.data`、`.backup`、`.release`、`.secrets`、`audit`、`attachments`、`logs`、`mcp`、`proposals`、`tests`、`workitems`、`verify-logs`、`ai.json`、`demo-login.json`、`apps.json`、`envs.json`、`releases.json`、锁文件，以及项目根下的 README/文档、`packs/`、`.git`、`node_modules`、`target/` 等。sourcemap（`*.map`）一律不进包。
+- **打包前自检**：复用 `mesa check --project` 的同一套校验；有 error 直接拒绝打包（铁律 4）。
+- **纯净重置**：每次打包先清空输出目录，避免上一次的残留混进部署包。`--out` 不能是项目目录或其父目录。
+- 产物附带 `mesa-package.json`（项目 id/标题/时间/版本/文件数），方便部署时核对。
 
 ### 3.1 MCP 接入（外部 agent）
 
@@ -126,7 +148,7 @@ node modu-server/dist/modu.mjs hub --project ../my-shop
 
 ```
 /opt/modu/
-├── bin/modu-linux-x64          # 单文件二进制
+├── bin/mesa-linux-x64          # 单文件二进制
 ├── workbench-dist/             # workbench 前端
 ├── projects/my-shop/           # 项目目录（.modu/ 明文 spec）
 ├── licenses/my-shop.license    # license 文件（§5）
@@ -139,10 +161,10 @@ node modu-server/dist/modu.mjs hub --project ../my-shop
 [Service]
 WorkingDirectory=/opt/modu
 Environment=VITE_PORT_SERVER=5190
-Environment=MODU_PROJECT_DIR=/opt/modu/projects/my-shop
-Environment=MODU_LICENSE_FILE=/opt/modu/licenses/my-shop.license
-Environment=MODU_LICENSE_PUBLIC_KEY_FILE=/opt/modu/keys/my-shop.pub
-ExecStart=/opt/modu/bin/modu-linux-x64 serve
+Environment=MESA_PROJECT_DIR=/opt/mesa/projects/my-shop
+Environment=MESA_LICENSE_FILE=/opt/mesa/licenses/my-shop.license
+Environment=MESA_LICENSE_PUBLIC_KEY_FILE=/opt/mesa/keys/my-shop.pub
+ExecStart=/opt/mesa/bin/mesa-linux-x64 serve
 Restart=on-failure
 ```
 

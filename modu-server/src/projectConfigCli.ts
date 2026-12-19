@@ -58,7 +58,7 @@ export async function runMenu(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const dry = argv.includes("--dry");
   if (argv[0] !== "replace") {
-    console.error("用法：modu menu replace --project <目录> --file <json|-> [--dry] [--json]");
+    console.error("用法：mesa menu replace --project <目录> --file <json|-> [--dry] [--json]");
     return 2;
   }
   const file = flag(argv, "file");
@@ -83,7 +83,7 @@ export async function runDatasource(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const dry = argv.includes("--dry");
   if (argv[0] !== "upsert") {
-    console.error("用法：modu datasource upsert --project <目录> --file <json|-> [--dry] [--json]");
+    console.error("用法：mesa datasource upsert --project <目录> --file <json|-> [--dry] [--json]");
     return 2;
   }
   const file = flag(argv, "file");

@@ -562,7 +562,7 @@
     {
       "id": "E.gates",
       "area": "工程与自省",
-      "claim": "106 条 verify:* 门禁（77 条进 verify:all，29 条按需重跑；2026-11-28 增 verify:workflow，2026-11-29 增 verify:storage-single / verify:analytics / verify:harness / verify:workflow-native，2026-12-03 把 verify:audit-sink 补进 verify:all，2026-12-04 增 verify:memory-pg，2026-12-05 增 verify:runtime-host，2026-12-19 增 verify:attach-preview / verify:attach-preview-browser；插件语义门禁随 S11 迁 mesa-pro CI）+ 纯二进制 npm 分发",
+      "claim": "107 条 verify:* 门禁（78 条进 verify:all，29 条按需重跑；2026-11-28 增 verify:workflow，2026-11-29 增 verify:storage-single / verify:analytics / verify:harness / verify:workflow-native，2026-12-03 把 verify:audit-sink 补进 verify:all，2026-12-04 增 verify:memory-pg，2026-12-05 增 verify:runtime-host，2026-12-19 增 verify:attach-preview / verify:attach-preview-browser / verify:package；插件语义门禁随 S11 迁 mesa-pro CI）+ 纯二进制 npm 分发",
       "status": "implemented",
       "phase": "done",
       "evidence": {

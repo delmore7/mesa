@@ -1,10 +1,10 @@
-# modu-platform-windows-x64
+# mesa-platform-windows-x64
 
-`modu-platform` 的 windows-x64 平台二进制包，安装 `modu-platform` 时由 npm 按 `os`/`cpu` 自动装上。
+`mesa-platform` 的 windows-x64 平台二进制包，安装 `mesa-platform` 时由 npm 按 `os`/`cpu` 自动装上。
 
-**不要直接安装本包** —— 命令入口在 [`modu-platform`](https://www.npmjs.com/package/modu-platform)（bin：`modu`）。本包只含一个自包含单文件二进制：
+**不要直接安装本包** —— 命令入口在 [`mesa-platform`](https://www.npmjs.com/package/mesa-platform)（bin：`mesa`）。本包只含一个自包含单文件二进制：
 
-- `modu-windows-x64.exe` —— 服务端子命令：serve / hub / check / admin / backup / restore / env / cockpit / change / release
+- `mesa-windows-x64.exe` —— 服务端子命令：serve / hub / check / admin / backup / restore / env / cockpit / change / release
 
 ## License
 

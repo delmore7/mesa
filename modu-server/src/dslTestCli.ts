@@ -42,7 +42,7 @@ export async function runDslTestCli(args: string[] = process.argv.slice(3)): Pro
   const wantReport = args.includes("--report");
 
   if (!projectDirArg) {
-    console.error("用法：modu test <projectDir> [--json] [--report]");
+    console.error("用法：mesa test <projectDir> [--json] [--report]");
     return 1;
   }
   const resolved = path.resolve(projectDirArg);

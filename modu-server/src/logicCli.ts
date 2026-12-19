@@ -37,7 +37,7 @@ export async function runLogic(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const dry = argv.includes("--dry");
   if (argv[0] !== "apply") {
-    console.error("用法：modu logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json]");
+    console.error("用法：mesa logic apply --project <目录> --kind rules|machines|commands|integrations --file <json|-> [--dry] [--json]");
     return 2;
   }
   const kind = flag(argv, "kind");

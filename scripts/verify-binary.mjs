@@ -29,16 +29,21 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
+import { RELEASE } from "./release-config.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binDir = path.join(root, "modu-server", "dist", "bin");
 const distDir = path.join(root, "modu-server", "dist");
 const projectDir = path.join(root, "examples", "water-quality");
 
-const TARGETS = [
-  { file: "modu-darwin-arm64", magic: [0xcf, 0xfa, 0xed, 0xfe], label: "Mach-O arm64", platform: "darwin", arch: "arm64", native: process.platform === "darwin" && process.arch === "arm64" },
-  { file: "modu-linux-x64", magic: [0x7f, 0x45, 0x4c, 0x46], label: "ELF x64", platform: "linux", arch: "x64", native: false },
-  { file: "modu-windows-x64.exe", magic: [0x4d, 0x5a], label: "PE x64", platform: "win32", arch: "x64", native: false },
-];
+const TARGETS = RELEASE.platforms.map((target) => ({
+  file: target.outfile,
+  magic: target.magic,
+  label: target.label,
+  platform: target.platform,
+  arch: target.arch,
+  native: process.platform === target.platform && process.arch === target.arch,
+}));
 
 // 仓库里各平台的原生绑定字节（latin1 = 二进制安全的单字节映射，可直接对产物内容做子串判定）。
 // 用途见下方「未内嵌异平台绑定」断言：只比文件头的话，外壳是 PE 而里面揣着 Mach-O 也会判绿。
@@ -298,8 +303,11 @@ if (native) {
   // modu 二进制覆盖服务端子命令 + validate/test/help（L53/L54，研发闭环与用法进安装态）；MCP 由并排的
   // modu-mcp 二进制承载（§14 方案 D），而不是混进 modu 的动词表。静默吞掉反而危险。
   // mcp 动词本身是个指路分支（L25），单独断言。
-  console.log("动词面覆盖（cli.ts 全表，单一事实源 = cli.ts 源码）");
-  const cliSrc = readFileSync(path.join(root, "modu-server/src/cli.ts"), "utf8");
+  console.log("动词面覆盖（run.ts + cli.ts 全表，单一事实源 = 服务端分派源码）");
+  // 2026-12-05 命令分派搬进 run.ts（cli.ts 只剩 bin 转接）；与 verify-docs D6 同口径两处都扫
+  const cliSrc = ["run.ts", "cli.ts"]
+    .map((file) => readFileSync(path.join(root, "modu-server/src", file), "utf8"))
+    .join("\n");
   // mcp 是指路分支（指向并排 modu-mcp 二进制），help 是「成功退出」的用法分支（L54）——
   // 两者都不是「坏项目快速失败」语义，单独断言、不进覆盖循环。
   const serverVerbs = [...cliSrc.matchAll(/command === "([a-z][a-z-]*)"/g)]
@@ -353,7 +361,7 @@ if (native) {
   {
     const pkgVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
     const { code, output } = await runBinary(["version"]);
-    check("modu version：输出构建版本", code === 0 && output.trim() === `modu ${pkgVersion}`, { code, output: output.trim(), expected: pkgVersion });
+    check("mesa version：输出构建版本", code === 0 && output.trim() === `mesa ${pkgVersion}`, { code, output: output.trim(), expected: pkgVersion });
   }
   {
     // new 是有效的工程脚手架：在临时 cwd 里建到显式 --dir，退出 0 且骨架在场。
@@ -371,14 +379,14 @@ if (native) {
     // 而不是「未知命令」。这两个不是覆盖循环里的「坏输入快速失败」语义。
     const plain = await runBinary(["help"]);
     check(
-      "modu help：退出 0 + 用法（L54，安装态可用）",
-      plain.code === 0 && plain.output.includes("用法：modu"),
+      "mesa help：退出 0 + 用法（L54，安装态可用）",
+      plain.code === 0 && plain.output.includes("用法：mesa"),
       `退出码 ${plain.code}，输出：${plain.output.slice(0, 120)}`,
     );
     const dashed = await runBinary(["--help"]);
     check(
-      "modu --help：退出 0 + 用法",
-      dashed.code === 0 && dashed.output.includes("用法：modu"),
+      "mesa --help：退出 0 + 用法",
+      dashed.code === 0 && dashed.output.includes("用法：mesa"),
       `退出码 ${dashed.code}，输出：${dashed.output.slice(0, 120)}`,
     );
   }

@@ -33,13 +33,13 @@ export async function runConnector(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
   const projectDir = path.resolve(flag(argv, "project") ?? process.cwd());
   if (!["list", "show", "validate"].includes(sub)) {
-    console.error("用法：modu connector <list|show <id>|validate> --project <目录> [--json]");
+    console.error("用法：mesa connector <list|show <id>|validate> --project <目录> [--json]");
     return 2;
   }
   const { connectors, problems } = readAll(projectDir);
   if (sub === "show") {
     const id = argv[1] && !argv[1].startsWith("--") ? argv[1] : undefined;
-    if (!id) { console.error("用法：modu connector show <id> --project <目录> [--json]"); return 2; }
+    if (!id) { console.error("用法：mesa connector show <id> --project <目录> [--json]"); return 2; }
     const item = connectors.find((connector) => connector.id === id);
     if (!item) {
       if (json) console.log(JSON.stringify({ ok: false, error: "CONNECTOR_NOT_FOUND", id }, null, 2));

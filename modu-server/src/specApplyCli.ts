@@ -83,7 +83,7 @@ export async function runSpec(argv: string[]): Promise<number> {
   if (argv[0] === "list") return listSpecs(dir, json);
   if (argv[0] === "get") return getSpec(dir, argv[1] && !argv[1].startsWith("--") ? argv[1] : undefined, json);
   if (argv[0] !== "apply") {
-    console.error("用法：modu spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json]");
+    console.error("用法：mesa spec <apply --file <json|-> [--dry] | list | get <id>> --project <目录> [--json]");
     return 2;
   }
   const file = flag(argv, "file");

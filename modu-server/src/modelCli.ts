@@ -83,7 +83,7 @@ async function runApply(argv: string[]): Promise<number> {
   const file = arg(argv, "file");
   const dryRun = argv.includes("--dry");
   if (!file) {
-    console.error("用法：modu model apply --project <目录> --file <models.json | -> [--dry]");
+    console.error("用法：mesa model apply --project <目录> --file <models.json | -> [--dry]");
     return 2;
   }
   let text: string;
@@ -201,7 +201,7 @@ export async function runModel(argv: string[]): Promise<number> {
       return runMigrate(rest);
     default:
       console.error(
-        "用法：modu model <get|apply|migrate> --project <目录>\n" +
+        "用法：mesa model <get|apply|migrate> --project <目录>\n" +
           "  modu model get     --project . [--json]\n" +
           "  modu model apply   --project . --file models.json [--dry]\n" +
           "  modu model migrate --project . [--dsn <url>] [--json]",

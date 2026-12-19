@@ -1,6 +1,7 @@
 # 依赖与构建产物
 node_modules/
 dist/
+**/target/
 # 社区版产物（MODU_EDITION=community；editions.md §5，verify:edition-build 每次重建）
 dist-community/
 .vite/
@@ -85,6 +86,7 @@ formal/*_TTrace_*
 
 # npm 发布目录的平台二进制（scripts/build-npm.mjs 拷贝产物；package.json / wrapper / README 进版本库）
 npm/*/modu-*
+npm/*/mesa-*
 
 # 本地密钥文件（apps.json 的 *_FILE 引用；值绝不进版本库）
 .secrets/

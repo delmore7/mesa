@@ -4,7 +4,7 @@
  *
  *   npm run verify:npm   # 前置：npm run build:npm（产物在场）
  *
- * 发布形态（cli-surface.md §4）：modu-platform 主包（wrapper）+ 三平台二进制包（optionalDependencies）。
+ * 发布形态（cli-surface.md §4）：mesa-platform 主包（wrapper）+ 三平台二进制包（optionalDependencies）。
  * 与源码态验收的根本差异：包里**只有二进制与 wrapper**，零源码——断言面完全不同：
  *
  *   ① 四包 pack：主包条目表零源码（无 .ts/.tsx、无 packages/、无 scripts/、无 docs/、
@@ -12,7 +12,7 @@
  *   ② 平台包产物形态：文件头与平台相符（Mach-O / ELF / PE）、执行位在（0o755）、体积上限；
  *      ②b 原生绑定按平台：发布字节不得内嵌异平台 .node（L164 / 0.1.12 linux 回归）
  *   ③ 干净目录安装：file: tgz 安装主包 + 本机平台包 → bin 链接与平台包在场
- *   ④ 命令冒烟——**全程打 wrapper（.bin/modu），不打二进制直连**（wrapper 是新代码必须被测）：
+ *   ④ 命令冒烟——**全程打 wrapper（.bin/mesa），不打二进制直连**（wrapper 是新代码必须被测）：
  *      未知动词退出 1 / help·--help 退出 0 / backup --help / 真实项目 validate 与 test（L54）/
  *      modu serve --project 起站（/health + /api/logic/bundle + 未知命令）/
  *      hub 起停（不带 --dist：内嵌壳起站 + 仓库路径零出现，L51）/
@@ -33,18 +33,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { RELEASE } from "./release-config.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const npmDir = path.join(root, "npm");
 const workDir = path.join(root, ".modu", "verify-npm");
 const installDir = path.join(workDir, "consumer");
 const rootVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
 
-// 与 build-npm.mjs 的 PLATFORMS 同源
-const PLATFORMS = [
-  { dir: "darwin-arm64", pkg: "modu-platform-darwin-arm64", files: ["modu-darwin-arm64"], magic: [0xcf, 0xfa, 0xed, 0xfe], label: "Mach-O arm64", platform: "darwin", arch: "arm64" },
-  { dir: "linux-x64", pkg: "modu-platform-linux-x64", files: ["modu-linux-x64"], magic: [0x7f, 0x45, 0x4c, 0x46], label: "ELF x64", platform: "linux", arch: "x64" },
-  { dir: "windows-x64", pkg: "modu-platform-windows-x64", files: ["modu-windows-x64.exe"], magic: [0x4d, 0x5a], label: "PE x64", platform: "win32", arch: "x64" },
-];
+// 平台清单与命名来自 release-config.mjs（与 build-npm / build.binary 同一份事实源）
+const PLATFORMS = RELEASE.platforms;
+const MAIN_PACKAGE = RELEASE.packageName;
 const native = PLATFORMS.find((p) => p.platform === process.platform && p.arch === process.arch);
 if (!native) {
   console.error(`verify:npm：本机 ${process.platform}/${process.arch} 不在支持清单内`);
@@ -140,7 +139,7 @@ function copyFixtureProject(dest) {
   });
 }
 
-console.log(`npm 二进制态安装验收（modu-platform @ ${rootVersion}）\n`);
+console.log(`npm 二进制态安装验收（${MAIN_PACKAGE} @ ${rootVersion}）\n`);
 
 // ---------------------------------------------------------------- 前置：产物在场
 const mainPkg = JSON.parse(readFileSync(path.join(npmDir, "cli", "package.json"), "utf8"));
@@ -154,7 +153,7 @@ mkdirSync(installDir, { recursive: true });
 // ---------------------------------------------------------------- ① 四包 pack
 console.log("① 打包（npm pack 四目录）");
 const tarballs = new Map(); // pkg → { dir, tgz, packed }
-for (const [dir, name] of [["cli", "modu-platform"], ...shipped.map((p) => [p.dir, p.pkg])]) {
+for (const [dir, name] of [["cli", MAIN_PACKAGE], ...shipped.map((p) => [p.dir, p.pkg])]) {
   const packed = run("npm", ["pack", "--json", "--pack-destination", workDir], { cwd: path.join(npmDir, dir) });
   if (packed.code !== 0) {
     console.error(`✗ npm pack ${name} 失败：${(packed.stderr || packed.stdout).slice(0, 400)}`);
@@ -165,8 +164,8 @@ for (const [dir, name] of [["cli", "modu-platform"], ...shipped.map((p) => [p.di
 }
 
 check("主包零源码：条目表只有 wrapper/README/LICENSE/package.json", () => {
-  const entries = tarballs.get("modu-platform").entries;
-  const expected = ["bin/modu.js", "README.md", "LICENSE", "package.json"];
+  const entries = tarballs.get(MAIN_PACKAGE).entries;
+  const expected = ["bin/mesa.js", "README.md", "LICENSE", "package.json"];
   const unexpected = entries.filter((entry) => !expected.includes(entry));
   assert(unexpected.length === 0, `越界条目：${unexpected.join("、")}`);
   assert(entries.length === expected.length, `缺条目：${expected.filter((e) => !entries.includes(e)).join("、")}`);
@@ -174,7 +173,7 @@ check("主包零源码：条目表只有 wrapper/README/LICENSE/package.json", (
 });
 
 check("主包无任何源码/仓库内容", () => {
-  const entries = tarballs.get("modu-platform").entries;
+  const entries = tarballs.get(MAIN_PACKAGE).entries;
   const sourcePattern = /\.(ts|tsx|mts|cts)$/;
   const dirPattern = /^(packages|scripts|docs|examples|modu-server|modu-workbench|formal|platform|design|docker|vite-plugins)\//;
   const bad = entries.filter((entry) => sourcePattern.test(entry) || dirPattern.test(entry));
@@ -253,7 +252,7 @@ for (const platform of shipped) {
       assert(foreign.length === 0, `命中：${foreign.map((binding) => binding.key).join("、")}（0.1.12 linux 就是此缺陷）`);
       return ownKey;
     });
-if (file.includes("modu-") && platform === native) {
+if (file.startsWith(`${RELEASE.cliName}-`) && platform === native) {
       check(`${file}：原生目标内嵌本平台绑定`, () => {
         const own = allBindings.find((binding) => binding.key === ownKey);
         assert(own && content.includes(own.bytes), "缺本平台原生绑定");
@@ -268,11 +267,11 @@ console.log("\n③ 干净目录安装（file: tarball）");
 writeFileSync(
   path.join(installDir, "package.json"),
   `${JSON.stringify({
-    name: "modu-npm-verify",
+    name: "mesa-npm-verify",
     version: "0.0.0",
     private: true,
     dependencies: {
-      "modu-platform": `file:${tarballs.get("modu-platform").tgz}`,
+      [MAIN_PACKAGE]: `file:${tarballs.get(MAIN_PACKAGE).tgz}`,
       // 本机平台包作 regular dep 必装：optional 缺省会被 npm 按多种原因跳过，装上才算数
       [native.pkg]: `file:${tarballs.get(native.pkg).tgz}`,
     },
@@ -283,9 +282,10 @@ check("安装成功（optional 平台缺席/404 不炸）", () => {
   assert(installed.code === 0, `npm install 失败：${(installed.stderr || installed.stdout).slice(0, 400)}`);
   return "";
 });
-const bin = path.join(installDir, "node_modules", ".bin", "modu");
-check("bin 链接在场（modu）", () => {
-  assert(existsSync(bin), "node_modules/.bin/modu 缺席——主包 bin 字段或 wrapper 有问题");
+const bin = path.join(installDir, "node_modules", ".bin", RELEASE.cliName);
+check("bin 链接在场（仅 mesa；不提供 modu 别名）", () => {
+  assert(existsSync(bin), `node_modules/.bin/${RELEASE.cliName} 缺席——主包 bin 字段或 wrapper 有问题`);
+  assert(!existsSync(path.join(installDir, "node_modules", ".bin", "modu")), "mesa-platform 不应再生成 modu bin 别名");
   return "";
 });
 check(`本机平台包在场（${native.pkg}）`, () => {
@@ -298,7 +298,7 @@ check(`本机平台包在场（${native.pkg}）`, () => {
 });
 
 // ---------------------------------------------------------------- ④ 命令冒烟（全打 wrapper）
-console.log("\n④ 命令冒烟（打 .bin/modu，wrapper 是被测项）");
+console.log("\n④ 命令冒烟（打 .bin/mesa，wrapper 是被测项）");
 
 check("未知动词：用法 + 退出 1", () => {
   const result = run(bin, ["nosuchverb"], { cwd: installDir });
@@ -307,14 +307,14 @@ check("未知动词：用法 + 退出 1", () => {
   return "";
 });
 
-check("modu version：安装态输出构建版本", () => {
+check("mesa version：安装态输出构建版本", () => {
   const result = run(bin, ["version"], { cwd: installDir });
   assert(result.code === 0, `退出码 ${result.code}`);
-  assert(result.stdout.trim() === `modu ${rootVersion}`, `实际 ${result.stdout.trim()} ≠ modu ${rootVersion}`);
+  assert(result.stdout.trim() === `mesa ${rootVersion}`, `实际 ${result.stdout.trim()} ≠ mesa ${rootVersion}`);
   return "";
 });
 
-check("modu backup --help 走通（服务端子命令在二进制内）", () => {
+check("mesa backup --help 走通（服务端子命令在二进制内）", () => {
   const result = run(bin, ["backup", "--help"], { cwd: installDir });
   const output = `${result.stdout}${result.stderr}`;
   assert(!/Cannot find module|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND/.test(output), `入口解析失败：${output.slice(0, 300)}`);
@@ -322,7 +322,7 @@ check("modu backup --help 走通（服务端子命令在二进制内）", () => 
   return "";
 });
 
-check("modu validate --presets（L53：研发校验安装态可用，预设随二进制）", () => {
+check("mesa validate --presets（L53：研发校验安装态可用，预设随二进制）", () => {
   const result = run(bin, ["validate", "--presets"], { cwd: installDir });
   const output = `${result.stdout}${result.stderr}`;
   assert(result.code === 0, `退出码 ${result.code}：${output.slice(0, 200)}`);
@@ -330,13 +330,13 @@ check("modu validate --presets（L53：研发校验安装态可用，预设随�
   return "";
 });
 
-// L54：help 进 server 载体——安装态 `modu help` / `modu --help` 必须退出 0，不能落到「未知命令」
-check("modu help / --help：用法 + 退出 0（L54，help 进 server 载体）", () => {
+// L54：help 进 server 载体——安装态 `mesa help` / `mesa --help` 必须退出 0，不能落到「未知命令」
+check("mesa help / --help：用法 + 退出 0（L54，help 进 server 载体）", () => {
   for (const verb of ["help", "--help"]) {
     const result = run(bin, [verb], { cwd: installDir });
     const output = `${result.stdout}${result.stderr}`;
-    assert(result.code === 0, `modu ${verb} 退出码 ${result.code}`);
-    assert(/用法：modu/.test(output), `modu ${verb} 没打用法：${output.slice(0, 160)}`);
+    assert(result.code === 0, `mesa ${verb} 退出码 ${result.code}`);
+    assert(/用法：mesa/.test(output), `mesa ${verb} 没打用法：${output.slice(0, 160)}`);
   }
   return "";
 });
@@ -346,7 +346,7 @@ const fixtureDir = path.join(workDir, "fixture-project");
 mkdirSync(fixtureDir, { recursive: true });
 copyFixtureProject(fixtureDir);
 
-check("modu validate <项目 specs>（真实规格，非仅预设）", () => {
+check("mesa validate <项目 specs>（真实规格，非仅预设）", () => {
   const result = run(bin, ["validate", path.join(fixtureDir, ".modu", "specs")], { cwd: installDir });
   const output = `${result.stdout}${result.stderr}`;
   assert(result.code === 0, `退出码 ${result.code}：${output.slice(0, 200)}`);
@@ -365,30 +365,30 @@ writeFileSync(
   path.join(packFixtureDir, "specs", "pack-demo.json"),
   `${JSON.stringify({ version: 2, id: "pack-demo", title: "包冒烟页", root: "root", elements: { root: { type: "Card", props: {} } } }, null, 2)}\n`,
 );
-check("modu pack validate（安装态，--json 单文档顶层 ok）", () => {
+check("mesa pack validate（安装态，--json 单文档顶层 ok）", () => {
   const result = run(bin, ["pack", "validate", packFixtureDir, "--json"], { cwd: installDir });
   assert(result.code === 0, `退出码 ${result.code}：${(result.stdout + result.stderr).slice(0, 200)}`);
   const parsed = JSON.parse(result.stdout);
   assert(parsed.ok === true && parsed.id === "verify.pack", `输出异常：${result.stdout.slice(0, 200)}`);
   return `ok · ${parsed.files.length} 文件`;
 });
-check("modu pack apply（base 已迁 MESA Pro，必须拒绝）", () => {
+check("mesa pack apply（base 已迁 MESA Pro，必须拒绝）", () => {
   const result = run(bin, ["pack", "apply", packFixtureDir, "--project", fixtureDir, "--json"], { cwd: installDir });
   assert(result.code !== 0, `base pack apply 不应成功：${result.code}`);
   assert(/MESA Pro/.test(`${result.stdout}${result.stderr}`), "未指向 MESA Pro");
   return "Pro-only";
 });
 
-check("modu test 无参数快速失败（L53：DSL 测试安装态可用，坏输入退出 1 不崩溃）", () => {
+check("mesa test 无参数快速失败（L53：DSL 测试安装态可用，坏输入退出 1 不崩溃）", () => {
   const result = run(bin, ["test"], { cwd: installDir });
   const output = `${result.stdout}${result.stderr}`;
   assert(result.code === 1, `退出码 ${result.code}`);
-  assert(/用法：modu test/.test(output), "没有用法提示");
+  assert(/用法：mesa test/.test(output), "没有用法提示");
   assert(!/Cannot find module|ReferenceError:|SyntaxError:/.test(output), `崩溃签名：${output.slice(0, 160)}`);
   return "";
 });
 
-check("modu test <真实项目> --json（生产执行器真跑，不只是用法错误）", () => {
+check("mesa test <真实项目> --json（生产执行器真跑，不只是用法错误）", () => {
   const result = run(bin, ["test", fixtureDir, "--json"], { cwd: installDir });
   const output = `${result.stdout}${result.stderr}`;
   assert(result.code === 0, `退出码 ${result.code}：${output.slice(0, 240)}`);
@@ -415,7 +415,12 @@ await (async () => {
     mkdirSync(path.join(projDir, ".modu"), { recursive: true });
     writeFileSync(path.join(projDir, ".modu", "project.json"), JSON.stringify({ version: 1, id: "npm-verify", title: "npm 安装态验收" }));
     const port = 37600 + Math.floor(Math.random() * 400);
-    child = spawn(bin, ["hub", "--project", projDir, "--port", String(port)], { cwd: hubParent, stdio: ["ignore", "pipe", "pipe"] });
+    // 不给 --project：验证 MESA_* 新环境变量口径生效，且优先于同名旧变量 MODU_PROJECT_DIR
+    child = spawn(bin, ["hub", "--port", String(port)], {
+      cwd: hubParent,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, MESA_PROJECT_DIR: projDir, MODU_PROJECT_DIR: path.join(hubParent, "wrong-legacy-dir") },
+    });
     const logs = [];
     child.stdout.on("data", (chunk) => logs.push(String(chunk)));
     child.stderr.on("data", (chunk) => logs.push(String(chunk)));
@@ -432,7 +437,7 @@ await (async () => {
       if (logs.join("").includes("启动失败")) break;
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    check("modu hub 经 wrapper 启动（/healthz，项目识别正确）", () => {
+    check("mesa hub 经 wrapper 启动（MESA_PROJECT_DIR 生效且压过旧 MODU_PROJECT_DIR）", () => {
       assert(healthz?.ok && healthz?.project === "proj", `healthz=${JSON.stringify(healthz)?.slice(0, 120)}，日志：${logs.join("").slice(0, 200)}`);
       return "";
     });
@@ -530,7 +535,7 @@ await (async () => {
       if (logs.join("").includes("启动失败")) break;
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    check("modu serve 经 wrapper 启动（--project 生效，/health 识别项目）", () => {
+    check("mesa serve 经 wrapper 启动（--project 生效，/health 识别项目）", () => {
       assert(health?.ok, `health=${JSON.stringify(health)?.slice(0, 120)}，日志：${logs.join("").slice(0, 240)}`);
       assert(Array.isArray(health.apps) && health.apps.includes("water-quality"), `apps=${JSON.stringify(health?.apps)}`);
       return "";
@@ -595,7 +600,7 @@ await (async () => {
 console.log("\n⑥ MCP 指路（基础包不含 MCP 本体）");
 {
   const result = spawnSync(bin, ["mcp"], { encoding: "utf8" });
-  check("modu mcp 指向 MESA Pro", () => {
+  check("mesa mcp 指向 MESA Pro", () => {
     const output = `${result.stdout}${result.stderr}`;
     assert(result.status !== 0, "不应成功启动 MCP");
     assert(/MESA Pro|mesa-pro|mesa-mcp/.test(output), `输出未指路：${output.slice(0, 200)}`);

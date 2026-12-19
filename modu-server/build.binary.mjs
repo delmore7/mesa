@@ -30,6 +30,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, wri
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { RELEASE } from "../scripts/release-config.mjs";
+
 const root = path.dirname(fileURLToPath(import.meta.url));
 // 版次：--edition community（或 env MODU_EDITION=community，npm 脚本链传 env 即可）打包社区版
 // （serve bundle 与 workbench 壳都来自 *-community 产物；见 docs/requirements/editions.md §5）。
@@ -40,12 +42,8 @@ const edition = editionArg === "community" || process.env.MODU_EDITION === "comm
 const distDir = path.join(root, edition === "community" ? "dist-community" : "dist");
 const bundle = path.join(distDir, "modu.mjs");
 
-/** 目标三元组：bun 官方交叉编译目标（--target=bun-<triple>） */
-const TARGETS = [
-  { id: "darwin", triple: "bun-darwin-arm64", outfile: "modu-darwin-arm64", platform: "darwin", arch: "arm64" },
-  { id: "linux", triple: "bun-linux-x64", outfile: "modu-linux-x64", platform: "linux", arch: "x64" },
-  { id: "windows", triple: "bun-windows-x64", outfile: "modu-windows-x64.exe", platform: "win32", arch: "x64" },
-];
+/** 目标三元组：bun 官方交叉编译目标（--target=bun-<triple>）；命名来自 release-config.mjs */
+const TARGETS = RELEASE.platforms.map(({ id, triple, outfile, platform, arch }) => ({ id, triple, outfile, platform, arch }));
 const nativeTarget = TARGETS.find((t) => t.platform === process.platform && t.arch === process.arch);
 if (!nativeTarget) {
   console.error(`[build:binary] 本机 ${process.platform}/${process.arch} 不在目标清单内，请扩展 TARGETS`);
